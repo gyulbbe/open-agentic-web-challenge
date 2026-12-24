@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { boardCard } from "../src/lib/town-story.js";
-import { COLUMNS, fromTable, toTable } from "../src/lib/swap-card.js";
+import { COLUMNS, fromTable, toTable, parseValue } from "../src/lib/swap-card.js";
 
 const read = (file) => JSON.parse(readFileSync(new URL(`../src/desks/${file}`, import.meta.url), "utf8"));
 const lists = { harbour_row: read("harbour-row/homes.json"), millrace: read("millrace/homes.json"), saint_brigids: read("saint-brigids/homes.json"), canal_quarter: read("canal-quarter/cards.json").map((entry) => boardCard(entry)) };
@@ -34,4 +34,11 @@ test("values of the wrong kind count as not stated", () => {
 
 test("what is no table is refused", () => {
   for (const wrong of [null, undefined, [], "x", { columns: COLUMNS }, { rows: [] }]) assert.equal(fromTable(wrong), null);
+});
+
+test("a value may come in the writer's own language, or with both days in it", () => {
+  for (const [raw, value] of [["balcon", "balcony"], ["kleiner Balkon", "balcony"], ["jardín", "garden"], ["ogród", "garden"], ["балкон", "balcony"], ["none", "none"], ["kein Balkon", undefined], ["balcony or garden", undefined], ["wet room", undefined]]) assert.equal(parseValue("home_outdoor", raw), value, raw);
+  const range = "2027-03-01 to 2027-07-31";
+  assert.deepEqual([parseValue("move_from", range), parseValue("move_to", range)], ["2027-03-01", "2027-07-31"]);
+  assert.deepEqual([parseValue("move_from", "2027-03-01"), parseValue("move_to", "2027-05-31")], ["2027-03-01", "2027-05-31"]);
 });

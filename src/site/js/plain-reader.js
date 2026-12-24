@@ -28,6 +28,8 @@ const ALWAYS = [
   rule("want_pets", "pets must be allowed|(?:the|my|our|a) (?:cat|dog) (?:comes|is coming)(?: too)?", "yes"),
   rule("move_from", `from (?:the )?(\\d{1,2})?(?:st|nd|rd|th)?(?: of)? ?(${MONTHS.join("|")})`, (m) => dayOf(m[1], m[2], false)),
   rule("move_to", `(?:until|till|to) (?:the )?(end of )?(\\d{1,2})?(?:st|nd|rd|th)?(?: of)? ?(${MONTHS.join("|")})`, (m) => dayOf(m[2], m[3], !m[2])),
+  // Before October is until the end of September.
+  rule("move_to", `before (?:the )?(?:start of |beginning of )?(${MONTHS.slice(1).join("|")})`, (m) => dayOf("", MONTHS[MONTHS.indexOf(m[1].toLowerCase()) - 1], true)),
 ];
 
 const HOME = [

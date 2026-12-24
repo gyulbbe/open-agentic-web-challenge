@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { readPlainly, saysAlso } from "../src/site/js/plain-reader.js";
+import { readPlainly, readValue, saysAlso } from "../src/site/js/plain-reader.js";
 import { VISITORS } from "../src/site/js/visitors.js";
 import { checkFacts } from "../src/lib/quotes.js";
 import { AREA_ALIASES, readBoardCard } from "../src/lib/town-story.js";
@@ -65,3 +65,9 @@ for (const [key, { home, says }] of Object.entries(VISITORS)) {
     for (const field of ["home_beds", "home_stairs", "home_area", "home_rent", "people", "want_beds_min", "want_stairs_max", "want_areas", "want_rent_max", "move_from", "move_to"]) assert.notEqual(readField(card, field), null, `${field} is missing`);
   });
 }
+
+test("before a month is until the end of the one before", () => {
+  assert.equal(readValue("move_to", "any time before October"), "2027-09-30");
+  assert.equal(readValue("move_to", "before the end of May"), undefined, "this one is for a model");
+  assert.equal(readValue("move_to", "until the end of May"), "2027-05-31");
+});

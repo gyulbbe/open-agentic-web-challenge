@@ -140,6 +140,15 @@ function toCount(text, { min, max }) {
   return number >= min && number <= max ? number : undefined;
 }
 
+/** The words for outside space that agents leave in the writer's own language. */
+const OUTSIDE = { garden: /g[aä]rd|garten|giardin|jard|tuin|ogr[oó]d|gr[aă]din|bah[cç]e|сад|градин|정원|마당|庭|花园|बगी|বাগান|باغ|حديقة/i, balcony: /bal[ck]|varanda|терас|балкон|발코니|베란다|ベランダ|バルコニー|阳台|बालकनी|বারান্দা|ব্যালকনি|بالكون|شرفة/i };
+
+/** One kind of outside space. A text that names both does not say which. */
+function toOutdoor(text) {
+  const named = Object.keys(OUTSIDE).filter((one) => OUTSIDE[one].test(text));
+  return NO.has(text) ? "none" : named.length === 1 && !/^(?:no|kein|sin|sans|sem|senza|bez|geen|fără)\b/i.test(text) ? named[0] : undefined;
+}
+
 function toDate(text) {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(text);
   if (!match) return undefined;
@@ -169,8 +178,9 @@ export function parseValue(name, raw, areas = {}) {
   switch (field.kind) {
     case "count": return toCount(text, field);
     case "yesno": return YES.has(lower) ? true : NO.has(lower) ? false : undefined;
-    case "outdoor": return OUTDOOR.includes(lower) ? lower : NO.has(lower) ? "none" : undefined;
-    case "date": return toDate(text);
+    case "outdoor": return OUTDOOR.includes(lower) ? lower : toOutdoor(lower);
+    // "2027-03-01 to 2027-07-31" tells both days. Each field takes its own.
+    case "date": return toDate(name === "move_to" ? text.split(/\s+(?:to|until|till)\s+|\s*[–/]\s*/).at(-1) : text);
     case "area": return known.get(lower);
     case "areas": {
       if (["any", "anywhere", "all", ""].includes(lower)) return [];
