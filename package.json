@@ -1,0 +1,37 @@
+{
+  "name": "round-the-houses",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Swap homes in a ring: a tenant's own browser asks every landlord's site and finds the ring in which everybody moves once.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gyulbbe/open-agentic-web-challenge.git"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "swap-desk": "scripts/kit.mjs"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs local",
+    "build:github": "node scripts/build.mjs github",
+    "serve": "node scripts/serve.mjs",
+    "dev": "npm run build && npm run serve",
+    "report": "node scripts/model-report.mjs",
+    "test": "node --import ./tests/support/served.mjs --test \"tests/**/*.test.mjs\"",
+    "town": "node scripts/make-town.mjs && node scripts/town-numbers.mjs && node scripts/prove-swap-day.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-mono": "^5.3.1",
+    "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
+    "@fontsource/hammersmith-one": "^5.3.1",
+    "@fontsource/patrick-hand": "^5.3.1",
+    "tailwindcss": "^4.3.5"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1"
+  }
+}
