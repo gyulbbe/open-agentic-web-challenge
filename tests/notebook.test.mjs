@@ -171,3 +171,14 @@ test("a lift to the door means no stairs, whatever floor it is", async () => {
   notebook.saveCard([{ field: "home_stairs", value: "3", quote: "third floor" }]);
   assert.deepEqual([notebook.card.home.stairs, notebook.card.home.lift], [0, true]);
 });
+
+test("the page's line names the tool and the language", async () => {
+  const notebook = open();
+  const says = VISITORS.maya.says;
+  assert.match(await notebook.stepForAgents(says), /^The visitor describes their home.*website_save_card.*repeat all its sentences\.$/);
+  assert.match(await notebook.stepForAgents("Can you tell me what this page is for, and whether it costs anything?"), /^Call one tool.*If the visitor says anything about their home/);
+  await tell(notebook, says);
+  assert.match(await notebook.stepForAgents("Yes."), /^Call one tool, and then repeat all its sentences\. .*call door_knocker with this request/);
+  notebook.hear("Ja, bitte frag sie nach ihren Listen.");
+  assert.match(await notebook.stepForAgents("Ja, bitte frag sie nach ihren Listen."), /into German\. Write German only\. .*door_knocker/);
+});

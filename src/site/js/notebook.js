@@ -448,11 +448,16 @@ export class Notebook extends EventTarget {
     return { do: "give", call: ["website_what_if"], button: "What if I gave a little?", message: "What if I gave a little? Which small change would open rings?", say: "No ring is possible with these wishes. Shall I work out which small change would open one?" };
   }
 
-  /** The line that the page adds under a visitor's message: how to answer, and what a yes would mean now. */
-  async stepForAgents() {
+  /**
+   * The line that the page adds under a visitor's message: how to answer, and what a yes
+   * would mean now. While the card is open, a long message that asks nothing describes a home.
+   */
+  async stepForAgents(message = "") {
     const { call, do: step, say } = await this.next();
     const { foreign } = this;
-    const now = foreign ? `Call one tool, and then translate all its sentences into ${foreign}. Write ${foreign} only.` : "Call one tool, and then repeat all its sentences.";
+    const then = foreign ? `translate all its sentences into ${foreign}. Write ${foreign} only.` : "repeat all its sentences.";
+    if (step === "card" && message.length > 60 && !message.trim().endsWith("?")) return `The visitor describes their home and wishes here: call website_save_card with every fact. Then ${then}`;
+    const now = `Call one tool, and then ${then}`;
     if (step === "card") return `${now} If the visitor says anything about their home, household or wishes, call website_save_card. The question still open is: ${say}`;
     return call ? `${now} If the visitor agrees to the last question, call ${call.join(" with this request: ")}` : now;
   }

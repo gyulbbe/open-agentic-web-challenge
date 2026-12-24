@@ -43,7 +43,7 @@ class Page {
       this.draw();
       return allowed;
     };
-    this.room = new EngineRoom({ base: new URL("./", document.baseURI).href, dialogs: this.dialogs, roles: demoRoles(await load("board-answers.json")), note: () => notebook.stepForAgents(), memory: LAST_EXCHANGE });
+    this.room = new EngineRoom({ base: new URL("./", document.baseURI).href, dialogs: this.dialogs, roles: demoRoles(await load("board-answers.json")), note: (text) => notebook.stepForAgents(text), memory: LAST_EXCHANGE });
     const settings = new SettingsDialog(this.room, { siteName: "Round the Houses" });
     at("#settings").addEventListener("click", () => settings.open());
     this.chat = new ChatPanel(at("#chat"), {

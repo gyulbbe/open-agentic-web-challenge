@@ -16,7 +16,7 @@ const GATHER_MS = 90;
 
 export class EngineRoom extends EventTarget {
   /**
-   * @param {{base:string, dialogs:object, roles:object[], note?:()=>Promise<string>, memory?:number}} options
+   * @param {{base:string, dialogs:object, roles:object[], note?:(text:string)=>Promise<string>, memory?:number}} options
    *   `base` is the folder with agent-manifest.json, `dialogs` asks the visitor (see
    *   dialogs.js), `roles` are the demo voice's scripts, `note` makes the line that the page
    *   adds under each message (see page-note.js), and `memory` is how many of the latest
@@ -157,7 +157,7 @@ export class EngineRoom extends EventTarget {
     this.steered = false;
     this.emit("busy");
     try {
-      const note = await this.note();
+      const note = await this.note(text);
       const before = this.engine.history.slice(-this.memory);
       this.engine.history = [...before];
       const first = await this.turn(text, note, onEvent);
