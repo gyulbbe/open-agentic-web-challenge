@@ -1,0 +1,134 @@
+// The conversation: what the visitor and the assistant say, and in one plain line what the
+// agents are doing right now.
+
+import { h } from "../dom.js";
+import { words } from "./words.js";
+
+export class ChatPanel {
+  /**
+   * @param {HTMLElement} root where the chat goes
+   * @param {{room:object, name:string, greeting:string, placeholder?:string, say?:(event:object)=>string, language?:()=>string, onSettings?:Function}} options
+   *   `say` puts an event into words, or returns "" to stay quiet. `language` is the code of
+   *   the language that the visitor writes, so a screen reader can pronounce the answers.
+   */
+  constructor(root, { room, name, greeting, placeholder = "Write a message", say = () => "", language = () => "en", onSettings }) {
+    this.room = room;
+    this.say = say;
+    this.language = language;
+    this.name = name;
+    this.log = h("div", { class: "chat-log", role: "log", "aria-live": "polite", "aria-label": `Conversation with ${name}`, tabindex: "0" });
+    this.status = h("p", { class: "min-h-6 text-sm text-soft flex items-center gap-2", role: "status" });
+    this.hints = h("div", { class: "flex flex-wrap gap-2" });
+    this.input = h("textarea", { class: "chat-input", rows: "2", maxlength: "4000", placeholder, "aria-label": `Message to ${name}`, "data-agent-check": "input" });
+    this.button = h("button", { type: "submit", class: "button self-end", "data-agent-check": "send" }, "Send");
+    this.voice = h("button", { type: "button", class: "voice-label", onclick: onSettings });
+    const form = h("form", { class: "flex gap-2 items-stretch" }, this.input, this.button);
+    form.addEventListener("submit", (event) => { event.preventDefault(); this.send(this.input.value); });
+    this.input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); this.send(this.input.value); }
+    });
+    root.append(this.log, this.status, this.hints, form, onSettings ? this.voice : "");
+    // Suggestions below the log make it smaller. Keep its last line in sight all the same.
+    this.log.addEventListener("scroll", () => { this.reading = this.log.scrollHeight - this.log.scrollTop - this.log.clientHeight > 60; });
+    new ResizeObserver(() => { if (!this.reading && this.log.childElementCount > 1) this.toEnd(); }).observe(this.log);
+    this.add("them", greeting);
+    room.addEventListener("ready", () => this.showVoice());
+    room.addEventListener("busy", () => this.setBusy(true));
+    room.addEventListener("idle", () => this.setBusy(false));
+  }
+
+  showVoice() {
+    this.voice.replaceChildren(
+      h("span", { class: `size-2.5 rounded-full ${this.room.isDemo ? "bg-soft" : "bg-good"}`, "aria-hidden": "true" }),
+      this.room.isDemo ? "Demo voice: a script, no AI. Use a real model" : `Your model: ${this.room.setup.model || "the site's suggestion"}. Change`,
+    );
+  }
+
+  setBusy(busy) {
+    this.log.setAttribute("aria-busy", String(busy));
+    if (!busy) this.setStatus("");
+  }
+
+  setStatus(text) {
+    if (this.status.textContent === text) return;
+    this.status.replaceChildren(...(text ? [h("span", { class: "working", "aria-hidden": "true" }), text] : []));
+  }
+
+  /** Offer ready-made messages as buttons. */
+  suggest(list) {
+    this.hints.replaceChildren(...list.map((text) => h("button", { type: "button", class: "chip", onclick: () => this.send(text, { own: false }) }, text)));
+  }
+
+  toEnd() {
+    this.log.scrollTop = this.log.scrollHeight;
+  }
+
+  /** Add one message and scroll to it. */
+  add(who, content) {
+    const bubble = h("div", { class: who === "me" ? "bubble-me" : who === "note" ? "bubble-note" : "bubble-them" });
+    if (typeof content === "string") bubble.append(...words(content));
+    else bubble.append(content);
+    this.log.append(bubble);
+    this.toEnd();
+    return bubble;
+  }
+
+  /**
+   * Send one message. While the agents work, it reaches them as an addition.
+   *
+   * @param {string} raw the message
+   * @param {{own?:boolean}} options false when a button wrote it, so nobody takes the words
+   *   for something the visitor said about themselves
+   */
+  async send(raw, { own = true } = {}) {
+    const text = String(raw).trim();
+    if (!text || !this.room.engine) return null;
+    this.input.value = "";
+    const question = this.add("me", text);
+    if (own) { this.onSaid?.(text); question.lang = this.language(); }
+    if (this.room.isBusy) {
+      if (!this.room.steer(text)) this.add("note", "That came just too late. Send it again.");
+      return null;
+    }
+    const bubble = this.add("them", "");
+    bubble.hidden = true;
+    // The demo voice knows English only.
+    bubble.lang = this.room.isDemo ? "en" : this.language();
+    let written = "";
+    try {
+      const result = await this.room.ask(text, (event) => {
+        if (event.type === "agent.output.delta" && event.visibility === "user") {
+          written += event.delta;
+          bubble.hidden = !written.trim();
+          bubble.replaceChildren(...words(written));
+          this.toEnd();
+        } else {
+          // What the front agent said before it used a tool was only a thought on the way.
+          if (event.type === "tool.started") written = "";
+          const line = this.say(event);
+          if (line) this.setStatus(line);
+        }
+      });
+      bubble.hidden = false;
+      bubble.replaceChildren(...words(result.text || "Done."));
+      // Models sometimes write that something is done when they have done nothing. Code knows.
+      if (!result.tools) bubble.append(h("p", { class: "mt-2 text-sm text-soft", lang: "en" }, "These are words only: no tool was used, so nothing was asked, sent or changed."));
+      this.onAnswer?.(result);
+      return result;
+    } catch (error) {
+      bubble.remove();
+      this.add("note", ChatPanel.explain(error));
+      this.onError?.(error);
+      return null;
+    } finally {
+      this.toEnd();
+    }
+  }
+
+  static explain(error) {
+    const text = String(error?.message || error);
+    if (/401|403|unauthor|invalid.*key/i.test(text)) return "The provider did not accept your key. Open AI model settings and check it.";
+    if (/429|rate|quota/i.test(text)) return "The provider says: too many requests, or no credit left. Wait a minute, or pick another model.";
+    return `That did not work: ${text}`;
+  }
+}

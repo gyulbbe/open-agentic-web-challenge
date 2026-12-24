@@ -1,0 +1,102 @@
+/* The one style sheet of all five sites. Tokens per theme, and a few shared shapes; the
+   pages themselves are styled with Tailwind classes. Built by scripts/css.mjs. */
+@import "tailwindcss";
+
+@custom-variant night (&:where([data-theme="night"], [data-theme="night"] *));
+
+@theme inline {
+  --font-display: "Hammersmith One", "Gill Sans", "Trebuchet MS", sans-serif;
+  --font-sans: "Atkinson Hyperlegible Next Variable", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Atkinson Hyperlegible Mono Variable", ui-monospace, Consolas, monospace;
+  --font-hand: "Patrick Hand", "Segoe Print", "Comic Sans MS", cursive;
+  --color-paper: var(--paper);
+  --color-panel: var(--panel);
+  --color-sunk: var(--sunk);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-warn: var(--warn);
+  --color-good: var(--good);
+  --color-glow: var(--glow);
+  --color-mine: var(--mine);
+  --color-mark: var(--mark);
+}
+
+@font-face { font-family: "Hammersmith One"; src: url("fonts/hammersmith-one-latin-400-normal.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Patrick Hand"; src: url("fonts/patrick-hand-latin-400-normal.woff2") format("woff2"); font-display: swap; unicode-range: U+0000-00FF, U+2000-206F, U+20AC; }
+@font-face { font-family: "Patrick Hand"; src: url("fonts/patrick-hand-latin-ext-400-normal.woff2") format("woff2"); font-display: swap; unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF; }
+@font-face { font-family: "Atkinson Hyperlegible Next Variable"; src: url("fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+@font-face { font-family: "Atkinson Hyperlegible Next Variable"; src: url("fonts/atkinson-hyperlegible-next-latin-ext-wght-normal.woff2") format("woff2"); font-weight: 200 800; font-display: swap; unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF; }
+@font-face { font-family: "Atkinson Hyperlegible Mono Variable"; src: url("fonts/atkinson-hyperlegible-mono-latin-wght-normal.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+
+@layer base {
+  :root {
+    --hr: #1c5d8f; --mc: #2f7048; --sb: #7a3c78; --cq: #a85f00;
+    --mine: #c3141b; --brass: #e2b13c; --leaf: #4f8a3c; --stone: #c9c5bb;
+    --paper: #dce8ef; --panel: #fff; --sunk: #edf3f6; --ink: #12212b; --soft: #465a66; --line: #b4c6d1;
+    --accent: #c3141b; --on-accent: #fff; --warn: #a3120f; --good: #1a6741; --glow: #ffcf5c; --mark: #ffe9a8;
+    --wall: #b96a4c; --mortar: #d7a18a; --slate: #5b6b78; --frame: #fbf8f1; --window: #a9c6d6; --tar: #3b4a55;
+    color-scheme: light;
+  }
+  [data-theme="night"] {
+    --hr: #3f8cc6; --mc: #4d9d6b; --sb: #a868a5; --cq: #d58a24; --mine: #e5383b;
+    --paper: #0d1823; --panel: #152636; --sunk: #0f1e2c; --ink: #eaf1f5; --soft: #a7b9c5; --line: #355064;
+    --accent: #ff7a6e; --on-accent: #240604; --warn: #ff9d92; --good: #6fd39c; --mark: #5a4a14;
+    --wall: #6b3f31; --mortar: #87584a; --slate: #2c3f50; --frame: #cfd9df; --window: #ffcf5c; --stone: #6c7780; --tar: #22384a;
+    color-scheme: dark;
+  }
+  [data-theme="council"] { --paper: #eef2f5; --accent: #1c5d8f; --line: #bccbd6; }
+  [data-theme="coop"] { --paper: #e6eedd; --sunk: #f1f6ea; --accent: #2f7048; --ink: #18271b; --soft: #465745; --line: #b9cbae; }
+  [data-theme="trust"] { --paper: #f1e8f1; --sunk: #f8f2f8; --accent: #7a3c78; --ink: #2a1a2a; --soft: #604a5f; --line: #d3bdd2; }
+  [data-theme="board"] { --paper: #c79a63; --panel: #fffdf5; --sunk: #f6eeda; --accent: #8f4a00; --ink: #2b1d0e; --soft: #63492b; --line: #dcc8a4; }
+
+  html { @apply scroll-smooth; }
+  body { @apply bg-paper font-sans text-[1.0625rem] leading-relaxed text-ink antialiased; }
+  [data-theme="board"] body { background-image: radial-gradient(rgb(90 50 10 / 0.18) 1.1px, transparent 1.4px), radial-gradient(rgb(255 240 210 / 0.25) 1px, transparent 1.5px); background-size: 9px 11px, 13px 9px; }
+  :focus-visible { @apply outline-3 outline-offset-2 outline-accent; }
+  h1:focus, h2:focus { @apply outline-none; }
+  dialog { @apply m-auto; }
+  @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; } }
+}
+
+/* An enamel street nameplate: a white plate, a black border set in from its edge. */
+@utility plate {
+  @apply inline-block rounded-sm border-2 border-ink bg-panel font-display uppercase;
+  outline: 4px solid var(--panel);
+  box-shadow: 0 0 0 5px rgb(0 0 0 / 0.22), 0 5px 10px rgb(0 0 0 / 0.18);
+}
+@utility button {
+  @apply cursor-pointer rounded-sm border-2 border-accent bg-accent px-5 py-2.5 font-bold text-on-accent transition-transform hover:-translate-y-0.5 active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0;
+}
+@utility button-quiet {
+  @apply cursor-pointer rounded-sm border-2 border-ink bg-transparent px-4 py-2 font-bold text-ink hover:bg-sunk disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility link { @apply cursor-pointer font-semibold underline decoration-2 underline-offset-3 hover:decoration-4; }
+@utility field { @apply block w-full rounded-sm border-2 border-ink bg-panel px-3 py-2 font-normal text-ink placeholder:text-soft; }
+@utility tag { @apply inline-block rounded-sm bg-ink px-1.5 text-sm font-bold text-panel; }
+@utility panel { @apply rounded-sm border-2 border-ink bg-panel; }
+@utility chip { @apply cursor-pointer rounded-full border-2 border-line bg-panel px-3 py-1 text-left text-sm font-semibold hover:border-ink; }
+@utility sheet {
+  @apply w-[calc(100%-2rem)] rounded-sm border-2 border-ink bg-panel p-6 text-ink shadow-2xl;
+  &::backdrop { background: rgb(8 18 28 / 0.6); }
+}
+@utility chat-log { @apply flex min-h-0 grow flex-col gap-3 overflow-y-auto py-1 pr-1; }
+@utility chat-input { @apply min-w-0 grow resize-none rounded-sm border-2 border-ink bg-panel px-3 py-2 placeholder:text-soft; }
+@utility bubble-them { @apply max-w-[94%] space-y-2 self-start; }
+@utility bubble-me { @apply max-w-[85%] self-end rounded-sm bg-ink px-3 py-2 text-panel; }
+@utility bubble-note { @apply self-stretch border-l-4 border-warn bg-sunk px-3 py-2 text-sm; }
+@utility voice-label { @apply flex cursor-pointer items-center gap-2 self-start text-left text-sm text-soft underline underline-offset-3 hover:text-ink; }
+@utility working { @apply inline-block size-3 shrink-0 animate-spin rounded-full border-2 border-accent border-t-transparent; }
+@utility door-window { fill: var(--window); }
+@utility door-unknown { font: 700 18px var(--font-display); fill: var(--ink); }
+@utility door-dark { opacity: 0.45; & .door-window { fill: var(--stone); } }
+@utility road-name { font: 400 25px var(--font-display); letter-spacing: 0.04em; fill: var(--ink); }
+@utility road-label { font: 700 16.5px var(--font-mono); fill: var(--ink); }
+@utility road-small { font: 500 14.5px var(--font-sans); fill: var(--ink); }
+@utility road-question { font: 400 21px var(--font-display); fill: var(--ink); }
+@utility knocked { animation: knock 0.7s ease-in-out infinite; transform-origin: 50px 126px; }
+@keyframes knock { 0%, 40%, 100% { transform: rotate(0); } 10%, 30% { transform: rotate(-1.6deg); } 20% { transform: rotate(1.6deg); } }
+@utility town-window { fill: var(--stone); }
+@utility town-lit { & .town-window { fill: var(--glow); } }

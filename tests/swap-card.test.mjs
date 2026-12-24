@@ -1,0 +1,37 @@
+// A list travels between sites as a table. It must arrive whole, small and harmless.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { boardCard } from "../src/lib/town-story.js";
+import { COLUMNS, fromTable, toTable } from "../src/lib/swap-card.js";
+
+const read = (file) => JSON.parse(readFileSync(new URL(`../src/desks/${file}`, import.meta.url), "utf8"));
+const lists = { harbour_row: read("harbour-row/homes.json"), millrace: read("millrace/homes.json"), saint_brigids: read("saint-brigids/homes.json"), canal_quarter: read("canal-quarter/cards.json").map((entry) => boardCard(entry)) };
+
+for (const [key, cards] of Object.entries(lists)) {
+  test(`${key}'s cards come out of the table as they went in`, () => {
+    const back = fromTable(JSON.parse(JSON.stringify(toTable(cards))), key);
+    assert.equal(back.length, cards.length);
+    for (const [i, card] of cards.entries()) for (const part of ["id", "home", "household", "wants", "from", "to", "note"]) assert.deepEqual(back[i][part], card[part], `${card.id} ${part}`);
+  });
+}
+
+test("all four lists together stay far below the 64 KB that one message may hold", () => {
+  const size = JSON.stringify(Object.values(lists).map(toTable)).length;
+  assert.ok(size < 40_000, `${size} letters`);
+});
+
+test("values of the wrong kind count as not stated", () => {
+  const row = { id: "HR-01", home_beds: "2", home_rent: -5, home_pets: "yes", home_outdoor: "castle", home_area: { toString: "x" }, want_areas: ["harbour", 7], move_from: "2027-02-31", note: ["x"], ask: ["stairs", "rules", "x"] };
+  const [card] = fromTable({ columns: [...Object.keys(row), "__proto__", "surprise"], rows: [[...Object.values(row), { polluted: true }, "!"], "not a row"] }, "harbour_row");
+  assert.deepEqual([card.home.beds, card.home.rent, card.home.pets, card.home.outdoor, card.home.area, card.wants.areas, card.from], Array(7).fill(null));
+  assert.equal(card.note, "");
+  assert.deepEqual(card.ask, ["stairs"]);
+  assert.equal({}.polluted, undefined);
+  assert.equal("surprise" in card, false);
+});
+
+test("what is no table is refused", () => {
+  for (const wrong of [null, undefined, [], "x", { columns: COLUMNS }, { rows: [] }]) assert.equal(fromTable(wrong), null);
+});

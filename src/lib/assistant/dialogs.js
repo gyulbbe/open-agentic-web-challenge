@@ -1,0 +1,119 @@
+// The questions the page asks before anything leaves it. Each says who gets what, in the
+// exact words, and closing a question always means no.
+
+import { h } from "../dom.js";
+import { inline } from "./words.js";
+
+export class Dialogs {
+  /**
+   * @param {{explainVisit?:(info:object)=>{goes:string, stays:string}, describe?:(item:object)=>object}} options
+   *   `explainVisit` says what goes along with a visit and what stays here. `describe` turns
+   *   an action into {title, text, details, yes, no}, or {refusal} when it cannot run. It
+   *   may return a promise.
+   */
+  constructor({ explainVisit, describe } = {}) {
+    this.explainVisit = explainVisit || (() => ({ goes: "These words.", stays: "The rest of this chat." }));
+    this.describe = describe || (() => null);
+  }
+
+  /**
+   * Show one question and wait for the answer.
+   *
+   * @returns {Promise<string>} the pressed button's value, or "" when it was closed
+   */
+  static ask({ title, body, buttons, wide = false }) {
+    const back = document.activeElement;
+    const id = `question-${crypto.randomUUID()}`;
+    const heading = h("h2", { id, class: "font-display text-2xl leading-tight", tabindex: "-1", autofocus: true }, title);
+    const dialog = h("dialog", { class: `sheet ${wide ? "max-w-2xl" : "max-w-lg"}`, "aria-labelledby": id },
+      h("form", { method: "dialog", class: "space-y-4" },
+        heading,
+        body,
+        h("div", { class: "flex flex-wrap gap-3 pt-2" }, buttons.map(({ value, label, quiet, onclick }) => h("button", { value, class: quiet ? "button-quiet" : "button", onclick }, label)))));
+    document.body.append(dialog);
+    dialog.showModal();
+    heading.focus();
+    return new Promise((resolve) => {
+      dialog.addEventListener("close", () => {
+        dialog.remove();
+        if (back?.isConnected) back.focus();
+        resolve(dialog.returnValue);
+      });
+    });
+  }
+
+  /** Ask about visits to other sites. Returns the ones the visitor allowed. */
+  async askVisits(visits) {
+    const boxes = new Map();
+    const list = h("ul", { class: "divide-y divide-line border-y-2 border-ink" }, visits.map((visit) => {
+      const box = h("input", { type: "checkbox", checked: true, class: "size-5 mt-1 shrink-0 accent-accent" });
+      boxes.set(visit, box);
+      return h("li", {}, h("label", { class: "flex gap-3 py-3 cursor-pointer" }, box,
+        h("span", { class: "min-w-0" },
+          h("span", { class: "block font-bold" }, visit.peerLabel),
+          h("span", { class: "block font-mono text-xs text-soft break-all" }, visit.peerOrigin),
+          h("span", { class: "block mt-1" }, `“${visit.requestText}”`))));
+    }));
+    const { goes, stays } = this.explainVisit(visits[0]);
+    const one = visits.length === 1;
+    const answer = await Dialogs.ask({
+      title: one ? `May the assistant ask ${visits[0].peerLabel}?` : `May the assistant knock on ${visits.length} doors?`,
+      body: [
+        list,
+        h("dl", { class: "grid grid-cols-[auto_1fr] gap-x-4 gap-y-1" },
+          h("dt", { class: "font-bold" }, "They get"), h("dd", {}, goes),
+          h("dt", { class: "font-bold" }, "Stays here"), h("dd", {}, stays)),
+      ],
+      buttons: [{ value: "yes", label: one ? "Allow this visit" : "Allow these visits" }, { value: "", label: "Not now", quiet: true }],
+    });
+    return answer === "yes" ? visits.filter((visit) => boxes.get(visit).checked) : [];
+  }
+
+  /** Ask before an action that cannot be taken back. True only for a clear yes. */
+  async confirm(items) {
+    for (const item of items) {
+      const about = await this.describe(item) || { title: `Run ${item.action.replaceAll("_", " ")}?`, text: item.description, yes: "Yes, do it", no: "No" };
+      if (about.refusal) throw new Error(about.refusal);
+      const exact = h("details", { class: "text-sm", open: !about.details },
+        h("summary", { class: "cursor-pointer" }, "Exactly what runs"),
+        h("pre", { class: "mt-2 p-3 bg-sunk whitespace-pre-wrap break-all font-mono text-xs" }, `${item.action} on ${item.origin}\n${JSON.stringify(item.arguments, null, 2)}`));
+      const answer = await Dialogs.ask({
+        title: about.title,
+        body: [h("p", {}, inline(about.text)), about.details || null, exact],
+        buttons: [{ value: "yes", label: about.yes }, { value: "", label: about.no, quiet: true }],
+        wide: Boolean(about.details),
+      });
+      if (answer !== "yes") return false;
+    }
+    return true;
+  }
+
+  /** Open another site's own window. Browsers allow that only during a click. */
+  openWindow({ url, origin, brand, signal }) {
+    const { host } = new URL(origin);
+    return new Promise((resolve, reject) => {
+      let popup = null;
+      const blocked = h("p", { class: "text-warn font-bold", role: "alert", hidden: true }, "Your browser blocked the window. Allow pop-ups for this page, then press the button again.");
+      Dialogs.ask({
+        title: `${brand || host} finishes this in its own window`,
+        body: [
+          h("p", {}, `The next step belongs to ${brand || host}. This page cannot see what you type there or press its buttons for you.`),
+          h("p", { class: "font-mono text-sm break-all" }, host),
+          blocked,
+        ],
+        buttons: [
+          {
+            value: "open",
+            label: "Open their window",
+            onclick: (event) => {
+              popup = window.open(url, "_blank", "popup,width=620,height=820");
+              if (!popup) { event.preventDefault(); blocked.hidden = false; }
+            },
+          },
+          { value: "", label: "Not now", quiet: true },
+        ],
+      }).then(() => (popup ? resolve(popup) : reject(new Error("The visitor did not open the window. Nothing was handed in."))));
+      signal?.addEventListener("abort", () => document.querySelector("dialog[open]")?.close(), { once: true });
+    });
+  }
+}
