@@ -53,6 +53,8 @@ export class Activity {
   }
 
   step(text, quiet) {
+    // Each list passes two agents on its way. One line about it is enough.
+    if (quiet && this.steps.lastElementChild?.textContent === text) return;
     this.steps.append(h("li", { class: quiet ? "pl-4 text-soft" : "" }, text));
     this.steps.scrollTop = this.steps.scrollHeight;
   }

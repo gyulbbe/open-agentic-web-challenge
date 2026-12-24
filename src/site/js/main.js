@@ -89,7 +89,7 @@ class Page {
     this.activity.clear();
     at("#table").scrollIntoView();
     this.showPeople();
-    if (VISITORS[who]) { await this.chat.send(VISITORS[who].says); return; }
+    if (VISITORS[who]) { this.chat.focus(); await this.chat.send(VISITORS[who].says); return; }
     this.chat.add("them", "Tell me where you live now: bedrooms, stairs or a lift, the area, the rent. Then what you need next, and when you could move. You can also fill in the card by hand.\n\nSaltmere's areas are Harbour, Ropewalks, Canalside, Millrace, Hill and Northgate.");
     this.chat.input.focus();
   }
@@ -135,8 +135,13 @@ class Page {
   drawNext(next) {
     const busy = this.room.isBusy;
     const again = next.do === "done" && notebook.receipt ? h("button", { type: "button", class: "button-quiet", onclick: () => { this.turning = true; this.draw(); } }, "Watch it turn") : null;
+    this.nextHadFocus ||= at("#next").contains(document.activeElement);
     fill(at("#next"), h("p", { class: "text-lg leading-snug" }, inline(busy ? "The agents are at work. The chat shows what they are doing." : next.do === "card" && !notebook.facts.length ? "Start with your card: say it in the chat, or fill it in by hand below." : next.say)),
       h("div", { class: "mt-3 flex flex-wrap gap-3 empty:hidden" }, busy || !next.button ? null : h("button", { type: "button", class: "button", onclick: () => this.chat.send(next.message, { own: false }) }, next.button), again));
+    if (busy) return;
+    // The button for the next step takes the place of the one that was pressed.
+    if (this.nextHadFocus && document.activeElement === document.body) at("#next button")?.focus({ preventScroll: true });
+    this.nextHadFocus = false;
   }
 
   suggestions(next) {

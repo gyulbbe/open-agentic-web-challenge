@@ -61,7 +61,12 @@ export class ChatPanel {
 
   /** Offer ready-made messages as buttons. */
   suggest(list) {
-    this.hints.replaceChildren(...list.map((text) => h("button", { type: "button", class: "chip", onclick: () => this.send(text, { own: false }) }, text)));
+    this.hints.replaceChildren(...list.map((text) => h("button", { type: "button", class: "chip", onclick: () => { this.focus(); this.send(text, { own: false }); } }, text)));
+  }
+
+  /** Go to the conversation. A pressed suggestion disappears, and would take the keyboard's place on the page with it. */
+  focus() {
+    this.log.focus({ preventScroll: true });
   }
 
   toEnd() {

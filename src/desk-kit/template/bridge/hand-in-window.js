@@ -98,7 +98,8 @@ export class HandInWindow {
       ok: true,
       reference: receipt.reference,
       answer_by: receipt.reply_by ?? "Each home's own landlord answers.",
-      note: "The visitor confirmed in our own window. It has closed.",
+      // Finished sentences, because a model that words this itself may turn "taken in" into "accepted".
+      say: `${receipt.name} has ring ${receipt.code} now. The reference is ${receipt.reference}. It has not agreed to it yet: ${receipt.reply_by ? `it answers by ${dayWords(receipt.reply_by)}` : "each home's own landlord decides"}.`,
       sly_data: { ring_receipt: receipt },
     });
   }

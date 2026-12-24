@@ -32,7 +32,7 @@ function report({ tool, data, text }) {
   if (data.ok === false) return data.reason;
   if (tool === "website_read_swap_list") return `We have ${data.homes} on our list, last updated on ${dayWords(data.updated)}. The list went to your page.`;
   if (tool === "website_ask_household") return `${data.home} says: "${data.says}"`;
-  if (tool === "website_hand_in_ring") return `We have your ring. Reference ${data.reference}. ${/^\d/.test(data.answer_by) ? `We answer by ${dayWords(data.answer_by)}.` : data.answer_by}`;
+  if (tool === "website_hand_in_ring") return data.say;
   if (tool === "website_read_house_rules") return `${data.rules.map((rule) => `- ${rule}`).join("\n")}\n\n${typeof data.answer_within_days === "number" ? `We answer a swap within ${data.answer_within_days} days.` : data.answer_within_days}${data.contact.phone ? ` You can reach us on ${data.contact.phone}.` : ""}`;
   if (!data.found) return "Nothing on our list fits that. Try fewer wishes.";
   return `${data.found === 1 ? "One home fits" : `${data.found} homes fit`}:\n${data.homes.slice(0, 5).map((one) => `- **${one.home}**: ${one.is}`).join("\n")}${data.found > 5 ? "\n\nThe page shows them all." : ""}`;
