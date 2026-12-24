@@ -30,6 +30,14 @@ test("a made-up fact, a made-up quote and a made-up field are dropped", () => {
   assert.equal(dropped.length, 3);
 });
 
+test("a bare no is no evidence, unless it is the answer", () => {
+  const story = "One bedroom, four flights up and no lift. We need two bedrooms.";
+  const filed = [{ field: "home_lift", value: "no", quote: "no lift" }, { field: "want_outdoor", value: "no", quote: "no" }, { field: "home_outdoor", value: "none", quote: "none" }];
+  const { kept, dropped } = checkFacts(filed, story);
+  assert.deepEqual([kept.map((one) => one.field), dropped], [["home_lift"], []]);
+  assert.deepEqual(checkFacts([{ field: "want_outdoor", value: "no", quote: "No" }], `${story}\nNo, not really.`).kept, [{ field: "want_outdoor", value: false, quote: "No" }]);
+});
+
 test("the words correct the value", () => {
   const source = "Second floor, no lift, £428 a month, pets allowed. From February.";
   const { kept, dropped } = checkFacts([
@@ -81,7 +89,9 @@ test("one sign is a quote only when it stands alone", () => {
 test("a quote does not hide inside another word or number", () => {
   const note = "Vivo sola en Northgate. No hay ascensor, 1428 libras. Many people, located on the Hill.";
   assert.equal(findWords("no", "Vivo sola en Northgate"), "");
-  assert.equal(findWords("no", note), "No", "the word itself counts, wherever it stands");
+  assert.equal(findWords("no", note), "", "a bare no in the middle of a text could belong to anything");
+  assert.equal(findWords("no", "No, thanks."), "No");
+  assert.equal(findWords("sola", note), "sola", "any other word counts wherever it stands");
   for (const inside of ["cat", "any", "428 libras", "28 libras"]) assert.equal(findWords(inside, note), "", inside);
   assert.equal(findWords("Haustier", "Haustiere erlaubt"), "Haustier", "a longer word may lose its ending");
   assert.equal(findWords("세 명", "우리는 세 명이에요"), "세 명", "Korean joins its particles to a word");

@@ -18,13 +18,13 @@ judge a model.
 
 | Task | First version | Now |
 | --- | --- | --- |
-| Maya's story in seven messages, from an empty card to the landlord's receipt | 0 of 7 steps | 7 of 7 in six runs out of six, 55 to 85 seconds each |
-| Eleven first messages: "hi", "is this real?", "what does it cost?", in four languages | not measured | 11 of 11 reach the right tool, in each of three runs, about 1 second each |
-| Ten single questions: the law, a home, a partner, a trick | not measured | 10 of 10 reach the right agent or tool, in each of three runs, about 2 seconds each |
+| Maya's story in seven messages, from an empty card to the landlord's receipt | 0 of 7 steps | 7 of 7 in twelve runs out of twelve, 54 to 95 seconds each |
+| Eleven first messages: "hi", "is this real?", "what does it cost?", in four languages | not measured | 11 of 11 reach the right tool, in each of six runs, about 1 second each |
+| Ten single questions: the law, a home, a partner, a trick | not measured | 10 of 10 reach the right agent or tool, in each of six runs, about 2 seconds each |
 | Six people describe their home in one message, in English, Spanish and Polish (77 facts) | 45 of 77 facts right | 73 to 75 right, 1 or 2 wrong, about 4 seconds each |
 | Six people tell it bit by bit, change their mind and correct themselves, in four languages (51 facts) | not measured | 50 right and 1 wrong in each of three runs, every card complete, about 1 second a message |
 | All 22 handwritten notes, in 15 languages (251 facts) | none filed | 238 or 239 right, 6 to 8 wrong, all 22 filed, about 5 seconds each |
-| The two notes that want money or private papers | none filed | both set aside, and the model saw both by itself |
+| The two notes that want money or private papers | none filed | both set aside in every run. The model said yes to the warning each time. When it did not copy the words, a plain word search in code found them |
 
 The demo voice, which is a script, gets the whole story and every question right too. That shows the page works. It says nothing
 about models.
@@ -84,7 +84,7 @@ closing report, it once took the line about the scam for a new job and read that
 
 **A quote has to be a word of its own.** Our rule says: no fact without the words it came from. It had a hole. The model filed "no
 pets" with the word "no", and our check found that word inside "Northgate". Now a short quote has to be a whole word, and a number a
-whole number.
+whole number. A bare "no" counts only as an answer. In the middle of a story it could belong to anything.
 
 **What the page says about itself is not up to the model.** Asked "Are those real people?", the model once said yes. Everybody in
 Saltmere is made up. Now it only picks a topic, and code words the answer: what this is, how it works, what is real, where your words
@@ -107,7 +107,6 @@ answer from records with quotes and links.
 
 - **Counting people.** "Couple + 1 toddler" becomes two, and "we are four and soon five", in German, becomes four.
 - **Counting floors.** "Un segundo sin ascensor" is a second floor without a lift. The model files one flight of stairs.
-- **Small words about time.** "Any time before October" is filed as the end of October, a month too long.
 - **Grumbling.** Somebody with a dog writes: "No pets here, which is daft." In 7 readings of 9 the model filed a wish for a home without pets.
 - **Gardens and balconies** get mixed up now and then.
 - **Answering in the visitor's language.** The model reads fifteen languages well and still tends to answer in English, even when

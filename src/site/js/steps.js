@@ -63,16 +63,17 @@ export class Steps {
   card() {
     const { card, facts } = this.notebook;
     const { line, body } = this.parts[0];
-    const quotes = new Map(facts.map((fact) => [fact.field, fact.quote]));
-    const filled = [...NOW, ...NEXT].filter((field) => readField(card, field) !== null).length;
-    line.textContent = filled ? `${card.id === "YOU" ? "" : `${card.id}, `}${filled} facts, each in your own words` : "empty";
+    // Where each value comes from: the visitor's words, their hand, or what code made of the rest.
+    const sources = new Map(facts.map(({ field, quote }) => [field, quote ? `“${quote}”` : "filled in by hand"]));
+    const count = `${facts.length} ${facts.length === 1 ? "fact" : "facts"}${facts.every((one) => one.quote) ? " from your own words" : ""}`;
+    line.textContent = facts.length ? `${card.id === "YOU" ? "" : `${card.id}, `}${count}` : "empty";
     if (this.editing && body.contains(document.activeElement)) return;
     const column = (title, fields) => h("div", {}, h("h3", { class: "mb-1 font-bold" }, title), h("dl", { class: "divide-y divide-line border-y border-line" }, fields.map((field) => {
       const value = readField(card, field);
       return h("div", { class: "grid grid-cols-[1fr_auto] items-center gap-x-3 py-1.5" },
         h("dt", { class: "text-sm" }, FIELDS[field].label),
         h("dd", { class: "text-right font-bold" }, this.editing ? this.control(field, value) : valueWords(field, value, this.areas) || h("span", { class: "font-normal text-soft" }, "not said")),
-        !this.editing && quotes.get(field) ? h("dd", { class: "col-span-2 text-sm text-soft" }, `“${quotes.get(field)}”`) : null);
+        !this.editing && value !== null ? h("dd", { class: "col-span-2 text-sm text-soft" }, sources.get(field) || "worked out from the rest") : null);
     })));
     fill(body,
       h("div", { class: "grid gap-6 sm:grid-cols-2" }, column("Your home now", NOW), column("What you need next", NEXT)),

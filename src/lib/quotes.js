@@ -59,6 +59,8 @@ const digits = (text) => text.replace(/\D/g, "");
 const LETTER = /[\p{L}\p{N}]/u;
 /** One sign that can be a whole answer: "2", or a word like 二 or 둘. */
 const ONE_SIGN = /^[\p{N}\p{Script=Han}\p{Script=Hangul}]$/u;
+/** Small words that say nothing by themselves. They count where they open an answer: "None, please." */
+const BARE = /^(?:yes|no|none|not|any)$/;
 /** Signs of scripts that put a space between two words. */
 const SPACED = /[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{N}]/u;
 
@@ -99,6 +101,7 @@ function findOnePiece(quote, source) {
   const { text, from } = comparable(original);
   const wanted = comparable(String(quote ?? "").normalize("NFC")).text.replace(/^["'.\s]+|["'.,;:\s]+$/g, "");
   if (wanted.length < 2) return ONE_SIGN.test(wanted) && new RegExp(`(?<![\\p{L}\\p{N}])${wanted}(?![\\p{L}\\p{N}])`, "u").test(text) ? wanted : "";
+  if (BARE.test(wanted)) return new RegExp(`^\\W*(${wanted})\\b`, "im").exec(original)?.[1] ?? "";
   let at = placeOf(wanted, text);
   let end = at + wanted.length;
   if (at < 0) {
