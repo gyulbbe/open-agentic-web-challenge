@@ -202,8 +202,8 @@ export class Steps {
     line.textContent = receipt ? receipt.reference : papers?.sealed ? "ready" : "";
     if (!papers?.sealed) { fill(body, h("p", {}, "Nothing to hand in yet. Every household has to say yes first.")); return; }
     fill(body,
-      receipt ? h("div", { class: "border-l-4 border-good bg-sunk p-4" }, h("p", { class: "font-display text-2xl" }, receipt.reference), h("p", {}, `${receipt.name} has the ring since ${dayWords(receipt.received)}.${receipt.reply_by ? ` It answers by ${dayWords(receipt.reply_by)}.` : ""}`))
-        : h("p", {}, landlord ? `${landlord.name} opens its own window for this. You type your name and tenancy number there. This page never sees them.` : "Your home is on a noticeboard, not on a landlord's list. Take the link to your landlord."),
+      receipt ? h("div", { class: "border-l-4 border-good bg-sunk p-4" }, h("p", { class: "font-display text-2xl" }, receipt.reference), h("p", {}, `${receipt.name} took your ring in on ${dayWords(receipt.received)}.${receipt.reply_by ? ` It answers by ${dayWords(receipt.reply_by)}.` : ""}`))
+        : h("p", {}, landlord ? `${landlord.name} opens its own window for this. You type your name and tenancy number there, not here.` : "Your home is on a noticeboard, not on a landlord's list. Take the link to your landlord."),
       h("p", {}, `What goes along: ring ${papers.code}, its ${papers.ring.homes.length} home numbers, the dates and ${papers.yeses.length} signatures. No names.`),
       this.linkButtons(papers.ring),
       h("p", { class: "text-sm" }, "Nobody moves yet. Every landlord in the ring has to agree in writing first."));

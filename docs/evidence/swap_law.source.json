@@ -20,7 +20,7 @@
     },
     "moneyBan": {
       "status": "possession ground (tenancy can be lost)",
-      "quote": "by an assignment made by virtue of section 92 (assignments by way of exchange) and a premium was paid either in conection with that assignment or the assignment which the tenant or predecessor himself made by virtue of that section.",
+      "quote": "by an assignment made by virtue of section 92 (assignments by way of exchange) and a premium was paid",
       "quoteEn": null,
       "cite": "Housing Act 1985 Sch.2 Ground 6",
       "url": "https://www.legislation.gov.uk/ukpga/1985/68/schedule/2"
@@ -31,7 +31,7 @@
     "url": "https://www.legislation.gov.uk/ukpga/1985/68/section/92",
     "readOn": "2026-12-24",
     "confidence": "high",
-    "notes": "The words \"or to another secure tenant who satisfies the condition\" make the rule recursive: that is the ring basis. The words \"three\" or \"chain\" do not appear. \"conection\" is a typo on the official page. Section 92 gives the right to secure tenants; an assured housing-association tenant's own right usually depends on the tenancy agreement (not checked). Rent arrears or a breach allow conditional consent, not refusal. \"Premium\" includes any pecuniary consideration in addition to rent. Practice: Waltham Forest and Bassetlaw councils say an exchange can involve two or more homes."
+    "notes": "The words \"or to another secure tenant who satisfies the condition\" make the rule recursive: that is the ring basis. The words \"three\" or \"chain\" do not appear. Section 92 gives the right to secure tenants; an assured housing-association tenant's own right usually depends on the tenancy agreement (not checked). Rent arrears or a breach allow conditional consent, not refusal. \"Premium\" includes any pecuniary consideration in addition to rent. Practice: Waltham Forest and Bassetlaw councils say an exchange can involve two or more homes."
   },
   {
     "country": "England (lifetime and flexible/fixed-term tenancies mixed)",

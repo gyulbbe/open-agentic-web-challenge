@@ -2,8 +2,8 @@
 
 **Home pages used to join webrings. Now homes can.**
 
-Tenants of councils and housing charities often cannot buy a move. They can only swap. But the person who wants
-your home rarely has the home you want. So go round: you take theirs, they take the next one, and the last household
+If you rent from a council or a housing charity, you can wait on a list for another home, or you can swap. But the person
+who wants your home rarely has the home you want. So go round: you take theirs, they take the next one, and the last household
 takes yours. Everybody moves once.
 
 Round the Houses finds that ring. Your own browser knocks on every landlord's site, reads the handwritten notes on the

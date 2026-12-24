@@ -60,7 +60,7 @@ class Page {
     this.chat.onError = () => { this.busy = ""; this.offerByHand(); this.draw(); };
     this.room.addEventListener("ready", () => this.activity.follow(this.room));
     this.room.addEventListener("idle", () => this.draw());
-    this.room.addEventListener("busy", () => this.draw());
+    this.room.addEventListener("busy", () => { at("#side").scrollTo({ top: 0 }); this.draw(); });
     notebook.addEventListener("change", ({ detail }) => this.onChange(detail));
     this.showPeople();
     this.showExample();

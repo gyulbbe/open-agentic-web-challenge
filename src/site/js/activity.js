@@ -8,17 +8,24 @@ const DEEDS = {
   save_card: "wrote on your card", read_table: "looked at the table", what_if: "worked out what a small change would open", find_rings: "looked for rings", take_note: "took the first note from the pile", file_note: "filed a note", use_answer: "used the answer", propose_ring: "put a ring to everyone", ready_papers: "got the papers ready", look_up_rights: "looked up the law",
   read_swap_list: "fetched its public list", ask_household: "checked what the household said", hand_in_ring: "opened its own window", find_homes: "looked through its homes", read_house_rules: "read its house rules",
 };
-const THINGS = (key) => (key.startsWith("swap_list_") ? "the list" : { desk_answer: "the answer", signed_ring: "the signed ring", ring_receipt: "the receipt" }[key] || key);
+// What a partner hands to the page itself, past the language model.
+const PAST_THE_MODEL = {
+  swap_list: "The list came straight to this page. No model saw it.",
+  desk_answer: "The exact answer came straight to this page too, so no model can change it.",
+  ring_receipt: "The receipt came straight to this page. No model saw it.",
+};
 
 export class Activity {
   constructor(root, { desks }) {
     this.byTool = new Map(Object.values(desks).map((desk) => [desk.tool, desk.name]));
     this.byAgent = new Map(Object.values(desks).map((desk) => [`${desk.key}_desk`, desk.name]));
-    this.left = h("ol", { class: "space-y-2" });
+    this.left = h("ol", { class: "max-h-80 space-y-2 overflow-y-auto" });
     this.leftCount = h("span", { class: "text-sm font-normal text-soft" }, "nothing yet");
     this.steps = h("ol", { class: "max-h-80 space-y-1 overflow-y-auto text-sm" });
     this.count = 0;
-    const box = (title, note, body, open) => h("details", { class: "panel", open }, h("summary", { class: "flex cursor-pointer flex-wrap items-baseline gap-x-3 px-4 py-2.5 font-display text-lg" }, title, note), h("div", { class: "px-4 pb-4" }, body));
+    // An opened list may lie below the edge of its column. Bring it into sight.
+    const show = ({ target }) => { if (target.open) target.scrollIntoView({ block: "nearest" }); };
+    const box = (title, note, body) => h("details", { class: "panel", ontoggle: show }, h("summary", { class: "flex cursor-pointer flex-wrap items-baseline gap-x-3 px-4 py-2.5 font-display text-lg" }, title, note), h("div", { class: "px-4 pb-4" }, body));
     fill(root, h("div", { class: "space-y-3" }, box("What has left this page", this.leftCount, this.left), box("Behind the doors", null, this.steps)));
   }
 
@@ -47,8 +54,9 @@ export class Activity {
       if (event.phase === "start" && event.kind === "tool") {
         const line = this.words({ type: "tool.started", tool: { name: event.tool }, source: { agent: room.span(event.parent)?.agent } }, event);
         if (line) this.step(line);
-      } else if (event.phase === "note" && event.kind === "sly_data_accepted") this.step(`${event.keys.map(THINGS).join(" and ").replace(/^t/, "T")} came in beside the answer. No model saw it.`, true);
-      else if (event.phase === "note" && event.kind === "consent") this.step("You said no. Nobody was contacted.", true);
+      } else if (event.phase === "note" && event.kind === "sly_data_accepted") {
+        for (const key of event.keys) this.step(PAST_THE_MODEL[key.startsWith("swap_list_") ? "swap_list" : key] || `${key} came straight to this page.`, true);
+      } else if (event.phase === "note" && event.kind === "consent") this.step("You said no. Nobody was contacted.", true);
     });
   }
 
