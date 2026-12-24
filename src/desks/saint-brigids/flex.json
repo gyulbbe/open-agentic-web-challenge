@@ -1,0 +1,22 @@
+{
+  "SB-02": [{"topic":"stairs","yes":false,"says":"No. The stairs are already at the limit."}],
+  "SB-03": [{"topic":"area","yes":true,"areas":["millrace"],"says":"Yes, Millrace would do as well."},{"topic":"rent","yes":false,"says":"No. £420 is the most this household can pay."}],
+  "SB-04": [{"topic":"stairs","yes":true,"stairsMax":1,"says":"Yes, one more flight would be fine."}],
+  "SB-05": [{"topic":"area","yes":true,"areas":["canalside"],"says":"Yes, Canalside would do as well."},{"topic":"rent","yes":false,"says":"No. £505 is the most this household can pay."}],
+  "SB-07": [{"topic":"rent","yes":true,"rentMax":475,"says":"Yes, up to £475 a month."}],
+  "SB-12": [{"topic":"stairs","yes":true,"stairsMax":4,"says":"Yes, one more flight would be fine."},{"topic":"rent","yes":false,"says":"No. £560 is the most this household can pay."}],
+  "SB-13": [{"topic":"beds","yes":false,"says":"No. The number of bedrooms on the card is what they can take."}],
+  "SB-14": [{"topic":"rent","yes":true,"rentMax":560,"says":"Yes, up to £560 a month."}],
+  "SB-15": [{"topic":"rent","yes":false,"says":"No. £535 is the most this household can pay."}],
+  "SB-16": [{"topic":"beds","yes":false,"says":"No. The number of bedrooms on the card is what they can take."}],
+  "SB-17": [{"topic":"stairs","yes":true,"stairsMax":1,"says":"Yes, one more flight would be fine."}],
+  "SB-19": [{"topic":"stairs","yes":true,"stairsMax":4,"only":{"pets":true},"says":"Yes, four flights is fine, as long as pets are allowed there."},{"topic":"rent","yes":false,"says":"No. £450 is the most this household can pay."}],
+  "SB-22": [{"topic":"rent","yes":true,"rentMax":600,"says":"Yes, up to £600 a month."}],
+  "SB-25": [{"topic":"stairs","yes":false,"says":"No. The stairs are already at the limit."},{"topic":"area","yes":true,"areas":["ropewalks"],"says":"Yes, Ropewalks would do as well."}],
+  "SB-26": [{"topic":"rent","yes":true,"rentMax":535,"says":"Yes, up to £535 a month."}],
+  "SB-27": [{"topic":"area","yes":false,"says":"No. It has to be one of the areas on the card."}],
+  "SB-29": [{"topic":"stairs","yes":false,"says":"No. The stairs are already at the limit."}],
+  "SB-30": [{"topic":"stairs","yes":false,"says":"No. The stairs are already at the limit."}],
+  "SB-31": [{"topic":"stairs","yes":false,"says":"No. The stairs are already at the limit."},{"topic":"beds","yes":false,"says":"No. The number of bedrooms on the card is what they can take."}],
+  "SB-34": [{"topic":"area","yes":true,"areas":["hill"],"says":"Yes, St Brigid's Hill would do as well."},{"topic":"beds","yes":true,"bedsMax":2,"says":"Yes, one bedroom more would be fine."}]
+}

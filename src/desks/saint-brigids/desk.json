@@ -1,0 +1,24 @@
+{
+  "key": "saint_brigids",
+  "folder": "saint-brigids",
+  "name": "Saint Brigid's Trust",
+  "short": "Saint Brigid's",
+  "prefix": "SB",
+  "kind": "Charity landlord",
+  "tagline": "Step-free homes on the Hill since 1911.",
+  "about": "We are a small charity with 96 homes. Most have no steps at all, and we keep those for people who need them.",
+  "theme": "trust",
+  "layout": "cards",
+  "areas": { "harbour": "Harbour", "ropewalks": "Ropewalks", "canalside": "Canalside", "millrace": "Millrace", "hill": "St Brigid's Hill", "northgate": "Northgate" },
+  "rules": { "spareRooms": 1, "perRoom": 2, "stepFreeForNeed": true },
+  "ruleWords": [
+    "Homes with no steps go to people who cannot manage steps.",
+    "One spare bedroom at most, two people to a bedroom at most.",
+    "One of us visits both homes before the swap.",
+    "We never take money for a swap, and nor may you."
+  ],
+  "replyDays": 42,
+  "contact": { "phone": "01632 960 147", "email": "hello@saint-brigids.example" },
+  "updated": "2026-12-15",
+  "madeUp": true
+}

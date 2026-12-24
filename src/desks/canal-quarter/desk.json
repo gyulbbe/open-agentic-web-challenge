@@ -1,0 +1,24 @@
+{
+  "key": "canal_quarter",
+  "folder": "canal-quarter",
+  "name": "Canal Quarter Tenants' Union",
+  "short": "Canal Quarter",
+  "prefix": "CQ",
+  "kind": "Tenants' noticeboard",
+  "tagline": "The noticeboard by the launderette, now with a web address.",
+  "about": "We are tenants, not a landlord. People pin up a card in their own language, and a volunteer adds the big letters on top: have, want, where. We do not check what the cards say.",
+  "theme": "board",
+  "layout": "board",
+  "areas": { "harbour": "Harbour", "ropewalks": "Ropewalks", "canalside": "Canalside", "millrace": "Millrace", "hill": "St Brigid's Hill", "northgate": "Northgate" },
+  "rules": { "spareRooms": 1, "perRoom": 2 },
+  "ruleWords": [
+    "Your own landlord still has to say yes to any swap.",
+    "Never pay anybody to hold a home for you.",
+    "Never give out your papers before you have met.",
+    "Take your card down when you have moved."
+  ],
+  "replyDays": null,
+  "contact": { "phone": "01632 960 171", "email": "board@canal-quarter.example" },
+  "updated": "2026-12-23",
+  "madeUp": true
+}

@@ -1,0 +1,24 @@
+{
+  "key": "millrace",
+  "folder": "millrace",
+  "name": "Millrace Housing Co-op",
+  "short": "Millrace",
+  "prefix": "MC",
+  "kind": "Housing co-operative",
+  "tagline": "Eighty-three houses, run by the people who live in them.",
+  "about": "We bought the mill cottages together in 1979. Every member has a vote and a turn at the bins. New neighbours come to one meeting before they move in.",
+  "theme": "coop",
+  "layout": "cards",
+  "areas": { "harbour": "Harbour", "ropewalks": "Ropewalks", "canalside": "Canalside", "millrace": "Millrace", "hill": "St Brigid's Hill", "northgate": "Northgate" },
+  "rules": { "spareRooms": 1, "perRoom": 2 },
+  "ruleWords": [
+    "Come to one members' meeting before you move in.",
+    "One spare bedroom at most, two people to a bedroom at most.",
+    "Everybody takes a turn: bins, minutes or gutters.",
+    "A swap is a swap. No money changes hands."
+  ],
+  "replyDays": 28,
+  "contact": { "phone": "01632 960 183", "email": "members@millrace-coop.example" },
+  "updated": "2026-12-20",
+  "madeUp": true
+}

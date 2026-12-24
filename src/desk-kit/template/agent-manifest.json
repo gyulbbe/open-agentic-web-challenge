@@ -1,0 +1,48 @@
+{
+  "brand": "<<name>>",
+  "networks": [
+    {
+      "name": "<<key>>",
+      "front_man": "<<key>>_desk",
+      "hocon": "./<<key>>.network.json",
+      "description": "Ask about the homes to swap at <<name>>, its house rules, and what a household might agree to.",
+      "tags": ["agentified-website", "housing", "home-swap", "tenants"],
+      "sample_queries": []
+    }
+  ],
+  "llm_router": {
+    "base_url": "./demo-voice/v1",
+    "mock": true,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": { "mode": "closed", "deny_origins": [], "note": "This desk answers. It never calls another site." },
+  "agent_mcp": {
+    "protocol": "<<protocol>>-agent-mcp/v1",
+    "network": "<<key>>",
+    "front_man": "<<key>>_desk",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": { "primary": "<<accent>>" },
+  "linking": {
+    "protocol": "<<protocol>>-link/v1",
+    "exports": [{ "network": "<<key>>", "front_man": "<<key>>_desk", "aliases": ["<<key>>", "<<key>>_desk"], "url": "<<key>>" }],
+    "imports": [],
+    "link_updates": { "mode": "browser-local" }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": ["read_swap_list", "ask_household", "hand_in_ring", "find_homes", "read_house_rules"]
+  }
+}

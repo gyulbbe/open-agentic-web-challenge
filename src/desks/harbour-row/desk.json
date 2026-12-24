@@ -1,0 +1,24 @@
+{
+  "key": "harbour_row",
+  "folder": "harbour-row",
+  "name": "Harbour Row Homes",
+  "short": "Harbour Row",
+  "prefix": "HR",
+  "kind": "Council landlord",
+  "tagline": "Council homes in Saltmere, from the harbour wall to Northgate.",
+  "about": "We look after 2,140 council homes. Tenants who want to swap put a card on this list. We never print names or addresses.",
+  "theme": "council",
+  "layout": "table",
+  "areas": { "harbour": "Harbour", "ropewalks": "Ropewalks", "canalside": "Canalside", "millrace": "Millrace", "hill": "St Brigid's Hill", "northgate": "Northgate" },
+  "rules": { "spareRooms": 1, "perRoom": 2 },
+  "ruleWords": [
+    "A swap may leave you with one spare bedroom at most.",
+    "No more than two people to a bedroom.",
+    "Rent must be up to date before anybody moves.",
+    "Nobody may pay, or ask for, money to swap."
+  ],
+  "replyDays": 42,
+  "contact": { "phone": "01632 960 112", "email": "swaps@harbour-row.example" },
+  "updated": "2026-12-18",
+  "madeUp": true
+}
