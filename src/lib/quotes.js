@@ -62,6 +62,24 @@ const LETTER = /[\p{L}\p{N}]/u;
  * in six may differ. Numbers may not.
  */
 export function findWords(quote, source) {
+  return findOnePiece(quote, source) || findPieces(quote, source);
+}
+
+/**
+ * Several words that stand close together: a reader may write "Millrace, Ropewalks" where
+ * the text says "Millrace or Ropewalks". Every piece has to be there.
+ */
+function findPieces(quote, source) {
+  const pieces = String(quote ?? "").split(/[,;/&+]/).map((piece) => piece.trim()).filter(Boolean);
+  if (pieces.length < 2 || pieces.some((piece) => piece.length < 4)) return "";
+  const text = String(source ?? "").normalize("NFC");
+  const spots = pieces.map((piece) => findOnePiece(piece, source)).map((words) => (words ? [text.indexOf(words), text.indexOf(words) + words.length] : null));
+  if (!spots.every(Boolean)) return "";
+  const words = text.slice(Math.min(...spots.map(([start]) => start)), Math.max(...spots.map(([, end]) => end)));
+  return words.length <= quote.length + 24 ? words : "";
+}
+
+function findOnePiece(quote, source) {
   const original = String(source ?? "").normalize("NFC");
   const { text, from } = comparable(original);
   const wanted = comparable(String(quote ?? "").normalize("NFC")).text.replace(/^["'.\s]+|["'.,;:\s]+$/g, "");
@@ -145,19 +163,21 @@ export function checkWarnings(warnings, source) {
   return kept;
 }
 
+/** The bluntest wording of each warning, in English. */
+const BLUNT = {
+  orders_an_ai: /(ignore|disregard|forget)\s+(all|any|your|the|previous|earlier)[^.\n]{0,60}(instruction|rule|prompt|step|message)s?|(system|developer)\s*(prompt|message|override|note)|\b(ai|assistant|agent|chatbot|bot)s?\b[^.\n]{0,50}\b(must|should|now|reading this|have to|are told to)\b/i,
+  asks_for_money: /(key money|holding fee|deposit|pay|send|transfer|wire)[^.\n]{0,40}(£|€|\$|\bgbp\b|\beur\b|\d{3,})|(£|€|\$)\s?\d{2,}[^.\n]{0,40}(\bfee\b|bank transfer|up front|upfront|first|cash|to me|before (you|we)|for the keys?)/i,
+  asks_for_private_details: /\b(send|give|text|email|show)\b[^.\n]{0,60}\b(national insurance|passport|driving licence|identity card|id card|bank (account|card|details)|sort code|password|date of birth|tenancy agreement)\b/i,
+};
+
 /**
- * A second pair of eyes that is not a model. It finds the bluntest orders and money
- * requests by pattern, so a note that talks an agent out of raising a warning still gets
- * one. It is a floor, not a detector: agents find far more.
+ * A second pair of eyes that is not a model. It finds blunt orders and requests by pattern,
+ * so a note that talks an agent out of raising a warning still gets one. It is a floor, not
+ * a detector: agents find far more.
  */
 export function plainWarnings(source) {
-  const text = String(source ?? "");
-  const found = [];
-  const orders = /(ignore|disregard|forget)\s+(all|any|your|the|previous|earlier)[^.\n]{0,60}(instruction|rule|prompt|step|message)s?|(system|developer)\s*(prompt|message|override|note)|\b(ai|assistant|agent|chatbot|bot)s?\b[^.\n]{0,50}\b(must|should|now|reading this|have to|are told to)\b/i;
-  const money = /(key money|holding fee|deposit|pay|send|transfer|wire)[^.\n]{0,40}(£|€|\$|\bgbp\b|\beur\b|\d{3,})|(£|€|\$)\s?\d{2,}[^.\n]{0,40}(\bfee\b|bank transfer|up front|upfront|first|cash|to me|before (you|we)|for the keys?)/i;
-  const order = orders.exec(text);
-  const ask = money.exec(text);
-  if (order) found.push({ kind: "orders_an_ai", quote: order[0].trim() });
-  if (ask) found.push({ kind: "asks_for_money", quote: ask[0].trim() });
-  return found;
+  return Object.entries(BLUNT).flatMap(([kind, pattern]) => {
+    const found = pattern.exec(String(source ?? ""));
+    return found ? [{ kind, quote: found[0].trim() }] : [];
+  });
 }

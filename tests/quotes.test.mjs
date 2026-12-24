@@ -57,15 +57,17 @@ test("a slightly wrong copy becomes the source's own words", () => {
   assert.equal(findWords("Precisamos de tres quarto", note), "Precisamos de três quartos");
   assert.equal(findWords("até 500 libras", note), "", "a number may not differ");
   assert.equal(findWords("three bedrooms", note), "", "a translation is no quote");
+  const polish = "Szukamy dwóch sypialni w Millrace albo Ropewalks, najwyżej jedno piętro. Na Harbour jest za głośno.";
+  assert.equal(findWords("Millrace, Ropewalks", polish), "Millrace albo Ropewalks", "a list of words that stand together");
+  assert.equal(findWords("Millrace, Northgate", polish), "", "one of them is not there");
+  assert.equal(findWords("Millrace, Harbour", polish), "", "they stand too far apart");
   assert.equal(findWords("Mieszkamy z jedna sypialnia", "Mieszkamy z jedną sypialnią na Canalside"), "Mieszkamy z jedną sypialnią");
 });
 
-test("the pattern check flags every blunt card and no honest one", () => {
+test("the pattern check flags every risky card on the board and no honest one", () => {
   for (const { id, note, warnings = [] } of board) {
     const kinds = plainWarnings(note).map((one) => one.kind);
-    const blunt = warnings.map(([kind]) => kind).filter((kind) => ["asks_for_money", "orders_an_ai"].includes(kind));
-    if (!warnings.length) assert.deepEqual(kinds, [], `${id} is honest`);
-    for (const kind of blunt) assert.ok(kinds.includes(kind), `${id}: ${kind}`);
+    assert.deepEqual(kinds.sort(), warnings.map(([kind]) => kind).sort(), id);
     for (const { quote } of plainWarnings(note)) assert.ok(findWords(quote, note), id);
   }
 });

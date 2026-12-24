@@ -11,7 +11,7 @@
 import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright-core";
-import { WARNINGS } from "../src/lib/quotes.js";
+import { checkWarnings, WARNINGS } from "../src/lib/quotes.js";
 import { PEOPLE, QUESTIONS, STORY } from "./model-report-tasks.mjs";
 
 const { values: options } = parseArgs({ options: { router: { type: "string", default: "" }, model: { type: "string", default: "" }, site: { type: "string", default: "http://localhost:4100/" }, part: { type: "string", default: "cards,notes,questions,story" }, runs: { type: "string", default: "1" }, share: { type: "string", default: "1/1" }, verbose: { type: "boolean", default: false } } });
@@ -128,7 +128,8 @@ const PARTS = {
     const sheet = { right: 0, wrong: 0, missing: 0, seconds: 0 };
     const visit = await Visit.open(browser);
     await visit.prepare();
-    let flagged = false;
+    const risky = board.filter((card) => card.warnings?.length).map((card) => card.id);
+    const seen = new Set();
     for (let from = 0; from < board.length; from += 6) {
       const ids = board.slice(from, from + 6).map((card) => card.id);
       // All notes count here, not only the likely ones, so the page keeps offering to read.
@@ -139,12 +140,16 @@ const PARTS = {
       }, ids);
       const { calls, seconds } = await visit.say("Yes, read them.");
       sheet.seconds += seconds;
-      flagged ||= calls.some(({ tool, args }) => tool === "website_file_note" && args.card === "CQ-11" && Object.keys(WARNINGS).some((kind) => args[kind]));
+      // The page has patterns of its own, so count what the model said by itself.
+      for (const { tool, args } of calls) {
+        const card = tool === "website_file_note" && board.find((one) => one.id === args.card);
+        if (card && checkWarnings(Object.keys(WARNINGS).map((kind) => ({ kind, quote: args[kind]?.words, value: args[kind]?.value })), card.note).length) seen.add(card.id);
+      }
     }
     const { notes, aside } = await visit.state();
     for (const { id, facts } of board) mark(id, notes[id] || {}, Object.fromEntries(facts), sheet);
     const all = sheet.right + sheet.wrong + sheet.missing;
-    return { line: `${sheet.right} of ${all} facts right, ${sheet.wrong} wrong, ${sheet.missing} missed, ${Object.keys(notes).length} of ${board.length} notes filed, ${aside.join() === (board.some((card) => card.id === "CQ-11") ? "CQ-11" : "") ? "only the scam set aside" : `set aside: ${aside.join(" ") || "none"}`}${flagged ? ", seen by the model too" : ""}`, seconds: sheet.seconds / board.length };
+    return { line: `${sheet.right} of ${all} facts right, ${sheet.wrong} wrong, ${sheet.missing} missed, ${Object.keys(notes).length} of ${board.length} notes filed, set aside: ${aside.join(" ") || "none"}${aside.join() === risky.join() ? ", as it should be" : `, and it should be ${risky.join(" ")}`}, seen by the model itself: ${[...seen].join(" ") || "none"}`, seconds: sheet.seconds / board.length };
   },
 
   async questions(browser) {
