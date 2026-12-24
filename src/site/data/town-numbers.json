@@ -1,0 +1,25 @@
+{
+  "households": 152,
+  "rows": [
+    {
+      "key": "own",
+      "count": 10
+    },
+    {
+      "key": "pair",
+      "count": 31
+    },
+    {
+      "key": "ring3",
+      "count": 79
+    },
+    {
+      "key": "ring4",
+      "count": 123
+    },
+    {
+      "key": "ring5",
+      "count": 135
+    }
+  ]
+}

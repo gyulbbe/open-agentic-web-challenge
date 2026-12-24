@@ -1,0 +1,262 @@
+// The page: puts the notebook, the picture, the steps, the assistant and the visitor's
+// questions together.
+
+import { dayWords } from "../lib/dates.js";
+import { h, fill } from "../lib/dom.js";
+import { inline } from "../lib/assistant/words.js";
+import { ChatPanel } from "../lib/assistant/chat-panel.js";
+import { Dialogs } from "../lib/assistant/dialogs.js";
+import { EngineRoom } from "../lib/assistant/engine-room.js";
+import { SettingsDialog } from "../lib/assistant/settings-dialog.js";
+import { packLink } from "../lib/ring-terms.js";
+import { toTable } from "../lib/swap-card.js";
+import { Activity } from "./activity.js";
+import { areas, desks, laws, notebook } from "./app-state.js";
+import { demoRoles } from "./demo-roles.js";
+import { lawsFor } from "./law.js";
+import { RingTable, homeWords } from "./ring-table.js";
+import { Steps } from "./steps.js";
+import { VISITORS } from "./visitors.js";
+
+const at = (selector) => document.querySelector(selector);
+const load = async (name) => (await fetch(new URL(`../data/${name}`, import.meta.url))).json();
+const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
+
+/**
+ * The notebook remembers the visitor's words and the table, so the front agent needs only
+ * the last question and its answer. With four messages instead of two, a 4B model answered
+ * the wrong question five times out of five.
+ */
+const LAST_EXCHANGE = 2;
+
+class Page {
+  async start() {
+    this.activity = new Activity(at("#activity"), { desks });
+    this.table = new RingTable(at("#ring"), { areas });
+    this.steps = new Steps(at("#steps"), { notebook, areas, onPaste: (field) => this.paste(field), linkFor: (ring) => this.ringLink(ring) });
+    this.dialogs = new Dialogs({ explainVisit: (info) => this.explainVisit(info), describe: (item) => this.describe(item) });
+    const askVisits = this.dialogs.askVisits.bind(this.dialogs);
+    this.dialogs.askVisits = async (visits) => {
+      const allowed = await askVisits(visits);
+      for (const visit of allowed) this.activity.sent(visit.peerLabel, visit.requestText, this.explainVisit(visit).along);
+      this.busy = allowed.length ? "knocking" : "";
+      this.draw();
+      return allowed;
+    };
+    this.room = new EngineRoom({ base: new URL("./", document.baseURI).href, dialogs: this.dialogs, roles: demoRoles(await load("board-answers.json")), note: () => notebook.stepForAgents(), memory: LAST_EXCHANGE });
+    const settings = new SettingsDialog(this.room, { siteName: "Round the Houses" });
+    at("#settings").addEventListener("click", () => settings.open());
+    this.chat = new ChatPanel(at("#chat"), {
+      room: this.room,
+      name: "the assistant",
+      greeting: "Hello. I help tenants swap homes in a ring.\n\nTell me about your home and what you need next, in any language. Or pick somebody from Saltmere above, and use their words.",
+      placeholder: "I live in a one bedroom flat, four flights up…",
+      say: (event) => this.activity.words(event, this.room.span(event.id)),
+      language: () => notebook.language,
+      onSettings: () => settings.open(),
+    });
+    this.chat.onSaid = (text) => notebook.hear(text);
+    this.chat.onAnswer = () => { notebook.takeReceipt(this.room.engine.slyData.ring_receipt); this.busy = ""; this.draw(); };
+    this.chat.onError = () => { this.busy = ""; this.offerByHand(); this.draw(); };
+    this.room.addEventListener("ready", () => this.activity.follow(this.room));
+    this.room.addEventListener("idle", () => this.draw());
+    this.room.addEventListener("busy", () => this.draw());
+    notebook.addEventListener("change", ({ detail }) => this.onChange(detail));
+    this.showPeople();
+    this.showExample();
+    this.showNumbers();
+    this.showLaw();
+    this.showWebring();
+    for (const button of document.querySelectorAll("[data-be]")) button.addEventListener("click", () => this.be(button.dataset.be));
+    this.draw();
+    try {
+      const connect = await this.room.open();
+      if (connect?.message) this.chat.add("note", connect.message);
+    } catch (error) {
+      this.chat.add("note", `The assistant could not start: ${error.message} You can still do every step with the buttons.`);
+    }
+    const wanted = location.hash.slice(1);
+    if (VISITORS[wanted]) this.be(wanted);
+  }
+
+  // --- Whose move is it ------------------------------------------------------------------
+
+  /** Begin as somebody from Saltmere, or as yourself. */
+  async be(who) {
+    if (this.room.isBusy) return;
+    notebook.begin(who);
+    this.room.forget();
+    this.activity.clear();
+    at("#table").scrollIntoView();
+    this.showPeople();
+    if (VISITORS[who]) { await this.chat.send(VISITORS[who].says); return; }
+    this.chat.add("them", "Tell me where you live now: bedrooms, stairs or a lift, the area, the rent. Then what you need next, and when you could move. You can also fill in the card by hand.\n\nSaltmere's areas are Harbour, Ropewalks, Canalside, Millrace, Hill and Northgate.");
+    this.chat.input.focus();
+  }
+
+  showPeople() {
+    const button = (who, label, title) => h("button", { type: "button", class: `chip ${notebook.who === who ? "border-ink bg-ink text-panel" : ""}`, "aria-pressed": String(notebook.who === who), title, onclick: () => this.be(who) }, label);
+    fill(at("#people"), h("span", { class: "font-bold" }, "I am"), Object.entries(VISITORS).map(([who, { name, line }]) => button(who, name, line)), button("own", "myself", "Use your own home and words"));
+  }
+
+  // --- The picture and the next step --------------------------------------------------------
+
+  onChange({ what }) {
+    if (what === "reading" || what === "proposed") this.busy = what;
+    if (what === "sealed") this.turning = true;
+    if (what === "begin") this.turning = false;
+    this.draw();
+  }
+
+  /** Draw everything that depends on the notebook. Calls close together make one drawing. */
+  draw() {
+    this.drawing ??= Promise.resolve().then(async () => {
+      this.drawing = null;
+      const next = await notebook.next();
+      this.drawTable(next);
+      this.drawNext(next);
+      this.steps.render();
+      this.chat.suggest(this.room.isBusy ? [] : this.suggestions(next));
+    });
+    return this.drawing;
+  }
+
+  drawTable(next) {
+    const { papers } = notebook;
+    // A ring that somebody has just said no to stays on the table until the turn is over.
+    const live = papers && (!papers.broken || this.busy === "proposed");
+    const ring = live ? papers.ring : notebook.best;
+    if (ring && notebook.finder) {
+      this.table.showRing(ring, { cardOf: (id) => notebook.finder.card(id) || notebook.card, mine: notebook.card.id, code: live ? papers.code : next.code || (ring.state === "nearly" ? "Nearly" : ""), papers: live ? papers : null, turning: this.turning });
+      this.turning = false;
+    } else this.table.showDesks({ card: notebook.card, desks: Object.values(desks), lists: notebook.lists, busy: this.busy });
+  }
+
+  drawNext(next) {
+    const busy = this.room.isBusy;
+    const again = next.do === "done" && notebook.receipt ? h("button", { type: "button", class: "button-quiet", onclick: () => { this.turning = true; this.draw(); } }, "Watch it turn") : null;
+    fill(at("#next"), h("p", { class: "text-lg leading-snug" }, inline(busy ? "The agents are at work. The chat shows what they are doing." : next.do === "card" && !notebook.facts.length ? "Start with your card: say it in the chat, or fill it in by hand below." : next.say)),
+      busy || !next.button ? again : h("div", { class: "mt-3 flex flex-wrap gap-3" }, h("button", { type: "button", class: "button", onclick: () => this.chat.send(next.message, { own: false }) }, next.button), again));
+  }
+
+  suggestions(next) {
+    const more = [];
+    if (next.message) more.push(next.message);
+    if (notebook.finder && next.do !== "give" && !notebook.papers) more.push("What if I gave a little?");
+    if (!notebook.facts.length) more.push("Am I allowed to swap in a ring of four in England?");
+    return more.slice(0, 3);
+  }
+
+  // --- What the visitor is asked ---------------------------------------------------------------
+
+  explainVisit({ requestText }) {
+    const ring = /\bring [2-9A-Z]{4}-[2-9A-Z]{4}/.test(requestText) && notebook.papers?.sealed;
+    if (ring) return { goes: `These words, and the signed ring: ${notebook.papers.ring.homes.length} home numbers, the dates and the signatures.`, stays: "Every name, this chat, and what you told us about yourself.", along: "the signed ring" };
+    return { goes: "These words, and nothing else.", stays: "Your card, your name and this chat.", along: "" };
+  }
+
+  /** Put an action that cannot be undone into the visitor's words. */
+  async describe({ action, arguments: args }) {
+    if (action !== "propose_ring") return null;
+    const ring = await notebook.ringByCode(args.ring);
+    if (!ring) return { refusal: `Ring ${args.ring} is not possible now. Nothing was sent.` };
+    const mine = notebook.card.id;
+    const move = ring.moves.find((one) => one.from === mine);
+    const others = ring.homes.filter((id) => id !== mine);
+    const kept = ring.kept ? ring.moves.filter((one) => notebook.papers?.yeses.some((yes) => yes.home === one.from) && one.from !== mine).length : 0;
+    return {
+      title: `Say yes to ring ${args.ring}, and ask the others?`,
+      text: `You would leave ${mine} and get ${move.to}: ${homeWords(notebook.finder.card(move.to), areas)}.`,
+      details: h("div", { class: "space-y-3" }, this.steps.moves(ring),
+        h("p", {}, inline(`Everybody moves between ${dayWords(ring.window.from)} and ${dayWords(ring.window.to)}. ${list.format(others)} get this ring and your yes, signed in this browser. They do not get your name.${kept ? " Yeses that still fit are kept." : ""}`)),
+        h("p", { class: "text-sm text-soft" }, "A yes here is not a contract. Every landlord has to agree in writing before anybody moves.")),
+      yes: "Yes, ask everyone",
+      no: "Not this one",
+    };
+  }
+
+  // --- Without the assistant ---------------------------------------------------------------------
+
+  /** Offer to do the same step with plain code, when the model or the network fails. */
+  async offerByHand() {
+    const next = await notebook.next();
+    if (!["knock", "propose"].includes(next.do)) return;
+    this.chat.add("note", h("p", {}, "You can also ", h("button", { type: "button", class: "link", onclick: () => this.byHand(next) }, "do this step without the assistant"), "."));
+  }
+
+  async byHand(next) {
+    if (next.do === "propose") {
+      if (await this.dialogs.confirm([{ action: "propose_ring", origin: location.origin, arguments: { ring: next.code } }])) await notebook.propose(next.ring);
+      return;
+    }
+    const visits = Object.values(desks).map((desk) => ({ peerLabel: desk.name, peerOrigin: desk.url.replace(/^https?:\/\//, ""), requestText: "GET homes.json", desk }));
+    for (const { desk } of await this.dialogs.askVisits(visits)) {
+      try {
+        const homes = await (await fetch(`${desk.url}homes.json`)).json();
+        notebook.takeList(desk.key, { desk: desk.key, table: toTable(homes), rules: desk.rules });
+      } catch { this.chat.add("note", `${desk.name} did not answer.`); }
+    }
+    this.busy = "";
+    this.draw();
+  }
+
+  async paste(field) {
+    const count = notebook.pasteAdverts(field.value);
+    if (!count) { field.setCustomValidity("Paste at least one advert of a sentence or two."); field.reportValidity(); return; }
+    field.value = "";
+    await this.chat.send(`Read the ${count === 1 ? "advert" : `${count} adverts`} I pasted.`);
+  }
+
+  async ringLink(ring) {
+    return `${new URL("ring.html", document.baseURI).href}#${await packLink(notebook.ringForLink(ring))}`;
+  }
+
+  // --- The rest of the page --------------------------------------------------------------------------
+
+  /** The ring in the headline, which goes round by itself. */
+  showExample() {
+    const card = (id, desk, beds, stairs, lift, area, outdoor, mine) => ({ id, desk, mine, home: { beds, stairs, lift, area, rent: null, pets: true, outdoor } });
+    const homes = { "HR-12": card("HR-12", "harbour_row", 1, 4, false, "harbour", "none", true), "CQ-05": card("CQ-05", "canal_quarter", 2, 0, true, "canalside", "balcony"), "MC-08": card("MC-08", "millrace", 3, 1, false, "ropewalks", "garden"), "SB-07": card("SB-07", "saint_brigids", 1, 0, false, "hill", "garden") };
+    const names = { "HR-12": "Maya", "CQ-05": "The Duartes", "MC-08": "Walter", "SB-07": "Tomasz" };
+    const picture = new RingTable(at("#show"), { areas });
+    const show = (turning) => picture.showRing({ homes: Object.keys(homes), window: { from: "2027-02-01", to: "2027-04-15" } }, { cardOf: (id) => homes[id], mine: "HR-12", names, code: "Four homes", turning });
+    show(false);
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) setInterval(() => { if (!document.hidden && !at("#show").matches(":hover")) show(true); }, 6000);
+  }
+
+  async showNumbers() {
+    const { households, rows } = await load("town-numbers.json");
+    const words = { own: "A two-way swap inside their own landlord's list", pair: "A two-way swap with anybody in town", ring3: "A ring of up to three", ring4: "A ring of up to four", ring5: "A ring of up to five" };
+    fill(at("#numbers"), h("table", { class: "w-full border-separate border-spacing-y-1.5 text-left" },
+      h("caption", { class: "pb-2 text-left font-bold" }, `Of ${households} made-up households in Saltmere, how many could move?`),
+      h("tbody", {}, rows.map(({ key, count }) => h("tr", {}, h("th", { scope: "row", class: "w-[45%] pr-4 align-middle text-[0.97rem] leading-tight font-normal" }, words[key]),
+        h("td", { class: "align-middle" }, h("div", { class: "flex items-center gap-2" }, h("div", { class: `h-7 rounded-r-sm ${/ring/.test(key) ? "bg-accent" : "bg-soft"}`, style: { width: `${(count / households) * 84}%` } }), h("strong", {}, count))))))),
+    h("p", { class: "mt-2 text-sm text-soft" }, "Counted by the same code that looks for your ring, after every note has been read. A made-up town proves the arithmetic, not how a real town behaves."));
+  }
+
+  showLaw() {
+    const select = at("#country");
+    const places = new Map();
+    // The first record of a country is its main rule and gives the name.
+    for (const law of laws) if (!places.has(law.code)) places.set(law.code, law.country);
+    fill(select, [...places].map(([code, name]) => h("option", { value: code }, name)));
+    const show = () => {
+      const [law, second] = lawsFor(laws, select.value);
+      const quote = (part, title) => (part?.quote ? h("figure", { class: "border-l-4 border-ink pl-4" }, h("figcaption", { class: "font-bold" }, title), h("blockquote", { class: "mt-1" }, `“${part.quoteEn || part.quote}”`), h("p", { class: "mt-1 text-sm" }, h("a", { class: "link", href: part.url, target: "_blank", rel: "noopener noreferrer" }, part.cite), part.quoteEn ? ". Our translation." : "")) : null);
+      const row = (term, text) => h("div", { class: "grid gap-x-4 py-2 sm:grid-cols-[10rem_1fr]" }, h("dt", { class: "font-bold" }, term), h("dd", {}, text));
+      fill(at("#law-words"), h("dl", { class: "mb-5 divide-y divide-line border-y-2 border-ink" }, row("More than two", law.moreThanTwo.status), row("For whom", law.tenants), row("Who must agree", law.whoMustAgree), row("Time limit", law.timeLimit), row("Money", law.money.status === "not checked" ? "We have not checked." : law.money.status)),
+        h("div", { class: "space-y-4" }, quote(law.moreThanTwo, "On more than two homes"), quote(law, "The rule"), quote(law.money, "On money"), second ? quote(second.moreThanTwo, second.country) : null),
+        h("p", { class: "mt-4 text-sm text-soft" }, `Read on ${dayWords(law.readOn)}.`));
+    };
+    select.addEventListener("change", show);
+    show();
+  }
+
+  showWebring() {
+    const all = Object.values(desks);
+    fill(at("#webring"), "◀ ", h("a", { class: "link", href: all.at(-1).url }, all.at(-1).name), " | ", h("a", { class: "link", href: all[Math.floor(Math.random() * all.length)].url }, "A random door in the Saltmere ring"), " | ", h("a", { class: "link", href: all[0].url }, all[0].name), " ▶");
+  }
+}
+
+window.page = new Page();
+await window.page.start();

@@ -1,0 +1,20 @@
+{
+  "people": {
+    "HR-12": { "name": "Maya", "yes": "Yes! The cat votes yes as well." },
+    "CQ-05": { "name": "The Duartes", "yes": "Sim, sim, sim. The children have already picked rooms." },
+    "MC-08": { "name": "Walter", "yes": "Yes. That garden ought to have children in it." },
+    "SB-07": { "name": "Tomasz", "no": "They've put me on day shifts, so I'm staying put. Sorry, all." },
+    "SB-19": { "name": "Noor", "yes": "Yes. Four flights up, and I wake up to the harbour." }
+  },
+  "names": ["Priya", "Callum", "Ewa", "Samuel", "Aisha", "Gwen", "Mateus", "Ruth", "Kofi", "Lena", "Owen", "Farah", "Dylan", "Mei", "Josie", "Hamid", "Carys", "Viktor", "Nadia", "Bernard"],
+  "yes": [
+    "Yes, count us in.",
+    "Yes. When do I start packing?",
+    "Yes please. We had nearly given up.",
+    "Yes, as long as the dates hold.",
+    "Yes. I'll leave the curtains.",
+    "Yes, and thank you for asking.",
+    "Yes. My sister lives round the corner from there.",
+    "Yes from all of us."
+  ]
+}

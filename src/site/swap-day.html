@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en-GB" data-theme="day">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Swap Day: Round the Houses</title>
+    <meta name="description" content="What if a whole town swapped homes on one day? Pick the day and watch rings compete for the same homes.">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="js/theme.js"></script>
+    <script type="module" src="js/swap-day.js"></script>
+  </head>
+  <body>
+    <p class="bg-ink px-4 py-1.5 text-center text-sm text-panel">Saltmere and its 152 households are made up. The arithmetic runs live in your browser.</p>
+    <header class="mx-auto flex max-w-[88rem] flex-wrap items-center gap-x-8 gap-y-3 px-4 py-5 sm:px-6">
+      <a href="./" class="plate px-4 py-1.5 text-xl leading-tight tracking-wide sm:text-2xl">Round the Houses <span class="text-accent">S1</span></a>
+      <nav aria-label="Pages" class="flex flex-wrap gap-x-5 gap-y-1 font-semibold"><a class="link" href="./">Find my ring</a><a class="link" href="make-a-desk.html">Make a desk</a></nav>
+      <button type="button" id="theme" class="button-quiet ml-auto">Night</button>
+    </header>
+    <main class="mx-auto max-w-[88rem] space-y-8 px-4 pb-14 sm:px-6">
+      <div class="grid items-end gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+        <div>
+          <h1 class="font-display text-[clamp(2.2rem,5vw,4rem)] leading-none text-balance">What if everybody moved on the same day?</h1>
+          <p class="mt-4 max-w-2xl text-lg">One ring helps four households. But rings compete: a home can only be in one of them. Pick a day, and a small evolutionary search looks for the set of rings that puts the most people into a home that fits.</p>
+        </div>
+        <form class="panel grid gap-4 p-4 sm:grid-cols-2">
+          <label class="font-bold">The day <output id="day-words" class="block font-display text-2xl font-normal"></output><input id="day" type="range" min="0" max="25" value="13" class="mt-2 w-full accent-accent"></label>
+          <fieldset><legend class="font-bold">Longest ring</legend><div id="sizes" class="mt-2 flex gap-2"></div><p class="mt-2 text-sm text-soft">Long rings fall apart more easily.</p></fieldset>
+        </form>
+      </div>
+      <div id="score" aria-live="polite"></div>
+      <figure class="panel p-2 sm:p-4"><div id="town"></div><figcaption class="px-2 pt-2 text-sm text-soft">Every house is one household. Lit windows: they move that day. Point at a house to see its ring.</figcaption></figure>
+      <div class="grid gap-8 lg:grid-cols-2">
+        <section aria-labelledby="rings-title"><h2 id="rings-title" class="mb-2 font-display text-2xl">The rings of the day</h2><div id="rings" class="max-h-96 overflow-y-auto"></div></section>
+        <section aria-labelledby="how-title" class="space-y-3"><h2 id="how-title" class="font-display text-2xl">How the search works</h2>
+          <p>Choosing the best rings is a hard problem: once their length has a limit, nobody knows a quick way that always finds the best set. So plans have children here. Wherever two parents' rings compete for the same homes, the child takes the rings of the parent who did better there. Then a few new rings push in by chance.</p>
+          <div id="curve"></div>
+          <p>Is it any good? We solved all 104 settings of this page beforehand with an exact solver, which takes no chances. The search found a best plan every time. <a class="link" href="https://github.com/gyulbbe/open-agentic-web-challenge/blob/main/scripts/prove-swap-day.mjs">Run the check yourself</a></p>
+          <p class="text-sm text-soft">A council would still ask every household first, as the main page does. This page shows what pooling lists could be worth, on a made-up town.</p></section>
+      </div>
+    </main>
+  </body>
+</html>

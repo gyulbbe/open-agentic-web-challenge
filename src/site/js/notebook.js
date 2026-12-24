@@ -1,0 +1,487 @@
+// Everything the page knows: the visitor's card, the lists that came in, what the notes
+// say, the rings, and who has said yes. The page draws it, the agents change it through
+// website actions, and nothing in here talks to a model or to another site.
+
+import { RingFinder } from "../lib/ring-finder.js";
+import { AREA_ALIASES } from "../lib/town-story.js";
+import { accessWords, bedWords, blankCard, cardProblems, copyCard, fromTable, homeLine, parseValue, readField, wantsLine, writeField } from "../lib/swap-card.js";
+import { checkFacts, checkWarnings, plainWarnings, WARNINGS } from "../lib/quotes.js";
+import { languageName, languageOf } from "../lib/language.js";
+import { makeSigner, moveTerms, ringCode, signYes, checkPapers } from "../lib/ring-terms.js";
+import { readValue } from "./plain-reader.js";
+
+const HOME_NUMBER = /^[A-Z]{1,4}-\d{1,3}$/;
+const READING = { areas: AREA_ALIASES, reread: readValue };
+const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
+
+export class Notebook extends EventTarget {
+  /** @param {{desks:object, areas:object, cast:object, pause?:Function}} parts */
+  constructor({ desks, areas, cast, pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }) }) {
+    super();
+    this.desks = desks;
+    this.areas = areas;
+    this.cast = cast;
+    this.pause = pause;
+    this.begin();
+  }
+
+  /** Start again with an empty card. */
+  begin(who = "") {
+    this.who = who;
+    this.language = "en";
+    this.card = blankCard("YOU");
+    this.card.mine = true;
+    this.facts = [];
+    this.said = [];
+    this.lists = new Map();
+    this.notes = new Map();
+    this.pile = [];
+    this.adverts = [];
+    this.answers = [];
+    this.gone = new Set();
+    this.rings = [];
+    this.nearly = [];
+    this.toRead = [];
+    this.papers = null;
+    this.receipt = null;
+    this.signers = new Map();
+    this.finder = null;
+    this.changed("begin");
+  }
+
+  changed(what, detail) {
+    this.dispatchEvent(new CustomEvent("change", { detail: { what, ...detail } }));
+  }
+
+  // --- The visitor's card -------------------------------------------------------------
+
+  /** Remember the visitor's own words, which every fact on their card must come from. */
+  hear(text) {
+    this.said.push(text);
+    this.language = languageOf(text, this.language);
+  }
+
+  /** The name of the visitor's language when it is not English, or "". */
+  get foreign() {
+    return this.language === "en" ? "" : languageName(this.language);
+  }
+
+  /**
+   * File facts on the visitor's card. A fact without the visitor's own words is dropped, and
+   * so is a home number that they never wrote.
+   */
+  saveCard(facts = [], homeNumber = "") {
+    const source = this.said.join("\n");
+    const written = String(homeNumber).trim().toUpperCase();
+    const number = HOME_NUMBER.test(written) && new RegExp(`\\b${written.replace("-", "[ -]?")}\\b`, "i").test(source) ? written : "";
+    const { kept, dropped } = checkFacts(facts, source, READING);
+    if (number) {
+      this.card.id = number;
+      this.card.desk = Object.values(this.desks).find((desk) => number.startsWith(`${desk.prefix}-`))?.key || "";
+    }
+    for (const { field, value, quote } of kept) {
+      writeField(this.card, field, value);
+      this.facts = [...this.facts.filter((one) => one.field !== field), { field, value, quote }];
+    }
+    this.fillGaps();
+    if (kept.length || number) {
+      // A changed card makes old answers about it worthless.
+      this.papers = null;
+      this.refresh();
+      this.changed("card");
+    }
+    return { kept, dropped, number };
+  }
+
+  /** What follows from the card, when the visitor left it out. */
+  fillGaps() {
+    const { wants, household } = this.card;
+    Notebook.complete(this.card);
+    if (household.rooms === null && wants.bedsMin !== null) household.rooms = wants.bedsMin;
+  }
+
+  /** What anybody may conclude from a card that leaves something out. */
+  static complete({ home, wants }) {
+    if (home.lift) home.stairs = 0;
+    if (home.stairs !== null && home.lift === null) home.lift = false;
+    if (wants.bedsMin !== null && wants.bedsMax === null) wants.bedsMax = wants.bedsMin;
+    if (wants.bedsMax !== null && wants.bedsMin === null) wants.bedsMin = wants.bedsMax;
+    if (wants.liftOk === null && wants.stairsMax !== null) wants.liftOk = true;
+  }
+
+  /** Set one field by hand, from the form on the page. */
+  setField(field, raw) {
+    const value = raw === "" ? null : parseValue(field, raw, AREA_ALIASES);
+    if (value === undefined) return false;
+    writeField(this.card, field, value);
+    this.facts = [...this.facts.filter((one) => one.field !== field), ...(value === null ? [] : [{ field, value, quote: "" }])];
+    this.fillGaps();
+    this.papers = null;
+    this.refresh();
+    this.changed("card");
+    return true;
+  }
+
+  /** Questions still open before a search makes sense. */
+  gaps() {
+    const { home, wants } = this.card;
+    const questions = cardProblems(this.card);
+    if (home.stairs === null) questions.push("How do you get to your front door: how many flights of stairs, or a lift?");
+    if (home.area === null) questions.push("Which area is your home in?");
+    if (home.rent === null) questions.push("What is your rent a month?");
+    if (wants.stairsMax === null) questions.push("How many flights of stairs could you manage?");
+    if (wants.areas === null) questions.push("Which areas would you move to?");
+    if (wants.rentMax === null) questions.push("What is the most rent you could pay?");
+    return questions;
+  }
+
+  // --- The lists ----------------------------------------------------------------------
+
+  /** Take in one desk's list. A list that does not look like one is refused. */
+  takeList(key, data) {
+    const desk = this.desks[key];
+    const cards = data?.desk === key && fromTable(data.table, key);
+    if (!desk || !cards) return false;
+    // A desk speaks for its own homes only, so a number that belongs to somebody else is left out.
+    const homes = cards.filter(({ id }) => new RegExp(`^${desk.prefix}-\\d{1,5}$`).test(id));
+    this.lists.set(key, { ...data, homes });
+    if (homes.some((card) => card.lang)) {
+      for (const card of homes) if (!this.notes.has(card.id)) this.notes.set(card.id, { id: card.id, lang: card.lang, note: String(card.note), state: "unread", facts: [], dropped: [], warnings: [] });
+    }
+    this.refresh();
+    this.changed("list", { key });
+    return true;
+  }
+
+  /** Adverts the visitor pasted from anywhere. Each is a card about which nothing is known yet. */
+  pasteAdverts(text) {
+    const parts = String(text).split(/\n\s*(?:-{3,}\s*)?\n/).map((part) => part.trim()).filter((part) => part.length > 20).slice(0, 12);
+    for (const note of parts) {
+      const id = `AD-${String(this.adverts.length + 1).padStart(2, "0")}`;
+      this.adverts.push({ ...blankCard(id, "pasted"), note });
+      this.notes.set(id, { id, lang: "", note, state: "unread", facts: [], dropped: [], warnings: [] });
+    }
+    this.refresh();
+    this.changed("adverts");
+    return parts.length;
+  }
+
+  get homesSeen() {
+    let sum = this.adverts.length;
+    for (const { homes } of this.lists.values()) sum += homes.length;
+    return sum;
+  }
+
+  // --- Reading notes --------------------------------------------------------------------
+
+  /** The notes worth reading now, likeliest rings first. Pasted adverts always come first. */
+  notesToRead(most = 6) {
+    const pasted = this.adverts.filter((card) => this.notes.get(card.id).state === "unread").map((card) => card.id);
+    return [...pasted, ...this.toRead.map((one) => one.id)].filter((id, i, all) => all.indexOf(id) === i).slice(0, most).map((id) => this.notes.get(id));
+  }
+
+  /** Put the notes worth reading on a pile, for a reader who takes them one by one. */
+  pileNotes() {
+    this.pile = this.notesToRead();
+  }
+
+  /** The next note from the pile, how many are left, and the ones already read. */
+  takeNote() {
+    const waiting = this.pile.filter((note) => note.state === "unread");
+    if (waiting.length) this.changed("reading", { id: waiting[0].id });
+    return { note: waiting[0], left: waiting.length, done: this.pile.filter((note) => note.state !== "unread") };
+  }
+
+  /**
+   * File what a reader found in one note. Every fact and warning must quote the note, and
+   * a pattern check adds the bluntest warnings by itself, so a note cannot talk its way out.
+   */
+  fileNote(id, facts, warnings) {
+    const note = this.notes.get(id);
+    if (!note) return null;
+    const { kept, dropped } = checkFacts(facts, note.note, READING);
+    // With a lift to the door there are no stairs to climb, whatever floor it is.
+    const stairs = kept.find((one) => one.field === "home_stairs");
+    if (stairs && kept.some((one) => one.field === "home_lift" && one.value)) stairs.value = 0;
+    const found = checkWarnings(warnings, note.note);
+    for (const one of plainWarnings(note.note)) if (!found.some((other) => other.kind === one.kind)) found.push(one);
+    Object.assign(note, { facts: kept, dropped, warnings: found, state: found.length ? "aside" : "read" });
+    this.refresh();
+    this.changed("note", { id });
+    return note;
+  }
+
+  // --- Rings ----------------------------------------------------------------------------
+
+  /** All cards as they stand now, with what was read and what people have answered. */
+  cards() {
+    const cards = [];
+    for (const { homes } of this.lists.values()) for (const card of homes) if (card.id !== this.card.id) cards.push(copyCard(card));
+    for (const card of this.adverts) cards.push(copyCard(card));
+    const usable = cards.filter((card) => this.notes.get(card.id)?.state !== "aside");
+    for (const card of usable) {
+      // What a desk's list states wins over what somebody reads in a note.
+      for (const { field, value } of this.notes.get(card.id)?.facts || []) if (readField(card, field) === null) writeField(card, field, value);
+      if (this.notes.get(card.id)?.state === "read") {
+        Notebook.complete(card);
+        if (card.household.people === null && card.household.rooms === null) card.household.rooms = card.wants.bedsMin;
+      }
+      for (const answer of this.answers) if (answer.home === card.id && answer.answer === "yes") Notebook.bend(card, answer);
+    }
+    return [copyCard(this.card), ...usable];
+  }
+
+  /** Let a card's wishes include what its household has just agreed to. */
+  static bend(card, { topics = [], offered = {} }) {
+    const { wants } = card;
+    if (topics.includes("stairs")) { wants.stairsMax = Math.max(wants.stairsMax ?? 0, offered.stairs ?? 0); if (offered.lift) wants.liftOk = true; }
+    if (topics.includes("area") && offered.area) wants.areas = [...(wants.areas || []), offered.area];
+    if (topics.includes("rent")) wants.rentMax = Math.max(wants.rentMax ?? 0, offered.rent ?? 0);
+    if (topics.includes("beds")) { wants.bedsMax = Math.max(wants.bedsMax ?? 0, offered.beds ?? 0); wants.bedsMin = Math.min(wants.bedsMin ?? 9, offered.beds ?? 9); }
+    if (topics.includes("outdoor")) wants.outdoor = false;
+    if (topics.includes("pets")) wants.pets = false;
+  }
+
+  /** Work out the rings again after anything changed. */
+  refresh() {
+    if (!this.homesSeen || cardProblems(this.card).length) { this.finder = null; this.rings = []; this.nearly = []; this.toRead = []; return; }
+    const cards = this.cards();
+    cards[0].mine = true;
+    const rules = Object.fromEntries([...this.lists.values()].map(({ desk, rules: own }) => [desk, own]));
+    const unread = new Set([...this.notes.values()].filter((note) => note.state === "unread").map((note) => note.id));
+    const answerers = new Set([...this.lists.keys()]);
+    this.finder = new RingFinder(cards, rules, { answerers, unread });
+    const { id } = this.card;
+    const asked = new Set(this.answers.map((one) => `${one.home} ${one.topics?.join()}`));
+    this.rings = this.finder.rings(id, { without: this.gone });
+    this.nearly = this.finder.rings(id, { state: "nearly", max: 4, without: this.gone }).filter((ring) => !asked.has(`${ring.question.home} ${ring.question.topic}`));
+    this.toRead = this.finder.notesToRead(id);
+    if (this.papers && !this.papers.sealed && this.gone.size) this.mended = this.finder.mend(this.papers.ring, this.gone).filter((ring) => ring.state === "ready" || !asked.has(`${ring.question.home} ${ring.question.topic}`));
+    else this.mended = null;
+  }
+
+  /** The ring the page shows first: a mended one when somebody has dropped out. */
+  get best() {
+    if (this.papers && !this.papers.broken) return this.papers.ring;
+    return this.mended?.[0] || this.rings[0] || null;
+  }
+
+  /** The one question that would close a ring, or null. */
+  get question() {
+    if (this.papers && !this.papers.broken) return null;
+    const ring = this.mended ? this.mended[0] : this.rings[0] ? null : this.nearly.find((one) => one.question.home !== this.card.id);
+    if (!ring || ring.state !== "nearly" || ring.question.home === this.card.id) return null;
+    const { question } = ring;
+    const other = this.finder.card(question.about).home;
+    const facts = [bedWords(other.beds), this.areas[other.area] || other.area, `£${other.rent}`, other.pets ? "pets allowed" : "no pets"];
+    if (question.topic === "outdoor") facts.push(other.outdoor === "none" ? "no outside space" : other.outdoor);
+    const reach = other.stairs === 0 ? accessWords(other) : `${other.stairs === 1 ? "1 flight" : `${other.stairs} flights`} of stairs, no lift`;
+    return { ring, home: question.home, topic: question.topic, desk: this.desks[question.desk], text: `Would ${question.home} take ${question.about}: ${reach}, ${facts.join(", ")}?` };
+  }
+
+  /** Take in a desk's answer about one of its households. */
+  useAnswer(answer) {
+    if (!answer?.home || !["yes", "no", "no_answer"].includes(answer.answer)) return null;
+    this.answers.push({ ...answer });
+    this.refresh();
+    this.changed("answer", { home: answer.home });
+    return answer;
+  }
+
+  // --- Everybody's yes --------------------------------------------------------------------
+
+  /** The ready ring with this code, or null. */
+  async ringByCode(code) {
+    const wanted = String(code || "").trim().toUpperCase();
+    for (const ring of [...(this.mended || []), ...this.rings].filter((one) => one.state === "ready").slice(0, 60)) {
+      const agreed = this.agreedWindow(ring);
+      if (await ringCode(agreed) === wanted) return agreed;
+    }
+    return null;
+  }
+
+  /**
+   * Keep to the dates people have already agreed to. A yes covers one move and its exact
+   * dates, so a mended ring that stays inside them does not have to ask everybody again.
+   */
+  agreedWindow(ring) {
+    const old = this.papers?.broken && this.papers.ring.window;
+    if (!old || !ring.kept) return ring;
+    const from = [old.from, ring.window.from].sort().at(-1);
+    const to = [old.to, ring.window.to].sort()[0];
+    const fits = from === old.from && to === old.to;
+    return fits ? { ...ring, window: { ...old } } : ring;
+  }
+
+  /** The name behind a home. A household tells it only with its answer. */
+  nameOf(id) {
+    if (id === this.card.id) return "You";
+    const known = this.papers?.answers.get(id);
+    return known?.name || "";
+  }
+
+  /** Who plays a household in this demo, and what they say to a ring. */
+  actor(id) {
+    const { people, names, yes } = this.cast;
+    if (people[id]) return people[id];
+    const seed = [...id].reduce((sum, letter) => sum * 31 + letter.charCodeAt(0), 7) >>> 0;
+    return { name: names[seed % names.length], yes: yes[seed % yes.length] };
+  }
+
+  /**
+   * Put a ring to everybody in it. The visitor has already agreed on the page's own
+   * question. Yeses from a broken ring are kept where the move and the dates are the same.
+   */
+  async propose(ring) {
+    const before = this.papers?.yeses || [];
+    const code = await ringCode(ring);
+    const papers = { ring, code, yeses: [], answers: new Map(), sealed: false, broken: false };
+    this.papers = papers;
+    const start = ring.homes.indexOf(this.card.id);
+    const order = [...ring.homes.slice(start), ...ring.homes.slice(0, start)];
+    for (const id of order) papers.answers.set(id, { state: "waiting", name: "", says: "" });
+    for (const yes of before) {
+      const index = ring.moves.findIndex((move) => move.from === yes.home);
+      const again = index >= 0 && await checkPapers({ ring, yeses: [yes] });
+      if (again && again.signed.includes(yes.home)) {
+        papers.yeses.push(yes);
+        const actor = yes.home === this.card.id ? { name: "You" } : this.actor(yes.home);
+        papers.answers.set(yes.home, { state: "yes", name: actor.name, says: "Their yes still stands: the same move on the same dates.", kept: true });
+      }
+    }
+    this.changed("proposed");
+    for (const id of order) {
+      if (papers.answers.get(id).state === "yes") continue;
+      const mine = id === this.card.id;
+      if (!mine) await this.pause(1100);
+      const actor = mine ? { name: "You", yes: "" } : this.actor(id);
+      if (actor.no) {
+        papers.answers.set(id, { state: "no", name: actor.name, says: actor.no });
+        papers.broken = true;
+        this.gone.add(id);
+        this.changed("said", { id });
+        continue;
+      }
+      if (!this.signers.has(id)) this.signers.set(id, await makeSigner());
+      papers.yeses.push(await signYes(this.signers.get(id), moveTerms(ring, ring.moves.findIndex((move) => move.from === id))));
+      papers.answers.set(id, { state: "yes", name: actor.name, says: actor.yes });
+      this.changed("said", { id });
+    }
+    const checked = await checkPapers({ ring, yeses: papers.yeses });
+    papers.sealed = checked.closed;
+    this.refresh();
+    this.changed(papers.sealed ? "sealed" : "broken");
+    return papers;
+  }
+
+  /** The signed ring as the landlord gets it: home numbers, dates, signatures. No names. */
+  signedRing() {
+    if (!this.papers?.sealed) return null;
+    const { ring, yeses } = this.papers;
+    return {
+      v: 1,
+      ring: { id: ring.id, homes: ring.homes, moves: ring.moves.map(({ from, to }) => ({ from, to })), window: ring.window },
+      yeses,
+      homes: ring.homes.map((id) => { const { home } = this.finder.card(id); return { id, home }; }),
+    };
+  }
+
+  /** What a ring link carries: the ring, its homes and the yeses so far. No names. */
+  ringForLink(ring = this.papers?.ring || this.best) {
+    if (!ring || !this.finder) return null;
+    const homes = ring.homes.map((id) => { const { desk, home } = this.finder.card(id); return { id, desk, home }; });
+    const areas = Object.fromEntries(homes.filter(({ home }) => this.areas[home.area]).map(({ home }) => [home.area, this.areas[home.area]]));
+    const landlords = Object.fromEntries(homes.filter(({ desk }) => this.desks[desk]).map(({ desk }) => [desk, this.desks[desk].name]));
+    return { v: 1, ring: { homes: ring.homes, moves: ring.moves.map(({ from, to }) => ({ from, to })), window: ring.window }, yeses: ring === this.papers?.ring ? this.papers.yeses : [], homes, areas, landlords };
+  }
+
+  /** The visitor's own landlord, who takes in the ring. */
+  get landlord() {
+    const desk = this.desks[this.card.desk];
+    return desk && desk.key !== "canal_quarter" ? desk : null;
+  }
+
+  takeReceipt(receipt) {
+    if (!receipt?.reference || this.receipt?.reference === receipt.reference) return;
+    this.receipt = receipt;
+    this.changed("receipt");
+  }
+
+  // --- What comes next ----------------------------------------------------------------------
+
+  /** Which of the page's five steps the visitor is on. */
+  get step() {
+    if (this.receipt || this.papers?.sealed) return 5;
+    if (this.papers && (!this.papers.broken || this.mended)) return 4;
+    if (this.homesSeen) return 3;
+    return this.gaps().length ? 1 : 2;
+  }
+
+  /**
+   * The next useful thing to do. `say` offers it to the visitor in one sentence: the page
+   * shows it above its main button, and the agents end their answers with it, so a small
+   * model never has to work out the order of things.
+   */
+  async next() {
+    if (this.receipt) return { do: "done", say: `${this.receipt.name} has your ring under ${this.receipt.reference}. Nobody moves before every landlord has agreed in writing.` };
+    if (this.papers?.sealed) {
+      const { landlord } = this;
+      return landlord
+        ? { do: "hand_in", call: ["go_between", "Hand the ring in."], button: `Hand it in to ${landlord.name}`, message: `Hand the ring in to ${landlord.name}.`, say: `Everybody has said yes. Shall I hand the ring in to ${landlord.name}?` }
+        : { do: "done", say: "Everybody has said yes. Now each household takes the ring to its own landlord." };
+    }
+    if (this.papers && !this.papers.broken) return { do: "wait", say: "The households are still answering." };
+    const gaps = this.gaps();
+    if (gaps.length) return { do: "card", say: gaps[0], gaps };
+    if (!this.homesSeen) return { do: "knock", call: ["door_knocker", "Fetch the lists and look for rings."], button: "Knock on the four doors", message: "Knock on the doors and look for a ring.", say: "Your card is ready. Shall I ask the four landlords for their lists?" };
+    const ready = (this.mended || this.rings).find((ring) => ring.state === "ready");
+    if (ready) {
+      const ring = this.agreedWindow(ready);
+      const code = await ringCode(ring);
+      const kept = ring.kept ? ` ${ring.kept === 1 ? "One earlier yes still stands." : `${ring.kept} earlier yeses still stand.`}` : "";
+      return { do: "propose", ring, code, call: ["go_between", `Put ring ${code} to everyone.`], button: "Put this ring to everyone", message: `Put ring ${code} to everyone.`, say: `Ring ${code} is possible: ${this.ringWords(ring)}.${kept} Shall I put it to everyone?` };
+    }
+    const waiting = this.mended ? [] : this.notesToRead();
+    if (waiting.length) return { do: "read", count: waiting.length, call: ["card_reader", "Read the notes."], button: waiting.length === 1 ? "Read the note that matters" : `Read the ${waiting.length} notes that matter`, message: "Read the handwritten notes that could open a ring.", say: `${waiting.length === 1 ? "One handwritten note" : `${waiting.length} handwritten notes`} could open a ring for you. Shall I read ${waiting.length === 1 ? "it" : "them"}?` };
+    const { question } = this;
+    if (question) return { do: "ask", ...question, call: ["go_between", `${question.desk.name}: ${question.text}`], button: `Ask ${question.desk.name}`, message: `Ask ${question.desk.name}: ${question.text}`, say: `One question could ${this.mended ? "mend the ring" : "open a ring for you"}. Shall I ask ${question.desk.name}: “${question.text}”` };
+    return { do: "give", call: ["website_what_if"], button: "What if I gave a little?", message: "What if I gave a little? Which small change would open rings?", say: "No ring is possible with these wishes. Shall I work out which small change would open one?" };
+  }
+
+  /** The line that the page adds under a visitor's message: how to answer, and what a yes would mean now. */
+  async stepForAgents() {
+    const { call, do: step, say } = await this.next();
+    const { foreign } = this;
+    const now = foreign ? `Call one tool, and then translate all its sentences into ${foreign}. Write ${foreign} only.` : "Call one tool, and then repeat all its sentences.";
+    if (step === "card") return `${now} If the visitor says anything about their home, household or wishes, call website_save_card. The question still open is: ${say}`;
+    return call ? `${now} If the visitor agrees to the last question, call ${call.join(" with this request: ")}` : now;
+  }
+
+  /** The visitor's own small steps that would open the most rings. */
+  whatIf(most = 4) {
+    if (!this.finder) return [];
+    const words = { stairs: (v) => (v === "lift" ? "a home with a lift" : `${v} flight${v === 1 ? "" : "s"} of stairs`), area: (v) => this.areas[v], rent: (v) => `£${v} a month`, beds: (v) => bedWords(v), dates: (v) => `moving as late as ${v}`, outdoor: () => "a home without outside space" };
+    return this.finder.ifYouGave(this.card.id, { max: 4, areas: this.areas }).slice(0, most).map((one) => ({ ...one, words: words[one.topic](one.value) }));
+  }
+
+  /** The visitor's own card in two lines. */
+  cardWords() {
+    return { is: homeLine(this.card, this.areas), wants: wantsLine(this.card, this.areas), dates: `${this.card.from || "not stated"} to ${this.card.to || "not stated"}` };
+  }
+
+  /** One ring in words: who moves where, beginning with the visitor. */
+  ringWords({ homes, moves }) {
+    const start = homes.indexOf(this.card.id);
+    return [...moves.slice(start), ...moves.slice(0, start)].map(({ from, to }, i) => `${["you would move to", "the household in"][i] || "the one in"} ${i ? `${from} to ` : ""}${to === this.card.id ? "your home" : to}`).join(", ");
+  }
+
+  describeHome(id) {
+    const card = this.finder?.card(id) || [...this.lists.values()].flatMap((one) => one.homes).find((one) => one.id === id);
+    if (!card) return null;
+    const note = this.notes.get(id);
+    return {
+      home: id, landlord: this.desks[card.desk]?.name || "a pasted advert", is: homeLine(card, this.areas), wants: wantsLine(card, this.areas),
+      ...(note ? { note_state: { unread: "not read yet", read: "read", aside: `set aside: ${list.format(note.warnings.map((one) => WARNINGS[one.kind].label.toLowerCase()))}` }[note.state] } : {}),
+    };
+  }
+}

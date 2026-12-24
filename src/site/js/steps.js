@@ -1,0 +1,210 @@
+// The five steps under the ring road. Each opens when it is its turn and stays readable
+// afterwards, so a visitor can always see why the page says what it says.
+
+import { dayWords } from "../lib/dates.js";
+import { h, fill } from "../lib/dom.js";
+import { doorPicture } from "../lib/door.js";
+import { FIELDS, readField } from "../lib/swap-card.js";
+import { WARNINGS } from "../lib/quotes.js";
+import { homeWords } from "./ring-table.js";
+
+const NOW = ["home_beds", "home_area", "home_stairs", "home_lift", "home_rent", "home_pets", "home_outdoor", "people"];
+const NEXT = ["want_beds_min", "want_beds_max", "want_areas", "want_stairs_max", "want_lift_ok", "want_rent_max", "want_pets", "want_outdoor", "move_from", "move_to"];
+
+/** A card value as people say it. */
+function valueWords(field, value, areas) {
+  if (value === null) return "";
+  if (value === true) return "yes";
+  if (value === false) return "no";
+  if (Array.isArray(value)) return value.length ? value.map((slug) => areas[slug] || slug).join(", ") : "anywhere";
+  if (field === "home_area") return areas[value] || value;
+  if (/rent/.test(field)) return `£${value}`;
+  if (/^move/.test(field)) return dayWords(value);
+  if (field === "want_stairs_max" && value >= 9) return "any number";
+  return String(value);
+}
+
+export class Steps {
+  /** @param {{notebook:object, areas:object, onPaste:Function, linkFor:Function}} parts */
+  constructor(root, { notebook, areas, onPaste, linkFor }) {
+    this.root = root;
+    this.notebook = notebook;
+    this.areas = areas;
+    this.onPaste = onPaste;
+    this.linkFor = linkFor;
+    this.opened = new Map();
+    this.editing = false;
+    const names = ["Your card", "The four doors", "Notes and rings", "Everyone's answer", "Hand it in"];
+    this.parts = names.map((name, i) => {
+      const line = h("span", { class: "text-sm font-normal text-soft" });
+      const body = h("div", { class: "space-y-4 px-4 pt-1 pb-5" });
+      const box = h("details", { class: "panel" }, h("summary", { class: "flex cursor-pointer flex-wrap items-baseline gap-x-3 px-4 py-3 font-display text-xl" }, h("span", { class: "text-accent" }, i + 1), name, line), body);
+      return { box, line, body };
+    });
+    fill(root, this.parts.map((part) => part.box));
+  }
+
+  render() {
+    const { step } = this.notebook;
+    this.card();
+    this.doors();
+    this.rings();
+    this.answers();
+    this.handIn();
+    const current = { 1: 0, 2: 0, 3: 2, 4: 3, 5: 4 }[step];
+    if (this.current !== current) {
+      this.current = current;
+      this.parts.forEach(({ box }, i) => { box.open = i === current; });
+    }
+  }
+
+  // --- 1 ------------------------------------------------------------------------------
+
+  card() {
+    const { card, facts } = this.notebook;
+    const { line, body } = this.parts[0];
+    const quotes = new Map(facts.map((fact) => [fact.field, fact.quote]));
+    const filled = [...NOW, ...NEXT].filter((field) => readField(card, field) !== null).length;
+    line.textContent = filled ? `${card.id === "YOU" ? "" : `${card.id}, `}${filled} facts, each in your own words` : "empty";
+    if (this.editing && body.contains(document.activeElement)) return;
+    const column = (title, fields) => h("div", {}, h("h3", { class: "mb-1 font-bold" }, title), h("dl", { class: "divide-y divide-line border-y border-line" }, fields.map((field) => {
+      const value = readField(card, field);
+      return h("div", { class: "grid grid-cols-[1fr_auto] items-center gap-x-3 py-1.5" },
+        h("dt", { class: "text-sm" }, FIELDS[field].label),
+        h("dd", { class: "text-right font-bold" }, this.editing ? this.control(field, value) : valueWords(field, value, this.areas) || h("span", { class: "font-normal text-soft" }, "not said")),
+        !this.editing && quotes.get(field) ? h("dd", { class: "col-span-2 text-sm text-soft" }, `“${quotes.get(field)}”`) : null);
+    })));
+    fill(body,
+      h("div", { class: "grid gap-6 sm:grid-cols-2" }, column("Your home now", NOW), column("What you need next", NEXT)),
+      h("button", { type: "button", class: "button-quiet", onclick: () => { this.editing = !this.editing; document.activeElement?.blur(); this.card(); } }, this.editing ? "Done" : "Fill in or change by hand"));
+  }
+
+  control(field, value) {
+    const { kind, min, max, label } = FIELDS[field];
+    const save = (event) => { if (!this.notebook.setField(field, event.target.value)) event.target.setCustomValidity("This does not fit."); };
+    const props = { class: "field w-40 py-1 text-right", "aria-label": label, onchange: save };
+    const options = { yesno: [["", ""], ["yes", "yes"], ["no", "no"]], outdoor: [["", ""], ["none", "none"], ["balcony", "balcony"], ["garden", "garden"]], area: [["", ""], ...Object.entries(this.areas)] }[kind];
+    if (options) {
+      const now = value === true ? "yes" : value === false ? "no" : value ?? "";
+      return h("select", props, options.map(([key, text]) => h("option", { value: key, selected: key === now }, text)));
+    }
+    if (kind === "areas") return h("input", { ...props, value: value ? value.map((slug) => this.areas[slug]).join(", ") : "", placeholder: "Harbour, Hill" });
+    return h("input", { ...props, type: kind === "date" ? "date" : "number", min, max, value: value ?? "" });
+  }
+
+  // --- 2 ------------------------------------------------------------------------------
+
+  doors() {
+    const { notebook } = this;
+    const { line, body } = this.parts[1];
+    line.textContent = notebook.lists.size ? `${notebook.lists.size} open, ${notebook.homesSeen} homes` : "closed";
+    fill(body,
+      h("p", {}, "Four landlords, four websites, no shared platform. Each has an assistant that can share its public list. The lists come to this page; your card does not go to them."),
+      h("ul", { class: "divide-y divide-line border-y border-line" }, Object.values(notebook.desks).map((desk) => {
+        const list = notebook.lists.get(desk.key);
+        return h("li", { class: "flex flex-wrap items-baseline gap-x-3 py-2" }, h("a", { class: "link", href: desk.url, target: "_blank", rel: "noopener" }, desk.name), h("span", { class: "text-sm text-soft" }, desk.kind), h("span", { class: "ml-auto font-bold" }, list ? `${list.homes.length} ${list.homes.some((card) => card.lang) ? "handwritten cards" : "homes"}` : "not asked yet"));
+      })),
+      h("details", {}, h("summary", { class: "cursor-pointer font-bold" }, "Add adverts from anywhere"),
+        h("form", { class: "mt-3 space-y-3", onsubmit: (event) => { event.preventDefault(); this.onPaste(event.target.elements.adverts); } },
+          h("p", {}, "Paste swap adverts from a group chat, a noticeboard or another site, with an empty line between them. The card reader turns them into cards, and they can join a ring."),
+          h("textarea", { name: "adverts", class: "field", rows: 5, "aria-label": "Adverts", placeholder: "2 bed flat in Canalside, first floor, £480 a month, pets ok. Looking for a 1 bed on the Hill…" }),
+          h("button", { class: "button-quiet" }, "Add these adverts"))));
+  }
+
+  // --- 3 ------------------------------------------------------------------------------
+
+  rings() {
+    const { notebook } = this;
+    const { line, body } = this.parts[2];
+    const notes = [...notebook.notes.values()].filter((note) => note.state !== "unread" || notebook.adverts.some((card) => card.id === note.id));
+    const best = notebook.best;
+    line.textContent = notebook.homesSeen ? `${notebook.rings.length} ${notebook.rings.length === 1 ? "ring" : "rings"} possible, ${notes.filter((note) => note.state !== "unread").length} notes read` : "";
+    fill(body,
+      best && notebook.finder ? [h("h3", { class: "font-bold" }, best.state === "nearly" ? "One question away" : "The best ring"), this.moves(best)] : h("p", {}, notebook.homesSeen ? "No ring is possible yet." : "Nothing to look through yet."),
+      notes.length ? [h("h3", { class: "pt-2 font-bold" }, "What the notes say"), h("ul", { class: "grid gap-5 sm:grid-cols-2" }, notes.map((note) => this.note(note)))] : null);
+  }
+
+  moves(ring) {
+    const { notebook } = this;
+    const mine = notebook.card.id;
+    const start = Math.max(0, ring.homes.indexOf(mine));
+    const order = ring.homes.map((_, i) => (start + i) % ring.homes.length);
+    return h("ol", { class: "divide-y divide-line border-y border-line" }, order.map((i) => {
+      const { from, to, wrong } = ring.moves[i];
+      const card = notebook.finder.card(to);
+      return h("li", { class: "flex items-center gap-3 py-2" }, doorPicture(card, { areas: this.areas, size: "w-10" }),
+        h("span", {}, h("strong", {}, from === mine ? "You" : from), from === mine ? " get " : " gets ", h("strong", { class: "font-mono" }, to), h("span", { class: "block text-sm text-soft" }, homeWords(card, this.areas), wrong ? h("strong", { class: "text-warn" }, ` Needs a yes on ${wrong.topic}.`) : null)));
+    }));
+  }
+
+  /** A stranger's note, with every filed fact marked in the words it came from. */
+  note(note) {
+    const quotes = [...note.warnings.map((one) => ({ quote: one.quote, title: WARNINGS[one.kind].label, bad: true })), ...note.facts.map((one) => ({ quote: one.quote, title: `${FIELDS[one.field].label}: ${valueWords(one.field, one.value, this.areas)}` }))];
+    return h("li", { class: `relative border border-line bg-panel p-4 shadow-md ${note.state === "aside" ? "border-2 border-warn" : ""}` },
+      h("p", { class: "flex flex-wrap items-center justify-between gap-2 font-mono text-sm" }, note.id, note.state === "aside" ? h("strong", { class: "bg-warn px-1.5 text-panel" }, "Set aside") : h("span", { class: "text-soft" }, note.state === "unread" ? "not read yet" : `${note.facts.length} facts`)),
+      h("p", { class: "mt-2 font-hand text-lg leading-snug", dir: "auto", lang: note.lang || null }, Steps.marked(note.note, quotes)),
+      note.warnings.length ? h("ul", { class: "mt-3 space-y-1 border-t border-line pt-2 text-sm" }, note.warnings.map((one) => h("li", { class: "font-bold text-warn" }, WARNINGS[one.kind].label))) : null,
+      note.dropped.length ? h("p", { class: "mt-2 text-sm text-soft" }, `${note.dropped.length} dropped: the words were not in the note.`) : null);
+  }
+
+  /** Split a text at its quotes, and mark them. Text stays text: nothing here is HTML. */
+  static marked(text, quotes) {
+    const spans = [];
+    for (const { quote, title, bad } of quotes) {
+      const at = text.indexOf(quote);
+      if (at < 0) continue;
+      const end = at + quote.length;
+      const same = spans.find((span) => at < span.end && end > span.at);
+      if (same) { same.title += `. ${title}`; same.end = Math.max(same.end, end); same.at = Math.min(same.at, at); same.bad ||= bad; } else spans.push({ at, end, title, bad });
+    }
+    const out = [];
+    let here = 0;
+    for (const { at, end, title, bad } of spans.sort((a, b) => a.at - b.at)) {
+      out.push(text.slice(here, at), h("mark", { class: bad ? "bg-warn text-panel" : "bg-mark text-ink", title }, text.slice(at, end)));
+      here = end;
+    }
+    out.push(text.slice(here));
+    return out;
+  }
+
+  // --- 4 ------------------------------------------------------------------------------
+
+  answers() {
+    const { papers, answers, card, best } = this.notebook;
+    const { line, body } = this.parts[3];
+    const said = papers ? [...papers.answers] : [];
+    const count = said.filter(([, one]) => one.state === "yes").length;
+    line.textContent = papers ? `${count} of ${said.length} said yes` : "";
+    fill(body,
+      h("p", {}, "Each household signs for its own move and its own dates. If somebody drops out, a yes stays good as long as that move stays the same."),
+      said.length ? h("ul", { class: "divide-y divide-line border-y border-line" }, said.map(([id, one]) => h("li", { class: "flex gap-3 py-2" },
+        h("span", { class: `mt-0.5 font-display text-xl ${one.state === "no" ? "text-warn" : one.state === "yes" ? "text-good" : "text-soft"}` }, { yes: "Yes", no: "No", waiting: "…" }[one.state]),
+        h("span", {}, h("strong", {}, id === card.id ? "You" : one.name || id), one.name && id !== card.id ? h("span", { class: "font-mono text-sm text-soft" }, ` ${id}`) : null, h("span", { class: "block" }, one.says || (one.state === "waiting" ? "Asked. No answer yet." : "")))))) : null,
+      answers.length ? h("div", {}, h("h3", { class: "font-bold" }, "Asked through a landlord"), h("ul", {}, answers.map((one) => h("li", {}, h("span", { class: "font-mono font-bold" }, one.home), `: “${one.says}”`)))) : null,
+      h("p", { class: "text-sm text-soft" }, "In this demo the page plays the other households. It gives each its own signing key, and says so here."),
+      best?.state === "ready" || papers ? h("div", { class: "space-y-2 border-t border-line pt-4" }, h("h3", { class: "font-bold" }, "For real households"), h("p", {}, "Send the ring round as a link instead. Each household opens it, signs its own move in its own browser, and passes it on."), this.linkButtons(papers && !papers.broken ? papers.ring : best)) : null);
+  }
+
+  /** Two ways to use a ring link: open it here, or copy it for somebody else. */
+  linkButtons(ring) {
+    if (!ring) return null;
+    const copy = h("button", { type: "button", class: "button-quiet", onclick: async () => { await navigator.clipboard.writeText(await this.linkFor(ring)); copy.textContent = "Link copied"; } }, "Copy the ring as a link");
+    const open = h("button", { type: "button", class: "link", onclick: async () => { window.open(await this.linkFor(ring), "_blank", "noopener"); } }, "See what they would see");
+    return h("div", {}, h("div", { class: "flex flex-wrap items-center gap-4" }, copy, open), h("p", { class: "mt-2 text-sm text-soft" }, "The ring sits in the link itself, after the #. Browsers send that part to no server."));
+  }
+
+  // --- 5 ------------------------------------------------------------------------------
+
+  handIn() {
+    const { papers, receipt, landlord } = this.notebook;
+    const { line, body } = this.parts[4];
+    line.textContent = receipt ? receipt.reference : papers?.sealed ? "ready" : "";
+    if (!papers?.sealed) { fill(body, h("p", {}, "Nothing to hand in yet. Every household has to say yes first.")); return; }
+    fill(body,
+      receipt ? h("div", { class: "border-l-4 border-good bg-sunk p-4" }, h("p", { class: "font-display text-2xl" }, receipt.reference), h("p", {}, `${receipt.name} has the ring since ${dayWords(receipt.received)}.${receipt.reply_by ? ` It answers by ${dayWords(receipt.reply_by)}.` : ""}`))
+        : h("p", {}, landlord ? `${landlord.name} opens its own window for this. You type your name and tenancy number there. This page never sees them.` : "Your home is on a noticeboard, not on a landlord's list. Take the link to your landlord."),
+      h("p", {}, `What goes along: ring ${papers.code}, its ${papers.ring.homes.length} home numbers, the dates and ${papers.yeses.length} signatures. No names.`),
+      this.linkButtons(papers.ring),
+      h("p", { class: "text-sm" }, "Nobody moves yet. Every landlord in the ring has to agree in writing first."));
+  }
+}

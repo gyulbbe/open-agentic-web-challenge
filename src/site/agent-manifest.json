@@ -1,0 +1,48 @@
+{
+  "brand": "Round the Houses",
+  "networks": [
+    {
+      "name": "round_the_houses",
+      "front_man": "front_door",
+      "hocon": "./round_the_houses.network.json",
+      "description": "Swap homes in a ring. The assistant asks every landlord's site for its list, reads the handwritten notices, and finds the ring in which everybody moves once.",
+      "tags": ["agentified-website", "housing", "home-swap", "civic", "privacy"],
+      "sample_queries": []
+    }
+  ],
+  "llm_router": {
+    "base_url": "<<site>>/demo-voice/v1",
+    "mock": true,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [<<origins>>],
+  "peer_policy": { "mode": "closed", "deny_origins": [], "note": "Four swap desks. The visitor is asked before each visit, also when a desk shares this origin." },
+  "agent_mcp": {
+    "protocol": "round-the-houses-agent-mcp/v1",
+    "network": "round_the_houses",
+    "front_man": "front_door",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": { "primary": "#c3141b" },
+  "linking": {
+    "protocol": "round-the-houses-link/v1",
+    "exports": [{ "network": "round_the_houses", "front_man": "front_door", "aliases": ["round_the_houses", "front_door"], "url": "round_the_houses" }],
+    "imports": [],
+    "link_updates": { "mode": "browser-local" }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": ["save_card", "read_table", "what_if", "find_rings", "take_note", "file_note", "use_answer", "propose_ring", "ready_papers", "look_up_rights"]
+  }
+}

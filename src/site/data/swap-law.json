@@ -1,0 +1,461 @@
+[
+ {
+  "code": "GB-ENG",
+  "country": "England",
+  "tenants": "Secure council tenants. The others may also be assured tenants of a social landlord.",
+  "right": "A right to swap. A landlord can say no only on the grounds in the Act.",
+  "whoMustAgree": "The landlord of every home in the swap, in writing.",
+  "timeLimit": "42 days. After that a landlord can no longer use those grounds.",
+  "quote": "The consent required by virtue of this section shall not be withheld except on one or more of the grounds set out in Schedule 3, and if withheld otherwise than on one of those grounds shall be treated as given.",
+  "quoteEn": null,
+  "cite": "Housing Act 1985 s.92 and Sch.3",
+  "url": "https://www.legislation.gov.uk/ukpga/1985/68/section/92",
+  "moreThanTwo": {
+   "status": "Allowed by the words of the Act.",
+   "quote": "The condition is that the other secure tenant has the written consent of his landlord to an assignment of his tenancy either to the first-mentioned tenant or to another secure tenant who satisfies the condition in this subsection.",
+   "quoteEn": null,
+   "cite": "Housing Act 1985 s.92(2)",
+   "url": "https://www.legislation.gov.uk/ukpga/1985/68/section/92"
+  },
+  "money": {
+   "status": "Never pay for a swap. It is a ground for losing the tenancy.",
+   "quote": "by an assignment made by virtue of section 92 (assignments by way of exchange) and a premium was paid either in conection with that assignment or the assignment which the tenant or predecessor himself made by virtue of that section.",
+   "quoteEn": null,
+   "cite": "Housing Act 1985 Sch.2 Ground 6",
+   "url": "https://www.legislation.gov.uk/ukpga/1985/68/schedule/2"
+  },
+  "readOn": "2026-12-24"
+ },
+ {
+  "code": "GB-ENG",
+  "country": "England, old and new tenancies mixed",
+  "tenants": "Swaps between at least one older lifetime tenancy and at least one flexible tenancy.",
+  "right": "A right to swap. The landlord must do it if five conditions are met.",
+  "whoMustAgree": "Every landlord, who can refuse only on the grounds in Schedule 14.",
+  "timeLimit": "42 days from the request.",
+  "quote": "grant a new tenancy of the dwelling-house let under the tenancy to another relevant tenant or other relevant tenants.",
+  "quoteEn": null,
+  "cite": "Localism Act 2011 ss.158-159 and Sch.14",
+  "url": "https://www.legislation.gov.uk/ukpga/2011/20/section/158",
+  "moreThanTwo": {
+   "status": "Allowed by the words of the Act.",
+   "quote": "This section applies if the tenants (“the relevant tenants”) under two or more tenancies of dwelling-houses in England (“the existing tenancies”) make a request in writing to the landlord under each existing tenancy",
+   "quoteEn": null,
+   "cite": "Localism Act 2011 s.158(1)",
+   "url": "https://www.legislation.gov.uk/ukpga/2011/20/section/158"
+  },
+  "money": {
+   "status": "not checked",
+   "quote": null,
+   "quoteEn": null,
+   "cite": null,
+   "url": null
+  },
+  "readOn": "2026-12-24"
+ },
+ {
+  "code": "GB-WLS",
+  "country": "Wales",
+  "tenants": "Secure contract-holders of councils and housing associations.",
+  "right": "You need your landlord's consent, which may not be refused without good reason.",
+  "whoMustAgree": "Your landlord. The others ask their own.",
+  "timeLimit": "One month. No answer counts as a yes.",
+  "quote": "The contract-holder under a secure contract under which the landlord is a community landlord may transfer the contract as described in this section, but only if the landlord consents.",
+  "quoteEn": null,
+  "cite": "Renting Homes (Wales) Act 2016 ss.118, 84",
+  "url": "https://www.legislation.gov.uk/anaw/2016/1/section/118",
+  "moreThanTwo": {
+   "status": "The Act does not say. We think its words fit a ring.",
+   "quote": "immediately before the transfer will cease to be the contract-holder under the contract mentioned in paragraph (a).",
+   "quoteEn": null,
+   "cite": "Renting Homes (Wales) Act 2016 s.118(2)(b)",
+   "url": "https://www.legislation.gov.uk/anaw/2016/1/section/118"
+  },
+  "money": {
+   "status": "not checked",
+   "quote": null,
+   "quoteEn": null,
+   "cite": null,
+   "url": null
+  },
+  "readOn": "2026-12-24"
+ },
+ {
+  "code": "GB-SCT",
+  "country": "Scotland",
+  "tenants": "Scottish secure tenants of councils and housing associations.",
+  "right": "A right to swap if the landlords agree. They can say no only on reasonable grounds.",
+  "whoMustAgree": "Both landlords, in writing.",
+  "timeLimit": "One month. No answer counts as a yes.",
+  "quote": "It is a term of every Scottish secure tenancy that the tenant may exchange the house which is the subject of the tenancy for another house which is the subject of a Scottish secure tenancy (whether or not of the same landlord)",
+  "quoteEn": null,
+  "cite": "Housing (Scotland) Act 2001 s.33 and Sch.5 Part 2",
+  "url": "https://www.legislation.gov.uk/asp/2001/10/section/33",
+  "moreThanTwo": {
+   "status": "The Act does not say.",
+   "quote": null,
+   "quoteEn": null,
+   "cite": "Housing (Scotland) Act 2001 s.33 speaks of exchanging a house \"for another house\"",
+   "url": "https://www.legislation.gov.uk/asp/2001/10/section/33"
+  },
+  "money": {
+   "status": "The Act says nothing about money for a swap.",
+   "quote": null,
+   "quoteEn": null,
+   "cite": "s.32(3)(c) makes payment a refusal ground for assignation and subletting; s.33 has no equivalent wording",
+   "url": "https://www.legislation.gov.uk/asp/2001/10/section/32"
+  },
+  "readOn": "2026-12-24"
+ },
+ {
+  "code": "GB-NIR",
+  "country": "Northern Ireland",
+  "tenants": "Secure tenants.",
+  "right": "A right to swap. A landlord can say no only on the grounds in the Order.",
+  "whoMustAgree": "The landlord of every home in the swap, in writing.",
+  "timeLimit": "42 days from the application.",
+  "quote": "The consent required by virtue of this Article is not to be withheld except on one or more of the grounds set out in Schedule 3A and, if withheld otherwise than on one of those grounds, shall be treated as given.",
+  "quoteEn": null,
+  "cite": "Housing (Northern Ireland) Order 1983 art.32A and Sch.3A",
+  "url": "https://www.legislation.gov.uk/nisi/1983/1118/article/32A",
+  "moreThanTwo": {
+   "status": "Allowed by the words of the Order.",
+   "quote": "has the written consent of the landlord to assign the tenancy either to the first mentioned tenant or to another person to whom this paragraph applies.",
+   "quoteEn": null,
+   "cite": "Housing (NI) Order 1983 art.32A(1)",
+   "url": "https://www.legislation.gov.uk/nisi/1983/1118/article/32A"
+  },
+  "money": {
+   "status": "Never pay for a swap. It is a ground for losing the tenancy.",
+   "quote": "by an assignment made by virtue of Article 32A and a premium was paid either in connection with that assignment or the assignment which the tenant or predecessor himself made by virue of that Article.",
+   "quoteEn": null,
+   "cite": "Housing (NI) Order 1983 Sch.3 (premium ground)",
+   "url": "https://www.legislation.gov.uk/nisi/1983/1118/schedule/3"
+  },
+  "readOn": "2026-12-24"
+ },
+ {
+  "code": "SE",
+  "country": "Sweden",
+  "tenants": "Tenants with a first-hand lease, from public and private landlords.",
+  "right": "The rent tribunal must allow a swap when the conditions are met, even if the landlord says no.",
+  "whoMustAgree": "The landlord, or the rent tribunal instead.",
+  "timeLimit": "None in the law.",
+  "quote": "Tillstånd ska lämnas om hyresgästen har beaktansvärda skäl för bytet och om det kan äga rum utan påtaglig olägenhet för hyresvärden.",
+  "quoteEn": "Permission shall be given if the tenant has good reasons for the exchange and it can take place without notable inconvenience to the landlord.",
+  "cite": "Jordabalken (1970:994) 12 kap. 35 §",
+  "url": "https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/jordabalk-1970994_sfs-1970-994/",
+  "moreThanTwo": {
+   "status": "Allowed, as the rent tribunal in Stockholm reads the law.",
+   "quote": "Med byte avses inte enbart att två parter byter bostad med varandra utan även byten med flera inblandade, s.k. triangel- eller kedjebyten.",
+   "quoteEn": "Exchange means not only two parties swapping homes with each other but also exchanges involving several parties, so-called triangle or chain exchanges.",
+   "cite": "Hyresnämnden i Stockholm, H 2325-22 (19 April 2022), annexed to Svea hovrätt H 5792-22 (28 Feb 2023)",
+   "url": "https://www.domstol.se/globalassets/filer/domstol/svea_hovratt/svea-hovratts-hyresrattsliga-avgoranden/2023/h-5792-22.pdf"
+  },
+  "money": {
+   "status": "A crime for anybody who asks for it or takes it.",
+   "quote": "Den som begär, träffar avtal om eller tar emot en särskild ersättning för att upplåta en bostadslägenhet eller för att överlåta hyresrätten till en sådan lägenhet, döms till fängelse i högst två år.",
+   "quoteEn": "Anyone who requests, agrees on or accepts special compensation for letting a residential flat or for transferring the tenancy of such a flat is sentenced to imprisonment for at most two years.",
+   "cite": "Jordabalken 12 kap. 65 §",
+   "url": "https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/jordabalk-1970994_sfs-1970-994/"
+  },
+  "readOn": "2026-12-24"
+ },
+ {
+  "code": "NL",
+  "country": "Netherlands",
+  "tenants": "Tenants of social and private homes.",
+  "right": "A court can allow a swap when the landlord says no.",
+  "whoMustAgree": "The landlord, or the court instead.",
+  "timeLimit": "None in the law.",
+  "quote": "De huurder die een ruil van woonruimte wenst te bewerkstelligen, kan vorderen dat de rechter hem zal machtigen om een ander in zijn plaats als huurder te stellen.",
+  "quoteEn": "The tenant who wishes to bring about an exchange of homes can claim that the court authorise him to put another person in his place as tenant.",
+  "cite": "Burgerlijk Wetboek Boek 7 artikel 270",
+  "url": "https://repository.officiele-overheidspublicaties.nl/bwb/BWBR0005290/2026-12-09_0/xml/BWBR0005290_2026-12-09_0.xml",
+  "moreThanTwo": {
+   "status": "The law does not say.",
+   "quote": null,
+   "quoteEn": null,
+   "cite": "BW 7:270 speaks of \"een ruil\" and of putting \"een ander\" in the tenant's place; the ministry page describes tenants of two homes",
+   "url": "https://repository.officiele-overheidspublicaties.nl/bwb/BWBR0005290/2026-12-09_0/xml/BWBR0005290_2026-12-09_0.xml"
+  },
+  "money": {
+   "status": "No ban made for swaps. Unreasonable benefits agreed with a tenancy are void.",
+   "quote": "Elk in verband met de totstandkoming van een zodanige huurovereenkomst gemaakt beding, voorzover daarbij door of tegenover een derde enig niet redelijk voordeel wordt overeengekomen, is nietig.",
+   "quoteEn": "Any term made in connection with such a tenancy agreement coming about, in so far as any unreasonable benefit is agreed by or towards a third party, is void.",
+   "cite": "Burgerlijk Wetboek 7:264 lid 2",
+   "url": "https://repository.officiele-overheidspublicaties.nl/bwb/BWBR0005290/2026-12-09_0/xml/BWBR0005290_2026-12-09_0.xml"
+  },
+  "readOn": "2026-12-24"
+ },
+ {
+  "code": "AT",
+  "country": "Austria",
+  "tenants": "Main tenants under the Tenancy Act, also in Vienna's municipal flats.",
+  "right": "A court can allow a swap when the landlord says no.",
+  "whoMustAgree": "The landlord, or the court instead. In some towns an arbitration board comes first.",
+  "timeLimit": "None in the law.",
+  "quote": "so hat das Gericht (die Gemeinde, § 39) auf Antrag des Hauptmieters die zum Eintritt des Dritten in den Mietvertrag erforderliche Zustimmung des Vermieters zu ersetzen",
+  "quoteEn": "then the court (the municipality, section 39) must, on the main tenant's application, replace the landlord's consent needed for the third party to enter the tenancy agreement",
+  "cite": "Mietrechtsgesetz § 13 Abs. 1",
+  "url": "https://ogd.ris.bka.gv.at/Dokumente/Bundesnormen/NOR12032503/NOR12032503.html",
+  "moreThanTwo": {
+   "status": "The law does not say. Vienna's landlord speaks of both partners, so of two.",
+   "quote": "Beide Tauschpartner*innen müssen Hauptmieter*innen sein und die gesetzlichen Voraussetzungen nach § 13 MRG (Mietrechtsgesetz) erfüllen.",
+   "quoteEn": "Both exchange partners must be main tenants and meet the statutory conditions of section 13 MRG.",
+   "cite": "Wiener Wohnen, Wohnung tauschen",
+   "url": "https://www.wienerwohnen.at/mieterin/tauschwechsel/wohnungstausch.html"
+  },
+  "money": {
+   "status": "Banned, unless something of equal value is given for it.",
+   "quote": "Vereinbarungen, wonach der neue Mieter dafür, daß der frühere Mieter den Mietgegenstand aufgibt oder sonst ohne gleichwertige Gegenleistung dem Vermieter, dem früheren Mieter oder einem anderen etwas zu leisten hat;",
+   "quoteEn": "[Void and prohibited are] agreements under which the new tenant must provide something to the landlord, the former tenant or another person for the former tenant giving up the premises, or otherwise without equivalent value in return;",
+   "cite": "MRG § 27 Abs. 1 Z 1",
+   "url": "https://ogd.ris.bka.gv.at/Dokumente/Bundesnormen/NOR40021888/NOR40021888.html"
+  },
+  "readOn": "2026-12-24"
+ },
+ {
+  "code": "DE",
+  "country": "Germany",
+  "tenants": "All tenants.",
+  "right": "No right to swap. It works only if the landlords agree.",
+  "whoMustAgree": "Every landlord.",
+  "timeLimit": "None.",
+  "quote": "Vielmehr sind Mieter bei einem Wohnungstausch auf die freie Zustimmung ihrer Vermieter angewiesen.",
+  "quoteEn": "Rather, for a home swap, tenants depend on their landlords' free consent.",
+  "cite": "No statutory basis; Deutscher Bundestag, Wissenschaftliche Dienste, WD 7 - 3000 - 088/23 (2023)",
+  "url": "https://www.bundestag.de/resource/blob/982584/WD-7-088-23-pdf.pdf",
+  "moreThanTwo": {
+   "status": "No rule either way.",
+   "quote": null,
+   "quoteEn": null,
+   "cite": null,
+   "url": null
+  },
+  "money": {
+   "status": "not checked",
+   "quote": null,
+   "quoteEn": null,
+   "cite": null,
+   "url": null
+  },
+  "readOn": "2026-12-24"
+ },
+ {
+  "code": "DE-BE",
+  "country": "Berlin, municipal landlords",
+  "tenants": "Tenants of the six city-owned housing companies.",
+  "right": "Only if the landlord agrees. City policy helps, but it is not a law.",
+  "whoMustAgree": "The housing company, or both of them.",
+  "timeLimit": "None found.",
+  "quote": "Bei einem Wohnungstausch übernehmen die Tauschpartner*innen die jeweiligen Vertragskonditionen des bestehenden Mietvertrages des anderen Haushalts.",
+  "quoteEn": "In a home swap, the exchange partners take over the respective contract terms of the other household's existing tenancy.",
+  "cite": "Abgeordnetenhaus Berlin, Drucksache 19/0440 (report on the Kooperationsvereinbarung)",
+  "url": "https://pardok.parlament-berlin.de/starweb/adis/citat/VT/19/DruckSachen/d19-0440.pdf",
+  "moreThanTwo": {
+   "status": "Nothing found. A city report describes two tenants.",
+   "quote": "Um einen Wohnungstausch zwischen zwei Bestandsmieter*innen verschiedener Wohnungsunternehmen zu erleichtern",
+   "quoteEn": "To make a home swap between two existing tenants of different housing companies easier",
+   "cite": "Abgeordnetenhaus Berlin, Drucksache 19/0440",
+   "url": "https://pardok.parlament-berlin.de/starweb/adis/citat/VT/19/DruckSachen/d19-0440.pdf"
+  },
+  "money": {
+   "status": "not checked",
+   "quote": null,
+   "quoteEn": null,
+   "cite": null,
+   "url": null
+  },
+  "readOn": "2026-12-24"
+ },
+ {
+  "code": "DK",
+  "country": "Denmark, private homes",
+  "tenants": "Tenants of homes let only as a residence.",
+  "right": "A right to swap. The landlord can object on the grounds in the law.",
+  "whoMustAgree": "Nobody has to agree first, but the landlord can object.",
+  "timeLimit": "None for the swap itself.",
+  "quote": "Lejeren af en lejlighed, der udelukkende er udlejet til beboelse, har ret til at bytte med en lejer af en anden beboelseslejlighed, således at denne overtager lejligheden.",
+  "quoteEn": "The tenant of a flat let solely as a residence has the right to exchange with a tenant of another residential flat, so that the latter takes over the flat.",
+  "cite": "Lov om leje (lov nr. 341 af 22/03/2022) § 161",
+  "url": "https://www.retsinformation.dk/eli/lta/2022/341",
+  "moreThanTwo": {
+   "status": "The law does not say.",
+   "quote": null,
+   "quoteEn": null,
+   "cite": "Lejeloven § 161 speaks of \"en lejer af en anden beboelseslejlighed\"; \"trekantsbytte\" not found on an official page",
+   "url": "https://www.retsinformation.dk/eli/lta/2022/341"
+  },
+  "money": {
+   "status": "Banned. Taking or asking for it is an offence.",
+   "quote": "Ved udlejning til beboelse eller ved formidling eller bytning af sådanne lejeforhold er det ikke tilladt at modtage eller kræve vederlag fra lejeren",
+   "quoteEn": "When letting for residence, or when arranging or exchanging such tenancies, it is not permitted to receive or demand payment from the tenant",
+   "cite": "Lejeloven § 15 stk. 1 (fine or up to 4 months' prison, stk. 4)",
+   "url": "https://www.retsinformation.dk/eli/lta/2022/341"
+  },
+  "readOn": "2026-12-24"
+ },
+ {
+  "code": "DK",
+  "country": "Denmark, non-profit homes",
+  "tenants": "Tenants of non-profit homes.",
+  "right": "A right to swap. The landlord can object on the grounds in the law.",
+  "whoMustAgree": "Nobody has to agree first, but the landlord can object.",
+  "timeLimit": "None found.",
+  "quote": "Lejeren har ret til at bytte med en lejer af en anden bolig, således at denne overtager den almene bolig.",
+  "quoteEn": "The tenant has the right to exchange with a tenant of another home, so that the latter takes over the social home.",
+  "cite": "Lov om leje af almene boliger § 69 (LBK nr. 928 af 04/09/2019)",
+  "url": "https://www.retsinformation.dk/eli/lta/2019/928",
+  "moreThanTwo": {
+   "status": "The law does not say.",
+   "quote": null,
+   "quoteEn": null,
+   "cite": "Almenlejeloven § 69 speaks of \"en lejer af en anden bolig\"",
+   "url": "https://www.retsinformation.dk/eli/lta/2019/928"
+  },
+  "money": {
+   "status": "not checked",
+   "quote": null,
+   "quoteEn": null,
+   "cite": null,
+   "url": null
+  },
+  "readOn": "2026-12-24"
+ },
+ {
+  "code": "FR",
+  "country": "France",
+  "tenants": "Two tenants of the same owner on the same estate, one of them a family with three or more children.",
+  "right": "A narrow right to swap. In all other cases the landlord has to agree.",
+  "whoMustAgree": "Nobody, in the narrow case. Otherwise the landlords and their allocation board.",
+  "timeLimit": "None in the law.",
+  "quote": "cet échange est de droit dès lors que l’une des deux familles concernées comporte au moins trois enfants et que l’échange a pour conséquence d’accroître la surface du logement occupé par la famille la plus nombreuse.",
+  "quoteEn": "this exchange is as of right where one of the two families has at least three children and the exchange increases the floor area of the home occupied by the larger family.",
+  "cite": "Loi n° 89-462 du 6 juillet 1989, art. 9",
+  "url": "https://www.calvados.gouv.fr/contenu/telechargement/12819/113483/file/loi_no_89-462_du_6_juillet_1989_version_consolidee_au_20170217-1.pdf",
+  "moreThanTwo": {
+   "status": "Left out. The law speaks of two tenants.",
+   "quote": "Lorsque deux locataires occupant deux logements appartenant au même propriétaire et situés dans un même ensemble immobilier demandent à procéder à un échange de logements entre eux",
+   "quoteEn": "When two tenants occupying two homes belonging to the same owner and located in the same housing complex ask to exchange homes between themselves",
+   "cite": "Loi n° 89-462, art. 9",
+   "url": "https://www.calvados.gouv.fr/contenu/telechargement/12819/113483/file/loi_no_89-462_du_6_juillet_1989_version_consolidee_au_20170217-1.pdf"
+  },
+  "money": {
+   "status": "not checked",
+   "quote": null,
+   "quoteEn": null,
+   "cite": null,
+   "url": null
+  },
+  "readOn": "2026-12-24"
+ },
+ {
+  "code": "NO",
+  "country": "Oslo, municipal homes",
+  "tenants": "Municipal tenants in Oslo.",
+  "right": "Only if the landlord agrees.",
+  "whoMustAgree": "The district housing office, then the city's housing company Boligbygg in writing.",
+  "timeLimit": "Boligbygg handles a case within 14 days.",
+  "quote": "Leieren har ikke adgang til å overføre sine rettigheter eller plikter etter leieavtalen til andre uten samtykke fra utleieren, med mindre annet følger av avtale eller lovbestemmelse.",
+  "quoteEn": "The tenant may not transfer rights or duties under the tenancy to others without the landlord's consent, unless an agreement or statute provides otherwise.",
+  "cite": "Husleieloven § 8-1 (LOV-1999-03-26-17); Oslo kommune, Bytte kommunal bolig",
+  "url": "https://lovdata.no/dokument/NL/lov/1999-03-26-17",
+  "moreThanTwo": {
+   "status": "Nothing found. The city's page describes two tenants.",
+   "quote": null,
+   "quoteEn": null,
+   "cite": "Oslo kommune: \"du og en annen leietaker\"",
+   "url": "https://www.oslo.kommune.no/bolig-og-sosiale-tjenester/bolig/kommunal-bolig/flytte-bytte-og-fremleie-bolig/bytte-kommunal-bolig/"
+  },
+  "money": {
+   "status": "not checked",
+   "quote": null,
+   "quoteEn": null,
+   "cite": null,
+   "url": null
+  },
+  "readOn": "2026-12-24"
+ },
+ {
+  "code": "IE",
+  "country": "Ireland, South Dublin",
+  "tenants": "Council tenants, also when the other home belongs to another council or a voluntary body.",
+  "right": "Only if the landlords agree. Each council has its own scheme.",
+  "whoMustAgree": "Both landlords.",
+  "timeLimit": "None stated.",
+  "quote": "A mutual transfer can be arranged between South Dublin tenants or tenants of another Local Authority or Voluntary Body as long as both Authorities are agreeable",
+  "quoteEn": null,
+  "cite": "South Dublin County Council, Transfers page",
+  "url": "https://www.sdcc.ie/en/services/housing/finding-a-home/transfers/transfers.html",
+  "moreThanTwo": {
+   "status": "Nothing found. The council's page describes two tenants.",
+   "quote": "The Council also facilitates Mutual Transfers where two tenants apply to swap dwellings.",
+   "quoteEn": null,
+   "cite": "South Dublin County Council, Transfers",
+   "url": "https://www.sdcc.ie/en/services/housing/finding-a-home/transfers/transfers.html"
+  },
+  "money": {
+   "status": "not checked",
+   "quote": null,
+   "quoteEn": null,
+   "cite": null,
+   "url": null
+  },
+  "readOn": "2026-12-24"
+ },
+ {
+  "code": "IT",
+  "country": "Florence, public housing",
+  "tenants": "Tenants of public housing in Florence.",
+  "right": "Only if the city allows it.",
+  "whoMustAgree": "The city's housing service.",
+  "timeLimit": "None stated.",
+  "quote": "La mobilità consensuale consente agli assegnatari ordinari di E.R.P. di scambiarsi l’alloggio, previa autorizzazione del Servizio Casa.",
+  "quoteEn": "Consensual mobility allows ordinary public-housing assignees to swap homes, subject to prior authorisation by the housing service.",
+  "cite": "Comune di Firenze, FAQ Elenco Mobilità Consensuale, point 1",
+  "url": "https://www.comune.firenze.it/riscossioneonline/sites/www.comune.fi.it/files/faq_elenco_mobilita_consensuale.pdf",
+  "moreThanTwo": {
+   "status": "Nothing found. The city's page describes two households.",
+   "quote": "i due nuclei devono richiedere congiuntamente la mobilità consensuale",
+   "quoteEn": "the two households must jointly request the consensual move",
+   "cite": "Comune di Firenze, FAQ Mobilità Consensuale, point 10",
+   "url": "https://www.comune.firenze.it/riscossioneonline/sites/www.comune.fi.it/files/faq_elenco_mobilita_consensuale.pdf"
+  },
+  "money": {
+   "status": "not checked",
+   "quote": null,
+   "quoteEn": null,
+   "cite": null,
+   "url": null
+  },
+  "readOn": "2026-12-24"
+ },
+ {
+  "code": "KR",
+  "country": "South Korea, public rental homes",
+  "tenants": "Tenants of public rental homes.",
+  "right": "We found no rule for or against swaps. The words below are about handing a tenancy on, not about swapping.",
+  "whoMustAgree": "Not known. Ask the landlord.",
+  "timeLimit": "Not known.",
+  "quote": "공공임대주택의 임차인은 임차권을 양도하거나 공공임대주택을 다른 사람에게 전대할 수 없도록 원칙적으로 금지(본문)",
+  "quoteEn": "[The article] in principle prohibits a public rental tenant from assigning the tenancy or subletting the home to another person (main clause)",
+  "cite": "공공주택 특별법 제49조의4, as described in 법제처 interpretation 20-0073 (2020-03-04)",
+  "url": "https://opinion.lawmaking.go.kr/nl4li/lsItptEmp/421844?pageIndex=27",
+  "moreThanTwo": {
+   "status": "Nothing found.",
+   "quote": null,
+   "quoteEn": null,
+   "cite": null,
+   "url": null
+  },
+  "money": {
+   "status": "not checked",
+   "quote": null,
+   "quoteEn": null,
+   "cite": null,
+   "url": null
+  },
+  "readOn": "2026-12-24"
+ }
+]

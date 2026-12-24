@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en-GB" data-theme="day">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Round the Houses: swap homes in a ring</title>
+    <meta name="description" content="Tenants who cannot buy a move can swap one. Your own browser asks every landlord's site, reads the handwritten notices, and finds the ring in which everybody moves once.">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-src 'self' https: http://localhost:* http://127.0.0.1:*; img-src 'self' data:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+    <meta property="og:title" content="Round the Houses">
+    <meta property="og:description" content="Home pages used to join webrings. Now homes can.">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="js/theme.js"></script>
+    <script type="module" src="js/main.js"></script>
+  </head>
+  <body>
+    <a class="sr-only focus:not-sr-only focus:absolute focus:z-10 focus:bg-panel focus:p-3" href="#table">Skip to the table</a>
+    <p class="bg-ink px-4 py-1.5 text-center text-sm text-panel">Saltmere, its landlords and its tenants are made up. The agents, the arithmetic, the signatures and the law are real.</p>
+    <header class="mx-auto flex max-w-[88rem] flex-wrap items-center gap-x-8 gap-y-3 px-4 py-5 sm:px-6">
+      <a href="./" class="plate px-4 py-1.5 text-xl leading-tight tracking-wide sm:text-2xl">Round the Houses <span class="text-accent">S1</span></a>
+      <nav aria-label="Pages" class="flex flex-wrap gap-x-5 gap-y-1 font-semibold">
+        <a class="link" href="#why">Why rings</a>
+        <a class="link" href="#law">Is it allowed?</a>
+        <a class="link" href="swap-day.html">Swap Day</a>
+        <a class="link" href="make-a-desk.html">Make a desk</a>
+        <a class="link" href="https://github.com/gyulbbe/open-agentic-web-challenge">Source</a>
+      </nav>
+      <div class="ml-auto flex gap-2">
+        <button type="button" id="theme" class="button-quiet">Night</button>
+        <button type="button" id="settings" class="button-quiet">AI model settings</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="mx-auto grid max-w-[88rem] items-center gap-x-10 gap-y-6 px-4 pt-4 pb-14 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+        <div>
+          <h1 class="font-display text-[clamp(2.4rem,5.4vw,4.6rem)] leading-[0.98] text-balance">The homes are there. They're just in the wrong order.</h1>
+          <p class="mt-5 max-w-xl text-lg">If you rent from a council or a housing charity, a swap is often the only way to move. But the person who wants your home rarely has the home you want.</p>
+          <p class="mt-3 max-w-xl text-lg">So go round. Your browser knocks on every landlord's site, reads the handwritten notices too, and finds the ring in which everybody moves once.</p>
+          <div class="mt-7 flex flex-wrap gap-3">
+            <button type="button" class="button text-lg" data-be="maya">Be Maya for a minute</button>
+            <button type="button" class="button-quiet text-lg" data-be="own">Start with my own home</button>
+          </div>
+          <p class="mt-4 text-sm text-soft">No account and no key needed. Nothing about you leaves this page before you say so.</p>
+        </div>
+        <figure>
+          <div id="show"></div>
+          <figcaption class="mt-1 text-center text-sm text-soft">Maya needs a second bedroom. The Duartes need a third. Walter has two to spare and stairs he can't climb. Tomasz wants to live near the port. No two of them can swap. All four can.</figcaption>
+        </figure>
+      </section>
+
+      <section id="table" aria-labelledby="table-title" class="border-y-4 border-ink bg-sunk">
+        <div class="mx-auto max-w-[88rem] px-4 py-8 sm:px-6">
+          <div class="mb-5 flex flex-wrap items-end justify-between gap-4">
+            <h2 id="table-title" class="font-display text-3xl">On the table</h2>
+            <div id="people" class="flex flex-wrap items-center gap-2" role="group" aria-label="Whose move is it?"></div>
+          </div>
+          <div class="grid items-start gap-x-6 gap-y-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(22rem,1fr)] lg:grid-rows-[auto_1fr]">
+            <div class="panel min-w-0 overflow-hidden">
+              <div id="ring" class="px-2 pt-3"></div>
+              <div id="next" class="border-t-2 border-ink p-4" aria-live="polite"></div>
+            </div>
+            <div class="min-w-0 space-y-4 lg:sticky lg:top-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+              <section id="chat" aria-label="The assistant" class="panel flex h-[34rem] flex-col gap-3 p-4 lg:h-[min(46rem,calc(100vh-8rem))]"></section>
+              <div id="activity"></div>
+            </div>
+            <div id="steps" class="min-w-0 space-y-3"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="why" aria-labelledby="why-title" class="mx-auto max-w-[88rem] px-4 py-14 sm:px-6">
+        <h2 id="why-title" class="max-w-3xl font-display text-4xl leading-tight text-balance">Two households rarely fit. Four often do.</h2>
+        <div class="mt-6 grid gap-10 lg:grid-cols-2">
+          <div class="max-w-xl space-y-4">
+            <p>In England, 365,000 households in social housing are overcrowded, and 389,000 have more bedrooms than they need. <a class="link" href="https://www.gov.uk/government/statistics/chapters-for-english-housing-survey-2024-to-2025-headline-findings-on-housing-quality-and-energy-efficiency/chapter-1-housing-quality">(English Housing Survey, 2024-25)</a> The homes exist. The people are in the wrong ones.</p>
+            <p>Swapping is hard because it needs a match. In <a class="link" href="https://assets.publishing.service.gov.uk/media/5a755821e5274a3cb2869ad7/Promoting_mobility_through_mutual_exchange_-_learning_lessons.pdf">a UK government study</a>, the barrier that tenants named most often was "the absence of a suitable match", or nobody wanting their own home. In Berlin, tenants opened 65,415 swap talks on <a class="link" href="https://www.berlin.de/sen/bauen/_assets/neubau/koopv-bericht-2022.pdf">the city's portal in 2022</a>. About 0.2 percent led to a swap.</p>
+            <p>The lists are split as well. Landlords sign up to different swap services, so their tenants <a class="link" href="https://www.gov.uk/government/publications/promoting-mobility-through-mutual-exchange-realising-the-potential/promoting-mobility-through-mutual-exchange-realising-the-potential">have struggled to see each other's homes</a>.</p>
+            <p>Rings are not our idea. Some swap services already look for them inside their own membership. What is new here is where the matching happens: in your browser, across landlords who never have to join the same platform.</p>
+          </div>
+          <div id="numbers"></div>
+        </div>
+      </section>
+
+      <section id="law" aria-labelledby="law-title" class="border-t-4 border-ink bg-panel">
+        <div class="mx-auto grid max-w-[88rem] gap-8 px-4 py-14 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+          <div class="space-y-4">
+            <h2 id="law-title" class="font-display text-4xl leading-tight text-balance">Is a ring allowed?</h2>
+            <p>In England and Northern Ireland the law itself covers more than two homes. In many other places it says nothing about it. Pick a place and read the words.</p>
+            <label class="block max-w-sm font-bold">Country or city <select id="country" class="field mt-1"></select></label>
+            <p class="text-sm">This is information, not legal advice. "Not checked" means just that.</p>
+          </div>
+          <div id="law-words" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <section aria-labelledby="yours-title" class="mx-auto max-w-[88rem] px-4 py-14 sm:px-6">
+        <h2 id="yours-title" class="font-display text-4xl leading-tight">Put your landlord on the ring road</h2>
+        <div class="mt-6 grid gap-6 md:grid-cols-3">
+          <a href="make-a-desk.html" class="panel group block p-5 no-underline hover:-translate-y-0.5"><h3 class="font-display text-2xl group-hover:underline">Make a desk</h3><p class="mt-2">Turn a spreadsheet into a swap desk that any site's agent can ask. It is a folder of plain files. Put it on any web host.</p></a>
+          <a href="swap-day.html" class="panel group block p-5 no-underline hover:-translate-y-0.5"><h3 class="font-display text-2xl group-hover:underline">Swap Day</h3><p class="mt-2">What if a whole town moved on one day? Let rings compete for the same homes, and watch how many households end up in the right one.</p></a>
+          <a href="https://github.com/gyulbbe/open-agentic-web-challenge/blob/main/docs/SWAP_CARD.md" class="panel group block p-5 no-underline hover:-translate-y-0.5"><h3 class="font-display text-2xl group-hover:underline">The swap card</h3><p class="mt-2">The small open format behind it all: one home, one household's needs, no names, and nothing assumed that nobody said.</p></a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="border-t-4 border-ink bg-ink text-panel">
+      <div class="mx-auto max-w-[88rem] space-y-3 px-4 py-8 text-center sm:px-6">
+        <p id="webring" class="font-bold"></p>
+        <p class="text-sm">Home pages used to join webrings. Now homes can.</p>
+        <p class="text-sm">Built on the open source <a class="link" href="https://github.com/cognizant-ai-labs/agentic-web">agentic-web runtime</a>. Apache License 2.0.</p>
+      </div>
+    </footer>
+  </body>
+</html>

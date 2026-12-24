@@ -1,0 +1,219 @@
+// The agents' hands on this page. Each action is small and says in its description when to
+// use it. Its result tells an agent what to pass on: "say" is what happened, with the offer
+// that comes next, and "now" is what to do before answering. Code writes both, so a small
+// model never has to count, plan or guess.
+
+import { FIELDS } from "./lib/swap-card.js";
+import { WARNINGS } from "./lib/quotes.js";
+import { ringCode } from "./lib/ring-terms.js";
+import { LAW_TOPICS, lookUpLaw } from "./js/law.js";
+
+const YEAR = 2027;
+const LANGUAGES = new Intl.DisplayNames("en", { type: "language" });
+const text = (description, maxLength = 200) => ({ type: "string", maxLength, description });
+const nothing = { type: "object", properties: {}, additionalProperties: false };
+const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const joined = (parts) => parts.join(", ").replace(/, ([^,]*)$/, " and $1");
+
+/**
+ * One property for each fact, with the words that state it and the value they mean. Models
+ * of every size fill this in better than a list of {field, value, quote}: each field has
+ * its own line of explanation, and copying the words first leads to the right value.
+ */
+const stated = (description) => ({
+  type: "object",
+  additionalProperties: false,
+  required: ["words", "value"],
+  description,
+  properties: { words: text("The few words that state it, copied letter for letter in their own language, never translated."), value: text("What those words mean, in the form asked for.", 80) },
+});
+
+/** The properties for all facts that an agent may file, or for all but some. */
+function factProperties(areas, { without = [] } = {}) {
+  const more = { area: ` Areas: ${Object.keys(areas).join(", ")}.`, areas: ` Areas: ${Object.keys(areas).join(", ")}.`, date: ` The year is ${YEAR}.` };
+  return Object.fromEntries(Object.entries(FIELDS).filter(([name]) => !without.includes(name)).map(([name, { hint, kind }]) => [name, stated(hint + (more[kind] || ""))]));
+}
+
+/** The filled-in properties as a list of facts. */
+const factsFrom = (args) => Object.entries(args).filter(([name]) => Object.hasOwn(FIELDS, name)).map(([field, { words, value }]) => ({ field, value, quote: words }));
+
+/** Make the page's actions work on one notebook. Tests use a notebook of their own. */
+export function actionsFor(notebook, laws) {
+  /** What to tell the visitor: what happened, and what the page offers next. */
+  const say = async (happened = "") => `${happened}${happened.includes("\n") ? "\n\n" : happened && " "}${(await notebook.next()).say}`;
+  const refuse = async (reason) => ({ ok: false, say: await say(reason) });
+
+  /** What a search found, short enough for a small model. */
+  const ringReport = async () => {
+    const ready = await Promise.all(notebook.rings.slice(0, 3).map(async (ring) => ({ ring: await ringCode(ring), homes: ring.homes.length, moves: notebook.ringWords(ring), dates: `${ring.window.from} to ${ring.window.to}` })));
+    return { possible_rings: notebook.rings.length, best_rings: ready };
+  };
+
+  /** The next note for the reader, or what the whole pile came to. */
+  const nextNote = async () => {
+    const { note, left, done } = notebook.takeNote();
+    if (note) {
+      const language = note.lang ? LANGUAGES.of(note.lang) : "its own language";
+      return { note: { card: note.id, text: note.note }, left, now: `File card ${note.id} with website_file_note before you answer. Copy its words in ${language}.` };
+    }
+    const aside = done.filter((one) => one.state === "aside").map((one) => ` I set ${one.id} aside: it ${joined(one.warnings.map(({ kind }) => WARNINGS[kind].label[0].toLowerCase() + WARNINGS[kind].label.slice(1)))}.`);
+    return { left: 0, say: await say(`I read ${count(done.length, "note")}.${aside.join("")}`) };
+  };
+
+  return [
+    {
+      name: "save_card",
+      description: "Save what the visitor says about their own home, household and wishes. Call it when they tell or correct something. Fill in every fact they stated, and leave out what they did not say.",
+      effect: "write",
+      inputSchema: { type: "object", additionalProperties: false, properties: { home_number: text("The number of their own home, only if they wrote one.", 12), ...factProperties(notebook.areas, { without: ["rooms_needed"] }) } },
+      execute: async ({ home_number: number = "", ...facts }) => {
+        const { kept, dropped, number: known } = notebook.saveCard(factsFrom(facts), number);
+        if (!kept.length && !known) return refuse(dropped[0] ? `Nothing was saved. ${dropped[0].why}` : "There was no fact to save.");
+        const left = dropped.length ? ` I left out ${count(dropped.length, "thing")} that I could not find in those words.` : "";
+        return { ok: true, say: await say(kept.length ? `Saved ${count(kept.length, "fact")} from your own words.${left}` : `Your home is ${known}.`), left_out: dropped.map(({ field, why }) => `${field}: ${why}`) };
+      },
+    },
+    {
+      name: "read_table",
+      description: "Read what is on the table now: the visitor's card, the rings, who said yes or no, the landlords with their links, and up to four homes by number. Call it for any question about homes, rings, answers, landlords or what comes next.",
+      effect: "read",
+      inputSchema: { type: "object", additionalProperties: false, properties: { homes: { type: "array", maxItems: 4, description: "Home numbers to describe, such as MC-08.", items: text("A home number.", 12) } } },
+      execute: async ({ homes = [] }) => ({
+        ok: true,
+        visitor: { home: notebook.card.id, ...notebook.cardWords() },
+        homes: homes.map((id) => notebook.describeHome(String(id).trim().toUpperCase()) || { home: id, is: "not on any list that came in" }),
+        lists: Object.values(notebook.desks).map((desk) => ({ landlord: desk.name, link: desk.url, homes: notebook.lists.get(desk.key)?.homes.length ?? "not asked yet" })),
+        ...(notebook.finder ? await ringReport() : {}),
+        answers: notebook.papers ? [...notebook.papers.answers].map(([home, one]) => ({ home, name: one.name || "not known yet", said: one.state, words: one.says })) : [],
+        now: `Answer the visitor's question from these facts, in one to three short sentences. Then end with this: ${await say()}${notebook.foreign && ` Write ${notebook.foreign} only.`}`,
+      }),
+    },
+    {
+      name: "what_if",
+      description: "Work out which small change to the visitor's own wishes would open the most rings. Call it when they ask what would help, or when no ring is possible.",
+      effect: "read",
+      inputSchema: nothing,
+      execute: async () => {
+        if (!notebook.finder) return refuse("There is nothing to work with yet. The card and the lists come first.");
+        const ideas = notebook.whatIf();
+        const now = notebook.rings.length ? `Now ${count(notebook.rings.length, "ring is possible", "rings are possible")}.` : "Now no ring is possible.";
+        if (!ideas.length) return { ok: true, say: await say(`${now} No single small change opens another.`) };
+        return { ok: true, say: `${now} Any one of these would open more:\n${ideas.map((one) => `- Accept ${one.words}: ${count(one.more, "more ring")}`).join("\n")}\n\nCould you live with one of these? Then say so in your own words.` };
+      },
+    },
+    {
+      name: "find_rings",
+      description: "Look for rings through the visitor's home in the lists that just came in. Call it once, after the partner tools have answered. The lists reach it by themselves.",
+      effect: "read",
+      inputSchema: nothing,
+      slyData: { reads: Object.keys(notebook.desks).map((key) => `swap_list_${key}`), writes: [] },
+      execute: async (_, { slyData = {} } = {}) => {
+        const came = [];
+        for (const key of Object.keys(notebook.desks)) {
+          const list = slyData[`swap_list_${key}`];
+          if (list && notebook.takeList(key, list)) came.push(notebook.desks[key].name);
+        }
+        if (!notebook.lists.size) return refuse("No list came in. The visitor may have said no, or no desk answered.");
+        if (!notebook.finder) return refuse(`The lists are here, ${count(notebook.homesSeen, "home")}, but the visitor's card is not ready.`);
+        const silent = Object.values(notebook.desks).filter((desk) => !notebook.lists.has(desk.key)).map((desk) => desk.name);
+        const { rings } = notebook;
+        const pairs = rings.filter((ring) => ring.homes.length === 2).length;
+        const found = rings.length ? `${count(rings.length, "ring is possible", "rings are possible")}${pairs ? "" : ", and none of them is a plain two-way swap"}.` : "Nobody in town can swap with you one to one, and no ring is possible on what the lists say.";
+        return { ok: true, say: await say(`${count(notebook.homesSeen, "home")} came in from ${count(came.length, "desk")}.${silent.length ? ` ${joined(silent)} did not answer.` : ""} ${found}`), ...await ringReport() };
+      },
+    },
+    {
+      name: "take_note",
+      description: "Take the first handwritten note from the pile. Call it once. After that website_file_note brings the others, one by one.",
+      effect: "read",
+      inputSchema: nothing,
+      execute: async () => {
+        if (!notebook.notesToRead().length) return refuse("No note needs reading now.");
+        notebook.pileNotes();
+        return { ok: true, ...await nextNote() };
+      },
+    },
+    {
+      name: "file_note",
+      description: "File what one note states, and get the next note. Leave words and value empty for what it does not state. Facts and warnings without the note's own words are dropped.",
+      effect: "write",
+      inputSchema: {
+        type: "object",
+        additionalProperties: false,
+        // A small model that may leave fields out skips the same ones in every note.
+        required: ["card", ...Object.keys(FIELDS)],
+        properties: {
+          card: text("The card's number, such as CQ-05.", 12),
+          ...factProperties(notebook.areas),
+          ...Object.fromEntries(Object.entries(WARNINGS).map(([kind, { hint }]) => [kind, stated(hint)])),
+        },
+      },
+      execute: async ({ card, ...filed }) => {
+        const warnings = Object.keys(WARNINGS).filter((kind) => filed[kind]).map((kind) => ({ kind, quote: filed[kind].words, value: filed[kind].value }));
+        const note = notebook.fileNote(String(card).trim().toUpperCase(), factsFrom(filed), warnings);
+        if (!note) return refuse(`There is no note called ${card}.`);
+        return { ok: true, card: note.id, filed: count(note.facts.length, "fact"), set_aside: note.state === "aside", ...await nextNote() };
+      },
+    },
+    {
+      name: "use_answer",
+      description: "Use the answer that a landlord's site has just given about one of its households. Call it once, straight after the partner tool. The answer reaches it by itself.",
+      effect: "write",
+      inputSchema: nothing,
+      slyData: { reads: ["desk_answer"], writes: [] },
+      execute: async (_, { slyData = {} } = {}) => {
+        const answer = notebook.useAnswer(slyData.desk_answer);
+        if (!answer) return refuse("No answer came in from a landlord.");
+        return { ok: true, say: await say(`${answer.home} says: “${answer.says}”`), answer: answer.answer.replace("_", " ") };
+      },
+    },
+    {
+      name: "propose_ring",
+      description: "Put one ring to every household in it, after the visitor has said yes on the page. Give the ring's code from an earlier result, such as K7PQ-2MX4. Returns who said yes and who said no.",
+      effect: "irreversible",
+      inputSchema: { type: "object", additionalProperties: false, required: ["ring"], properties: { ring: text("The ring's code.", 12) } },
+      execute: async ({ ring: code }) => {
+        const ring = await notebook.ringByCode(code);
+        if (!ring) return refuse(`Ring ${code} is not possible now.`);
+        const papers = await notebook.propose(ring);
+        const no = [...papers.answers].filter(([, one]) => one.state === "no").map(([home, one]) => `${one.name} (${home}) says no: “${one.says}”`);
+        return { ok: true, say: await say(papers.sealed ? `Ring ${papers.code} is complete.` : `${no.join(" ")} That breaks this ring. The others have said yes.`), everybody_said_yes: papers.sealed };
+      },
+    },
+    {
+      name: "ready_papers",
+      description: "Get the signed ring ready for the visitor's own landlord. Call it before you hand a ring in. Returns the partner tool to call and the exact request.",
+      effect: "read",
+      inputSchema: nothing,
+      slyData: { reads: [], writes: ["signed_ring"] },
+      execute: async () => {
+        const ring = notebook.signedRing();
+        if (!ring) return refuse("There is no ring that everybody has signed.");
+        const { landlord } = notebook;
+        if (!landlord) return refuse("The visitor's home is not on a landlord's list here, so the visitor takes the ring to their landlord themselves.");
+        const request = `Please take in ring ${notebook.papers.code}.`;
+        return { ok: true, tool: landlord.tool, request, now: `Call ${landlord.tool} with exactly this request: ${request}`, sly_data: { signed_ring: ring } };
+      },
+    },
+    {
+      name: "look_up_rights",
+      description: "Look up what a country's law says about swapping rented homes. Call it for every question about rights, permission, time limits or money for a swap.",
+      effect: "read",
+      inputSchema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["country", "about"],
+        properties: {
+          country: text("The country or city they named, such as Sweden or Berlin. England if they named none.", 40),
+          about: { type: "string", enum: LAW_TOPICS, description: "ring: may more than two homes swap, or is a swap allowed at all. permission: who must agree, and who may say no. time: how long a landlord has. money: paying for a swap, a home or its keys." },
+        },
+      },
+      execute: async ({ country, about }) => lookUpLaw(laws, country, about),
+    },
+  ].map((action) => ({ availability: "local-only", ...action }));
+}
+
+export async function registerActions(actions) {
+  const { notebook, laws } = await import("./js/app-state.js");
+  for (const action of actionsFor(notebook, laws)) actions.register(action);
+}
