@@ -1,0 +1,50 @@
+# Tests the code, plays the whole story in Chrome, and puts the five sites on GitHub Pages.
+name: Publish the sites
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      # The whole story in a real browser, from the first message to the landlord's receipt.
+      - name: Play the story in Chrome
+        run: |
+          npm run build
+          npm run serve &
+          sleep 2
+          npm run report -- --part story,questions
+      - run: npm run build:github
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/github
+          include-hidden-files: true
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
