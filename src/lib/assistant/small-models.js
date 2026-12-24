@@ -1,5 +1,5 @@
-// Three slips that a small model makes in its tool calls, and what the page does about them.
-// Each one used to end a visitor's step. None of this changes what a model decides.
+// What the page does about the slips of small models. Each of them used to end a visitor's
+// step. None of this changes what a model decides.
 
 const scalar = (value) => ["number", "boolean"].includes(typeof value);
 
@@ -22,7 +22,7 @@ export function fit(schema, value) {
       return Object.fromEntries(known.map(([name, part]) => [name, fit(part, value[name])]));
     }
     case "array": return Array.isArray(value) ? value.map((one) => fit(schema.items, one)) : typeof value === "string" ? [value] : value;
-    case "string": return value === null ? "" : scalar(value) ? String(value) : value;
+    case "string": return value === null ? "" : scalar(value) ? String(value) : typeof value?.value === "string" ? value.value : value;
     case "number": case "integer": return typeof value === "string" && value.trim() && Number.isFinite(Number(value)) ? Number(value) : value;
     case "boolean": return /^(?:true|yes)$/i.test(value) ? true : /^(?:false|no)$/i.test(value) ? false : value;
     default: return value;
@@ -38,32 +38,85 @@ function fitCalls(toolCalls = [], tools = []) {
   }
 }
 
+const LONGEST_LOOP = 300;
+
+/** Where a text begins to say the same thing again and again, or -1. */
+export function loopAt(text) {
+  for (let size = 12; size <= LONGEST_LOOP && size * 4 <= text.length; size += 1) {
+    const end = text.slice(-size);
+    if (end.trim() && [2, 3, 4].every((times) => text.slice(-size * times, -size * (times - 1) || undefined) === end)) return text.length - size * 3;
+  }
+  return -1;
+}
+
 /**
- * The job an agent has not finished, by the last result it read. The page's own actions name
- * it in "now". Another site's answer cannot, because the runtime wraps it as plain text.
+ * Ask a model, and stop listening when it has said the same thing four times in a row. Small
+ * models get stuck like that now and then, and would go on for minutes.
  */
-function unfinished(messages) {
-  const last = messages.at(-1);
-  return (last?.role === "tool" && parsed(last.content)?.result?.now) || "";
+async function listen(chat, call) {
+  const stop = new AbortController();
+  const pass = () => stop.abort(call.signal.reason);
+  if (call.signal?.aborted) pass(); else call.signal?.addEventListener("abort", pass, { once: true });
+  let text = "";
+  let loop = -1;
+  const onContentDelta = (more) => {
+    text += more;
+    if (loop < 0) loop = loopAt(text);
+    if (loop < 0) call.onContentDelta?.(more); else stop.abort();
+  };
+  try {
+    return await chat({ ...call, onContentDelta, signal: stop.signal });
+  } catch (error) {
+    if (loop < 0) throw error;
+    return { content: text.slice(0, loop).trim(), toolCalls: [], finishReason: "stop", usage: null, model: "" };
+  } finally {
+    call.signal?.removeEventListener("abort", pass);
+  }
+}
+
+/** What one of the page's own actions answered. Another site's answer never counts, because the runtime wraps it as plain text. */
+const resultOf = (message) => (message?.role === "tool" && parsed(message.content)?.result) || {};
+
+/**
+ * What an agent gets to see. A result marked "fresh" starts a job that has nothing to do with
+ * the ones before it, such as the next note on a pile. The agent then sees its instructions,
+ * its first call, that result and what came after it. So a note in Ukrainian does not colour
+ * the next one in Spanish, and a note that gives orders cannot touch any other.
+ */
+function freshEyes(messages) {
+  const start = messages.findLastIndex((one) => resultOf(one).fresh);
+  if (start < 0) return messages;
+  const asked = messages.slice(0, start).findLastIndex((one) => one.role === "user");
+  const first = messages.findIndex((one, at) => at > asked && one.tool_calls?.length);
+  const [call] = messages[first].tool_calls;
+  const after = messages.slice(start + 1);
+  // Results of calls made in the same breath have lost the message they belong to.
+  while (after[0]?.role === "tool") after.shift();
+  return [...messages.slice(0, first), { ...messages[first], tool_calls: [call] }, { ...messages[start], tool_call_id: call.id, name: call.function.name }, ...after];
 }
 
 /**
  * Help all agents that share a runtime's model client:
  * - values of the wrong type in a tool call are put right;
+ * - an answer that goes round in circles ends after the first round;
  * - after a server error the page asks once more, because a tool call with a bracket too
  *   many makes a local model's own server fail;
- * - an agent that answers while its last result still names a job is reminded once.
+ * - an agent that answers while its last result still names a job, in "now", is reminded once;
+ * - a job marked "fresh" is seen without the ones before it;
+ * - a result marked "final" is the agent's answer as it stands, so nobody is asked to say it again.
  */
 export function forgive(llm) {
-  const { chat } = llm;
-  const ask = (call) => chat.call(llm, call).catch((error) => {
+  const chat = llm.chat.bind(llm);
+  const ask = (call) => listen(chat, call).catch((error) => {
     if (!(error.status >= 500) || call.signal?.aborted) throw error;
-    return chat.call(llm, call);
+    return listen(chat, call);
   });
-  llm.chat = async (call) => {
+  llm.chat = async (request) => {
+    const { final, now: job, say } = resultOf(request.messages.at(-1));
+    if (final) return { content: say, toolCalls: [], finishReason: "stop", usage: null, model: "" };
+    const call = { ...request, messages: freshEyes(request.messages) };
     let answer = await ask(call);
-    const job = answer.toolCalls?.length ? "" : unfinished(call.messages);
-    if (job) answer = await ask({ ...call, messages: [...call.messages, { role: "user", content: `You are not done yet. ${job}` }] });
+    if (job && !answer.toolCalls?.length) answer = await ask({ ...call, messages: [...call.messages, { role: "user", content: `You are not done yet. ${job}` }] });
     fitCalls(answer.toolCalls, call.tools);
     return answer;
   };

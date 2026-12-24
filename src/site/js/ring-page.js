@@ -86,7 +86,9 @@ class RingPage {
   }
 
   copyButton(text = "Copy the link for the others") {
-    const button = h("button", { type: "button", class: "button-quiet", onclick: async () => { await navigator.clipboard.writeText(location.href); button.textContent = "Link copied"; } }, text);
+    const button = h("button", { type: "button", class: "button-quiet", onclick: async () => {
+      button.textContent = await navigator.clipboard.writeText(location.href).then(() => "Link copied", () => "Not copied. Copy the address of this page");
+    } }, text);
     return button;
   }
 

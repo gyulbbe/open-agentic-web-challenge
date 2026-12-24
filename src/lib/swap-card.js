@@ -22,27 +22,28 @@ export const SOFT_TOPICS = ["beds", "stairs", "area", "rent", "pets", "outdoor"]
  * Every field a reader may fill in, with its place on the card and how to read its value.
  * Agents send values as text, so there is one parser per kind. `hint` tells an agent what
  * the field means: with these lines a 4B model fills in cards that it got wrong before.
+ * `ask` is what to ask somebody whose card leaves a field open that a search needs.
  */
 export const FIELDS = {
-  home_beds: { at: ["home", "beds"], kind: "count", min: 1, max: 8, label: "Bedrooms now", hint: "Bedrooms in the home they have now, as a number." },
-  home_stairs: { at: ["home", "stairs"], kind: "count", min: 0, max: 30, label: "Flights of stairs to the door", hint: "Flights of stairs up to their door now, as a number: ground floor 0, first floor 1, second floor 2, third floor 3." },
+  home_beds: { at: ["home", "beds"], kind: "count", min: 1, max: 8, label: "Bedrooms now", hint: "Bedrooms in the home they have now, as a number.", ask: "How many bedrooms does your home have now?" },
+  home_stairs: { at: ["home", "stairs"], kind: "count", min: 0, max: 30, label: "Flights of stairs to the door", hint: "Flights of stairs up to their door now, as a number: ground floor 0, first floor 1, second floor 2, third floor 3.", ask: "How do you get to your front door: how many flights of stairs, or a lift?" },
   home_lift: { at: ["home", "lift"], kind: "yesno", label: "Reached by lift", hint: "yes or no: a lift goes up to their door now." },
-  home_area: { at: ["home", "area"], kind: "area", label: "Area now", hint: "The area of the home they have now." },
-  home_rent: { at: ["home", "rent"], kind: "count", min: 50, max: 5000, label: "Rent now, a month", hint: "Rent they pay now a month, as a number." },
+  home_area: { at: ["home", "area"], kind: "area", label: "Area now", hint: "The area of the home they have now.", ask: "Which area is your home in?" },
+  home_rent: { at: ["home", "rent"], kind: "count", min: 50, max: 5000, label: "Rent now, a month", hint: "Rent they pay now a month, as a number.", ask: "What is your rent a month?" },
   home_pets: { at: ["home", "pets"], kind: "yesno", label: "Pets allowed", hint: "yes or no: pets are allowed in the home they have now." },
   home_outdoor: { at: ["home", "outdoor"], kind: "outdoor", label: "Outside space now", hint: "What the home has now: none, balcony or garden." },
-  people: { at: ["household", "people"], kind: "count", min: 1, max: 12, label: "People moving", hint: "How many people will move, as a number. Children count, pets do not. Somebody who lives alone is 1." },
+  people: { at: ["household", "people"], kind: "count", min: 1, max: 12, label: "People moving", hint: "How many people will move, as a number: the writer, the other adults and every child. Pets do not count." },
   rooms_needed: { at: ["household", "rooms"], kind: "count", min: 1, max: 8, label: "Bedrooms the household needs", hint: "Bedrooms the household says it needs, as a number." },
-  want_beds_min: { at: ["wants", "bedsMin"], kind: "count", min: 1, max: 8, label: "Fewest bedrooms", hint: "Fewest bedrooms they want next, as a number." },
+  want_beds_min: { at: ["wants", "bedsMin"], kind: "count", min: 1, max: 8, label: "Fewest bedrooms", hint: "Fewest bedrooms they want next, as a number.", ask: "How many bedrooms do you need next?" },
   want_beds_max: { at: ["wants", "bedsMax"], kind: "count", min: 1, max: 8, label: "Most bedrooms", hint: "Most bedrooms they want next, as a number." },
-  want_stairs_max: { at: ["wants", "stairsMax"], kind: "count", min: 0, max: 30, label: "Most flights of stairs", hint: "Most flights of stairs they accept next, as a number: no stairs 0, any floor 9." },
+  want_stairs_max: { at: ["wants", "stairsMax"], kind: "count", min: 0, max: 30, label: "Most flights of stairs", hint: "Most flights of stairs they accept next, as a number: no stairs 0, any floor 9.", ask: "How many flights of stairs could you manage?" },
   want_lift_ok: { at: ["wants", "liftOk"], kind: "yesno", label: "Happy to rely on a lift", hint: "yes or no: a home reached by a lift would do." },
-  want_areas: { at: ["wants", "areas"], kind: "areas", label: "Areas", hint: "Areas they want next, joined by commas, or any when they do not mind." },
-  want_rent_max: { at: ["wants", "rentMax"], kind: "count", min: 50, max: 5000, label: "Highest rent, a month", hint: "The most rent they can pay a month, as a number." },
+  want_areas: { at: ["wants", "areas"], kind: "areas", label: "Areas", hint: "Areas they want next, joined by commas, or any when they do not mind.", ask: "Which areas would you move to?" },
+  want_rent_max: { at: ["wants", "rentMax"], kind: "count", min: 50, max: 5000, label: "Highest rent, a month", hint: "The most rent they can pay a month, as a number.", ask: "What is the most rent you could pay?" },
   want_pets: { at: ["wants", "pets"], kind: "yesno", label: "Pets must be allowed", hint: "yes or no: pets must be allowed in the next home." },
   want_outdoor: { at: ["wants", "outdoor"], kind: "yesno", label: "Needs outside space", hint: "yes or no: they need a balcony or a garden next." },
-  move_from: { at: ["from"], kind: "date", label: "Could move from", hint: "First day they can move, as YYYY-MM-DD." },
-  move_to: { at: ["to"], kind: "date", label: "Could move until", hint: "Last day they can move, as YYYY-MM-DD, so the end of May is 05-31." },
+  move_from: { at: ["from"], kind: "date", label: "Could move from", hint: "The day from which they can move, as YYYY-MM-DD. It is before move_to." },
+  move_to: { at: ["to"], kind: "date", label: "Could move until", hint: "The last day on which they can move, as YYYY-MM-DD." },
 };
 
 /** An empty card: everything still to be said. */
@@ -184,6 +185,12 @@ export function parseValue(name, raw, areas = {}) {
     default: return undefined;
   }
 }
+
+/** True for a home's number in a list, such as "HR-12". */
+export const isHomeNumber = (text) => /^[A-Z]{1,4}-\d{1,3}$/.test(text);
+
+/** What a search still needs to know, field by field, each with the question that asks for it. */
+export const openQuestions = (card) => Object.entries(FIELDS).filter(([field, { ask }]) => ask && readField(card, field) === null).map(([field, { ask }]) => ({ field, ask }));
 
 /** List what is wrong with a card, in plain words. An empty list means it can be used. */
 export function cardProblems(card) {

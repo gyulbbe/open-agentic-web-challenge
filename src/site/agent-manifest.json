@@ -43,6 +43,6 @@
     "version": 1,
     "module": "./site-actions.js",
     "bridge": "./bridge/action-bridge.html",
-    "agentTools": ["save_card", "read_table", "what_if", "find_rings", "take_note", "file_note", "use_answer", "propose_ring", "ready_papers", "look_up_rights"]
+    "agentTools": ["save_card", "read_table", "what_if", "find_rings", "take_note", "file_note", "use_answer", "propose_ring", "ready_papers", "look_up_rights", "explain_page"]
   }
 }

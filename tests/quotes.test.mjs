@@ -40,9 +40,51 @@ test("the words correct the value", () => {
     { field: "move_from", value: "February", quote: "From February" },
     { field: "home_outdoor", value: "none", quote: "" },
     { field: "want_rent_max", value: "not stated", quote: "not stated" },
+    { field: "want_outdoor", value: "no", quote: "no garden needed" },
   ], source, { areas: AREA_ALIASES, reread: readValue });
   assert.deepEqual(Object.fromEntries(kept.map(({ field, value }) => [field, value])), { home_stairs: 2, home_lift: false, home_rent: 428, home_pets: true, move_from: "2027-02-01" });
   assert.deepEqual(dropped, [], "leaving out what nobody said is no mistake");
+});
+
+test("words filed for both homes belong to the half they stand in", () => {
+  const note = "Zwei Schlafzimmer im Erdgeschoss, 512 Pfund im Monat, Haustiere erlaubt. Wir brauchen drei Schlafzimmer, höchstens ein Stockwerk Treppen, Aufzug ist in Ordnung. Bis 590 Pfund.";
+  const { kept, dropped, doubled } = checkFacts([
+    { field: "home_beds", value: "2", quote: "Zwei Schlafzimmer" }, { field: "home_lift", value: "yes", quote: "Aufzug ist in Ordnung" },
+    { field: "home_rent", value: "512", quote: "512 Pfund im Monat" }, { field: "home_pets", value: "yes", quote: "Haustiere erlaubt" },
+    { field: "want_beds_min", value: "3", quote: "drei Schlafzimmer" }, { field: "want_stairs_max", value: "1", quote: "höchstens ein Stockwerk Treppen" },
+    { field: "want_lift_ok", value: "yes", quote: "Aufzug ist in Ordnung" }, { field: "want_pets", value: "yes", quote: "Haustiere erlaubt" },
+  ], note);
+  assert.deepEqual([dropped, doubled.map((one) => one.field)], [[], ["want_pets", "home_lift"]]);
+  assert.ok(kept.some((one) => one.field === "want_lift_ok") && kept.some((one) => one.field === "home_pets"));
+});
+
+test("a first day and a last day that were mixed up are put right", () => {
+  const note = "Podemos mudar de fevereiro até ao fim de maio.";
+  const days = (from, to) => Object.fromEntries(checkFacts([{ field: "move_from", value: from[0], quote: from[1] }, { field: "move_to", value: to[0], quote: to[1] }], note).kept.map((one) => [one.field, [one.value, one.quote]]));
+  const [start, end] = [["2027-02-01", "de fevereiro"], ["2027-05-31", "até ao fim de maio"]];
+  assert.deepEqual(days(start, end), { move_from: start, move_to: end });
+  assert.deepEqual(days(end, start), { move_from: start, move_to: end });
+  assert.deepEqual(days(end, end), { move_to: end });
+  assert.deepEqual(days(start, start), { move_from: start });
+  const winter = checkFacts([{ field: "move_from", value: "2027-11-01", quote: "from November" }, { field: "move_to", value: "2027-02-28", quote: "until February" }], "Any time from November until February.").kept;
+  assert.deepEqual(winter.map((one) => one.value), ["2027-11-01", "2028-02-28"]);
+});
+
+test("one sign is a quote only when it stands alone", () => {
+  assert.equal(findWords("2", "2"), "2");
+  assert.equal(findWords("2.", "A 2 bed, please"), "2");
+  assert.equal(findWords("2", "£428 a month, HR-12"), "");
+  assert.equal(findWords("둘", "침실은 둘"), "둘");
+  assert.equal(findWords("a", "I have a dog"), "", "a letter is no evidence");
+});
+
+test("a quote does not hide inside another word or number", () => {
+  const note = "Vivo sola en Northgate. No hay ascensor, 1428 libras. Many people, located on the Hill.";
+  assert.equal(findWords("no", "Vivo sola en Northgate"), "");
+  assert.equal(findWords("no", note), "No", "the word itself counts, wherever it stands");
+  for (const inside of ["cat", "any", "428 libras", "28 libras"]) assert.equal(findWords(inside, note), "", inside);
+  assert.equal(findWords("Haustier", "Haustiere erlaubt"), "Haustier", "a longer word may lose its ending");
+  assert.equal(findWords("세 명", "우리는 세 명이에요"), "세 명", "Korean joins its particles to a word");
 });
 
 test("quotes may differ in quotation marks and spaces, not in words", () => {

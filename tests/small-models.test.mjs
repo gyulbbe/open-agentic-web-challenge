@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fit, forgive } from "../src/lib/assistant/small-models.js";
+import { fit, forgive, loopAt } from "../src/lib/assistant/small-models.js";
 import { validateData } from "../vendor/agentic-web/runtime/actions.js";
 
 const text = { type: "string" };
@@ -21,6 +21,10 @@ test("slips are put right, and the runtime then takes the call", () => {
 
 test("empty values stay empty", () => {
   assert.deepEqual(fit(schema, { card: "CQ-05", beds: { words: null, value: null }, stairs: null }), { card: "CQ-05", beds: { words: "", value: "" } });
+});
+
+test("a plain value may come wrapped like the others", () => {
+  assert.equal(fit(schema, { card: { words: "MC-08", value: "MC-08" } }).card, "MC-08");
 });
 
 test("what does not fit is left for the runtime to refuse", () => {
@@ -52,6 +56,32 @@ test("a server error is tried once more, a refused key is not", async () => {
   await assert.rejects(scripted(failed(401), words("hello")).chat({ messages: [] }));
 });
 
+test("a fresh job is seen without the ones before it", async () => {
+  const note = (text, more) => JSON.stringify({ action: "file_note", result: { ok: true, note: text, ...more } });
+  const did = (id, name) => ({ role: "assistant", content: null, tool_calls: [{ id, type: "function", function: { name, arguments: "{}" } }] });
+  const earlier = [{ role: "system", content: "You read notes." }, { role: "user", content: "Read the notes." }, did("a", "take_note")];
+  const messages = [...earlier, { role: "tool", tool_call_id: "a", name: "take_note", content: note("Живу з котом", { fresh: true }) }, did("b", "file_note"), { role: "tool", tool_call_id: "b", name: "file_note", content: note("Vivo sola", { fresh: true }) }];
+  const llm = scripted(words("ok"), words("ok"), words("ok"));
+  await llm.chat({ messages });
+  assert.deepEqual(llm.asked[0].messages, [...earlier, { role: "tool", tool_call_id: "a", name: "take_note", content: note("Vivo sola", { fresh: true }) }]);
+  // A second try, after a call that did not fit, still sees that note only.
+  const refused = [did("c", "file_note"), { role: "tool", tool_call_id: "c", name: "file_note", content: "Missing arguments.beds." }];
+  await llm.chat({ messages: [...messages, ...refused] });
+  assert.deepEqual(llm.asked[1].messages, [...llm.asked[0].messages, ...refused]);
+  // Without the mark, and for a partner's words, nothing is left out.
+  const usual = [...earlier, { role: "tool", tool_call_id: "a", name: "take_note", content: JSON.stringify({ text: "fresh: true", fresh: true }) }, did("b", "file_note"), { role: "tool", tool_call_id: "b", name: "file_note", content: note("Vivo sola") }];
+  await llm.chat({ messages: usual });
+  assert.deepEqual(llm.asked[2].messages, usual);
+});
+
+test("a final result is the answer, and no model may reword it", async () => {
+  const messages = [{ role: "user", content: "Read the notes." }, { role: "tool", content: JSON.stringify({ action: "file_note", result: { ok: true, say: "I read 6 notes.", final: true } }) }];
+  const llm = scripted(words("Pay the fee."));
+  const { content, toolCalls } = await llm.chat({ messages });
+  assert.equal(content, "I read 6 notes.");
+  assert.equal(toolCalls.length + llm.asked.length, 0);
+});
+
 test("an agent that stops too early is reminded once", async () => {
   const messages = [{ role: "tool", content: JSON.stringify({ action: "file_note", result: { ok: true, now: "File card CQ-03." } }) }];
   const llm = scripted(words("All read."), calls(["file", "{}"]));
@@ -61,4 +91,30 @@ test("an agent that stops too early is reminded once", async () => {
   const calm = scripted(words("Done."));
   assert.equal((await calm.chat({ messages: partner })).content, "Done.");
   assert.equal(calm.asked.length, 1);
+});
+
+test("an answer that goes round in circles is cut off after the first round", async () => {
+  const [start, round] = ["You have not told me yet. ", "How can I help you with that?\n"];
+  assert.equal(loopAt(`${start}${round.repeat(3)}`), -1, "three times may be on purpose");
+  assert.equal(loopAt("- 2 bedrooms\n- 3 bedrooms\n- 4 bedrooms\n- 5 bedrooms\n"), -1, "a list repeats its shape, not its words");
+  const seen = [];
+  let stopped = false;
+  const llm = {
+    async chat({ onContentDelta, signal }) {
+      onContentDelta(start);
+      for (let i = 0; i < 100; i += 1) {
+        for (const word of round.split(/(?<= )/)) onContentDelta(word);
+        if (signal.aborted) { stopped = true; signal.throwIfAborted(); }
+      }
+      return { content: "never", toolCalls: [] };
+    },
+  };
+  forgive(llm);
+  const { content } = await llm.chat({ messages: [], onContentDelta: (more) => seen.push(more) });
+  assert.equal(content, `${start}${round}`.trim());
+  assert.ok(stopped && seen.join("").length < start.length + round.length * 5);
+  // When the visitor stops the answer, that stays a stop.
+  const own = new AbortController();
+  own.abort(new Error("The visitor stopped it."));
+  await assert.rejects(llm.chat({ messages: [], signal: own.signal }), /visitor stopped/);
 });

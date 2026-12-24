@@ -4,13 +4,13 @@
 
 import { RingFinder } from "../lib/ring-finder.js";
 import { AREA_ALIASES } from "../lib/town-story.js";
-import { accessWords, bedWords, blankCard, cardProblems, copyCard, fromTable, homeLine, parseValue, readField, wantsLine, writeField } from "../lib/swap-card.js";
+import { accessWords, bedWords, blankCard, cardProblems, copyCard, fromTable, homeLine, isHomeNumber, openQuestions, parseValue, readField, wantsLine, writeField } from "../lib/swap-card.js";
 import { checkFacts, checkWarnings, plainWarnings, WARNINGS } from "../lib/quotes.js";
 import { languageName, languageOf } from "../lib/language.js";
 import { makeSigner, moveTerms, ringCode, signYes, checkPapers } from "../lib/ring-terms.js";
-import { readValue } from "./plain-reader.js";
+import { pageLine } from "./page-line.js";
+import { readValue, saysAlso, speaksOfNext } from "./plain-reader.js";
 
-const HOME_NUMBER = /^[A-Z]{1,4}-\d{1,3}$/;
 const READING = { areas: AREA_ALIASES, reread: readValue };
 const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
@@ -72,15 +72,21 @@ export class Notebook extends EventTarget {
    */
   saveCard(facts = [], homeNumber = "") {
     const source = this.said.join("\n");
+    const latest = this.said.at(-1) ?? "";
     const written = String(homeNumber).trim().toUpperCase();
-    const number = HOME_NUMBER.test(written) && new RegExp(`\\b${written.replace("-", "[ -]?")}\\b`, "i").test(source) ? written : "";
-    const { kept, dropped } = checkFacts(facts, source, READING);
+    const number = isHomeNumber(written) && new RegExp(`\\b${written.replace("-", "[ -]?")}\\b`, "i").test(source) ? written : "";
+    // An answer to a question about the next home tells about the next home.
+    const about = speaksOfNext(latest) || this.gaps()[0]?.field.startsWith("want_") ? "want" : "home";
+    const { kept, dropped } = checkFacts(facts, source, { ...READING, about });
     if (number) {
       this.card.id = number;
       this.card.desk = Object.values(this.desks).find((desk) => number.startsWith(`${desk.prefix}-`))?.key || "";
     }
+    const { areas } = this.card.wants;
     for (const { field, value, quote } of kept) {
-      writeField(this.card, field, value);
+      // "We'd take Millrace too" adds an area to the others. It does not replace them.
+      const more = field === "want_areas" && areas?.length && value.length && saysAlso(latest);
+      writeField(this.card, field, more ? [...new Set([...areas, ...value])] : value);
       this.facts = [...this.facts.filter((one) => one.field !== field), { field, value, quote }];
     }
     this.fillGaps();
@@ -122,17 +128,13 @@ export class Notebook extends EventTarget {
     return true;
   }
 
-  /** Questions still open before a search makes sense. */
+  /** Questions still open before a search makes sense, each with the field it asks for. */
   gaps() {
-    const { home, wants } = this.card;
-    const questions = cardProblems(this.card);
-    if (home.stairs === null) questions.push("How do you get to your front door: how many flights of stairs, or a lift?");
-    if (home.area === null) questions.push("Which area is your home in?");
-    if (home.rent === null) questions.push("What is your rent a month?");
-    if (wants.stairsMax === null) questions.push("How many flights of stairs could you manage?");
-    if (wants.areas === null) questions.push("Which areas would you move to?");
-    if (wants.rentMax === null) questions.push("What is the most rent you could pay?");
-    return questions;
+    const { wants, from, to } = this.card;
+    const open = openQuestions(this.card);
+    if (wants.bedsMin !== null && wants.bedsMax !== null && wants.bedsMin > wants.bedsMax) open.push({ field: "want_beds_max", ask: "The fewest bedrooms is more than the most bedrooms. How many would you take at most?" });
+    if (from && to && from > to) open.push({ field: "move_to", ask: "The first moving day is after the last one. Until when could you move?" });
+    return open;
   }
 
   // --- The lists ----------------------------------------------------------------------
@@ -431,8 +433,8 @@ export class Notebook extends EventTarget {
         : { do: "done", say: "Everybody has said yes. Now each household takes the ring to its own landlord." };
     }
     if (this.papers && !this.papers.broken) return { do: "wait", say: "The households are still answering." };
-    const gaps = this.gaps();
-    if (gaps.length) return { do: "card", say: gaps[0], gaps };
+    const [gap] = this.gaps();
+    if (gap) return { do: "card", field: gap.field, say: gap.ask };
     if (!this.homesSeen) return { do: "knock", call: ["door_knocker", "Fetch the lists and look for rings."], button: "Knock on the four doors", message: "Knock on the doors and look for a ring.", say: "Your card is ready. Shall I ask the four landlords for their lists?" };
     const ready = (this.mended || this.rings).find((ring) => ring.state === "ready");
     if (ready) {
@@ -442,24 +444,26 @@ export class Notebook extends EventTarget {
       return { do: "propose", ring, code, call: ["go_between", `Put ring ${code} to everyone.`], button: "Put this ring to everyone", message: `Put ring ${code} to everyone.`, say: `Ring ${code} is possible: ${this.ringWords(ring)}.${kept} Shall I put it to everyone?` };
     }
     const waiting = this.mended ? [] : this.notesToRead();
-    if (waiting.length) return { do: "read", count: waiting.length, call: ["card_reader", "Read the notes."], button: waiting.length === 1 ? "Read the note that matters" : `Read the ${waiting.length} notes that matter`, message: "Read the handwritten notes that could open a ring.", say: `${waiting.length === 1 ? "One handwritten note" : `${waiting.length} handwritten notes`} could open a ring for you. Shall I read ${waiting.length === 1 ? "it" : "them"}?` };
+    if (waiting.length) {
+      const more = [...this.notes.values()].some((note) => note.state !== "unread") ? " more" : "";
+      const [button, notes, them] = waiting.length === 1
+        ? ["Read the note that matters", `One${more} handwritten note`, "it"]
+        : [`Read the ${waiting.length} notes that matter`, `${waiting.length}${more} handwritten notes`, "them"];
+      return { do: "read", count: waiting.length, call: ["card_reader", "Read the notes."], button, message: "Read the handwritten notes that could open a ring.", say: `${notes} could open a ring for you. Shall I read ${them}?` };
+    }
     const { question } = this;
     if (question) return { do: "ask", ...question, call: ["go_between", `${question.desk.name}: ${question.text}`], button: `Ask ${question.desk.name}`, message: `Ask ${question.desk.name}: ${question.text}`, say: `One question could ${this.mended ? "mend the ring" : "open a ring for you"}. Shall I ask ${question.desk.name}: “${question.text}”` };
     return { do: "give", call: ["website_what_if"], button: "What if I gave a little?", message: "What if I gave a little? Which small change would open rings?", say: "No ring is possible with these wishes. Shall I work out which small change would open one?" };
   }
 
-  /**
-   * The line that the page adds under a visitor's message: how to answer, and what a yes
-   * would mean now. While the card is open, a long message that asks nothing describes a home.
-   */
+  /** The line that the page adds under a visitor's message for the front agent. */
   async stepForAgents(message = "") {
-    const { call, do: step, say } = await this.next();
-    const { foreign } = this;
-    const then = foreign ? `translate all its sentences into ${foreign}. Write ${foreign} only.` : "repeat all its sentences.";
-    if (step === "card" && message.length > 60 && !message.trim().endsWith("?")) return `The visitor describes their home and wishes here: call website_save_card with every fact. Then ${then}`;
-    const now = `Call one tool, and then ${then}`;
-    if (step === "card") return `${now} If the visitor says anything about their home, household or wishes, call website_save_card. The question still open is: ${say}`;
-    return call ? `${now} If the visitor agrees to the last question, call ${call.join(" with this request: ")}` : now;
+    return pageLine(message, await this.next(), this.foreign);
+  }
+
+  /** What the page says itself when a model has twice said something without doing anything. */
+  async ownWords() {
+    return `Sorry, I could not do anything with that. ${(await this.next()).say}`;
   }
 
   /** The visitor's own small steps that would open the most rings. */

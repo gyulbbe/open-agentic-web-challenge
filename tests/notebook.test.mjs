@@ -165,6 +165,28 @@ test("a note adds to what the list says and changes none of it", async () => {
   assert.deepEqual([home.area, home.rent], ["harbour", 489]);
 });
 
+test("a note filed under a wrong number comes back", async () => {
+  const notebook = open();
+  await tell(notebook, VISITORS.maya.says);
+  knock(notebook);
+  const { note } = await use(notebook, "take_note");
+  const nothing = asWholeNote([]);
+  const wrong = await use(notebook, "file_note", { card: "CQ-99", ...nothing });
+  assert.deepEqual([wrong.ok, wrong.note, wrong.fresh], [false, note, true]);
+  const right = await use(notebook, "file_note", { card: note.card, ...nothing });
+  assert.notEqual(right.note.card, note.card);
+});
+
+test("the second pile of notes is offered as more notes", async () => {
+  const notebook = open();
+  await tell(notebook, VISITORS.maya.says);
+  knock(notebook);
+  assert.match((await notebook.next()).say, /^6 handwritten notes could/);
+  // Six notes in which the reader found nothing: no ring yet, and there are others to read.
+  for (const { id } of notebook.notesToRead()) notebook.fileNote(id, [], []);
+  assert.match((await notebook.next()).say, /^\d more handwritten notes could|^One more handwritten note could/);
+});
+
 test("a lift to the door means no stairs, whatever floor it is", async () => {
   const notebook = open();
   await tell(notebook, "I live on the third floor with a lift.");
@@ -175,10 +197,36 @@ test("a lift to the door means no stairs, whatever floor it is", async () => {
 test("the page's line names the tool and the language", async () => {
   const notebook = open();
   const says = VISITORS.maya.says;
-  assert.match(await notebook.stepForAgents(says), /^The visitor describes their home.*website_save_card.*repeat all its sentences\.$/);
-  assert.match(await notebook.stepForAgents("Can you tell me what this page is for, and whether it costs anything?"), /^Call one tool.*If the visitor says anything about their home/);
+  const line = (message) => notebook.stepForAgents(message);
+  assert.match(await line(says), /^The visitor describes their home.*website_save_card.*repeat all its sentences\.$/);
+  assert.match(await line("Can you tell me what this page is for, and whether it costs anything?"), /^Do not answer from memory\. Call the one tool that knows\. Then/);
+  assert.match(await line(`Hello! ${says} Can you help us?`), /^The visitor describes their home/, "a question at the end of a story is no question");
+  assert.match(await line("One."), /^The visitor answers the question “How many bedrooms does your home have now\?” here: call website_save_card with home_beds\. Then/);
+  assert.match(await line("jedna"), /call website_save_card with home_beds\. If it is no answer, call website_read_table\. Then/, "code cannot read this word, so the model has to judge");
+  assert.match(await line("Actually my rent is £451."), /^The visitor states a fact here: “£451”\. So call website_save_card with home_rent\./, "an answer to another question");
   await tell(notebook, says);
-  assert.match(await notebook.stepForAgents("Yes."), /^Call one tool, and then repeat all its sentences\. .*call door_knocker with this request/);
+  assert.match(await line("Yes."), /^If the visitor states a fact.* If they agree to the last question, call door_knocker with this request: .* Then repeat all its sentences\.$/);
+  assert.match(await line("We could go up to £600 now."), /^The visitor seems to state a fact about themselves: “up to £600”\. If so, call website_save_card with want_rent_max\. If they agree/);
+  assert.match(await line("Millrace ginge auch."), /“Millrace”\. If so, call website_save_card with want_areas\./, "an area is an area in every language");
+  assert.match(await line("Would my landlord have to agree?"), /^Do not answer from memory\..*call door_knocker/);
   notebook.hear("Ja, bitte frag sie nach ihren Listen.");
-  assert.match(await notebook.stepForAgents("Ja, bitte frag sie nach ihren Listen."), /into German\. Write German only\. .*door_knocker/);
+  assert.match(await line("Ja, bitte frag sie nach ihren Listen."), /door_knocker .* Then translate all its sentences into German\. Write German only\.$/);
+});
+
+test("somebody may tell their story one answer at a time", () => {
+  const notebook = open();
+  const told = (words, ...facts) => { notebook.hear(words); return notebook.saveCard(facts.map(([field, value, quote = words]) => ({ field, value, quote }))); };
+  // The reader files the home a second time, as the wishes. The page keeps the half that was told.
+  const first = "One bedroom in Harbour, four flights up and no lift. £428 a month.";
+  const home = [["home_beds", "1", "One bedroom"], ["home_area", "harbour", "in Harbour"], ["home_stairs", "4", "four flights up"], ["home_lift", "no", "no lift"], ["home_rent", "428", "£428 a month"]];
+  const copies = [["want_beds_min", "1", "One bedroom"], ["want_areas", "harbour", "in Harbour"], ["want_stairs_max", "4", "four flights up"], ["want_rent_max", "428", "£428 a month"]];
+  const { kept, dropped } = told(first, ...home, ...copies);
+  assert.deepEqual([kept.map((one) => one.field), dropped], [home.map(([field]) => field), []]);
+  assert.deepEqual(notebook.gaps().map((one) => one.field), ["want_beds_min", "want_stairs_max", "want_areas", "want_rent_max"]);
+  told("Two.", ["want_beds_min", "2"]);
+  told("None, please.", ["want_stairs_max", "0", "None"]);
+  told("Harbour is fine.", ["home_area", "harbour", "Harbour"], ["want_areas", "harbour", "Harbour"]);
+  assert.deepEqual(notebook.gaps().map((one) => one.field), ["want_rent_max"], "after a question about the next home, an answer is about the next home");
+  told("Up to £560.", ["want_rent_max", "560"]);
+  assert.deepEqual([notebook.gaps(), notebook.card.wants.areas, notebook.card.home.rent], [[], ["harbour"], 428]);
 });

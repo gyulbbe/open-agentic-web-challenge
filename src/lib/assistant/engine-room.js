@@ -16,17 +16,19 @@ const GATHER_MS = 90;
 
 export class EngineRoom extends EventTarget {
   /**
-   * @param {{base:string, dialogs:object, roles:object[], note?:(text:string)=>Promise<string>, memory?:number}} options
+   * @param {{base:string, dialogs:object, roles:object[], note?:(text:string)=>Promise<string>, ownWords?:()=>Promise<string>, memory?:number}} options
    *   `base` is the folder with agent-manifest.json, `dialogs` asks the visitor (see
    *   dialogs.js), `roles` are the demo voice's scripts, `note` makes the line that the page
-   *   adds under each message (see page-note.js), and `memory` is how many of the latest
-   *   messages the front agent gets to see again
+   *   adds under each message (see page-note.js), `ownWords` is what the page says itself
+   *   when a model used no tool twice, and `memory` is how many of the latest messages the
+   *   front agent gets to see again
    */
-  constructor({ base, dialogs, roles = [], note = async () => "", memory = Infinity }) {
+  constructor({ base, dialogs, roles = [], note = async () => "", ownWords, memory = Infinity }) {
     super();
     this.base = base.replace(/\/$/, "");
     this.dialogs = dialogs;
     this.note = note;
+    this.ownWords = ownWords;
     this.memory = memory;
     this.voice = new DemoVoice(roles);
     this.engine = null;
@@ -130,7 +132,8 @@ export class EngineRoom extends EventTarget {
    * Send one message and report what happens on the way to `onEvent`. On a page that adds a
    * line to each message, every message needs a tool. Small models skip it now and then and
    * make something up or say their last answer again. So an answer without a tool is thrown
-   * away once, and the second try does not see the earlier messages it could copy.
+   * away once, and the second try does not see the earlier messages it could copy. When that
+   * one uses no tool either, the page speaks for itself.
    */
   async ask(text, onEvent = () => {}) {
     this.pending = [];
@@ -146,7 +149,12 @@ export class EngineRoom extends EventTarget {
       if (!note || first.tools || this.steered || this.isDemo) return first;
       this.engine.history = [];
       const second = await this.turn(text, `Your first answer used no tool, so the page threw it away. ${note}`, onEvent);
-      this.engine.history = [...before, ...this.engine.history];
+      const said = this.engine.history;
+      if (!second.tools && this.ownWords) {
+        second.text = await this.ownWords();
+        if (said.at(-1)?.role === "assistant") said.at(-1).content = second.text;
+      }
+      this.engine.history = [...before, ...said];
       return second;
     } finally {
       this.stream = null;

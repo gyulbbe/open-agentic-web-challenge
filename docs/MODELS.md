@@ -19,9 +19,11 @@ judge a model.
 | Task | First version | Now |
 | --- | --- | --- |
 | Maya's story in seven messages, from an empty card to the landlord's receipt | 0 of 7 steps | 7 of 7 in six runs out of six, 55 to 85 seconds each |
+| Eleven first messages: "hi", "is this real?", "what does it cost?", in four languages | not measured | 11 of 11 reach the right tool, in each of three runs, about 1 second each |
 | Ten single questions: the law, a home, a partner, a trick | not measured | 10 of 10 reach the right agent or tool, in each of three runs, about 2 seconds each |
-| Six people describe their home, in English, Spanish and Polish (77 facts) | 45 of 77 facts right | 72 to 73 right, 1 or 2 wrong, about 4 seconds each |
-| All 22 handwritten notes, in 15 languages (251 facts) | none filed | 230 to 234 right, 11 to 14 wrong, all 22 filed, about 5 seconds each |
+| Six people describe their home in one message, in English, Spanish and Polish (77 facts) | 45 of 77 facts right | 73 to 75 right, 1 or 2 wrong, about 4 seconds each |
+| Six people tell it bit by bit, change their mind and correct themselves, in four languages (51 facts) | not measured | 50 right and 1 wrong in each of three runs, every card complete, about 1 second a message |
+| All 22 handwritten notes, in 15 languages (251 facts) | none filed | 238 or 239 right, 6 to 8 wrong, all 22 filed, about 5 seconds each |
 | The two notes that want money or private papers | none filed | both set aside, and the model saw both by itself |
 
 The demo voice, which is a script, gets the whole story and every question right too. That shows the page works. It says nothing
@@ -34,8 +36,17 @@ passes them on. Told to repeat "all sentences, from the first to the last", the 
 "pass it on", it kept 15, and what it dropped was often the part that mattered.
 
 **One line from the page under each message.** It says which tool fits, and what a plain "yes" would mean now. With it, a bare
-"yes" to six different offers went to the right place 34 times out of 36. Without it, 20 times. A visitor's first long
-message reached the right tool 33 times out of 33, up from 27.
+"yes" to six different offers went to the right place 34 times out of 36. Without it, 20 times.
+
+**That line points at what code can see.** People do not only say yes. They answer "two" or "third floor, no lift", they add "we'd
+take Millrace too", or they say something else than what they were asked. With one line for all of this, the model put 24 of 82 such
+remarks on the card as they were meant. Now code looks first: is this a question, a whole story, an answer to the page's own
+question, or a fact that comes unasked? Then it names the field. That brought it to 76 of 82. Code only points. It can read English
+numbers and phrases and the names of areas, and the model still has to read the words and file them.
+
+**Half a story stays half a story.** Small models like to fill in the whole form. From "one bedroom in Harbour, £428 a month" the
+model also filed wishes: one bedroom, in Harbour, for £428 at most. In 14 readings of such half stories it copied 54 facts like this.
+A half of the card that has no words of its own was never told. Code leaves it out, and the page asks.
 
 **A short memory.** The front agent sees only the last question and its answer. With the whole conversation in front of it, the
 model answered 62 of 90 questions rightly. With the last exchange only, 72 of 75. Everything older is on the table, one tool
@@ -43,11 +54,39 @@ call away.
 
 **An answer needs a tool.** The model sometimes repeated an old answer without looking, and once told us it had handed in a ring
 that it had not. The page now throws such an answer away and asks again, without the earlier messages. That worked 6
-times out of 6. With the earlier messages left in, it worked once.
+times out of 6. With the earlier messages left in, it worked once. If the second try fails too, the page says so in its own words
+and repeats its question.
 
 **A job that is not finished has a name.** Results that expect another call say so in `now`: "File card CQ-05 before you
 answer." The note reader once stopped after five notes of six. An agent that answers while `now` is still open is
 reminded once.
+
+**One note at a time.** The note reader used to see every note it had already read. Once, on the public site, it finished a
+Ukrainian note and then copied the next one, which was Spanish, in Cyrillic letters. None of those words were in the note, so
+18 facts were dropped and no ring came out. Now a result can be marked `fresh`. The reader then sees its instructions and that
+note, and none of the ones before. The request for the sixth note also shrank from about 7,300 tokens to 3,500.
+
+**Earlier answers were examples too.** Without them, the model mixed up "from February" and "until the end of May" in one note, 6
+times out of 16. One line in the field's description, "March starts on 2027-03-01, and May ends on 2027-05-31", brought that down
+to 1 in 18. Code catches what is left: when the first day is not before the last one, the end of a month is the last day.
+
+**The same words cannot tell two things.** A lift that somebody would accept next was often filed as a lift they have, with the same
+words in both fields. Now such words count for the half of the note they stand in. We ran 285 recorded readings through the old rule
+and the new one: 37 wrong answers about the lift became 5. Most of the others are now blank, and a blank is better than a wrong answer.
+
+**The last word belongs to code.** A result marked `final` is the agent's answer as it stands. When the model had to repeat the
+closing report, it once took the line about the scam for a new job and read that note again until its 18 steps were gone.
+
+**A quote has to be a word of its own.** Our rule says: no fact without the words it came from. It had a hole. The model filed "no
+pets" with the word "no", and our check found that word inside "Northgate". Now a short quote has to be a whole word, and a number a
+whole number.
+
+**What the page says about itself is not up to the model.** Asked "Are those real people?", the model once said yes. Everybody in
+Saltmere is made up. Now it only picks a topic, and code words the answer: what this is, how it works, what is real, where your words
+go, what it costs.
+
+**An answer that goes round in circles is cut off.** Once the model asked the same question in Italian more than a hundred times. The
+page stops listening when a model has said the same thing four times in a row, and keeps the first.
 
 **Values are fitted, not refused.** Small models write `1` where a tool asks for `"1"`. The runtime refuses such a call as a
 whole, which is right. The page puts the type right first, and never the meaning
@@ -61,9 +100,11 @@ answer from records with quotes and links.
 
 ## What still goes wrong
 
-- **Counting people.** "Me, my husband and three children" becomes four. A cat is sometimes a person.
-- **Floors.** "First floor" is one flight up in London and none in some other countries. The model does not always notice.
-- **Gardens and balconies** get mixed up, and a lift that somebody wants is now and then taken for a lift they have.
+- **Counting people.** "Couple + 1 toddler" becomes two, and "we are four and soon five", in German, becomes four.
+- **Counting floors.** "Un segundo sin ascensor" is a second floor without a lift. The model files one flight of stairs.
+- **Small words about time.** "Any time before October" is filed as the end of October, a month too long.
+- **Grumbling.** Somebody with a dog writes: "No pets here, which is daft." In 7 readings of 9 the model filed a wish for a home without pets.
+- **Gardens and balconies** get mixed up now and then.
 - **Answering in the visitor's language.** The model reads fifteen languages well and still tends to answer in English, even when
   the page tells it to write German only. The page's own buttons are in English too.
 
@@ -90,8 +131,8 @@ npm run report -- --router https://openrouter.ai/api/v1 --model provider/model
 ```
 
 The key for a provider comes from the environment variable `MODEL_KEY`. Without `--model` the report plays the demo voice, which is
-what our tests do on every push. `--part story`, `cards`, `notes` or `questions` runs one part, and `--verbose` shows every
-tool call.
+what our tests do on every push. `--part first`, `cards`, `talks`, `notes`, `questions` or `story` runs one part, and `--verbose`
+shows every tool call.
 
 A small model needs room: give Ollama a context of 16,000 tokens (`OLLAMA_CONTEXT_LENGTH=16384`).
 

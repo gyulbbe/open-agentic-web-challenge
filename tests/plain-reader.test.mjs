@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { readPlainly } from "../src/site/js/plain-reader.js";
+import { readPlainly, saysAlso } from "../src/site/js/plain-reader.js";
 import { VISITORS } from "../src/site/js/visitors.js";
 import { checkFacts } from "../src/lib/quotes.js";
 import { AREA_ALIASES, readBoardCard } from "../src/lib/town-story.js";
@@ -20,16 +20,28 @@ test("wishes are not taken for the home, and the other way round", () => {
 });
 
 for (const [question, answer, expected] of [
-  ["How many bedrooms does the home have now?", "2", { home_beds: "2" }],
-  ["How many bedrooms are needed next?", "two or three", { want_beds_max: "3", want_beds_min: "2" }],
+  ["How many bedrooms does your home have now?", "2", { home_beds: "2" }],
+  ["How many bedrooms do you need next?", "two or three", { want_beds_max: "3", want_beds_min: "2" }],
   ["How do you get to your front door: how many flights of stairs, or a lift?", "Lift", { home_stairs: "0" }],
   ["Which area is your home in?", "Harbour", { home_area: "Harbour" }],
   ["What is your rent a month?", "about 500", { home_rent: "500" }],
   ["How many flights of stairs could you manage?", "none", { want_stairs_max: "0" }],
   ["Which areas would you move to?", "Hill or Harbour", { want_areas: "hill, harbour" }],
   ["What is the most rent you could pay?", "600", { want_rent_max: "600" }],
-  ["How many bedrooms does the home have now?", "Tell me about MC-08 and SB-19", { home_number: "MC-08" }],
+  ["How many bedrooms does your home have now?", "Tell me about MC-08 and SB-19", { home_number: "MC-08" }],
+  // Something else than what was asked.
+  ["What is the most rent you could pay?", "Actually my rent is £451.", { home_rent: "451" }],
+  ["What is the most rent you could pay?", "We'd take the Hill too.", { want_areas: "hill" }],
+  ["How many bedrooms do you need next?", "we are three people", { people: "3" }],
+  ["How many bedrooms does your home have now?", "We could go up to £620 now.", { want_rent_max: "620" }],
+  ["", "I could manage one flight of stairs.", { want_stairs_max: "1" }],
+  ["", "Millrace ginge auch.", { want_areas: "millrace" }],
 ]) test(`"${answer}" answers "${question}"`, () => assert.deepEqual(values(answer, question), expected));
+
+test("words that add something, in several languages", () => {
+  for (const text of ["We'd take Millrace too.", "Millrace ginge auch.", "También nos valdría Millrace.", "Millrace też może być."]) assert.ok(saysAlso(text), text);
+  for (const text of ["It is too expensive in Ropewalks, so Millrace", "Only Millrace.", "Nur Millrace"]) assert.ok(!saysAlso(text), text);
+});
 
 const read = (file) => JSON.parse(readFileSync(new URL(`../src/desks/${file}`, import.meta.url), "utf8"));
 const published = [...["harbour-row", "millrace", "saint-brigids"].flatMap((name) => read(`${name}/homes.json`)), ...read("canal-quarter/cards.json").map(readBoardCard)];

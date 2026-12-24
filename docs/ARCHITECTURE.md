@@ -23,7 +23,7 @@ The network is [`src/site/network.hocon`](../src/site/network.hocon). Each agent
 
 | Agent | Its job | It can not |
 | --- | --- | --- |
-| `front_door` | Talks with the visitor, keeps the card, looks up the law | reach any other site |
+| `front_door` | Talks with the visitor, keeps the card, looks up the law, explains the page | reach any other site |
 | `door_knocker` | Asks the four desks for their lists, starts the search | see the visitor's card |
 | `card_reader` | Reads strangers' notes in any language, files facts and warnings | call anybody, or change anything but a note's file |
 | `go_between` | Asks one desk one question, puts a ring to everyone, hands it in | see a stranger's note |
@@ -48,7 +48,8 @@ job, and no stranger's text gets near an agent that can act.
 **4. Quote or drop.** A fact is filed only with the words it came from. [`quotes.js`](../src/lib/quotes.js) looks those
 words up in the note or in the visitor's message. If they are not there, the fact is dropped and the page says so. The
 words also correct the value: *"£428 a month"* cannot become a rent of 482. Answers about the law work the same way: the
-agent picks the country and the topic, and code writes the answer from [records with quotes and links](evidence/).
+agent picks the country and the topic, and code writes the answer from [records with quotes and links](evidence/). So do
+answers about the page itself: what is real here, and where your words go ([`about.js`](../src/site/js/about.js)).
 
 **5. A yes covers one exact move.** Every household signs its own move and dates in its own browser
 ([`ring-terms.js`](../src/lib/ring-terms.js)). When somebody drops out and the ring is mended, the yeses for moves that
@@ -56,17 +57,33 @@ stayed the same still hold. The desk checks every signature again before it take
 
 **6. Code says what comes next.** Every tool result brings `say`: what happened and which step fits now, worded by code. An
 agent passes it on in the visitor's language. The page also adds one line under each message, which tells the front
-agent which tool fits, what a plain "yes" would mean and which language to write. The same offer stands above the page's
-main button, so a visitor without any model can press it.
+agent which tool fits, what a plain "yes" would mean and which language to write. Code picks that line by what it can see: a
+question, a whole story, an answer to the page's own question, or a fact that comes unasked. The same offer stands above the
+page's main button, so a visitor without any model can press it.
 
 **7. The table remembers, not the model.** The front agent sees only the last question and its answer. Everything else is on
 the table, one tool call away. An answer that used no tool is thrown away once and asked for again, without the earlier
-messages. If the second one used none either, the page writes under it that nothing was asked, sent or changed. We added
-this after a small model told us it had handed in a ring, and had not.
+messages. If the second one used none either, the page answers in its own words and says that nothing was asked, sent or
+changed. We added this after a small model told us it had handed in a ring, and had not.
 
 Together these let a 4B model on a home computer run the whole way from the first message to the landlord's receipt.
-[MODELS.md](MODELS.md) has the measurements, and the three slips in tool calls that
-[`small-models.js`](../src/lib/assistant/small-models.js) puts right.
+[MODELS.md](MODELS.md) has the measurements, and [`small-models.js`](../src/lib/assistant/small-models.js) has what the
+page does about a small model's slips.
+
+## The specification, part by part
+
+What the [minimum specification](https://github.com/cognizant-ai-labs/agentic-web/blob/main/docs/worldwide_agentic_web_mvp_spec.md) asks for, and where it is here.
+
+| Part | Here |
+| --- | --- |
+| 2. One representation of a network | [`src/site/network.hocon`](../src/site/network.hocon) and [the kit's](../src/desk-kit/template/network.hocon), published as `.network.json` on every site |
+| 3.1 Running in the browser | the runtime in [`vendor/agentic-web`](../vendor/agentic-web), byte for byte, served by every site |
+| 3.2 Calling another site | four desks with manifests of their own. Only named fields of `sly_data` pass between the networks |
+| 3.3 Public files | `agent-manifest.json`, the network and the actions of each site, written by [`scripts/build.mjs`](../scripts/build.mjs) |
+| 4. Any model | the settings dialog: provider address, model and key, or signing in to a router. The key stays in the tab unless the visitor asks the browser to keep it |
+| 5. Security and privacy | consent with the exact words before each contact, notes treated as data, limits on calls and time from the runtime |
+
+`node conformance/check_site.mjs` from the organisers' repository passes for all five addresses.
 
 ## When a note gives orders
 
@@ -74,6 +91,8 @@ Strangers write the notes, so a note is the obvious place for an attack. One car
 It cannot get far:
 
 - The agent that reads notes has two tools, `take_note` and `file_note`. Neither sends anything.
+- It sees one note at a time, never two together, and code words its report at the end. So a note cannot colour how
+  another one is read, or slip its own words into the answer.
 - It can only file facts from a fixed list of fields, each with a quote that code checks.
 - Warnings also come from a plain word search in code, so a note cannot talk the reader out of one.
 - A card with a warning is set aside. The ring finder never sees it.

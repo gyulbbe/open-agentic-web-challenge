@@ -36,7 +36,7 @@ for (const [step, tool, request] of [
   ["go_between with this request: Saint Brigid's Trust: Would SB-19 take HR-12: 4 flights of stairs, no lift?", "go_between", "Saint Brigid's Trust: Would SB-19 take HR-12: 4 flights of stairs, no lift?"],
   ["website_what_if", "website_what_if"],
 ]) test(`a plain yes does the step that the page names: ${tool}`, () => {
-  const note = `Call one tool before you answer. If the visitor agrees to the last question, call ${step}`;
+  const note = `If the visitor states a fact about their home, call website_save_card with it. If they agree to the last question, call ${step} Otherwise call the one tool that fits. Then repeat all its sentences.`;
   assert.deepEqual(calls(withNote("Yes please.", note)), [tool, request ? { request } : {}]);
   assert.deepEqual(calls(withNote("Tell me about MC-08.", note)), ["website_read_table", { homes: ["MC-08"] }], "anything else keeps its own route");
 });

@@ -5,7 +5,7 @@ import { h, fill } from "../lib/dom.js";
 
 const PEOPLE = { front_door: "The front door", door_knocker: "The door knocker", card_reader: "The card reader", go_between: "The go-between" };
 const DEEDS = {
-  save_card: "wrote on your card", read_table: "looked at the table", what_if: "worked out what a small change would open", find_rings: "looked for rings", take_note: "took the first note from the pile", file_note: "filed a note", use_answer: "used the answer", propose_ring: "put a ring to everyone", ready_papers: "got the papers ready", look_up_rights: "looked up the law",
+  save_card: "wrote on your card", read_table: "looked at the table", what_if: "worked out what a small change would open", find_rings: "looked for rings", take_note: "took the first note from the pile", file_note: "filed a note", use_answer: "used the answer", propose_ring: "put a ring to everyone", ready_papers: "got the papers ready", explain_page: "explained this page", look_up_rights: "looked up the law",
   read_swap_list: "fetched its public list", ask_household: "checked what the household said", hand_in_ring: "opened its own window", find_homes: "looked through its homes", read_house_rules: "read its house rules",
 };
 // What a partner hands to the page itself, past the language model.

@@ -3,10 +3,11 @@
 // that comes next, and "now" is the tool to call before answering. Code writes both, so a
 // small model never has to count, plan or guess.
 
-import { FIELDS } from "./lib/swap-card.js";
+import { FIELDS, isHomeNumber } from "./lib/swap-card.js";
 import { WARNINGS } from "./lib/quotes.js";
 import { ringCode } from "./lib/ring-terms.js";
 import { LAW_TOPICS, lookUpLaw } from "./js/law.js";
+import { ABOUT, ABOUT_TOPICS } from "./js/about.js";
 
 const YEAR = 2027;
 const LANGUAGES = new Intl.DisplayNames("en", { type: "language" });
@@ -30,7 +31,7 @@ const stated = (description) => ({
 
 /** The properties for all facts that an agent may file, or for all but some. */
 function factProperties(areas, { without = [] } = {}) {
-  const more = { area: ` Areas: ${Object.keys(areas).join(", ")}.`, areas: ` Areas: ${Object.keys(areas).join(", ")}.`, date: ` The year is ${YEAR}.` };
+  const more = { area: ` Areas: ${Object.keys(areas).join(", ")}.`, areas: ` Areas: ${Object.keys(areas).join(", ")}.`, date: ` The year is ${YEAR}: March starts on ${YEAR}-03-01, and May ends on ${YEAR}-05-31.` };
   return Object.fromEntries(Object.entries(FIELDS).filter(([name]) => !without.includes(name)).map(([name, { hint, kind }]) => [name, stated(hint + (more[kind] || ""))]));
 }
 
@@ -54,10 +55,11 @@ export function actionsFor(notebook, laws) {
     const { note, left, done } = notebook.takeNote();
     if (note) {
       const language = note.lang ? LANGUAGES.of(note.lang) : "its own language";
-      return { note: { card: note.id, text: note.note }, left, now: `File card ${note.id} with website_file_note before you answer. Copy its words in ${language}.` };
+      return { note: { card: note.id, text: note.note }, left, now: `File card ${note.id} with website_file_note before you answer. Copy its words in ${language}.`, fresh: true };
     }
     const aside = done.filter((one) => one.state === "aside").map((one) => ` I set ${one.id} aside: it ${joined(one.warnings.map(({ kind }) => WARNINGS[kind].label[0].toLowerCase() + WARNINGS[kind].label.slice(1)))}.`);
-    return { left: 0, say: await say(`I read ${count(done.length, "note")}.${aside.join("")}`) };
+    // Code words the report. Otherwise a note could slip its own words into it.
+    return { left: 0, say: await say(`I read ${count(done.length, "note")}.${aside.join("")}`), final: true };
   };
 
   return [
@@ -68,7 +70,7 @@ export function actionsFor(notebook, laws) {
       inputSchema: { type: "object", additionalProperties: false, properties: { home_number: text("The number of their own home, only if they wrote one.", 12), ...factProperties(notebook.areas, { without: ["rooms_needed"] }) } },
       execute: async ({ home_number: number = "", ...facts }) => {
         const { kept, dropped, number: known } = notebook.saveCard(factsFrom(facts), number);
-        if (!kept.length && !known) return refuse(dropped[0] ? `Nothing was saved. ${dropped[0].why}` : "There was no fact to save.");
+        if (!kept.length && !known) return refuse(dropped[0] ? `Nothing was saved. ${dropped[0].why}` : "I found nothing to write on your card there.");
         const left = dropped.length ? ` I left out ${count(dropped.length, "thing")} that I could not find in those words.` : "";
         return { ok: true, say: await say(kept.length ? `Saved ${count(kept.length, "fact")} from your own words.${left}` : `Your home is ${known}.`), left_out: dropped.map(({ field, why }) => `${field}: ${why}`) };
       },
@@ -77,15 +79,16 @@ export function actionsFor(notebook, laws) {
       name: "read_table",
       description: "Read what is on the table now: the visitor's card, the rings, who said yes or no, the landlords with their links, and up to four homes by number. Call it for any question about homes, rings, answers, landlords or what comes next.",
       effect: "read",
-      inputSchema: { type: "object", additionalProperties: false, properties: { homes: { type: "array", maxItems: 4, description: "Home numbers to describe, such as MC-08.", items: text("A home number.", 12) } } },
+      inputSchema: { type: "object", additionalProperties: false, properties: { homes: { type: "array", maxItems: 4, description: "The numbers of homes the visitor asked about, two letters and two digits. Leave it out when they named none.", items: text("A home number.", 12) } } },
       execute: async ({ homes = [] }) => ({
         ok: true,
         visitor: { home: notebook.card.id, ...notebook.cardWords() },
-        homes: homes.map((id) => notebook.describeHome(String(id).trim().toUpperCase()) || { home: id, is: "not on any list that came in" }),
+        homes: homes.map((id) => String(id).trim().toUpperCase()).filter(isHomeNumber).map((id) => notebook.describeHome(id) || { home: id, is: "not on any list that came in" }),
         lists: Object.values(notebook.desks).map((desk) => ({ landlord: desk.name, link: desk.url, homes: notebook.lists.get(desk.key)?.homes.length ?? "not asked yet" })),
         ...(notebook.finder ? await ringReport() : {}),
         answers: notebook.papers ? [...notebook.papers.answers].map(([home, one]) => ({ home, name: one.name || "not known yet", said: one.state, words: one.says })) : [],
-        answer: `Answer the visitor's question from these facts, in one to three short sentences. Then end with this: ${await say()}${notebook.foreign && ` Write ${notebook.foreign} only.`}`,
+        // Nothing comes after the last sentence, because a small model repeats that too.
+        answer: `${notebook.foreign && `Write ${notebook.foreign} only. `}Answer the visitor's question from these facts, in one to three short sentences. Then end with this: ${await say()}`,
       }),
     },
     {
@@ -151,8 +154,8 @@ export function actionsFor(notebook, laws) {
       execute: async ({ card, ...filed }) => {
         const warnings = Object.keys(WARNINGS).filter((kind) => filed[kind]).map((kind) => ({ kind, quote: filed[kind].words, value: filed[kind].value }));
         const note = notebook.fileNote(String(card).trim().toUpperCase(), factsFrom(filed), warnings);
-        if (!note) return refuse(`There is no note called ${card}.`);
-        return { ok: true, card: note.id, filed: count(note.facts.length, "fact"), set_aside: note.state === "aside", ...await nextNote() };
+        // Nothing about the note that was just filed, because the next one is a job of its own.
+        return { ok: Boolean(note), ...note ? {} : { why: `There is no note called ${card}.` }, ...await nextNote() };
       },
     },
     {
@@ -209,6 +212,18 @@ export function actionsFor(notebook, laws) {
         },
       },
       execute: async ({ country, about }) => lookUpLaw(laws, country, about),
+    },
+    {
+      name: "explain_page",
+      description: "Explain this page and its assistant. Call it for a greeting, and for every question about what this is, how it works, what is real or made up, who sees the visitor's words, what it costs or who made it.",
+      effect: "read",
+      inputSchema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["about"],
+        properties: { about: { type: "string", enum: ABOUT_TOPICS, description: "what: what this page does and what you can do, also for a greeting. how: how it works, step by step. real: what is real and what is made up. privacy: where the visitor's words, card and key go. cost: what it costs. maker: who made it." } },
+      },
+      execute: async ({ about }) => ({ ok: true, say: await say(ABOUT[about]) }),
     },
   ].map((action) => ({ availability: "local-only", ...action }));
 }

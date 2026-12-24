@@ -145,7 +145,7 @@ export class Steps {
       h("p", { class: "flex flex-wrap items-center justify-between gap-2 font-mono text-sm" }, note.id, note.state === "aside" ? h("strong", { class: "bg-warn px-1.5 text-panel" }, "Set aside") : h("span", { class: "text-soft" }, note.state === "unread" ? "not read yet" : `${note.facts.length} facts`)),
       h("p", { class: "mt-2 font-hand text-lg leading-snug", dir: "auto", lang: note.lang || null }, Steps.marked(note.note, quotes)),
       note.warnings.length ? h("ul", { class: "mt-3 space-y-1 border-t border-line pt-2 text-sm" }, note.warnings.map((one) => h("li", { class: "font-bold text-warn" }, WARNINGS[one.kind].label))) : null,
-      note.dropped.length ? h("p", { class: "mt-2 text-sm text-soft" }, `${note.dropped.length} dropped: the words were not in the note.`) : null);
+      note.dropped.length ? h("p", { class: "mt-2 text-sm text-soft" }, `${note.dropped.length} left out: the note does not say so.`) : null);
   }
 
   /** Split a text at its quotes, and mark them. Text stays text: nothing here is HTML. */
@@ -189,9 +189,13 @@ export class Steps {
   /** Two ways to use a ring link: open it here, or copy it for somebody else. */
   linkButtons(ring) {
     if (!ring) return null;
-    const copy = h("button", { type: "button", class: "button-quiet", onclick: async () => { await navigator.clipboard.writeText(await this.linkFor(ring)); copy.textContent = "Link copied"; } }, "Copy the ring as a link");
-    const open = h("button", { type: "button", class: "link", onclick: async () => { window.open(await this.linkFor(ring), "_blank", "noopener"); } }, "See what they would see");
-    return h("div", {}, h("div", { class: "flex flex-wrap items-center gap-4" }, copy, open), h("p", { class: "mt-2 text-sm text-soft" }, "The ring sits in the link itself, after the #. Browsers send that part to no server."));
+    const see = h("a", { class: "link", target: "_blank", rel: "noopener" }, "See what they would see");
+    const copy = h("button", { type: "button", class: "button-quiet", disabled: true, onclick: async () => {
+      copy.textContent = await navigator.clipboard.writeText(see.href).then(() => "Link copied", () => "Not copied. Open the link and copy its address");
+    } }, "Copy the ring as a link");
+    // The link is ready before the click. Some browsers copy only then.
+    this.linkFor(ring).then((link) => { see.href = link; copy.disabled = false; });
+    return h("div", {}, h("div", { class: "flex flex-wrap items-center gap-4" }, copy, see), h("p", { class: "mt-2 text-sm text-soft" }, "The ring sits in the link itself, after the #. Browsers send that part to no server."));
   }
 
   // --- 5 ------------------------------------------------------------------------------

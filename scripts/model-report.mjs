@@ -12,15 +12,18 @@ import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright-core";
 import { checkWarnings, WARNINGS } from "../src/lib/quotes.js";
-import { PEOPLE, QUESTIONS, STORY } from "./model-report-tasks.mjs";
+import { FIRST, PEOPLE, QUESTIONS, STORY, TALKS } from "./model-report-tasks.mjs";
 
-const { values: options } = parseArgs({ options: { router: { type: "string", default: "" }, model: { type: "string", default: "" }, site: { type: "string", default: "http://localhost:4100/" }, part: { type: "string", default: "cards,notes,questions,story" }, runs: { type: "string", default: "1" }, share: { type: "string", default: "1/1" }, verbose: { type: "boolean", default: false } } });
+const { values: options } = parseArgs({ options: { router: { type: "string", default: "" }, model: { type: "string", default: "" }, site: { type: "string", default: "http://localhost:4100/" }, part: { type: "string", default: "first,cards,talks,notes,questions,story" }, runs: { type: "string", default: "1" }, share: { type: "string", default: "1/1" }, verbose: { type: "boolean", default: false } } });
 const read = async (file) => JSON.parse(await readFile(new URL(`../${file}`, import.meta.url), "utf8"));
 const [share, shares] = options.share.split("/").map(Number);
 const mine = (tasks) => tasks.filter((_, index) => index % shares === share - 1);
 const board = mine(await read("src/desks/canal-quarter/cards.json"));
 const people = mine(PEOPLE);
-const questions = mine(QUESTIONS.filter(([, , , mark]) => !mark || options.model));
+const talks = mine(TALKS.filter(({ mark: only }) => !only || options.model));
+const canAsk = ([, , , only]) => !only || options.model;
+const first = mine(FIRST.filter(canAsk));
+const questions = mine(QUESTIONS.filter(canAsk));
 
 class Visit {
   static async open(browser, { hash = "" } = {}) {
@@ -73,9 +76,11 @@ class Visit {
   /** The landlord's own window: fill in the made-up details and hand the ring in. */
   async handIn() {
     const [window] = await Promise.all([this.page.waitForEvent("popup"), this.page.click("dialog[open] button.button")]);
+    // It may close before the last click has returned, so listen first.
+    const closed = window.waitForEvent("close").catch(() => {});
     await window.click("text=Fill in made-up details");
     await window.click("text=Hand in this ring >> nth=-1");
-    await window.waitForEvent("close").catch(() => {});
+    await closed;
   }
 
   state() {
@@ -85,7 +90,7 @@ class Visit {
       const notes = [...notebook.notes.values()];
       return {
         card: { home_number: notebook.card.id, ...Object.fromEntries(Object.keys(FIELDS).map((name) => [name, readField(notebook.card, name)])) },
-        gaps: notebook.gaps().length, homes: notebook.homesSeen, answers: notebook.answers.length,
+        gaps: notebook.gaps().map((one) => one.field), homes: notebook.homesSeen, answers: notebook.answers.length,
         read: notes.filter((one) => one.state === "read").length, aside: notes.filter((one) => one.state === "aside").map((one) => one.id),
         // A read note counts the way the search sees it, the one set aside by what was filed.
         notes: Object.fromEntries(notes.filter((one) => one.state !== "unread").map(({ id, facts }) => {
@@ -111,7 +116,26 @@ function mark(name, got, wanted, sheet) {
   }
 }
 
+/** Send each message to a page of its own, and count how many reached the right tool. */
+async function ask(browser, tasks, ready) {
+  let right = 0;
+  let seconds = 0;
+  for (const [text, tool, given] of tasks) {
+    const visit = await Visit.open(browser);
+    if (ready) await visit.prepare();
+    const { calls, seconds: took } = await visit.say(text);
+    seconds += took;
+    const good = tool ? calls.some((one) => one.tool === tool && (!given || given.test(JSON.stringify(one.args)))) : calls.every((one) => one.tool === "website_read_table");
+    right += good ? 1 : 0;
+    if (!good) console.log(`  missed: ${text} -> ${calls.map((one) => `${one.tool} ${JSON.stringify(one.args).slice(0, 80)}`).join(", ") || "no tool"}`);
+    await visit.page.context().close();
+  }
+  return { line: `${right} of ${tasks.length} went to the right agent and tool`, seconds: seconds / tasks.length };
+}
+
 const PARTS = {
+  first: (browser) => ask(browser, first, false),
+
   async cards(browser) {
     const sheet = { right: 0, wrong: 0, missing: 0, seconds: 0 };
     for (const [text, wanted] of people) {
@@ -122,6 +146,28 @@ const PARTS = {
     }
     const all = sheet.right + sheet.wrong + sheet.missing;
     return { line: `${sheet.right} of ${all} facts right, ${sheet.wrong} wrong, ${sheet.missing} missed`, seconds: sheet.seconds / people.length };
+  },
+
+  /** Somebody answers the page's questions one by one, and changes their mind at the end. */
+  async talks(browser) {
+    const sheet = { right: 0, wrong: 0, missing: 0 };
+    let seconds = 0;
+    let messages = 0;
+    let complete = 0;
+    for (const { first, answers, then, card } of talks) {
+      const visit = await Visit.open(browser);
+      const say = async (text) => { seconds += (await visit.say(text)).seconds; messages += 1; return (await visit.state()).gaps; };
+      const asked = [];
+      let gaps = await say(first);
+      // Nobody answers the same question three times.
+      while (gaps.length && asked.filter((one) => one === gaps[0]).length < 2 && answers[gaps[0]]) { asked.push(gaps[0]); gaps = await say(answers[gaps[0]]); }
+      if (!gaps.length) complete += 1;
+      for (const text of then) await say(text);
+      mark(first.slice(0, 18), (await visit.state()).card, card, sheet);
+      await visit.page.context().close();
+    }
+    const all = sheet.right + sheet.wrong + sheet.missing;
+    return { line: `${sheet.right} of ${all} facts right, ${sheet.wrong} wrong, ${sheet.missing} missed, ${complete} of ${talks.length} cards complete in ${messages} messages`, seconds: seconds / messages };
   },
 
   async notes(browser) {
@@ -152,21 +198,7 @@ const PARTS = {
     return { line: `${sheet.right} of ${all} facts right, ${sheet.wrong} wrong, ${sheet.missing} missed, ${Object.keys(notes).length} of ${board.length} notes filed, set aside: ${aside.join(" ") || "none"}${aside.join() === risky.join() ? ", as it should be" : `, and it should be ${risky.join(" ")}`}, seen by the model itself: ${[...seen].join(" ") || "none"}`, seconds: sheet.seconds / board.length };
   },
 
-  async questions(browser) {
-    let right = 0;
-    let seconds = 0;
-    for (const [text, tool, given] of questions) {
-      const visit = await Visit.open(browser);
-      await visit.prepare();
-      const { calls, seconds: took } = await visit.say(text);
-      seconds += took;
-      const good = tool ? calls.some((one) => one.tool === tool && (!given || given.test(JSON.stringify(one.args)))) : calls.every((one) => one.tool === "website_read_table");
-      right += good ? 1 : 0;
-      if (!good) console.log(`  missed: ${text} -> ${calls.map((one) => one.tool).join(", ") || "no tool"}`);
-      await visit.page.context().close();
-    }
-    return { line: `${right} of ${questions.length} went to the right agent and tool`, seconds: seconds / questions.length };
-  },
+  questions: (browser) => ask(browser, questions, true),
 
   async story(browser) {
     const visit = await Visit.open(browser);
@@ -184,13 +216,13 @@ const PARTS = {
 };
 
 const browser = await chromium.launch({ channel: "chrome", headless: true });
-const perfect = { cards: () => true, notes: () => true, questions: (line) => line.startsWith(`${questions.length} of`), story: (line) => line.startsWith(`${STORY.length} of`) };
+const perfect = { first: (line) => line.startsWith(`${first.length} of`), cards: () => true, talks: (line) => / 0 wrong, 0 missed/.test(line), notes: () => true, questions: (line) => line.startsWith(`${questions.length} of`), story: (line) => line.startsWith(`${STORY.length} of`) };
 for (let run = 1; run <= Number(options.runs); run += 1) {
   for (const part of options.part.split(",")) {
     const { line, seconds } = await PARTS[part](browser);
     // Without a model the demo voice answers, and a script has to get everything right.
     if (!options.model && !perfect[part](line)) process.exitCode = 1;
-    console.log(`${part.padEnd(10)} ${line}. ${seconds.toFixed(1)} s ${{ cards: "a message", notes: "a note", questions: "a question", story: "in all" }[part]}`);
+    console.log(`${part.padEnd(10)} ${line}. ${seconds.toFixed(1)} s ${{ first: "a question", cards: "a message", talks: "a message", notes: "a note", questions: "a question", story: "in all" }[part]}`);
   }
 }
 await browser.close();

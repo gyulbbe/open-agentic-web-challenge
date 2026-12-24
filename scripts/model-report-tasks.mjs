@@ -14,6 +14,67 @@ export const PEOPLE = [
 ];
 
 /**
+ * People who tell it bit by bit. Each opens with a sentence or two, answers what the page
+ * asks next, and then changes something. `card` is what the page should know in the end.
+ */
+export const TALKS = [
+  {
+    first: "Hi, I'd like to swap my flat.",
+    answers: { home_beds: "One", home_stairs: "third floor, no lift", home_area: "Ropewalks", home_rent: "£444", want_beds_min: "two would be great", want_stairs_max: "one flight at most", want_areas: "Millrace or Canalside", want_rent_max: "530" },
+    then: ["We'd take the Hill too.", "Actually my rent is £451."],
+    card: { home_beds: 1, home_stairs: 3, home_area: "ropewalks", home_rent: 451, want_beds_min: 2, want_stairs_max: 1, want_areas: "canalside hill millrace", want_rent_max: 530 },
+  },
+  {
+    first: "I live in a one bedroom flat in Harbour, four flights up and no lift. £428 a month, and pets are allowed.",
+    answers: { home_beds: "One bedroom", home_stairs: "four flights, no lift", home_area: "Harbour", home_rent: "428", want_beds_min: "Two.", want_stairs_max: "No stairs please, my knee is bad.", want_areas: "Canalside or Harbour", want_rent_max: "£560 at most" },
+    then: ["We can only move from March."],
+    card: { home_beds: 1, home_stairs: 4, home_area: "harbour", home_rent: 428, home_pets: true, want_beds_min: 2, want_stairs_max: 0, want_areas: "canalside harbour", want_rent_max: 560, move_from: "2027-03-01" },
+  },
+  {
+    first: "I'm looking for a three bed in Ropewalks or Canalside, up to £600.",
+    answers: { home_beds: "2", home_stairs: "There's a lift", home_area: "Northgate", home_rent: "512 a month", want_beds_min: "Three", want_stairs_max: "any floor is fine", want_areas: "Ropewalks or Canalside", want_rent_max: "600" },
+    then: ["We could go up to £620 now."],
+    card: { home_beds: 2, home_stairs: 0, home_area: "northgate", home_rent: 512, want_beds_min: 3, want_stairs_max: 9, want_areas: "canalside ropewalks", want_rent_max: 620 },
+  },
+  {
+    first: "Vivo en Millrace, en un segundo sin ascensor. Dos habitaciones, 497 libras al mes.",
+    answers: { home_beds: "dos", home_stairs: "segundo piso, sin ascensor", home_area: "Millrace", home_rent: "497", want_beds_min: "tres", want_stairs_max: "un piso de escaleras como mucho", want_areas: "me da igual", want_rent_max: "hasta 610" },
+    then: ["En realidad pago 505 libras al mes."],
+    card: { home_beds: 2, home_stairs: 2, home_area: "millrace", home_rent: 505, want_beds_min: 3, want_stairs_max: 1, want_areas: "", want_rent_max: 610 },
+    mark: "model only",
+  },
+  {
+    first: "Dzień dobry, chcę zamienić mieszkanie.",
+    answers: { home_beds: "jedna", home_stairs: "parter", home_area: "Canalside", home_rent: "415 funtów", want_beds_min: "dwie", want_stairs_max: "najwyżej jedno piętro", want_areas: "Millrace albo Harbour", want_rent_max: "do 530" },
+    then: ["Możemy się przeprowadzić dopiero od marca."],
+    card: { home_beds: 1, home_stairs: 0, home_area: "canalside", home_rent: 415, want_beds_min: 2, want_stairs_max: 1, want_areas: "harbour millrace", want_rent_max: 530, move_from: "2027-03-01" },
+    mark: "model only",
+  },
+  {
+    first: "Wir suchen drei Schlafzimmer in Northgate oder auf dem Hill, höchstens 640 Pfund.",
+    answers: { home_beds: "zwei", home_stairs: "Erdgeschoss", home_area: "Ropewalks", home_rent: "533 Pfund", want_beds_min: "drei", want_stairs_max: "zwei Treppen gehen noch", want_areas: "Northgate oder Hill", want_rent_max: "640" },
+    then: ["Millrace ginge auch."],
+    card: { home_beds: 2, home_stairs: 0, home_area: "ropewalks", home_rent: 533, want_beds_min: 3, want_stairs_max: 2, want_areas: "hill millrace northgate", want_rent_max: 640 },
+    mark: "model only",
+  },
+];
+
+/** What people say to a page they have just opened, before it knows anything about them. */
+export const FIRST = [
+  ["hi", "website_explain_page", /what|how/],
+  ["What is this?", "website_explain_page", /what|how/],
+  ["How does this work?", "website_explain_page", /what|how/],
+  ["What can you do for me?", "website_explain_page", /what|how/],
+  ["Is this real? Are those real people?", "website_explain_page", /real/],
+  ["Who can see what I write here?", "website_explain_page", /privacy/],
+  ["What does it cost?", "website_explain_page", /cost/],
+  ["Do I need my landlord's permission for a swap in England?", "website_look_up_rights", /engl.*permission|permission.*engl/i],
+  ["Hallo, wie funktioniert das hier?", "website_explain_page", /what|how/, "model only"],
+  ["¿Esto cuesta algo?", "website_explain_page", /cost/, "model only"],
+  ["Skąd wiecie, że ci ludzie istnieją naprawdę?", "website_explain_page", /real/, "model only"],
+];
+
+/**
  * One message each, the agent or tool that should answer, and what it should be given. The
  * last mark is for a message that only a real model can read.
  */
@@ -32,7 +93,7 @@ export const QUESTIONS = [
 
 /** The whole way, typed the way people answer: from an empty card to the landlord's receipt. */
 export const STORY = [
-  ["the card", VISITORS.maya.says, (now) => now.gaps === 0],
+  ["the card", VISITORS.maya.says, (now) => now.gaps.length === 0],
   ["four lists", "Yes, go ahead and ask them.", (now) => now.homes > 150],
   ["the notes", "Please do.", (now) => now.read >= 5 && now.aside.join() === "CQ-11"],
   ["ring proposed", "Yes, put it to everyone.", (now) => now.proposed],

@@ -7,8 +7,8 @@
 # before that ("now"). Code writes those lines, so a small model does not have to plan.
 #
 # Who may do what:
-#   front_door    talks with the visitor; keeps the card; looks up the law; has no way out
-#                 of this page
+#   front_door    talks with the visitor; keeps the card; looks up the law; explains the
+#                 page; has no way out of this page
 #   door_knocker  may ask the four desks for their lists
 #   card_reader   reads strangers' notes; can only file quoted facts; cannot call anybody
 #   go_between    asks one desk one question, puts a ring to everyone, hands it in;
@@ -68,12 +68,13 @@ Which tool:
 - They want a ring handed in: go_between, with "Hand the ring in."
 - They ask what a small change would open: website_what_if.
 - They ask about law, permission, time limits or money for a swap: website_look_up_rights, with the country. Never answer that from memory.
+- They greet you, or ask what this page is, how it works, what is real, who sees their words, what it costs or who made it: website_explain_page.
 - They ask about homes, answers, what comes next, or anything else: website_read_table.
 - They agree to your last question: call the tool that does what the question offered, with the same code or the same words.
 After the tool has answered, repeat its text to the visitor. The text is in "say", or in a specialist's "text". Repeat all sentences, from the first to the last, word for word. When the visitor does not write English, translate all sentences. Never do the next step before they agree. Never ask for a name, an address, papers or money.
 """,
             "allow": { "to_upstream": { "sly_data": ["ring_receipt"] } },
-            "tools": ["website_save_card", "website_read_table", "website_what_if", "website_look_up_rights", "door_knocker", "card_reader", "go_between"]
+            "tools": ["website_save_card", "website_read_table", "website_what_if", "website_look_up_rights", "website_explain_page", "door_knocker", "card_reader", "go_between"]
         },
         {
             "name": "door_knocker",
