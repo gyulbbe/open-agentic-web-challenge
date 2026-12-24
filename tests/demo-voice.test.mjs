@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { DemoVoice } from "../src/lib/assistant/demo-voice.js";
 import { splitNote, withNote } from "../src/lib/assistant/page-note.js";
 import { demoRoles } from "../src/site/js/demo-roles.js";
+import { pageLine } from "../src/site/js/page-line.js";
 import { VISITORS } from "../src/site/js/visitors.js";
 
 const roles = demoRoles({});
@@ -31,14 +32,16 @@ for (const [says, tool] of [
   ["Up to £600 is fine for me.", "website_save_card"],
 ]) test(`"${says}" goes to ${tool}`, () => assert.equal(route(says), tool));
 
-for (const [step, tool, request] of [
-  ["door_knocker with this request: Fetch the lists and look for rings.", "door_knocker", "Fetch the lists and look for rings."],
-  ["go_between with this request: Saint Brigid's Trust: Would SB-19 take HR-12: 4 flights of stairs, no lift?", "go_between", "Saint Brigid's Trust: Would SB-19 take HR-12: 4 flights of stairs, no lift?"],
-  ["website_what_if", "website_what_if"],
+for (const [tool, request] of [
+  ["door_knocker", "Fetch the lists and look for rings."],
+  ["go_between", "Saint Brigid's Trust: Would SB-19 take HR-12: 4 flights of stairs, no lift?"],
+  ["website_what_if"],
 ]) test(`a plain yes does the step that the page names: ${tool}`, () => {
-  const note = `If the visitor states a fact about their home, call website_save_card with it. If they agree to the last question, call ${step} Otherwise call the one tool that fits. Then repeat all its sentences.`;
-  assert.deepEqual(calls(withNote("Yes please.", note)), [tool, request ? { request } : {}]);
-  assert.deepEqual(calls(withNote("Tell me about MC-08.", note)), ["website_read_table", { homes: ["MC-08"] }], "anything else keeps its own route");
+  const ask = (words) => calls(withNote(words, pageLine(words, { do: "step", call: request ? [tool, request] : [tool], say: "Shall I?" })));
+  assert.deepEqual(ask("Yes please."), [tool, request ? { request } : {}]);
+  assert.deepEqual(ask("Not yet."), ["website_read_table", {}]);
+  assert.deepEqual(ask("Tell me about MC-08."), ["website_read_table", { homes: ["MC-08"] }], "anything else keeps its own route");
+  assert.equal(ask("Yes, but is that legal?")[0], "website_look_up_rights", "a yes with a but is no plain yes");
 });
 
 test("the page's line comes off again", () => {

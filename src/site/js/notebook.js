@@ -7,6 +7,7 @@ import { AREA_ALIASES } from "../lib/town-story.js";
 import { accessWords, bedWords, blankCard, cardProblems, copyCard, fromTable, homeLine, isHomeNumber, openQuestions, parseValue, readField, wantsLine, writeField } from "../lib/swap-card.js";
 import { checkFacts, checkWarnings, plainWarnings, WARNINGS } from "../lib/quotes.js";
 import { languageName, languageOf } from "../lib/language.js";
+import { plainAnswer } from "../lib/yes-no.js";
 import { makeSigner, moveTerms, ringCode, signYes, checkPapers } from "../lib/ring-terms.js";
 import { pageLine } from "./page-line.js";
 import { readValue, saysAlso, speaksOfNext } from "./plain-reader.js";
@@ -461,9 +462,16 @@ export class Notebook extends EventTarget {
     return pageLine(message, await this.next(), this.foreign);
   }
 
+  /** What to say to a visitor who has just turned down the step on offer, or "". */
+  async notNow() {
+    const { button } = await this.next();
+    if (!button || plainAnswer(this.said.at(-1) ?? "") !== "no") return "";
+    return `All right, I leave that for now. The button “${button}” is there when you want it. You can also change a wish, or ask me about a home, a landlord or the law.`;
+  }
+
   /** What the page says itself when a model has twice said something without doing anything. */
   async ownWords() {
-    return `Sorry, I could not do anything with that. ${(await this.next()).say}`;
+    return await this.notNow() || `Sorry, I could not do anything with that. ${(await this.next()).say}`;
   }
 
   /** The visitor's own small steps that would open the most rings. */

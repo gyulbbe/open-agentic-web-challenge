@@ -5,6 +5,7 @@
 import { plainWarnings } from "../lib/quotes.js";
 import { deskRole } from "../lib/assistant/desk-role.js";
 import { languageOf } from "../lib/language.js";
+import { plainAnswer } from "../lib/yes-no.js";
 import { aboutTopic } from "./about.js";
 import { asArguments, asWholeNote, readPlainly } from "./plain-reader.js";
 
@@ -25,7 +26,6 @@ const NOT_ENGLISH = "I am the demo voice, a script, and I read simple English on
 const lawTopic = (request) => (/money|\bpa(?:y|id)\b|cash|[£€$]/i.test(request) ? "money" : /how long|time limit|days|weeks/i.test(request) ? "time" : /refuse|say no|permission|who (?:must|has to)/i.test(request) ? "permission" : "ring");
 const LAW = /allowed|legal|\blaw\b|\brights?\b|permission|refuse|\bmoney\b|\bpay\b/i;
 
-const YES = /^\W*(?:yes|yeah|yep|sure|ok(?:ay)?|please do|go (?:on|ahead)|do it|all right)\b/i;
 
 const frontDoor = role("You are the assistant of Round the Houses.", ({ request, note, results, earlier }) => {
   const last = results.at(-1);
@@ -35,6 +35,7 @@ const frontDoor = role("You are the assistant of Round the Houses.", ({ request,
     const { data, tool } = last;
     if (/_(?:save_card|what_if|look_up_rights|explain_page)$/.test(tool)) return { text: last.data.say };
     if (tool === "website_read_table") {
+      if (data.say) return { text: data.say };
       const homes = data.homes.map((one) => `- **${one.home}**${one.landlord ? ` (${one.landlord})` : ""}: ${one.is}${one.wants ? `. Looking for: ${one.wants}` : ""}`);
       const first = languageOf(request) === "en" ? "" : NOT_ENGLISH;
       return { text: homes.length ? homes.join("\n") : `${first}${data.answer.split("Then end with this: ")[1]}` };
@@ -47,7 +48,7 @@ const frontDoor = role("You are the assistant of Round the Houses.", ({ request,
   const question = /^ask ([^:]+): *(.+)$/is.exec(request);
   if (question) return { calls: [["go_between", { request: `${question[1].trim()}: ${question[2].trim()}` }]] };
   // A plain yes agrees to the step that the page has just offered.
-  const step = YES.test(request) && request.length < 60 && /agree to the last question, call (\w+)(?: with this request: (.+?))? (?:Otherwise|Then) /.exec(note);
+  const step = plainAnswer(request) === "yes" && /to the last question: call (\w+)\.?(?: with this request: (.+?))? Then /.exec(note);
   if (step) return { calls: [[step[1], step[2] ? { request: step[2] } : {}]] };
   const facts = readPlainly(request, String(earlier.at(-1)?.content || ""));
   // Three facts or more: the visitor describes a home, whatever other words are in there.

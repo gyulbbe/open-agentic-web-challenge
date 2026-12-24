@@ -3,6 +3,7 @@
 // many choices, so code picks the line by what it can see in the message. Code only points.
 // The model reads the message and decides what to file. docs/MODELS.md has the numbers.
 
+import { plainAnswer } from "../lib/yes-no.js";
 import { aboutTopic } from "./about.js";
 import { readPlainly } from "./plain-reader.js";
 
@@ -15,8 +16,8 @@ const TABLE = "call website_read_table";
  *   its question, the field that it asks for, and the call that a yes agrees to
  * @param {string} foreign the visitor's language when it is not English, or ""
  */
-export function pageLine(message, { do: step, say, field, call }, foreign = "") {
-  const cardIsOpen = step === "card";
+export function pageLine(message, { do: now, say, field, call }, foreign = "") {
+  const cardIsOpen = now === "card";
   const facts = readPlainly(message, cardIsOpen ? say : "");
   const names = [...new Set(facts.map((one) => one.field))].join(" and ");
   const quotes = facts.map((one) => `“${one.quote}”`).join(", ");
@@ -25,13 +26,17 @@ export function pageLine(message, { do: step, say, field, call }, foreign = "") 
   const inParts = /[,;\n]|[.!] /.test(message);
 
   const then = foreign ? `Then translate all its sentences into ${foreign}. Write ${foreign} only.` : "Then repeat all its sentences.";
-  const yes = call ? ` If they agree to the last question, call ${call.join(" with this request: ")}` : "";
+  const step = call && (call[1] ? call.join(" with this request: ") : `${call[0]}.`);
+  const yes = call ? ` If they agree to the last question, call ${step}` : "";
   const story = message.length > 140
     ? `The visitor describes their home and wishes here: ${SAVE} every fact. ${then}`
     : `The visitor describes their home, household or wishes here: ${SAVE} every fact they state, and with nothing else. If they state none, ${TABLE}. ${then}`;
 
   const topic = facts.length ? "" : aboutTopic(message);
   if (topic) return `The visitor asks about this page: call website_explain_page with ${topic}. ${then}`;
+  // A plain yes or no can only be about the step on offer.
+  const answer = call && !facts.length ? plainAnswer(message) : "";
+  if (answer) return `The visitor says ${answer} to the last question: call ${answer === "yes" ? step : "website_read_table."} ${then}`;
   if (cardIsOpen && message.length > 60 && !onlyAsks) return story;
   if (onlyAsks || (asks && !facts.length)) return `Do not answer from memory. Call the one tool that knows.${yes} ${then}`;
   if (!cardIsOpen) {

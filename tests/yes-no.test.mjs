@@ -1,0 +1,29 @@
+// A yes agrees to the one step on offer, so the page must not see one where there is none.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { plainAnswer } from "../src/lib/yes-no.js";
+
+const all = (answer, texts) => { for (const text of texts) assert.equal(plainAnswer(text), answer, text); };
+
+test("a plain yes, in many languages", () => {
+  all("yes", [
+    "Yes", "yes please!", "Yes, read them.", "Yes, go ahead and ask them.", "Yes please, hand it in.", "ok", "Sure, go on", "Please do.", "Go on then.", "Yeah do that", "Alright then, let’s do it", "Sounds good to me", "Why not",
+    "Ja, bitte.", "Ja gerne, mach das", "Oui, vas-y", "D’accord", "Sí, adelante", "si", "Si, claro", "Sim, pode ser", "Va bene", "Sì, grazie", "Ja, doe maar", "Tak, proszę", "Da, vă rog", "Evet, lütfen", "Ja tack", "Kyllä kiitos", "Ano, prosím", "Igen, kérem",
+    "Так, будь ласка", "Да, пожалуйста", "Да, моля", "Ναι, παρακαλώ", "כן, בבקשה", "نعم، من فضلك", "بله لطفا", "ہاں جی", "हाँ, ज़रूर", "হ্যাঁ, দয়া করে", "네, 해주세요", "네!", "응", "좋아요", "はい、お願いします", "好的", "可以", "ใช่ค่ะ", "Vâng, làm đi",
+  ]);
+});
+
+test("a plain no, and not yet", () => {
+  all("no", [
+    "No", "No thanks.", "Not yet", "not now, maybe tomorrow", "Later", "wait", "Nein danke", "Noch nicht", "Non merci", "Pas encore", "Todavía no", "Não, obrigado", "Ainda não", "Più tardi", "Nee, dank je", "Nie, dziękuję", "Jeszcze nie", "Nu, mulțumesc", "Hayır", "Nej tack", "Ei kiitos",
+    "Ні, дякую", "Нет, спасибо", "Не сейчас", "Όχι", "לא תודה", "لا شكرا", "जी नहीं", "না, ধন্যবাদ", "아니요", "아직", "나중에 할게요", "いいえ", "まだです", "不用了", "ไม่ค่ะ", "Dạ không",
+  ]);
+});
+
+test("whatever says more than yes or no is left to the model", () => {
+  all("", [
+    "Yes, but is a ring even legal in Scotland?", "OK, and what does this cost?", "Yes, and my rent is £431 now.", "Yes, but ask Noor first", "Yes, and we have a cat.", "Ja, und wir haben einen Hund", "네, 그리고 고양이가 있어요", "Ja, aber nicht heute", "Sí, pero primero la otra", "네, 하지만 먼저 물어봐 주세요", "Who is in CQ-05?", "One", "zwei", "dwie", "parter", "네 명이에요", "Harbour", "hello", "Dzień dobry", "Jó napot", "Si subo un poco la renta", "No problem",
+    "", "👍", "Yesterday I moved", "Noor would like that", "Nobody lives there", "Nice", "Okra", "Janet", "I would say yes to a home with a garden, and to one by the canal as well",
+  ]);
+});

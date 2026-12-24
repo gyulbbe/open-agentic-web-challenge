@@ -205,12 +205,28 @@ test("the page's line names the tool and the language", async () => {
   assert.match(await line("jedna"), /call website_save_card with home_beds\. If it is no answer, call website_read_table\. Then/, "code cannot read this word, so the model has to judge");
   assert.match(await line("Actually my rent is £451."), /^The visitor states a fact here: “£451”\. So call website_save_card with home_rent\./, "an answer to another question");
   await tell(notebook, says);
-  assert.match(await line("Yes."), /^If the visitor states a fact.* If they agree to the last question, call door_knocker with this request: .* Then repeat all its sentences\.$/);
+  assert.equal(await line("Yes."), "The visitor says yes to the last question: call door_knocker with this request: Fetch the lists and look for rings. Then repeat all its sentences.");
+  assert.equal(await line("Not yet."), "The visitor says no to the last question: call website_read_table. Then repeat all its sentences.");
+  assert.match(await line("Yes, and we have a cat."), /^If the visitor states a fact.* If they agree to the last question, call door_knocker with this request: .* Otherwise call the one tool that fits\. Then repeat all its sentences\.$/, "this is more than a yes");
   assert.match(await line("We could go up to £600 now."), /^The visitor seems to state a fact about themselves: “up to £600”\. If so, call website_save_card with want_rent_max\. If they agree/);
   assert.match(await line("Millrace ginge auch."), /“Millrace”\. If so, call website_save_card with want_areas\./, "an area is an area in every language");
   assert.match(await line("Would my landlord have to agree?"), /^Do not answer from memory\..*call door_knocker/);
   notebook.hear("Ja, bitte frag sie nach ihren Listen.");
   assert.match(await line("Ja, bitte frag sie nach ihren Listen."), /door_knocker .* Then translate all its sentences into German\. Write German only\.$/);
+});
+
+test("a no changes nothing, and the page says what is still there", async () => {
+  const notebook = open();
+  notebook.hear("No, only one bedroom.");
+  assert.equal(await notebook.notNow(), "", "with nothing on offer a no is an answer");
+  await tell(notebook, VISITORS.maya.says);
+  notebook.hear("Not yet, thanks.");
+  const { say, answer } = await use(notebook, "read_table");
+  assert.match(say, /^All right, I leave that for now\. The button “Knock on the four doors” is there when you want it\./);
+  assert.equal(answer, undefined);
+  assert.equal(await notebook.ownWords(), say, "also when a model twice forgets its tool");
+  notebook.hear("What is MC-08 like?");
+  assert.match((await use(notebook, "read_table", { homes: ["MC-08"] })).answer, /Shall I ask the four landlords for their lists\?$/);
 });
 
 test("somebody may tell their story one answer at a time", () => {

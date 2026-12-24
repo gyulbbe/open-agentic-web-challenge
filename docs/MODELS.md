@@ -38,6 +38,11 @@ passes them on. Told to repeat "all sentences, from the first to the last", the 
 **One line from the page under each message.** It says which tool fits, and what a plain "yes" would mean now. With it, a bare
 "yes" to six different offers went to the right place 34 times out of 36. Without it, 20 times.
 
+**Code knows a yes when it sees one.** The page offers one step at a time, so a plain "yes", "ja, bitte" or "네, 해주세요" can only mean
+that step. The model still took it for a question now and then: 95 of 102 short answers went the right way, and once a whole pile of
+notes stayed unread. [`yes-no.js`](../src/lib/yes-no.js) knows a plain yes and a plain no in 38 languages, and the line then
+names one tool and nothing else. Now it is 204 of 204. "Yes, but is that legal?" is not a plain yes, and stays with the model.
+
 **That line points at what code can see.** People do not only say yes. They answer "two" or "third floor, no lift", they add "we'd
 take Millrace too", or they say something else than what they were asked. With one line for all of this, the model put 24 of 82 such
 remarks on the card as they were meant. Now code looks first: is this a question, a whole story, an answer to the page's own

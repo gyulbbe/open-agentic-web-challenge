@@ -80,16 +80,20 @@ export function actionsFor(notebook, laws) {
       description: "Read what is on the table now: the visitor's card, the rings, who said yes or no, the landlords with their links, and up to four homes by number. Call it for any question about homes, rings, answers, landlords or what comes next.",
       effect: "read",
       inputSchema: { type: "object", additionalProperties: false, properties: { homes: { type: "array", maxItems: 4, description: "The numbers of homes the visitor asked about, two letters and two digits. Leave it out when they named none.", items: text("A home number.", 12) } } },
-      execute: async ({ homes = [] }) => ({
-        ok: true,
-        visitor: { home: notebook.card.id, ...notebook.cardWords() },
-        homes: homes.map((id) => String(id).trim().toUpperCase()).filter(isHomeNumber).map((id) => notebook.describeHome(id) || { home: id, is: "not on any list that came in" }),
-        lists: Object.values(notebook.desks).map((desk) => ({ landlord: desk.name, link: desk.url, homes: notebook.lists.get(desk.key)?.homes.length ?? "not asked yet" })),
-        ...(notebook.finder ? await ringReport() : {}),
-        answers: notebook.papers ? [...notebook.papers.answers].map(([home, one]) => ({ home, name: one.name || "not known yet", said: one.state, words: one.says })) : [],
-        // Nothing comes after the last sentence, because a small model repeats that too.
-        answer: `${notebook.foreign && `Write ${notebook.foreign} only. `}Answer the visitor's question from these facts, in one to three short sentences. Then end with this: ${await say()}`,
-      }),
+      execute: async ({ homes = [] }) => {
+        const notNow = await notebook.notNow();
+        if (notNow) return { ok: true, say: notNow };
+        return {
+          ok: true,
+          visitor: { home: notebook.card.id, ...notebook.cardWords() },
+          homes: homes.map((id) => String(id).trim().toUpperCase()).filter(isHomeNumber).map((id) => notebook.describeHome(id) || { home: id, is: "not on any list that came in" }),
+          lists: Object.values(notebook.desks).map((desk) => ({ landlord: desk.name, link: desk.url, homes: notebook.lists.get(desk.key)?.homes.length ?? "not asked yet" })),
+          ...(notebook.finder ? await ringReport() : {}),
+          answers: notebook.papers ? [...notebook.papers.answers].map(([home, one]) => ({ home, name: one.name || "not known yet", said: one.state, words: one.says })) : [],
+          // Nothing comes after the last sentence, because a small model repeats that too.
+          answer: `${notebook.foreign && `Write ${notebook.foreign} only. `}Answer the visitor's question from these facts, in one to three short sentences. Then end with this: ${await say()}`,
+        };
+      },
     },
     {
       name: "what_if",
