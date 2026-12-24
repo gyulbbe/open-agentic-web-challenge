@@ -6,7 +6,7 @@
 import { FIELDS, isHomeNumber } from "./lib/swap-card.js";
 import { WARNINGS } from "./lib/quotes.js";
 import { ringCode } from "./lib/ring-terms.js";
-import { LAW_TOPICS, lookUpLaw } from "./js/law.js";
+import { LAW_TOPICS, lookUpLaw, placeIn } from "./js/law.js";
 import { ABOUT, ABOUT_TOPICS } from "./js/about.js";
 
 const YEAR = 2027;
@@ -67,7 +67,7 @@ export function actionsFor(notebook, laws) {
       name: "save_card",
       description: "Save what the visitor says about their own home, household and wishes. Call it when they tell or correct something. Fill in every fact they stated, and leave out what they did not say.",
       effect: "write",
-      inputSchema: { type: "object", additionalProperties: false, properties: { home_number: text("The number of their own home, only if they wrote one.", 12), ...factProperties(notebook.areas, { without: ["rooms_needed"] }) } },
+      inputSchema: { type: "object", additionalProperties: false, properties: { home_number: text("The number of their own home, only if they wrote one."), ...factProperties(notebook.areas, { without: ["rooms_needed"] }) } },
       execute: async ({ home_number: number = "", ...facts }) => {
         const { kept, dropped, number: known } = notebook.saveCard(factsFrom(facts), number);
         if (!kept.length && !known) return refuse(dropped[0] ? `Nothing was saved. ${dropped[0].why}` : "I found nothing to write on your card there.");
@@ -79,17 +79,17 @@ export function actionsFor(notebook, laws) {
       name: "read_table",
       description: "Read what is on the table now: the visitor's card, the rings, who said yes or no, the landlords with their links, and up to four homes by number. Call it for any question about homes, rings, answers, landlords or what comes next.",
       effect: "read",
-      inputSchema: { type: "object", additionalProperties: false, properties: { homes: { type: "array", maxItems: 4, description: "The numbers of homes the visitor asked about, two letters and two digits. Leave it out when they named none.", items: text("A home number.", 12) } } },
+      inputSchema: { type: "object", additionalProperties: false, properties: { homes: { type: "array", maxItems: 4, description: "The numbers of homes the visitor asked about, two letters and two digits. Leave it out when they named none.", items: text("A home number.") } } },
       execute: async ({ homes = [] }) => {
-        const notNow = await notebook.notNow();
-        if (notNow) return { ok: true, say: notNow };
+        const short = await notebook.shortAnswer();
+        if (short) return { ok: true, say: short };
         return {
           ok: true,
           visitor: { home: notebook.card.id, ...notebook.cardWords() },
           homes: homes.map((id) => String(id).trim().toUpperCase()).filter(isHomeNumber).map((id) => notebook.describeHome(id) || { home: id, is: "not on any list that came in" }),
           lists: Object.values(notebook.desks).map((desk) => ({ landlord: desk.name, link: desk.url, homes: notebook.lists.get(desk.key)?.homes.length ?? "not asked yet" })),
           ...(notebook.finder ? await ringReport() : {}),
-          answers: notebook.papers ? [...notebook.papers.answers].map(([home, one]) => ({ home, name: one.name || "not known yet", said: one.state, words: one.says })) : [],
+          answers: notebook.papers ? [...notebook.papers.answers].map(([home, one]) => ({ home, name: one.name || "not known yet", said: one.state, words: one.says })) : "Nobody has said yes or no yet, because no ring was put to anybody.",
           // Nothing comes after the last sentence, because a small model repeats that too.
           answer: `${notebook.foreign && `Write ${notebook.foreign} only. `}Answer the visitor's question from these facts, in one to three short sentences. Then end with this: ${await say()}`,
         };
@@ -212,10 +212,10 @@ export function actionsFor(notebook, laws) {
         required: ["country", "about"],
         properties: {
           country: text("The country or city they named, such as Sweden or Berlin. England if they named none.", 40),
-          about: { type: "string", enum: LAW_TOPICS, description: "ring: may more than two homes swap, or is a swap allowed at all. permission: who must agree, and who may say no. time: how long a landlord has. money: paying for a swap, a home or its keys." },
+          about: { type: "string", enum: LAW_TOPICS, description: "money: any money for a swap or for keys, also whether that is allowed. time: how long a landlord has. permission: who must agree, and who may say no. ring: is a swap allowed at all, or one of more than two homes." },
         },
       },
-      execute: async ({ country, about }) => lookUpLaw(laws, country, about),
+      execute: async ({ country, about }) => lookUpLaw(laws, placeIn(notebook.said.at(-1) ?? "") || country, about),
     },
     {
       name: "explain_page",

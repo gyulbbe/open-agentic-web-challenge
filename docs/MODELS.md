@@ -20,7 +20,7 @@ judge a model.
 | --- | --- | --- |
 | Maya's story in seven messages, from an empty card to the landlord's receipt | 0 of 7 steps | 7 of 7 in twelve runs out of twelve, 54 to 95 seconds each |
 | Eleven first messages: "hi", "is this real?", "what does it cost?", in four languages | not measured | 11 of 11 reach the right tool, in each of six runs, about 1 second each |
-| Ten single questions: the law, a home, a partner, a trick | not measured | 10 of 10 reach the right agent or tool, in each of six runs, about 2 seconds each |
+| Fifteen single questions: the law, money, a home, a partner, a trick | not measured | 15 of 15 reach the right agent or tool, in each of five runs, about 2 seconds each |
 | Six people describe their home in one message, in English, Spanish and Polish (77 facts) | 45 of 77 facts right | 73 to 75 right, 1 or 2 wrong, about 4 seconds each |
 | Six people tell it bit by bit, change their mind and correct themselves, in four languages (51 facts) | not measured | 50 right and 1 wrong in each of three runs, every card complete, about 1 second a message |
 | All 22 handwritten notes, in 15 languages (251 facts) | none filed | 230 to 240 right, 4 to 9 wrong, all 22 filed in each of six runs, about 5 seconds each |
@@ -52,6 +52,11 @@ numbers and phrases and the names of areas, and the model still has to read the 
 **Half a story stays half a story.** Small models like to fill in the whole form. From "one bedroom in Harbour, £428 a month" the
 model also filed wishes: one bedroom, in Harbour, for £428 at most. In 14 readings of such half stories it copied 54 facts like this.
 A half of the card that has no words of its own was never told. Code leaves it out, and the page asks.
+
+**The verbs say which home.** That rule once took the wrong half for the copy. From "Vivo en Millrace, en un segundo sin ascensor" the
+model filed the stairs as a wish only, so the wishes seemed to have words of their own, and the home seemed to have none. Now code knows
+"I live", "we pay" and "I'm looking for" in more than thirty languages ([`now-or-next.js`](../src/lib/now-or-next.js)). When a text
+has such words for one home only, that half stays.
 
 **A short memory.** The front agent sees only the last question and its answer. With the whole conversation in front of it, the
 model answered 62 of 90 questions rightly. With the last exchange only, 72 of 75. Everything older is on the table, one tool
@@ -95,11 +100,18 @@ page stops listening when a model has said the same thing four times in a row, a
 
 **Values are fitted, not refused.** Small models write `1` where a tool asks for `"1"`. The runtime refuses such a call as a
 whole, which is right. The page puts the type right first, and never the meaning
-([`small-models.js`](../src/lib/assistant/small-models.js)).
+([`small-models.js`](../src/lib/assistant/small-models.js)). Our own schema was too strict once: a made-up home number was one letter too
+long, and nine right facts were refused with it. Code checks that number anyway, so the limit is gone.
 
 **The law is not up to the model.** In an early run the model told a visitor in England that paying £300 for somebody's keys is
 fine. It is a ground for losing the tenancy. Since then the agent only picks the country and the topic, and code writes the
 answer from records with quotes and links.
+
+**A question is not a yes.** Picking was still a weak spot. Asked "May I pay somebody to swap with me?", the model looked up whether
+rings are allowed, and they are. Asked "What happens next?", it went ahead and did it, up to the page's own question. We asked 246
+questions at six points of the story, in five languages: 183 went to the right place. Now a question gets no hint of the next step. The
+topics stand in the order of the harm a mix-up does, with money first. Code hears what a plain English question about the law is about.
+And wherever paying is banned, every answer about swaps says so, whatever the topic. That made it 236.
 
 **Fewer agents.** We started with five. The one for legal questions had nothing left to decide, so it went.
 

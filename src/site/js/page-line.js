@@ -5,10 +5,13 @@
 
 import { plainAnswer } from "../lib/yes-no.js";
 import { aboutTopic } from "./about.js";
+import { lawTopic } from "./law.js";
 import { readPlainly } from "./plain-reader.js";
 
 const SAVE = "call website_save_card with";
 const TABLE = "call website_read_table";
+/** Questions about the rent, which a small model takes for one about the law. */
+const RENT = /(?<!what if .*)\bpay (?:more|less)\b|\bhow much\b.*\b(?:rent|pay)\b/i;
 
 /**
  * @param {string} message what the visitor wrote
@@ -32,13 +35,20 @@ export function pageLine(message, { do: now, say, field, call }, foreign = "") {
     ? `The visitor describes their home and wishes here: ${SAVE} every fact. ${then}`
     : `The visitor describes their home, household or wishes here: ${SAVE} every fact they state, and with nothing else. If they state none, ${TABLE}. ${then}`;
 
+  // Three facts or more: somebody describes a home, whatever they ask besides.
+  const law = facts.length < 3 && lawTopic(message);
+  if (law) return `The visitor asks about the law: call website_look_up_rights with ${law}, and with the country they name, or else England. ${then}`;
   const topic = facts.length ? "" : aboutTopic(message);
   if (topic) return `The visitor asks about this page: call website_explain_page with ${topic}. ${then}`;
-  // A plain yes or no can only be about the step on offer.
-  const answer = call && !facts.length ? plainAnswer(message) : "";
-  if (answer) return `The visitor says ${answer} to the last question: call ${answer === "yes" ? step : "website_read_table."} ${then}`;
+  // A plain yes, no or "what now?" can only be about the step on offer.
+  const answer = facts.length ? "" : plainAnswer(message);
+  if (answer === "next") return `The visitor asks what comes next: ${TABLE}. ${then}`;
+  if (call && answer) return `The visitor says ${answer} to the last question: call ${answer === "yes" ? step : "website_read_table."} ${then}`;
   if (cardIsOpen && message.length > 60 && !onlyAsks) return story;
-  if (onlyAsks || (asks && !facts.length)) return `Do not answer from memory. Call the one tool that knows.${yes} ${then}`;
+  if (asks && RENT.test(message)) return `The visitor asks about a rent: ${TABLE}. ${then}`;
+  if (onlyAsks && /\b[A-Z]{2}-\d{2}\b/.test(message)) return `The visitor asks about a home: ${TABLE}, or go_between if they want a landlord asked. ${then}`;
+  // No word about the next step here: a small model takes it for the answer to any question.
+  if (onlyAsks || (asks && !facts.length)) return `Do not answer from memory. Call the one tool that knows. ${then}`;
   if (!cardIsOpen) {
     const fact = facts.length
       ? `The visitor seems to state a fact about themselves: ${quotes}. If so, ${SAVE} ${names}.`

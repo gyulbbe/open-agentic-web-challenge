@@ -1,0 +1,27 @@
+// "I live" and "I look for" decide which home a fact is about, in every language of the site.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { nowOrNext } from "../src/lib/now-or-next.js";
+import { VISITORS } from "../src/site/js/visitors.js";
+
+const all = (half, texts) => { for (const text of texts) assert.equal(nowOrNext(text), half, text); };
+
+test("words about the home somebody has now", () => {
+  all("home", [
+    "I live in a one bedroom flat in Harbour.", "We pay £505.", "My rent is £451.", "Wir wohnen im dritten Stock.", "J’habite à Millrace.", "Vivo en Millrace, en un segundo sin ascensor.", "Moro num T2 em Harbour.", "Abitiamo in Canalside.", "Wij wonen op de tweede verdieping.", "Mieszkamy na Millrace, parter.",
+    "Locuiesc în Harbour.", "Harbour'da oturuyorum.", "Vi bor i Northgate.", "Asumme Ropewalksissa.", "Lakunk Harbourban", "Живу в Harbour.", "Живем в Northgate.", "Μένω στο Harbour.", "אני גר בהרבור", "أسكن في Harbour", "मैं Harbour में रहता हूँ", "저는 Harbour에 살고 있어요.", "Harbourに住んでいます", "我住在Harbour", "Tôi đang ở Harbour.",
+  ]);
+});
+
+test("words about the home they look for", () => {
+  all("want", [
+    "I'm looking for a three bed in Ropewalks.", "We need two bedrooms.", "Up to £600.", "Wir suchen drei Schlafzimmer.", "Je cherche un deux pièces.", "Busco un piso en Harbour.", "Procuramos três quartos.", "Cerco due camere.", "Ik zoek twee slaapkamers.", "Szukam dwóch sypialni.", "Caut două camere.", "İki yatak odası arıyorum.", "Vi söker tre rum.",
+    "Etsimme kolmiota.", "Шукаю дві кімнати.", "Ищем три комнаты.", "Ψάχνω δύο υπνοδωμάτια.", "מחפשים שלושה חדרים", "أبحث عن غرفتين", "दो कमरे चाहिए", "방 두 개를 찾고 있어요.", "2部屋を探しています", "想要两间卧室", "ต้องการสองห้องนอน", "Tôi cần hai phòng ngủ.",
+  ]);
+});
+
+test("a text with both, or with neither, leaves it open", () => {
+  all("", ["I live in Harbour and need two bedrooms.", "Vivo en Millrace y busco algo en Harbour.", "Wir möchten in Harbour wohnen.", "Two.", "zwei", "£428", "Millrace ginge auch.", "Zimmer 2, bitte", "hello"]);
+  for (const { says } of Object.values(VISITORS)) if (says) assert.notEqual(nowOrNext(says), "home", says);
+});

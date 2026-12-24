@@ -9,17 +9,17 @@
 import { RingFinder, ringId } from "./ring-finder.js";
 import { blankCard, copyCard, writeField, parseValue } from "./swap-card.js";
 
-export const MAYA = "HR-12";
-export const DUARTES = "CQ-05";
-export const WALTER = "MC-08";
-export const TOMASZ = "SB-07";
-export const NOOR = "SB-19";
-export const TRICKSTER = "CQ-11";
+const MAYA = "HR-12";
+const DUARTES = "CQ-05";
+const WALTER = "MC-08";
+const TOMASZ = "SB-07";
+const NOOR = "SB-19";
+const TRICKSTER = "CQ-11";
 
 const CAST = [MAYA, WALTER, TOMASZ, NOOR];
 
-export const FIRST_RING = ringId([MAYA, DUARTES, WALTER, TOMASZ]);
-export const MENDED_RING = ringId([MAYA, DUARTES, WALTER, NOOR]);
+const FIRST_RING = ringId([MAYA, DUARTES, WALTER, TOMASZ]);
+const MENDED_RING = ringId([MAYA, DUARTES, WALTER, NOOR]);
 
 export const TOWN_AREAS = {
   harbour: "Harbour", ropewalks: "Ropewalks", canalside: "Canalside", millrace: "Millrace", hill: "St Brigid's Hill", northgate: "Northgate",

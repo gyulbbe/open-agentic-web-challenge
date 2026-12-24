@@ -5,8 +5,9 @@
 import { RingFinder } from "../lib/ring-finder.js";
 import { AREA_ALIASES } from "../lib/town-story.js";
 import { accessWords, bedWords, blankCard, cardProblems, copyCard, fromTable, homeLine, isHomeNumber, openQuestions, parseValue, readField, wantsLine, writeField } from "../lib/swap-card.js";
-import { checkFacts, checkWarnings, plainWarnings, WARNINGS } from "../lib/quotes.js";
+import { checkFacts, checkWarnings, plainWarnings, sameWords, WARNINGS } from "../lib/quotes.js";
 import { languageName, languageOf } from "../lib/language.js";
+import { nowOrNext } from "../lib/now-or-next.js";
 import { plainAnswer } from "../lib/yes-no.js";
 import { makeSigner, moveTerms, ringCode, signYes, checkPapers } from "../lib/ring-terms.js";
 import { pageLine } from "./page-line.js";
@@ -76,9 +77,19 @@ export class Notebook extends EventTarget {
     const latest = this.said.at(-1) ?? "";
     const written = String(homeNumber).trim().toUpperCase();
     const number = isHomeNumber(written) && new RegExp(`\\b${written.replace("-", "[ -]?")}\\b`, "i").test(source) ? written : "";
-    // An answer to a question about the next home tells about the next home.
-    const about = speaksOfNext(latest) || this.gaps()[0]?.field.startsWith("want_") ? "want" : "home";
-    const { kept, dropped } = checkFacts(facts, source, { ...READING, about });
+    // The words tell which home is meant. If they do not, the question they answer does.
+    const says = nowOrNext(latest);
+    const asked = this.gaps()[0]?.field ?? "";
+    const about = says || (speaksOfNext(latest) || asked.startsWith("want_") ? "want" : "home");
+    // Nobody lives in two areas: "Millrace ginge auch" is about where they would go.
+    const elsewhere = says !== "home" && this.card.home.area && saysAlso(latest) && !facts.some((one) => one.field === "want_areas");
+    const meant = elsewhere ? facts.map((one) => (one.field === "home_area" ? { ...one, field: "want_areas" } : one)) : facts;
+    const { kept: found, dropped } = checkFacts(meant, source, { ...READING, about, sure: Boolean(says) });
+    // Earlier words that already tell about one home do not tell about the other one now,
+    // unless the page has just asked: "The same as now" may well point back to them.
+    const half = ({ field }) => /^(?:home|want)_/.exec(field)?.[0];
+    const old = (fact) => fact.field !== asked && half(fact) && !latest.includes(fact.quote) && this.facts.some((one) => half(one) && half(one) !== half(fact) && sameWords(one, fact));
+    const kept = found.filter((fact) => !old(fact));
     if (number) {
       this.card.id = number;
       this.card.desk = Object.values(this.desks).find((desk) => number.startsWith(`${desk.prefix}-`))?.key || "";
@@ -462,16 +473,18 @@ export class Notebook extends EventTarget {
     return pageLine(message, await this.next(), this.foreign);
   }
 
-  /** What to say to a visitor who has just turned down the step on offer, or "". */
-  async notNow() {
-    const { button } = await this.next();
-    if (!button || plainAnswer(this.said.at(-1) ?? "") !== "no") return "";
+  /** What to say when the last message was a plain "what now?" or turned the offer down, or "". */
+  async shortAnswer() {
+    const { button, say } = await this.next();
+    const answer = plainAnswer(this.said.at(-1) ?? "");
+    if (answer === "next") return say;
+    if (answer !== "no" || !button) return "";
     return `All right, I leave that for now. The button “${button}” is there when you want it. You can also change a wish, or ask me about a home, a landlord or the law.`;
   }
 
   /** What the page says itself when a model has twice said something without doing anything. */
   async ownWords() {
-    return await this.notNow() || `Sorry, I could not do anything with that. ${(await this.next()).say}`;
+    return await this.shortAnswer() || `Sorry, I could not do anything with that. ${(await this.next()).say}`;
   }
 
   /** The visitor's own small steps that would open the most rings. */

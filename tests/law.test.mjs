@@ -3,7 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { LAW_TOPICS, lawsFor, lookUpLaw } from "../src/site/js/law.js";
+import { LAW_TOPICS, lawTopic, lawsFor, lookUpLaw, placeIn } from "../src/site/js/law.js";
+import { PEOPLE, STORY, TALKS } from "../scripts/model-report-tasks.mjs";
 
 const read = (file) => JSON.parse(readFileSync(new URL(`../${file}`, import.meta.url), "utf8"));
 const laws = read("src/site/data/swap-law.json");
@@ -39,5 +40,27 @@ test("the answer about money says what the law says", () => {
   assert.match(lookUpLaw(laws, "Sweden", "money").say, /crime.*our translation/);
   assert.match(lookUpLaw(laws, "Germany", "money").say, /we have not checked/);
   assert.match(lookUpLaw(laws, "Scotland", "time").say, /One month\. No answer counts as a yes/);
+  assert.doesNotMatch(lookUpLaw(laws, "Scotland", "time").say, /The words/, "the words we quote are about the right, not about the month");
   for (const { country } of laws) for (const about of LAW_TOPICS) assert.doesNotMatch(lookUpLaw(laws, country, about).say, /undefined|null|\s\s/, `${country} ${about}`);
+});
+
+test("whatever somebody asks, a ban on paying is in the answer", () => {
+  for (const about of ["ring", "permission", "time"]) assert.match(lookUpLaw(laws, "England", about).say, /Money: Never pay or take money for a swap\./, about);
+  assert.doesNotMatch(lookUpLaw(laws, "Scotland", "ring").say, /Money/, "this Act says nothing about it");
+});
+
+test("code hears which part of the law an English question is about", () => {
+  for (const [topic, texts] of Object.entries({
+    money: ["Somebody offers me £300 if I give them my keys. Is that allowed?", "May I pay somebody to swap with me?", "Can I ask for £1,000 for my flat in the swap?", "A man wants a £450 holding fee.", "He asked me for £200 up front.", "Is it legal to give them money for moving out?", "They want a deposit before they show me the flat. Should I pay?", "Can I sell my swap?", "Is key money allowed in Sweden?"],
+    time: ["How long can my landlord take to answer?", "How many days does the council have to decide?", "They have not replied for two months. What does the law say?", "What if my landlord never answers?", "Is there a time limit?"],
+    permission: ["Can my landlord refuse?", "Do I need to ask the council first?", "My landlord says no. Can they do that?", "What are my rights?"],
+    ring: ["Is a swap between four homes allowed in England?", "Is this even legal?", "Can we do this legally if four families swap at once?"],
+    "": ["How much is the rent in CQ-05?", "Would I pay more than now?", "What does it cost?", "Actually I pay £431 a month.", "I can give £560 at most.", "I want to swap my flat, can pay up to £600", "They ask £520 a month, can I afford it?", "Is CQ-05 allowed to have a cat?", "Is my dog allowed there?", "How long until the move?", "Who has to say yes now?", "Can you ask my landlord?", "Is this real?"],
+  })) for (const text of texts) assert.equal(lawTopic(text), topic, text);
+  const theirs = [...PEOPLE.map(([says]) => says), ...TALKS.flatMap(({ first, answers, then }) => [first, ...Object.values(answers), ...then]), ...STORY.map(([, says]) => says)];
+  for (const text of theirs) assert.equal(lawTopic(text), "", text);
+});
+
+test("a place that the visitor wrote counts more than the model's translation of it", () => {
+  for (const [text, place] of [["Darf man in Berlin auch zu dritt tauschen?", "berlin"], ["We're in Northern Ireland.", "northern ireland"], ["What about the Netherlands?", "the netherlands"], ["Is it the same in Wales as in England?", ""], ["Can my landlord refuse?", ""], ["Franceska asks", ""]]) assert.equal(placeIn(text), place, text);
 });

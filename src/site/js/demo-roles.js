@@ -7,6 +7,7 @@ import { deskRole } from "../lib/assistant/desk-role.js";
 import { languageOf } from "../lib/language.js";
 import { plainAnswer } from "../lib/yes-no.js";
 import { aboutTopic } from "./about.js";
+import { lawTopic } from "./law.js";
 import { asArguments, asWholeNote, readPlainly } from "./plain-reader.js";
 
 const role = (opening, answer) => ({ knows: (instructions) => instructions.trimStart().startsWith(opening), answer });
@@ -23,9 +24,6 @@ const refused = (one) => /^(The user declined|The visitor declined|Skipped|Error
 const failure = ({ data, status, text }) => (status === "cancelled" ? "All right, nothing was sent." : data?.ok === false ? data.say || data.reason : /^Error from/.test(text) ? text.replace(/^Error from tool '[^']*':\s*/, "") : "");
 
 const NOT_ENGLISH = "I am the demo voice, a script, and I read simple English only. A real model reads any language: open AI model settings to use one.\n\n";
-const lawTopic = (request) => (/money|\bpa(?:y|id)\b|cash|[£€$]/i.test(request) ? "money" : /how long|time limit|days|weeks/i.test(request) ? "time" : /refuse|say no|permission|who (?:must|has to)/i.test(request) ? "permission" : "ring");
-const LAW = /allowed|legal|\blaw\b|\brights?\b|permission|refuse|\bmoney\b|\bpay\b/i;
-
 
 const frontDoor = role("You are the assistant of Round the Houses.", ({ request, note, results, earlier }) => {
   const last = results.at(-1);
@@ -57,7 +55,8 @@ const frontDoor = role("You are the assistant of Round the Houses.", ({ request,
   if (/\bread\b.*\b(note|card|advert)|handwritten|adverts/i.test(request)) return { calls: [["card_reader", { request: "Read the notes." }]] };
   if (/what if|gave a little|small change/i.test(request)) return { calls: [["website_what_if", {}]] };
   const country = COUNTRIES.exec(request)?.[0];
-  if (LAW.test(request) || country) return { calls: [["website_look_up_rights", { country: country || "England", about: lawTopic(request) }]] };
+  const law = lawTopic(request);
+  if (law || country) return { calls: [["website_look_up_rights", { country: country || "England", about: law || "ring" }]] };
   const homes = [...request.matchAll(/\b[A-Z]{2}-\d{2}\b/g)].map((one) => one[0]);
   if (facts.length > (homes.length || /\?\s*$/.test(request) ? 1 : 0)) return { calls: [["website_save_card", asArguments(facts)]] };
   const topic = homes.length ? "" : aboutTopic(request);

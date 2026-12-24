@@ -1,6 +1,6 @@
-// A plain yes and a plain no, in the languages that this site knows (see language.js). The
-// page offers one step at a time, so code can tell what a yes means. A model does not have
-// to guess it.
+// A plain yes, a plain no and a plain "what now?", in the languages that this site knows (see
+// language.js). The page offers one step at a time, so code can tell what each of them means.
+// A model does not have to guess it.
 
 /** How people begin when they agree, a line for each language. */
 const YES = `
@@ -45,16 +45,37 @@ const BUT = /(?<!\p{L})(?:but|except|unless|if|first|instead|aber|außer|wenn|zu
 
 const AND = /^[^\p{L}]*(?:and|also|und|et|y|e|en|i|oraz|și|ve|och|og|és|та|і|и|그리고|それと|还有|और|এবং|আর)(?!\p{L})/iu;
 
+/** The one question that agrees. */
+const WHY_NOT = `
+  why not, warum nicht, wieso nicht, pourquoi pas, por qué no, porque não, por que não, perché no, waarom niet, czemu nie, dlaczego nie
+  de ce nu, varför inte, hvorfor ikke, miksi ei, чому б ні, чому ні, почему бы и нет, почему нет, γιατί όχι`;
+
+/** The question for the step on offer. */
+const NEXT = `
+  what's next, what is next, what next, what comes next, what happens next, what now, what happens now, now what, and now
+  was jetzt, und jetzt, was nun, und nun, wie geht es weiter, wie geht's weiter, was kommt als nächstes
+  et maintenant, et après, quelle est la suite, y ahora, y ahora qué, ahora qué, qué sigue, e agora, e depois, o que vem agora
+  e adesso, e ora, e poi, cosa succede ora, en nu, wat nu, hoe nu verder, co dalej, co teraz, i co teraz, ce urmează, și acum
+  şimdi ne olacak, şimdi ne, sırada ne var, vad händer nu, och nu, hva nå, hva skjer nå, hvad nu, hvad sker der nu, entä nyt, mitä seuraavaksi
+  що далі, що тепер, что дальше, что теперь, а теперь, какво следва, а сега, και τώρα, τι γίνεται τώρα, מה עכשיו, מה הלאה
+  ماذا بعد, والآن, ماذا الآن, حالا چی, اب کیا, अब क्या, आगे क्या, এখন কী, এরপর কী, 이제요, 이제 뭐 해요, 이제 뭐 하면 돼요, 이제 어떻게 해요, 다음은요, 다음은 뭐예요, 그다음은요
+  次は, 次は何ですか, 接下来呢, 然后呢, 下一步呢, bây giờ sao, tiếp theo là gì`;
+
+const only = (phrases) => new RegExp(`^[^\\p{L}]*(?:(?:and|so|ok|okay),? )?(?:${phrases.trim().split(/\s*[,\n]\s*/).join("|")})[\\s\\p{P}]*$`, "iu");
+const [ASKS_WHY_NOT, ASKS_NEXT] = [only(WHY_NOT), only(NEXT)];
+
 const starts = (phrases, unspaced) => new RegExp(`^[^\\p{L}]*(?:(?:${phrases.trim().split(/\s*[,\n]\s*/).join("|")})(?![\\p{L}\\p{M}])|${unspaced})`, "iu");
 const AGREES = starts(YES, "はい|ええ|うん|お願い|いいです|いいよ|どうぞ|もちろん|好|是的|可以|行|对|没问题|当然|ใช่|ได้|ตกลง|โอเค");
 const REFUSES = starts(NO, "いいえ|いや|まだ|後で|あとで|待って|結構です|不|还没|還沒|稍后|稍等|等|ไม่|ยัง");
 
 /**
- * "yes" or "no" when a short text is nothing more than that, otherwise "". Numbers, questions
- * and a "but" say more, so they are left to the model.
+ * "yes", "no" or "next" when a short text is nothing more than that, otherwise "". Numbers,
+ * other questions and a "but" say more, so they are left to the model.
  */
 export function plainAnswer(text) {
   const said = String(text).normalize("NFC").replaceAll("’", "'").trim();
+  if (ASKS_WHY_NOT.test(said)) return "yes";
+  if (ASKS_NEXT.test(said)) return "next";
   const [answer, words] = REFUSES.test(said) ? ["no", REFUSES] : ["yes", AGREES];
   const rest = said.replace(words, "");
   return rest === said || said.length > 60 || /[\d?？؟]/.test(said) || BUT.test(said) || AND.test(rest) ? "" : answer;

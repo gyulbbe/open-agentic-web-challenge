@@ -3,7 +3,7 @@
 
 import { checkMove } from "./lib/ring-finder.js";
 import { checkPapers, ringCode } from "./lib/ring-terms.js";
-import { blankCard, homeLine, toTable, wantsLine } from "./lib/swap-card.js";
+import { blankCard, CARD_VERSION, homeLine, toTable, wantsLine } from "./lib/swap-card.js";
 
 const DAY = 86_400_000;
 
@@ -36,7 +36,7 @@ export class Desk {
   /** The public list: the same cards anybody can read on the page. */
   publicList() {
     const { key, name, short, prefix, rules, replyDays, updated, areas, madeUp } = this.about;
-    return { v: "0.1", desk: key, name, short, prefix, rules, replyDays, updated, areas, madeUp: Boolean(madeUp), table: toTable(this.homes) };
+    return { v: CARD_VERSION, desk: key, name, short, prefix, rules, replyDays, updated, areas, madeUp: Boolean(madeUp), table: toTable(this.homes) };
   }
 
   /** What the agent says about the list. The list itself travels beside the answer. */

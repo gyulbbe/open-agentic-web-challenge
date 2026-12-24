@@ -20,7 +20,7 @@ import { storyProblem } from "../src/lib/town-story.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-export const AREAS = {
+const AREAS = {
   harbour: "Harbour",
   ropewalks: "Ropewalks",
   canalside: "Canalside",
@@ -232,7 +232,7 @@ function rollHousehold(folder, id, attempt) {
 }
 
 /** Make the three structured lists, and roll again whoever spoils the story. */
-export function makeTown(board, { most = 1500 } = {}) {
+function makeTown(board, { most = 1500 } = {}) {
   const town = {};
   const tries = new Map();
   for (const [folder, desk] of Object.entries(DESKS)) {

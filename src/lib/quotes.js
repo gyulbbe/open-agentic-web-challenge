@@ -65,10 +65,10 @@ const BARE = /^(?:yes|no|none|not|any)$/;
 const SPACED = /[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{N}]/u;
 
 /** Where the words stand in the text, or -1. "No" does not stand in "Northgate", and £28 not in £428. */
-function placeOf(wanted, text) {
+function placeOf(wanted, text, from = 0) {
   const short = wanted.length < 5;
   const cuts = (at) => at > 0 && at < text.length && [text[at - 1], text[at]].every((one) => (short ? SPACED : /\d/).test(one));
-  let at = text.indexOf(wanted);
+  let at = text.indexOf(wanted, from);
   while (at >= 0 && (cuts(at) || cuts(at + wanted.length))) at = text.indexOf(wanted, at + 1);
   return at;
 }
@@ -129,14 +129,15 @@ const longNumbers = (text) => [...text.replace(/(\d)[ ,.](?=\d{3}\b)/g, "$1").ma
  *
  * @param {{field:string, value:unknown, quote:string}[]} facts what the agent filed
  * @param {string} source the text it read
- * @param {{areas?:object, fields?:string[], reread?:(field:string, words:string)=>unknown, about?:""|"home"|"want"}} options
+ * @param {{areas?:object, fields?:string[], reread?:(field:string, words:string)=>unknown, about?:""|"home"|"want", sure?:boolean}} options
  *   the area names, the fields allowed, a reader for values that came as plain words, and
  *   `about` for the visitor's own words, who may tell one thing at a time: is it about the
- *   home now, or the home next? A note on a noticeboard tells both, so it needs none
+ *   home now, or the home next? `sure` when the text has the words of only one of them.
+ *   A note on a noticeboard tells both, so it needs neither
  * @returns {{kept:{field,value,quote}[], dropped:{field,value,quote,why}[], doubled:{field,value,quote}[]}}
  *   `doubled` are facts whose words already count for another field, so nothing is lost
  */
-export function checkFacts(facts, source, { areas = {}, fields = Object.keys(FIELDS), reread = () => undefined, about = "" } = {}) {
+export function checkFacts(facts, source, { areas = {}, fields = Object.keys(FIELDS), reread = () => undefined, about = "", sure = false } = {}) {
   const kept = [];
   const dropped = [];
   const seen = new Set();
@@ -162,23 +163,29 @@ export function checkFacts(facts, source, { areas = {}, fields = Object.keys(FIE
     kept.push({ field, value, quote: words });
   }
   const doubled = [];
-  for (const find of about ? [neverTold, toldForBoth, mixedUpDays] : [toldForBoth, mixedUpDays]) for (const fact of find(kept, source, about)) doubled.push(...kept.splice(kept.indexOf(fact), 1));
+  for (const find of about ? [neverTold, toldForBoth, mixedUpDays] : [toldForBoth, mixedUpDays]) for (const fact of find(kept, source, about, sure)) doubled.push(...kept.splice(kept.indexOf(fact), 1));
   return { kept, dropped, doubled };
 }
 
 const wordsOf = ({ quote }) => comparable(quote).text.trim();
+/** True when the words of one fact stand in the words of the other. */
+export const sameWords = (one, two) => placeOf(wordsOf(one), wordsOf(two)) >= 0 || placeOf(wordsOf(two), wordsOf(one)) >= 0;
 
 /**
  * Small models like to fill in the whole form. When a text tells only about the home now,
  * they file its words a second time, as the wishes. A half that has no words of its own was
- * never told, so its facts go. When neither half has any, `about` says which one stays.
+ * never told, so its facts go. When neither half has any, `about` says which one stays. When
+ * the text itself is `sure`, most of the other half being a copy is enough.
  */
-function neverTold(facts, source, about) {
+function neverTold(facts, source, about, sure) {
   const [home, want] = ["home_", "want_"].map((half) => facts.filter((one) => one.field.startsWith(half)));
-  const borrowed = (half, other) => half.length > 0 && half.every((one) => other.some((two) => wordsOf(one).includes(wordsOf(two)) || wordsOf(two).includes(wordsOf(one))));
+  const borrowed = (half, other) => half.filter((one) => other.some((two) => sameWords(one, two))).length / half.length;
   const [now, next] = [borrowed(home, want), borrowed(want, home)];
-  if (now && next) return about === "want" ? home : want;
-  return now ? home : next ? want : [];
+  if (sure || (now === 1 && next === 1)) {
+    const [other, copied] = about === "want" ? [home, now] : [want, next];
+    if (copied > 0.5) return other;
+  }
+  return now === 1 ? home : next === 1 ? want : [];
 }
 
 /**
@@ -188,13 +195,13 @@ function neverTold(facts, source, about) {
  */
 function toldForBoth(facts, source, about) {
   const { text } = comparable(String(source ?? "").normalize("NFC"));
-  const place = (fact) => { const words = wordsOf(fact); return { words, start: text.indexOf(words), end: text.indexOf(words) + words.length }; };
+  const place = (fact) => { const words = wordsOf(fact); const start = placeOf(words, text); return { words, start, end: start + words.length }; };
   return (about ? [...NOW_AND_NEXT, ...NUMBERS] : NOW_AND_NEXT).flatMap((pair) => {
     const [now, next] = pair.map((field) => facts.find((one) => one.field === field));
-    if (!now || !next) return [];
-    const [short, long] = [place(now), place(next)].sort((a, b) => a.words.length - b.words.length);
+    if (!now || !next || !sameWords(now, next)) return [];
+    const [short] = [place(now), place(next)].sort((a, b) => a.words.length - b.words.length);
     // Words that stand in the text twice, such as "no lift", may well tell both.
-    if (!long.words.includes(short.words) || text.indexOf(short.words) !== text.lastIndexOf(short.words)) return [];
+    if (placeOf(short.words, text, short.start + 1) >= 0) return [];
     if (now.field === "home_area" && !about) return [now];
     const nearest = (half) => Math.min(...facts.filter((one) => one.field.startsWith(half) && !pair.includes(one.field)).map(place).map(({ start, end }) => Math.max(0, start - short.end, short.start - end)));
     const has = now.value !== false && now.value !== "none";

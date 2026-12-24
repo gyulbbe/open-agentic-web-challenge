@@ -18,7 +18,8 @@
    "url": "https://www.legislation.gov.uk/ukpga/1985/68/section/92"
   },
   "money": {
-   "status": "Never pay for a swap. It is a ground for losing the tenancy.",
+   "status": "Never pay or take money for a swap. It is a ground for losing the tenancy.",
+   "banned": true,
    "quote": "by an assignment made by virtue of section 92 (assignments by way of exchange) and a premium was paid",
    "quoteEn": null,
    "cite": "Housing Act 1985 Sch.2 Ground 6",
@@ -126,7 +127,8 @@
    "url": "https://www.legislation.gov.uk/nisi/1983/1118/article/32A"
   },
   "money": {
-   "status": "Never pay for a swap. It is a ground for losing the tenancy.",
+   "status": "Never pay or take money for a swap. It is a ground for losing the tenancy.",
+   "banned": true,
    "quote": "by an assignment made by virtue of Article 32A and a premium was paid either in connection with that assignment or the assignment which the tenant or predecessor himself made by virue of that Article.",
    "quoteEn": null,
    "cite": "Housing (NI) Order 1983 Sch.3 (premium ground)",
@@ -154,6 +156,7 @@
   },
   "money": {
    "status": "A crime for anybody who asks for it or takes it.",
+   "banned": true,
    "quote": "Den som begär, träffar avtal om eller tar emot en särskild ersättning för att upplåta en bostadslägenhet eller för att överlåta hyresrätten till en sådan lägenhet, döms till fängelse i högst två år.",
    "quoteEn": "Anyone who requests, agrees on or accepts special compensation for letting a residential flat or for transferring the tenancy of such a flat is sentenced to imprisonment for at most two years.",
    "cite": "Jordabalken 12 kap. 65 §",
@@ -208,6 +211,7 @@
   },
   "money": {
    "status": "Banned, unless something of equal value is given for it.",
+   "banned": true,
    "quote": "Vereinbarungen, wonach der neue Mieter dafür, daß der frühere Mieter den Mietgegenstand aufgibt oder sonst ohne gleichwertige Gegenleistung dem Vermieter, dem früheren Mieter oder einem anderen etwas zu leisten hat;",
    "quoteEn": "[Void and prohibited are] agreements under which the new tenant must provide something to the landlord, the former tenant or another person for the former tenant giving up the premises, or otherwise without equivalent value in return;",
    "cite": "MRG § 27 Abs. 1 Z 1",
@@ -289,6 +293,7 @@
   },
   "money": {
    "status": "Banned. Taking or asking for it is an offence.",
+   "banned": true,
    "quote": "Ved udlejning til beboelse eller ved formidling eller bytning af sådanne lejeforhold er det ikke tilladt at modtage eller kræve vederlag fra lejeren",
    "quoteEn": "When letting for residence, or when arranging or exchanging such tenancies, it is not permitted to receive or demand payment from the tenant",
    "cite": "Lejeloven § 15 stk. 1 (fine or up to 4 months' prison, stk. 4)",
