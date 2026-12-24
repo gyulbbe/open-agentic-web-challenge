@@ -8,8 +8,8 @@ import { OtariConnect } from "../../runtime/otari-connect.js";
 import { OpenRouterConnect } from "../../runtime/openrouter-connect.js";
 import { setActionWindowPrompt } from "../../runtime/action-transport.js";
 import { DemoVoice } from "./demo-voice.js";
-import { fitCalls } from "./fit-arguments.js";
 import { withNote } from "./page-note.js";
+import { forgive } from "./small-models.js";
 
 /** Requests that arrive this close together are shown to the visitor on one sheet. */
 const GATHER_MS = 90;
@@ -58,28 +58,10 @@ export class EngineRoom extends EventTarget {
     setActionWindowPrompt((request) => this.dialogs.openWindow(request));
     this.askBeforeEveryVisit(engine);
     await engine.loadTop();
-    EngineRoom.forgive(engine.top.llm);
+    forgive(engine.top.llm);
     this.setup = { key, router, model };
     this.engine = engine;
     this.emit("ready");
-  }
-
-  /**
-   * Forgive a small model its slips in tool calls. Values of the wrong type are put right.
-   * And now and then it writes a bracket too many, which its own server answers with an
-   * error, so the page asks once more after a server error. All agents share this client,
-   * so one bad call does not end a visitor's step.
-   */
-  static forgive(llm) {
-    const { chat } = llm;
-    llm.chat = async (call) => {
-      const answer = await chat.call(llm, call).catch((error) => {
-        if (!(error.status >= 500) || call.signal?.aborted) throw error;
-        return chat.call(llm, call);
-      });
-      fitCalls(answer.toolCalls, call.tools);
-      return answer;
-    };
   }
 
   /** True while a script answers instead of a model. */

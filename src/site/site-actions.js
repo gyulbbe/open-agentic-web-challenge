@@ -1,7 +1,7 @@
 // The agents' hands on this page. Each action is small and says in its description when to
 // use it. Its result tells an agent what to pass on: "say" is what happened, with the offer
-// that comes next, and "now" is what to do before answering. Code writes both, so a small
-// model never has to count, plan or guess.
+// that comes next, and "now" is the tool to call before answering. Code writes both, so a
+// small model never has to count, plan or guess.
 
 import { FIELDS } from "./lib/swap-card.js";
 import { WARNINGS } from "./lib/quotes.js";
@@ -85,7 +85,7 @@ export function actionsFor(notebook, laws) {
         lists: Object.values(notebook.desks).map((desk) => ({ landlord: desk.name, link: desk.url, homes: notebook.lists.get(desk.key)?.homes.length ?? "not asked yet" })),
         ...(notebook.finder ? await ringReport() : {}),
         answers: notebook.papers ? [...notebook.papers.answers].map(([home, one]) => ({ home, name: one.name || "not known yet", said: one.state, words: one.says })) : [],
-        now: `Answer the visitor's question from these facts, in one to three short sentences. Then end with this: ${await say()}${notebook.foreign && ` Write ${notebook.foreign} only.`}`,
+        answer: `Answer the visitor's question from these facts, in one to three short sentences. Then end with this: ${await say()}${notebook.foreign && ` Write ${notebook.foreign} only.`}`,
       }),
     },
     {

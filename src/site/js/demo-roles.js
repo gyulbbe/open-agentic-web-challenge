@@ -37,7 +37,7 @@ const frontDoor = role("You are the assistant of Round the Houses.", ({ request,
     if (tool === "website_read_table") {
       const homes = data.homes.map((one) => `- **${one.home}**${one.landlord ? ` (${one.landlord})` : ""}: ${one.is}${one.wants ? `. Looking for: ${one.wants}` : ""}`);
       const first = HELLO.test(request) ? "Hello. I help you swap homes in a ring: you move into the next home, that household moves into the one after it, and the last one takes yours.\n\n" : languageOf(request) === "en" ? "" : NOT_ENGLISH;
-      return { text: homes.length ? homes.join("\n") : `${first}${data.now.split("Then end with this: ")[1].replace(/ Write \w+ only\.$/, "")}` };
+      return { text: homes.length ? homes.join("\n") : `${first}${data.answer.split("Then end with this: ")[1].replace(/ Write \w+ only\.$/, "")}` };
     }
     return { text: said(last) };
   }

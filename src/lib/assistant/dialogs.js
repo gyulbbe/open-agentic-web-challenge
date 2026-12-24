@@ -25,11 +25,12 @@ export class Dialogs {
     const back = document.activeElement;
     const id = `question-${crypto.randomUUID()}`;
     const heading = h("h2", { id, class: "font-display text-2xl leading-tight", tabindex: "-1", autofocus: true }, title);
-    const dialog = h("dialog", { class: `sheet ${wide ? "max-w-2xl" : "max-w-lg"}`, "aria-labelledby": id },
+    const dialog = h("dialog", { class: `sheet ${wide ? "max-w-2xl" : "max-w-xl"}`, "aria-labelledby": id },
       h("form", { method: "dialog", class: "space-y-4" },
         heading,
         body,
-        h("div", { class: "flex flex-wrap gap-3 pt-2" }, buttons.map(({ value, label, quiet, onclick }) => h("button", { value, class: quiet ? "button-quiet" : "button", onclick }, label)))));
+        // The answers stay in sight when a long question has to scroll.
+        h("div", { class: "sticky -bottom-6 -mx-6 -mb-6 flex flex-wrap gap-3 bg-panel px-6 pt-2 pb-6" }, buttons.map(({ value, label, quiet, onclick }) => h("button", { value, class: quiet ? "button-quiet" : "button", onclick }, label)))));
     document.body.append(dialog);
     dialog.showModal();
     heading.focus();

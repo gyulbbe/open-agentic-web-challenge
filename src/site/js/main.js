@@ -136,7 +136,7 @@ class Page {
     const busy = this.room.isBusy;
     const again = next.do === "done" && notebook.receipt ? h("button", { type: "button", class: "button-quiet", onclick: () => { this.turning = true; this.draw(); } }, "Watch it turn") : null;
     fill(at("#next"), h("p", { class: "text-lg leading-snug" }, inline(busy ? "The agents are at work. The chat shows what they are doing." : next.do === "card" && !notebook.facts.length ? "Start with your card: say it in the chat, or fill it in by hand below." : next.say)),
-      busy || !next.button ? again : h("div", { class: "mt-3 flex flex-wrap gap-3" }, h("button", { type: "button", class: "button", onclick: () => this.chat.send(next.message, { own: false }) }, next.button), again));
+      h("div", { class: "mt-3 flex flex-wrap gap-3 empty:hidden" }, busy || !next.button ? null : h("button", { type: "button", class: "button", onclick: () => this.chat.send(next.message, { own: false }) }, next.button), again));
   }
 
   suggestions(next) {
