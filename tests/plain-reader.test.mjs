@@ -1,0 +1,55 @@
+// The four visitors' own words must lead to the same card that their landlord publishes.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { readPlainly } from "../src/site/js/plain-reader.js";
+import { VISITORS } from "../src/site/js/visitors.js";
+import { checkFacts } from "../src/lib/quotes.js";
+import { AREA_ALIASES, readBoardCard } from "../src/lib/town-story.js";
+import { FIELDS, blankCard, readField, writeField } from "../src/lib/swap-card.js";
+
+const values = (text, question) => Object.fromEntries(readPlainly(text, question).map(({ field, value }) => [field, value]));
+
+test("wishes are not taken for the home, and the other way round", () => {
+  assert.deepEqual(values("We live in a 2 bedroom flat in Northgate, second floor, no lift, £470 a month. Two adults and one child. We'd love 2 or 3 bedrooms in Millrace or Harbour."), {
+    home_beds: "2", home_stairs: "2", home_lift: "no", home_area: "Northgate", home_rent: "470", people: "3", want_beds_max: "3", want_beds_min: "2", want_areas: "millrace, harbour",
+  });
+  assert.deepEqual(values("Ground floor or one flight at most, up to £590, any time from March until June."), { move_from: "2027-03-01", move_to: "2027-06-30", want_stairs_max: "1", want_rent_max: "590" });
+  assert.deepEqual(values("3 bed house in Millrace, garden, £610 a month, for a 2 bed in Canalside or Harbour."), { home_beds: "3", home_area: "Millrace", home_rent: "610", home_outdoor: "garden", want_beds_max: "2", want_beds_min: "2", want_areas: "canalside, harbour" });
+});
+
+for (const [question, answer, expected] of [
+  ["How many bedrooms does the home have now?", "2", { home_beds: "2" }],
+  ["How many bedrooms are needed next?", "two or three", { want_beds_max: "3", want_beds_min: "2" }],
+  ["How do you get to your front door: how many flights of stairs, or a lift?", "Lift", { home_stairs: "0" }],
+  ["Which area is your home in?", "Harbour", { home_area: "Harbour" }],
+  ["What is your rent a month?", "about 500", { home_rent: "500" }],
+  ["How many flights of stairs could you manage?", "none", { want_stairs_max: "0" }],
+  ["Which areas would you move to?", "Hill or Harbour", { want_areas: "hill, harbour" }],
+  ["What is the most rent you could pay?", "600", { want_rent_max: "600" }],
+  ["How many bedrooms does the home have now?", "Tell me about MC-08 and SB-19", { home_number: "MC-08" }],
+]) test(`"${answer}" answers "${question}"`, () => assert.deepEqual(values(answer, question), expected));
+
+const read = (file) => JSON.parse(readFileSync(new URL(`../src/desks/${file}`, import.meta.url), "utf8"));
+const published = [...["harbour-row", "millrace", "saint-brigids"].flatMap((name) => read(`${name}/homes.json`)), ...read("canal-quarter/cards.json").map(readBoardCard)];
+
+for (const [key, { home, says }] of Object.entries(VISITORS)) {
+  test(`${key}'s words give the card of ${home}`, () => {
+    const facts = readPlainly(says);
+    assert.equal(facts.find((fact) => fact.field === "home_number")?.value, home);
+    const { kept, dropped } = checkFacts(facts.filter((fact) => fact.field !== "home_number"), says, { areas: AREA_ALIASES });
+    assert.deepEqual(dropped, []);
+    const card = blankCard(home);
+    for (const { field, value } of kept) writeField(card, field, value);
+    const other = published.find((one) => one.id === home);
+    for (const field of Object.keys(FIELDS)) {
+      const mine = readField(card, field);
+      const theirs = readField(other, field);
+      // What the words leave out, the page works out or asks for.
+      if (mine === null || ["home_lift", "want_pets", "want_outdoor", "rooms_needed"].includes(field)) continue;
+      assert.deepEqual(mine, theirs, field);
+    }
+    for (const field of ["home_beds", "home_stairs", "home_area", "home_rent", "people", "want_beds_min", "want_stairs_max", "want_areas", "want_rent_max", "move_from", "move_to"]) assert.notEqual(readField(card, field), null, `${field} is missing`);
+  });
+}

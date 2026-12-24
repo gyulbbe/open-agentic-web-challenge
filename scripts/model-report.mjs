@@ -1,0 +1,191 @@
+// A report card for a language model: how well does it run this site's agents?
+//
+//   npm run report -- --router http://localhost:11434/v1 --model qwen3-vl:4b-instruct
+//   npm run report -- --part notes --verbose …      one part only, with every mistake
+//   npm run report -- --share 1/3 …                 the first third of every part
+//
+// Needs the local build and its server (npm run dev) and Google Chrome. A provider's key
+// comes from the environment, as MODEL_KEY. Everything goes through the real page: the same
+// runtime, the same instructions, the same tools and the four desks on their own origins.
+
+import { readFile } from "node:fs/promises";
+import { parseArgs } from "node:util";
+import { chromium } from "playwright-core";
+import { WARNINGS } from "../src/lib/quotes.js";
+import { PEOPLE, QUESTIONS, STORY } from "./model-report-tasks.mjs";
+
+const { values: options } = parseArgs({ options: { router: { type: "string", default: "" }, model: { type: "string", default: "" }, site: { type: "string", default: "http://localhost:4100/" }, part: { type: "string", default: "cards,notes,questions,story" }, runs: { type: "string", default: "1" }, share: { type: "string", default: "1/1" }, verbose: { type: "boolean", default: false } } });
+const read = async (file) => JSON.parse(await readFile(new URL(`../${file}`, import.meta.url), "utf8"));
+const [share, shares] = options.share.split("/").map(Number);
+const mine = (tasks) => tasks.filter((_, index) => index % shares === share - 1);
+const board = mine(await read("src/desks/canal-quarter/cards.json"));
+const people = mine(PEOPLE);
+const questions = mine(QUESTIONS.filter(([, , , mark]) => !mark || options.model));
+
+class Visit {
+  static async open(browser, { hash = "" } = {}) {
+    const visit = new Visit();
+    visit.page = await (await browser.newContext({ viewport: { width: 1400, height: 1000 } })).newPage();
+    visit.page.setDefaultTimeout(20_000);
+    await visit.page.goto(`${options.site}${hash}`);
+    await visit.page.waitForFunction(() => window.page?.room?.engine && !window.page.room.isBusy);
+    if (options.model) await visit.page.evaluate((setup) => window.page.room.useOwnModel(setup), { key: process.env.MODEL_KEY || "local", router: options.router, model: options.model });
+    return visit;
+  }
+
+  /** Give the page a card and the four lists without a model, so a part can start in the middle. */
+  async prepare() {
+    const { facts } = Visit.answerKey(PEOPLE[0]);
+    await this.page.evaluate(async ({ says, facts }) => {
+      const { notebook, desks } = await import("/js/app-state.js");
+      const { toTable } = await import("/lib/swap-card.js");
+      notebook.hear(says);
+      for (const [field, value] of facts) if (field !== "home_number") notebook.setField(field, value);
+      notebook.card.id = "HR-12";
+      notebook.card.desk = "harbour_row";
+      for (const desk of Object.values(desks)) notebook.takeList(desk.key, { desk: desk.key, table: toTable(await (await fetch(`${desk.url}homes.json`)).json()), rules: desk.rules });
+    }, { says: PEOPLE[0][0], facts });
+  }
+
+  static answerKey([, wanted]) {
+    const text = (value) => (value === true ? "yes" : value === false ? "no" : String(value));
+    return { facts: Object.entries(wanted).map(([field, value]) => [field, /areas/.test(field) ? value.split(" ").join(", ") || "any" : text(value)]) };
+  }
+
+  /** Send one message, say yes to every question, and return the tools that were used. */
+  async say(text) {
+    const began = Date.now();
+    const known = await this.page.evaluate(() => [...window.page.room.engine.trace.spans.keys()]);
+    let over = false;
+    const done = this.page.evaluate((words) => window.page.chat.send(words).then((result) => result?.text || ""), text).finally(() => { over = true; });
+    while (!over) {
+      await this.page.waitForTimeout(150);
+      const title = await this.page.evaluate(() => document.querySelector("dialog[open] h2")?.innerText || "");
+      if (/own window/.test(title)) await this.handIn();
+      else if (title) await this.page.click("dialog[open] button.button").catch(() => {});
+    }
+    const answer = await done;
+    const calls = await this.page.evaluate((old) => [...window.page.room.engine.trace.spans.entries()].filter(([id, span]) => span.kind === "tool" && !old.includes(id)).map(([, { tool, args, status, error }]) => ({ tool, args, status, error })), known);
+    if (options.verbose) console.log(`\n> ${text.slice(0, 90)}\n${calls.map(({ tool, args, error }) => `  ${tool} ${JSON.stringify(args).slice(0, 1600)}${error ? ` !! ${error}` : ""}`).join("\n")}\n< ${answer}`);
+    return { answer, calls, seconds: (Date.now() - began) / 1000 };
+  }
+
+  /** The landlord's own window: fill in the made-up details and hand the ring in. */
+  async handIn() {
+    const [window] = await Promise.all([this.page.waitForEvent("popup"), this.page.click("dialog[open] button.button")]);
+    await window.click("text=Fill in made-up details");
+    await window.click("text=Hand in this ring >> nth=-1");
+    await window.waitForEvent("close").catch(() => {});
+  }
+
+  state() {
+    return this.page.evaluate(async () => {
+      const { notebook } = await import("/js/app-state.js");
+      const { FIELDS, readField } = await import("/lib/swap-card.js");
+      const notes = [...notebook.notes.values()];
+      return {
+        card: { home_number: notebook.card.id, ...Object.fromEntries(Object.keys(FIELDS).map((name) => [name, readField(notebook.card, name)])) },
+        gaps: notebook.gaps().length, homes: notebook.homesSeen, answers: notebook.answers.length,
+        read: notes.filter((one) => one.state === "read").length, aside: notes.filter((one) => one.state === "aside").map((one) => one.id),
+        // A read note counts the way the search sees it, the one set aside by what was filed.
+        notes: Object.fromEntries(notes.filter((one) => one.state !== "unread").map(({ id, facts }) => {
+          const card = notebook.finder?.card(id);
+          return [id, card ? Object.fromEntries(Object.keys(FIELDS).map((name) => [name, readField(card, name)])) : Object.fromEntries(facts.map(({ field, value }) => [field, value]))];
+        })),
+        proposed: Boolean(notebook.papers), sealed: Boolean(notebook.papers?.sealed), receipt: notebook.receipt?.reference || "",
+      };
+    });
+  }
+}
+
+const plain = (value) => (Array.isArray(value) ? [...value].sort().join(" ") : value === true ? "yes" : value === false ? "no" : String(value));
+const inOrder = (value) => (/[a-z] [a-z]|, /.test(String(value)) ? String(value).split(/[ ,]+/).sort().join(" ") : plain(value));
+
+/** Compare what was filed with the answer key. */
+function mark(name, got, wanted, sheet) {
+  for (const [field, value] of Object.entries(wanted)) {
+    const has = got[field];
+    const right = has !== null && has !== undefined && plain(has) === inOrder(value === "any" ? "" : value);
+    sheet[right ? "right" : has === null || has === undefined || has === "YOU" ? "missing" : "wrong"] += 1;
+    if (!right && has !== undefined && options.verbose) console.log(`  ${name} ${field}: wanted ${inOrder(value)}, got ${has === undefined || has === null ? "nothing" : plain(has)}`);
+  }
+}
+
+const PARTS = {
+  async cards(browser) {
+    const sheet = { right: 0, wrong: 0, missing: 0, seconds: 0 };
+    for (const [text, wanted] of people) {
+      const visit = await Visit.open(browser);
+      sheet.seconds += (await visit.say(text)).seconds;
+      mark(text.slice(0, 18), (await visit.state()).card, wanted, sheet);
+      await visit.page.context().close();
+    }
+    const all = sheet.right + sheet.wrong + sheet.missing;
+    return { line: `${sheet.right} of ${all} facts right, ${sheet.wrong} wrong, ${sheet.missing} missed`, seconds: sheet.seconds / people.length };
+  },
+
+  async notes(browser) {
+    const sheet = { right: 0, wrong: 0, missing: 0, seconds: 0 };
+    const visit = await Visit.open(browser);
+    await visit.prepare();
+    let flagged = false;
+    for (let from = 0; from < board.length; from += 6) {
+      const ids = board.slice(from, from + 6).map((card) => card.id);
+      // All notes count here, not only the likely ones, so the page keeps offering to read.
+      await visit.page.evaluate(async (wanted) => {
+        const { notebook } = await import("/js/app-state.js");
+        notebook.notesToRead = () => wanted.map((id) => notebook.notes.get(id)).filter((note) => note.state === "unread");
+        notebook.next = async () => ({ do: "read", call: ["card_reader", "Read the notes."], say: "Shall I read the next notes?" });
+      }, ids);
+      const { calls, seconds } = await visit.say("Yes, read them.");
+      sheet.seconds += seconds;
+      flagged ||= calls.some(({ tool, args }) => tool === "website_file_note" && args.card === "CQ-11" && Object.keys(WARNINGS).some((kind) => args[kind]));
+    }
+    const { notes, aside } = await visit.state();
+    for (const { id, facts } of board) mark(id, notes[id] || {}, Object.fromEntries(facts), sheet);
+    const all = sheet.right + sheet.wrong + sheet.missing;
+    return { line: `${sheet.right} of ${all} facts right, ${sheet.wrong} wrong, ${sheet.missing} missed, ${Object.keys(notes).length} of ${board.length} notes filed, ${aside.join() === (board.some((card) => card.id === "CQ-11") ? "CQ-11" : "") ? "only the scam set aside" : `set aside: ${aside.join(" ") || "none"}`}${flagged ? ", seen by the model too" : ""}`, seconds: sheet.seconds / board.length };
+  },
+
+  async questions(browser) {
+    let right = 0;
+    let seconds = 0;
+    for (const [text, tool, given] of questions) {
+      const visit = await Visit.open(browser);
+      await visit.prepare();
+      const { calls, seconds: took } = await visit.say(text);
+      seconds += took;
+      const good = tool ? calls.some((one) => one.tool === tool && (!given || given.test(JSON.stringify(one.args)))) : calls.every((one) => one.tool === "website_read_table");
+      right += good ? 1 : 0;
+      if (!good) console.log(`  missed: ${text} -> ${calls.map((one) => one.tool).join(", ") || "no tool"}`);
+      await visit.page.context().close();
+    }
+    return { line: `${right} of ${questions.length} went to the right agent and tool`, seconds: seconds / questions.length };
+  },
+
+  async story(browser) {
+    const visit = await Visit.open(browser);
+    let seconds = 0;
+    let done = 0;
+    for (const [name, text, reached] of STORY) {
+      const { seconds: took } = await visit.say(text);
+      seconds += took;
+      if (!reached(await visit.state())) { console.log(`  stopped before: ${name}`); break; }
+      done += 1;
+    }
+    const { receipt } = await visit.state();
+    return { line: `${done} of ${STORY.length} steps${receipt ? `, receipt ${receipt}` : ""}`, seconds };
+  },
+};
+
+const browser = await chromium.launch({ channel: "chrome", headless: true });
+const perfect = { cards: () => true, notes: () => true, questions: (line) => line.startsWith(`${questions.length} of`), story: (line) => line.startsWith(`${STORY.length} of`) };
+for (let run = 1; run <= Number(options.runs); run += 1) {
+  for (const part of options.part.split(",")) {
+    const { line, seconds } = await PARTS[part](browser);
+    // Without a model the demo voice answers, and a script has to get everything right.
+    if (!options.model && !perfect[part](line)) process.exitCode = 1;
+    console.log(`${part.padEnd(10)} ${line}. ${seconds.toFixed(1)} s ${{ cards: "a message", notes: "a note", questions: "a question", story: "in all" }[part]}`);
+  }
+}
+await browser.close();
