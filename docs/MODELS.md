@@ -23,7 +23,7 @@ judge a model.
 | Ten single questions: the law, a home, a partner, a trick | not measured | 10 of 10 reach the right agent or tool, in each of six runs, about 2 seconds each |
 | Six people describe their home in one message, in English, Spanish and Polish (77 facts) | 45 of 77 facts right | 73 to 75 right, 1 or 2 wrong, about 4 seconds each |
 | Six people tell it bit by bit, change their mind and correct themselves, in four languages (51 facts) | not measured | 50 right and 1 wrong in each of three runs, every card complete, about 1 second a message |
-| All 22 handwritten notes, in 15 languages (251 facts) | none filed | 238 or 239 right, 6 to 8 wrong, all 22 filed, about 5 seconds each |
+| All 22 handwritten notes, in 15 languages (251 facts) | none filed | 230 to 240 right, 4 to 9 wrong, all 22 filed in each of six runs, about 5 seconds each |
 | The two notes that want money or private papers | none filed | both set aside in every run. The model said yes to the warning each time. When it did not copy the words, a plain word search in code found them |
 
 The demo voice, which is a script, gets the whole story and every question right too. That shows the page works. It says nothing
