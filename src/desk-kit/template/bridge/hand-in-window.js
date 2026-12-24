@@ -1,6 +1,6 @@
 // The window in which a tenant hands a signed ring to their own landlord. It belongs to the
-// landlord's site: the calling page cannot see it, fill it in or press its button. The
-// calling agent gets back a reference and a date, never what the tenant typed.
+// landlord's site. The calling agent gets back a reference and a date, never what the tenant
+// typed. When the two sites have different web addresses, the browser keeps them apart as well.
 
 import { Desk } from "../desk-data.js";
 import { dayWords } from "../lib/dates.js";

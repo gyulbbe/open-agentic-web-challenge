@@ -56,16 +56,17 @@ stayed the same still hold. The desk checks every signature again before it take
 
 **6. Code says what comes next.** Every tool result brings `say`: what happened and which step fits now, worded by code. An
 agent passes it on in the visitor's language. The page also adds one line under each message, which tells the front
-agent what a plain "yes" would mean. The same offer stands above the page's main button, so a visitor without any model
-can press it.
+agent which tool fits, what a plain "yes" would mean and which language to write. The same offer stands above the page's
+main button, so a visitor without any model can press it.
 
 **7. The table remembers, not the model.** The front agent sees only the last question and its answer. Everything else is on
-the table, one tool call away. An answer that used no tool is thrown away once and asked for again. If the second one
-used none either, the page writes under it that nothing was asked, sent or changed. We added this after a small model
-told us it had handed in a ring, and had not.
+the table, one tool call away. An answer that used no tool is thrown away once and asked for again, without the earlier
+messages. If the second one used none either, the page writes under it that nothing was asked, sent or changed. We added
+this after a small model told us it had handed in a ring, and had not.
 
 Together these let a 4B model on a home computer run the whole way from the first message to the landlord's receipt.
-[MODELS.md](MODELS.md) has the measurements.
+[MODELS.md](MODELS.md) has the measurements, and the three slips in tool calls that
+[`small-models.js`](../src/lib/assistant/small-models.js) puts right.
 
 ## When a note gives orders
 
@@ -92,8 +93,9 @@ It cannot get far:
 The page asks before each of the first three, every time, also when a desk happens to share its web address. The runtime
 alone would not ask in that case, because it compares origins.
 
-The landlord's own window asks for the tenant's name and tenancy number. The page that opened it cannot see
-them.
+The landlord's own window asks for the tenant's name and tenancy number. The page that opened it gets back a reference
+and a date, nothing else. Between two web addresses the browser enforces that. Our five sites share one address on
+GitHub Pages, so there it is only our code that keeps them apart.
 
 ## No key, no problem
 

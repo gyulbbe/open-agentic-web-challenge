@@ -28,8 +28,13 @@ export class ChatPanel {
       if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); this.send(this.input.value); }
     });
     root.append(this.log, this.status, this.hints, form, onSettings ? this.voice : "");
-    // Suggestions below the log make it smaller. Keep its last line in sight all the same.
-    this.log.addEventListener("scroll", () => { this.reading = this.log.scrollHeight - this.log.scrollTop - this.log.clientHeight > 60; });
+    // Suggestions below the log make it smaller. Keep its last line in sight all the same,
+    // but leave a visitor alone who has scrolled back to read.
+    this.log.addEventListener("scroll", () => {
+      const { scrollHeight, scrollTop, clientHeight } = this.log;
+      if (scrollHeight - scrollTop - clientHeight < 60) this.reading = false;
+      else if (Math.abs(scrollTop - this.placed) > 2) this.reading = true;
+    });
     new ResizeObserver(() => { if (!this.reading && this.log.childElementCount > 1) this.toEnd(); }).observe(this.log);
     this.add("them", greeting);
     room.addEventListener("ready", () => this.showVoice());
@@ -61,6 +66,8 @@ export class ChatPanel {
 
   toEnd() {
     this.log.scrollTop = this.log.scrollHeight;
+    this.placed = this.log.scrollTop;
+    this.reading = false;
   }
 
   /** Add one message and scroll to it. */
@@ -101,7 +108,7 @@ export class ChatPanel {
           written += event.delta;
           bubble.hidden = !written.trim();
           bubble.replaceChildren(...words(written));
-          this.toEnd();
+          if (!this.reading) this.toEnd();
         } else {
           // What the front agent said before it used a tool was only a thought on the way.
           if (event.type === "tool.started") written = "";
@@ -121,7 +128,7 @@ export class ChatPanel {
       this.onError?.(error);
       return null;
     } finally {
-      this.toEnd();
+      if (!this.reading) this.toEnd();
     }
   }
 

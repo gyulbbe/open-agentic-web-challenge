@@ -52,7 +52,7 @@ export class Dialogs {
       return h("li", {}, h("label", { class: "flex gap-3 py-3 cursor-pointer" }, box,
         h("span", { class: "min-w-0" },
           h("span", { class: "block font-bold" }, visit.peerLabel),
-          h("span", { class: "block font-mono text-xs text-soft break-all" }, visit.peerOrigin),
+          h("span", { class: "block font-mono text-xs text-soft wrap-anywhere" }, visit.peerOrigin.split("/").map((part, i) => (i ? ["/", h("wbr"), part] : part))),
           h("span", { class: "block mt-1" }, `“${visit.requestText}”`))));
     }));
     const { goes, stays } = this.explainVisit(visits[0]);
@@ -98,7 +98,7 @@ export class Dialogs {
       Dialogs.ask({
         title: `${brand || host} finishes this in its own window`,
         body: [
-          h("p", {}, `The next step belongs to ${brand || host}. This page cannot see what you type there or press its buttons for you.`),
+          h("p", {}, `The next step belongs to ${brand || host}. What you type there goes to them. This page and its assistant only get their answer.`),
           h("p", { class: "font-mono text-sm break-all" }, host),
           blocked,
         ],

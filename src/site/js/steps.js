@@ -118,7 +118,8 @@ export class Steps {
     const { line, body } = this.parts[2];
     const notes = [...notebook.notes.values()].filter((note) => note.state !== "unread" || notebook.adverts.some((card) => card.id === note.id));
     const best = notebook.best;
-    line.textContent = notebook.homesSeen ? `${notebook.rings.length} ${notebook.rings.length === 1 ? "ring" : "rings"} possible, ${notes.filter((note) => note.state !== "unread").length} notes read` : "";
+    const read = notes.filter((note) => note.state !== "unread").length;
+    line.textContent = notebook.homesSeen ? `${notebook.rings.length} ${notebook.rings.length === 1 ? "ring" : "rings"} possible, ${read} ${read === 1 ? "note" : "notes"} read` : "";
     fill(body,
       best && notebook.finder ? [h("h3", { class: "font-bold" }, best.state === "nearly" ? "One question away" : "The best ring"), this.moves(best)] : h("p", {}, notebook.homesSeen ? "No ring is possible yet." : "Nothing to look through yet."),
       notes.length ? [h("h3", { class: "pt-2 font-bold" }, "What the notes say"), h("ul", { class: "grid gap-5 sm:grid-cols-2" }, notes.map((note) => this.note(note)))] : null);

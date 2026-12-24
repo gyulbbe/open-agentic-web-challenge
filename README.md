@@ -38,7 +38,8 @@ You can also start with your own home, paste adverts from anywhere, or send a ri
   platform is needed, and no landlord has to join one.
 - **They read between the lines.** "Third floor but the lift is new", in Portuguese, on a card on a board.
 - **They ask what no list shows.** Noor's list entry says three flights at most. Her landlord knows she would take four.
-- **They stay small.** Agents read, ask and explain. Whether a ring closes is decided by tested code.
+- **They stay small.** Agents read, ask and explain. Whether a ring closes is decided by tested code. So a 4B open model on
+  a home PC is enough for the whole story, [measured](docs/MODELS.md).
 
 ## For landlords, councils and tenants' groups: the swap desk kit
 
@@ -78,12 +79,15 @@ npm test
 | --- | --- |
 | `npm run build` | Builds the five sites and runs the agentify-website skill's own check on each |
 | `npm run build:github` | The same for GitHub Pages |
+| `npm run report` | Plays Maya's story in Chrome and checks what the agents did. With `--model` it is [a report card for any model](docs/MODELS.md) |
 | `npm run town` | Makes the town again, counts its rings, and proves the best Swap Day plans (needs Python with scipy) |
 
 ## Read more
 
 - [How it is built](docs/ARCHITECTURE.md): the agents, what each may do, what leaves the page, and what happens when a
   note gives orders
+- [How small can the model be?](docs/MODELS.md) What a 4B open model on a home PC does here, what helped it, and what it
+  still gets wrong
 - [The swap card](docs/SWAP_CARD.md): the format, and what a signature does and does not show
 - [The evidence](docs/evidence/evidence_facts.md): every number about real housing, with its source, and claims we checked and do not make
 
