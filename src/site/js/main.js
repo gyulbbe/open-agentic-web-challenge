@@ -33,6 +33,9 @@ const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
 const LAST_EXCHANGE = 2;
 
 class Page {
+  /** What each door in the picture is doing while the agents are out: "knocking" or "answered". */
+  doors = new Map();
+
   async start() {
     this.activity = new Activity(at("#activity"), { desks });
     this.table = new RingTable(at("#ring"), { areas });
@@ -41,9 +44,12 @@ class Page {
     const askVisits = this.dialogs.askVisits.bind(this.dialogs);
     this.dialogs.askVisits = async (visits) => {
       const allowed = await askVisits(visits);
-      // A no counts as an answer too, so the page does not offer the same new door for ever.
-      for (const desk of Object.values(desks)) if (visits.some((visit) => visit.ref === agentAt(desk))) notebook.asked.add(desk.key);
-      this.busy = allowed.length ? "knocking" : "";
+      for (const desk of Object.values(desks)) {
+        const isFor = (visit) => visit.ref === agentAt(desk);
+        // A no counts as an answer too, so the page does not offer the same new door for ever.
+        if (visits.some(isFor)) notebook.asked.add(desk.key);
+        if (allowed.some(isFor)) this.doors.set(desk.key, "knocking");
+      }
       this.draw();
       return allowed;
     };
@@ -61,10 +67,14 @@ class Page {
       onSettings: () => settings.open(),
     });
     this.chat.onSaid = (text, typed) => notebook.hear(text, typed);
-    this.chat.onAnswer = () => { notebook.takeReceipt(this.room.engine.slyData.ring_receipt); this.busy = ""; this.draw(); };
-    this.chat.onError = () => { this.busy = ""; this.offerByHand(); this.draw(); };
+    this.chat.onAnswer = () => { notebook.takeReceipt(this.room.engine.slyData.ring_receipt); this.settle(); };
+    this.chat.onError = () => { this.offerByHand(); this.settle(); };
     this.room.addEventListener("sent", ({ detail: visit }) => this.sent(visit));
-    this.room.addEventListener("ready", () => { this.activity.follow(this.room); this.draw(); });
+    this.room.addEventListener("ready", () => {
+      this.activity.follow(this.room);
+      this.room.engine.trace.addEventListener("event", ({ detail }) => this.hear(detail));
+      this.draw();
+    });
     this.room.addEventListener("idle", () => this.draw());
     this.room.addEventListener("busy", () => { at("#side").scrollTo({ top: 0 }); this.draw(); });
     notebook.addEventListener("change", ({ detail }) => this.onChange(detail));
@@ -122,6 +132,20 @@ class Page {
 
   // --- The picture and the next step --------------------------------------------------------
 
+  /** A door opens when its own list comes in. It does not wait for the others. */
+  hear({ kind, keys = [] }) {
+    if (kind !== "sly_data_accepted") return;
+    for (const key of keys) if (key.startsWith("swap_list_")) this.doors.set(key.slice("swap_list_".length), "answered");
+    this.draw();
+  }
+
+  /** The agents are back. */
+  settle() {
+    this.busy = "";
+    this.doors.clear();
+    this.draw();
+  }
+
   onChange({ what }) {
     if (what === "reading" || what === "proposed") this.busy = what;
     if (what === "sealed") this.turning = true;
@@ -150,7 +174,7 @@ class Page {
     if (ring && notebook.finder) {
       this.table.showRing(ring, { cardOf: (id) => notebook.finder.card(id) || notebook.card, mine: notebook.card.id, code: live ? papers.code : next.code || (ring.state === "nearly" ? "Nearly" : ""), papers: live ? papers : null, turning: this.turning });
       this.turning = false;
-    } else this.table.showDesks({ card: notebook.card, desks: Object.values(desks), lists: notebook.lists, busy: this.busy });
+    } else this.table.showDesks({ card: notebook.card, desks: Object.values(desks), lists: notebook.lists, doors: this.doors });
   }
 
   drawNext(next) {
@@ -261,8 +285,7 @@ class Page {
         notebook.takeList(desk.key, { desk: desk.key, table: toTable(homes), rules: desk.rules });
       } catch { this.chat.add("note", `${desk.name} did not answer.`); }
     }
-    this.busy = "";
-    this.draw();
+    this.settle();
   }
 
   async paste(field) {

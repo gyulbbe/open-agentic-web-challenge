@@ -85,15 +85,19 @@ export class RingTable {
         : h("text", { y: 7, "text-anchor": "middle", class: "road-question" }, "?"));
   }
 
-  /** Before there is a ring: the landlords, and the visitor's own door at the front. */
-  showDesks({ card, desks, lists, busy = "" }) {
-    const doors = desks.map((desk, i) => {
+  /**
+   * Before there is a ring: the landlords, and the visitor's own door at the front.
+   * `doors` says for each desk whether somebody is "knocking" there or it has "answered".
+   */
+  showDesks({ card, desks, lists, doors }) {
+    const houses = desks.map((desk, i) => {
       const list = lists.get(desk.key);
-      const shape = doorShape({ desk: desk.key, home: { beds: 3, stairs: 0, lift: false, pets: false, outdoor: "none" } }, { open: Boolean(list) });
-      return RingTable.house((i + 1) / (desks.length + 1), h("g", { class: busy === "knocking" && !list ? "knocked" : "" }, shape), desk.short, list ? `${list.homes.length} homes` : "");
+      const now = doors.get(desk.key);
+      const shape = doorShape({ desk: desk.key, home: { beds: 3, stairs: 0, lift: false, pets: false, outdoor: "none" } }, { open: Boolean(list) || now === "answered" });
+      return RingTable.house((i + 1) / (desks.length + 1), h("g", { class: now === "knocking" ? "knocked" : "" }, shape), desk.short, list ? `${list.homes.length} homes` : { knocking: "knocking…", answered: "answered" }[now] || "");
     });
     const mine = RingTable.house(0, doorShape({ ...card, mine: true }), card.id === NO_NUMBER ? "Your home" : card.id, card.id === NO_NUMBER ? "" : "you");
-    this.draw([...doors, mine], RingTable.plate(lists.size ? [`${[...lists.values()].reduce((sum, one) => sum + one.homes.length, 0)} homes`, "no ring yet"] : ["Saltmere", `${countWord(desks.length)} doors, one ring road`]), []);
+    this.draw([...houses, mine], RingTable.plate(lists.size ? [`${[...lists.values()].reduce((sum, one) => sum + one.homes.length, 0)} homes`, "no ring yet"] : ["Saltmere", `${countWord(desks.length)} doors, one ring road`]), []);
     this.svg.setAttribute("aria-label", `A ring road with your front door and the doors of ${desks.map((desk) => `${desk.name}${lists.has(desk.key) ? ", open" : ", closed"}`).join("; ")}.`);
   }
 
