@@ -92,7 +92,8 @@ named like those of the table above. An empty cell means "not stated". A cell th
 
 A sheet that a landlord has already will do as well. The kit knows the usual names for each column, such as `Property Ref`, `Bedrooms`,
 `Floor`, `Weekly rent` or `Areas wanted`. The [Make a desk](https://gyulbbe.github.io/open-agentic-web-challenge/make-a-desk.html) page
-lists them all, and they stand in [`src/lib/csv.js`](../src/lib/csv.js). A rent by the week becomes one by the month. Every other
+lists them all, and they stand in [`src/lib/csv.js`](../src/lib/csv.js). A rent by the week becomes one by the month. A date may
+stand there as `1/2/2027` or `1 February 2027`, always with the day first, and a floor as `Ground` or `2nd floor`. Every other
 column stays out of the desk, and the kit says which ones do. So does a row whose `ref` is an address instead of a number.
 `Comments` stays out on purpose, because nobody writes those for the public.
 

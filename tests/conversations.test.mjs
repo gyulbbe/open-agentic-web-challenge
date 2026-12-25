@@ -84,6 +84,32 @@ test("an area that somebody turns down goes off their card, and the others stay"
   ]);
 });
 
+test("a reader's areas count when the visitor turns another one down", async () => {
+  const notebook = open();
+  notebook.hear("Vivo en Harbour, 1 dormitorio. not Harbour, algo junto al canal");
+  notebook.saveCard([{ field: "home_area", value: "harbour", quote: "Vivo en Harbour" }, { field: "want_areas", value: "canalside", quote: "junto al canal" }]);
+  assert.deepEqual(notebook.card.wants.areas, ["canalside"]);
+  const other = open();
+  other.hear("I live in Harbour. I need 2 beds, but not in Millrace.");
+  other.saveCard([{ field: "home_area", value: "harbour", quote: "live in Harbour" }, { field: "want_areas", value: "harbour", quote: "Harbour" }]);
+  assert.deepEqual([...other.card.wants.areas].sort(), ["canalside", "harbour", "hill", "northgate", "ropewalks"], "where they live now is no wish");
+});
+
+test("a rent stays by the month when the sentence goes on about a week", async () => {
+  const notebook = await talk(await upTo.signed(), [["My rent is £428 and I can show the flat at the weekend.", /The ring still fits, so every yes still counts\./, { home_rent: 428 }]]);
+  assert.ok(notebook.papers.sealed);
+});
+
+test("a wish that comes with a no is written on the card", async () => {
+  await talk(await upTo.ring(), [["I don't like this ring, we need three bedrooms", /^Noted\. Your next home: 3 bedrooms\. All right, I set ring FNJV-K7XJ aside\./, { want_beds_min: 3 }]]);
+  await talk(await upTo.ring(), [["Not this one. My rent is £440 now", /^Noted\. Your home: £440 a month\. All right, I set ring FNJV-K7XJ aside\./, { home_rent: 440 }]]);
+  await talk(await upTo.ring(), [["I don't like the home in Canalside", /^All right, I set ring FNJV-K7XJ aside\./, { home_area: "harbour" }]]);
+  await talk(await upTo.ring(), [["Something else in the Ropewalks", /^Noted\. Your next home: Ropewalks\. All right, I set ring FNJV-K7XJ aside\./, { home_area: "harbour" }]]);
+  await talk(await upTo.ring(), [["Not this one, the rent of £505 is too much", /^All right, I set ring FNJV-K7XJ aside\./, { home_rent: 428, want_rent_max: 560 }]]);
+  const notebook = await talk(await upTo.ring(), [["No, but someone else in my house has a dog", /./]]);
+  assert.equal(notebook.aside.length, 0);
+});
+
 test("a pet that is gone does not move along, and a new one does", async () => {
   for (const words of ["we don't have a cat any more", "Actually the cat died, no pets", "the dog died", "I no longer have a cat", "we gave the cat away", "no pets"]) {
     await talk(await upTo.card(), [[words, /^Noted\. The move: without a pet\./, { want_pets: false }], ["we got a new cat", /^Noted\. The move: with a pet\./, { want_pets: true }], ["No.", /./, { want_pets: true }]]);
@@ -111,6 +137,42 @@ test("a ring that somebody turns down stays away until they ask for it", async (
   assert.deepEqual(await ask(notebook, "Put ring FNJV-K7XJ to everyone"), { tools: ["go_between"], text: "Put ring FNJV-K7XJ to everyone." });
   notebook.takeBack(notebook.aside[0]);
   assert.deepEqual([notebook.rings.length > 0, notebook.aside.length], [true, 0]);
+});
+
+test("a mended ring that somebody set aside can still be put to everyone by its code", async () => {
+  const notebook = await upTo.mended();
+  const { do: step, ring, code } = await notebook.next();
+  assert.deepEqual([step, code], ["propose", "VG6W-VC3B"]);
+  notebook.setAside(ring, code);
+  assert.deepEqual(notebook.aside.map((one) => one.code), [code]);
+  const again = await notebook.ringByCode(code);
+  assert.deepEqual([again?.homes, notebook.standing(again).length], [ring.homes, notebook.standing(ring).length], "the yeses still stand");
+});
+
+test("a question to a landlord that the visitor does not want can be offered again", async () => {
+  const notebook = await upTo.no();
+  await ask(notebook, "ask someone else");
+  assert.deepEqual(notebook.unasked.map(({ question }) => question.home), ["SB-19"]);
+  notebook.takeBack(notebook.unasked[0]);
+  const { do: step, home } = await notebook.next();
+  assert.deepEqual([step, home, notebook.unasked.length], ["ask", "SB-19", 0]);
+});
+
+test("after a change to the card another ring can go to the landlord, with a receipt of its own", async () => {
+  const notebook = await upTo.handed();
+  const first = notebook.receipt;
+  assert.equal((await notebook.next()).do, "done");
+  await talk(notebook, [["my rent is £440 now", /The ring that Harbour Row Homes has still says what your card said before, so tell them about it\./]]);
+  assert.deepEqual([notebook.isHandedIn, notebook.receipt], [false, first], "the old receipt is still there to read");
+  for (let turn = 0; turn < 8 && !notebook.papers?.sealed; turn += 1) {
+    const { do: step, ring } = await notebook.next();
+    if (step === "propose") await notebook.propose(ring);
+    else await readNotes(notebook);
+  }
+  assert.notEqual(notebook.papers.code, first.code);
+  assert.deepEqual([(await notebook.next()).do, notebook.step], ["hand_in", 5]);
+  notebook.takeReceipt({ ...first, desk: "harbour_row", code: notebook.papers.code, reference: "HR-2026-NEW01" });
+  assert.deepEqual([(await notebook.next()).do, notebook.receipt.reference], ["done", "HR-2026-NEW01"]);
 });
 
 test("one message turns one offer down, and the next message can turn down the next", async () => {

@@ -156,6 +156,41 @@ test("not minding where is a wish for any area", () => {
   for (const text of ["I don't mind where, but not the Hill", "anywhere but the Hill"]) assert.equal(anywhere(text)?.value.split(", ").includes("hill"), false, text);
 });
 
+test("areas that somebody turns down are out, and the others that they name are the wish", () => {
+  const all = ["harbour", "ropewalks", "canalside", "millrace", "northgate", "hill"];
+  const read = (text) => anywhere(text)?.value.split(", ").sort().join() ?? null;
+  for (const [text, wish] of [
+    ["I live in Harbour but I don't want Harbour any more. Canalside or Ropewalks please.", "canalside,ropewalks"], ["We live on the Hill in a 1 bed and don't like Harbour. We'd go to Canalside or Millrace.", "canalside,millrace"],
+    ["Canalside or Ropewalks, not Harbour, and I need 2 beds", "canalside,ropewalks"], ["We have a flat in Harbour. We want to live in Millrace, not Northgate", "millrace"], ["I don't want Harbour, Canalside would be nice", "canalside"],
+    ["I'd rather live in Canalside than Harbour", "canalside"], ["I'd like Canalside, Harbour is too far", "canalside"], ["Not Harbour. Canalside or Ropewalks.", "canalside,ropewalks"],
+  ]) assert.equal(read(text), wish, text);
+  for (const [text, ...out] of [
+    ["I live in Harbour, 1 bedroom, 2 flights up, £428. I need 2 beds, up to £600, 1 flight at most, but not in Millrace.", "millrace"], ["Harbour, 1 bed, 2 flights up. Need 2 beds, not Millrace.", "millrace"], ["not Harbour or the Hill", "harbour", "hill"],
+    ["Harbour and the Hill are too far", "harbour", "hill"], ["I'd rather not live in Harbour", "harbour"], ["cross Harbour off", "harbour"], ["Harbour's too far from work", "harbour"], ["I can't stand Harbour", "harbour"], ["I don't want to go back to Harbour", "harbour"], ["We live in Harbour and the Hill is too far", "hill"], ["No Harbour please", "harbour"],
+  ]) assert.equal(read(text), all.filter((one) => !out.includes(one)).sort().join(), text);
+  for (const text of [
+    "We live in Harbour, not on the Hill", "2 beds please, and don't forget the Hill", "I can't move to the Hill before March", "Canalside is too nice to miss", "Harbour is too good to leave", "Why not the Hill?", "If not Harbour then Millrace",
+    "I don't want to live anywhere but Harbour", "Nowhere other than Harbour", "We no longer live in Harbour. We live on the Hill.", "We don't live in Harbour, we live in Millrace", "don't rule out the Hill", "don't take Harbour off the list", "We don't want to leave Harbour", "No, Harbour is fine",
+  ]) assert.equal(read(text), null, text);
+});
+
+test("what somebody pays for a home is about the home they have", () => {
+  const story = values("I pay £428 a month for a one bed in Harbour, second floor. I need 2 beds in Canalside, up to £600");
+  assert.deepEqual([story.home_beds, story.home_area, story.home_stairs, story.home_rent, story.want_beds_min, story.want_areas, story.want_rent_max], ["1", "Harbour", "2", "428", "2", "canalside", "600"]);
+  assert.deepEqual(values("We're paying £98 a week for a 1 bed in Harbour and need 2 beds"), { home_rent: "98", home_beds: "1", home_area: "Harbour", want_beds_max: "2", want_beds_min: "2" });
+  assert.equal(values("Not this one, £498 is too much, we pay £428").home_rent, "428");
+});
+
+test("what somebody has not got is not filed as if they had it", () => {
+  for (const [text, card] of [
+    ["My flat has no balcony", { home_outdoor: "none" }], ["We haven't got a garden", { home_outdoor: "none" }], ["No garden but a balcony", { home_outdoor: "balcony" }], ["I don't need a garden", { want_outdoor: "no", home_outdoor: undefined }], ["We cannot do without a garden", { want_outdoor: "yes", home_outdoor: undefined }], ["My flat has neither a garden nor a balcony", { home_outdoor: "none" }],
+    ["No dogs allowed in my flat.", { home_pets: "no" }], ["They don't allow pets here", { home_pets: "no" }], ["Pets aren't allowed", { home_pets: "no" }], ["Dogs are welcome", { home_pets: "yes" }],
+    ["I live in a studio, not a one bed", { home_beds: "0" }], ["I don't live in a studio", { home_beds: undefined }], ["I don't want a studio", { want_beds_min: undefined }], ["We don't want another studio", { want_beds_min: undefined }], ["I need more than a studio", { want_beds_min: undefined }], ["We don't need 3 bedrooms any more", { want_beds_min: undefined }],
+    ["I can't afford £600", { want_rent_max: undefined }], ["I can't pay more than £600", { want_rent_max: "600" }], ["I earn £400 a week and my rent is £500", { home_rent: "500" }], ["My pension is £220 a week and my rent is £428", { home_rent: "428" }],
+    ["I get £1500 a month", { home_rent: undefined }], ["I spend £90 a week on food and £428 on rent", { home_rent: "428" }], ["I don't want the flat in Canalside, it's too expensive", { want_areas: undefined }], ["Something else in Canalside", { want_areas: "canalside", home_area: undefined }],
+  ]) for (const [field, value] of Object.entries(card)) assert.equal(values(text)[field], value, `${text}: ${field}`);
+});
+
 test("a lift beside the floor is read too, and a missing one is not", () => {
   for (const [words, text, quote] of [
     ["Secondo piano", "Secondo piano con ascensore, niente animali.", "Secondo piano con ascensore"], ["third floor", "We are on the third floor with a lift.", "third floor with a lift"],

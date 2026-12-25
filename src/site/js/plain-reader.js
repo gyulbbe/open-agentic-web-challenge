@@ -12,8 +12,9 @@ const COUNT = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
 const N = "(\\d+|one|two|three|four|five|six)";
 /** "2 bed", "two bedrooms", "2BR". */
 const BED = "(?:bed(?:room)?s?|brs?\\b)";
-/** One room for everything has no bedroom. "Not a studio" asks for more. */
-const STUDIO = "(?<!\\b(?:no|not(?: in)?(?: an?)?) )\\b(?:studio|bed-?sit(?:ter)?)\\b";
+const NOT = "\\b(?:not|never|cannot|\\w+n['’]t|dont|cant|wont)";
+/** One room for everything has no bedroom. "Not a studio" and "I don't want to live in a studio" ask for more. */
+const STUDIO = `(?<!(?:\\bno|${NOT})(?: (?:really|live|living|want|need|like|be|to|in|an?|another))* |\\b(?:more|bigger|larger) than (?:an? )?)\\b(?:studio|bed-?sit(?:ter)?)\\b`;
 const SMALL = "(?:[1-9]|one|two|three|four|five|six)";
 const FEW = "(?<![\\d£a-z])([1-9]|one|two|three|four|five|six)(?!\\d)";
 /** "2 or 3", "2-3" and "between two and three". The last group is the higher number, and one of the others the lower. */
@@ -51,7 +52,6 @@ function dayOf(day, month, end) {
 }
 
 /** Before October is until the end of September. "Not before October" is from October. */
-const NOT = "\\b(?:not|never|cannot|\\w+n['’]t|dont|cant|wont)";
 const NOT_BEFORE = `${NOT}\\b[^.,;]{0,30}\\bbefore (?:the )?(?:start of |beginning of )?${MONTH}`;
 const BEFORE = `(?<!${NOT}\\b[^.,;]{0,30}\\b)before (?:the )?(?:start of |beginning of )?(${MONTHS.slice(1).join("|")})`;
 const endBefore = (match) => dayOf("", MONTHS[MONTHS.indexOf(match[1].toLowerCase()) - 1], true);
@@ -124,6 +124,9 @@ const NO_PET = [
 const LIFT = "(?:lift|elevator)\\b";
 /** Behind an amount. The sum for the month is done in rents.js. */
 const A_WEEK = "(?: ?(?:pounds |quid )?(?:(?:a|per|each|every|/) ?(?:week|wk)|p/?w|weekly)\\b)";
+/** "We can't do without a garden" asks for one. */
+const CANNOT_DO = `${NOT} (?:(?:do|live|manage|cope|be|go|move) )?`;
+const WITHOUT_IT = `(?<!${CANNOT_DO})\\bwithout`;
 const ALWAYS = [
   rule("people", HOUSEHOLD, (m) => headcount(m[0])),
   rule("people", `${N} of us|${N} people|family of ${N}`, (m) => number(m[1] || m[2] || m[3])),
@@ -138,6 +141,7 @@ const ALWAYS = [
   rule("want_pets", "(?:have|got|getting|get|adopted|adopting)(?: (?:just|now|also))? (?:an? |two |2 |three |3 )(?:\\w+ )?(?:cat|dog)s?\\b", "yes"),
   rule("move_from", NOT_BEFORE, (m) => dayOf("", m[1], false)),
   rule("want_outdoor", "\\bno (?:balcony|garden|outside space) (?:is )?(?:needed|necessary|required)\\b|\\b(?:don['’]?t|do not|no longer) (?:really )?(?:need|want) (?:an? |any |the )?(?:balcony|garden|outside space)\\b", "no"),
+  rule("want_outdoor", `${CANNOT_DO}without (?:an? |my |our )?(?:balcony|garden|outside space)`, "yes"),
   rule("move_from", `(?:from |between )?${DAY}${MONTH} ?(?:to|until|till|and|-|–) ?(?:the )?(?:end of )?(?:\\d{1,2} )?${MONTH}`, (m) => dayOf(m[1], m[2], false)),
   rule("move_to", `${MONTH} ?(?:to|until|till|and|-|–) ?(?:the )?(end of )?${DAY}${MONTH}`, (m) => dayOf(m[3], m[4], !m[3])),
   rule("move_from", `from ${DAY}${MONTH}`, (m) => dayOf(m[1], m[2], false)),
@@ -145,6 +149,11 @@ const ALWAYS = [
   ...["move_from", "move_to"].map((field, last) => rule(field, `\\bmove (?:out |home )?in ${MONTH}`, (m) => dayOf("", m[1], last))),
   rule("move_to", BEFORE, endBefore),
 ];
+
+/** "I earn £400 a week" tells no rent. */
+const EARNS = "\\b(?:(?:earn(?:s|ing)?|make(?! do)|take home|wages?|salary|income|pension|(?<!after )benefits?|allowance|(?:am|are|get|gets|['’]m|['’]re) paid)\\b(?:(?!\\b(?:and|but|pay|rent)\\b)[^.,;!?£\\d]){0,24}|(?:gets?|spend) (?:(?:about|around|only|just) )*)(?:£ ?)?";
+/** The words in front of "garden" in "no garden", "we haven't got a garden" and, with other verbs, "I don't need a garden". */
+const noSuch = (verbs) => `(?:\\b(?:no|neither|nor)|${WITHOUT_IT}|${NOT})(?: (?:${verbs}|an?|any|the|its|our|own|private|shared|balcony or|garden or))* `;
 
 /** Somebody's work or family is not where they live. */
 const ELSEWHERE = "\\b(?:work|works|working|job|school|nursery|hospital|office|daughter|son|sister|brother|mum|mother|dad|father|parents|family|friends?)\\b.{0,16}";
@@ -160,12 +169,13 @@ const HOME = [
   rule("home_lift", `(?:no|without(?: an?)?) ${LIFT}`, "no"),
   areaRule("home_area", `(?:\\b(?:live|living|rent|renting|flat|house|apartment|place|home|bungalow)|${BED})(?: is| are|,)? (?:in|on|at|by) (?:the )?`),
   areaRule("home_area", `(?<!${ELSEWHERE})(?:in|on|by|near) (?:the )?`),
-  rule("home_rent", `£\\s?(\\d{2,4})(?:\\.\\d\\d?)?(?: a month| ?pcm| per month| ?/ ?month|${A_WEEK})?|(?<!\\b(?:up to|max(?:imum)?|at most) )\\b(\\d{2,3})(?:\\.\\d\\d?)?${A_WEEK}`, (m) => m[1] || m[2]),
+  rule("home_rent", `(?<!${EARNS})£\\s?(\\d{2,4})(?:\\.\\d\\d?)?(?: a month| ?pcm| per month| ?/ ?month|${A_WEEK})?|(?<!\\b(?:up to|max(?:imum)?|at most) |${EARNS})\\b(\\d{2,3})(?:\\.\\d\\d?)?${A_WEEK}`, (m) => m[1] || m[2]),
   rule("home_rent", `(?<!\\b(?:max(?:imum)?|top|highest|most|new|next) )\\brent(?:['’]s)?,? (?:(?:is|was|to|at|of|now|actually|only|about|around|should be|will be|has|gone|went|goes|going|up|down|rose|risen|increased|changed|wrong|it|it['’]s),? )*£?\\s?(\\d{3,4})\\b`, (m) => m[1]),
   rule("home_rent", "\\b(?:i|we)(?:['’]m| am|['’]re| are)?(?: (?:now|currently|only|already|just|still))* pay(?:ing)?(?: (?:about|around|roughly|only|just|now|rent of|a rent of))* £?\\s?(\\d{3,4})\\b", (m) => m[1]),
-  rule("home_pets", "pets (?:are )?not allowed|no pets (?:are )?(?:allowed|permitted)", "no"),
+  rule("home_pets", `${PET} (?:(?:(?:are|is) )?not|(?:are|is)n['’]?t) (?:allowed|permitted|welcome)|\\bno ${PET}(?:,? (?:or|and) ${PET})? (?:(?:are|is) )?(?:allowed|permitted)|(?<!\\b(?:which|what|any|who)\\b[^.,;!?]{0,24})n['’]t (?:allow|permit) (?:any )?${PET}`, "no"),
   rule("home_pets", `${PET} (?:are )?(?:allowed|ok|welcome|fine)`, "yes"),
-  rule("home_outdoor", "garden|balcony", (m) => m[0].toLowerCase()),
+  rule("home_outdoor", `(?<!${noSuch("have|got|need|want|mind|use")}|\\bwithout (?:an? |my |our )?)\\b(?:garden|balcony)`, (m) => m[0].toLowerCase()),
+  rule("home_outdoor", `${noSuch("have|got")}(?:garden|balcony|outside space)\\b(?! (?:is |are )?(?:needed|necessary|required))`, "none"),
 ];
 
 const WANT = [
@@ -186,47 +196,65 @@ const WANT = [
   rule("want_stairs_max", "\\b(?:no|0) (?:stairs|steps)\\b|step-free|ground floor", 0),
   rule("want_lift_ok", `\\bno ${LIFT}`, "no"),
   rule("want_lift_ok", `(?:an? )?${LIFT} (?:is |would be )?(?:fine|ok|good|essential|needed|required|a must)|(?:or|with) an? ${LIFT}`, "yes"),
-  rule("want_rent_max", `(?:up to|at most|no more than) £\\s?(\\d{2,4})|£\\s?(\\d{2,4}) (?:at most|max|tops)|\\b(\\d{2,3})(?:\\.\\d\\d?)?${A_WEEK}`, (m) => m[1] || m[2] || m[3]),
+  rule("want_rent_max", `(?:up to|at most|no more than|(?:not|n['’]t) (?:pay|afford|spend|go) (?:any )?(?:more than|over|above|higher than)) £\\s?(\\d{2,4})|£\\s?(\\d{2,4}) (?:at most|max|tops)|\\b(\\d{2,3})(?:\\.\\d\\d?)?${A_WEEK}`, (m) => m[1] || m[2] || m[3]),
   rule("want_rent_max", "\\b(?:pay|afford|spend|manage|go(?: up)? to|stretch(?: up)? to)(?: (?:up to|about|around|maybe|at most|as much as|to))* £?\\s?(\\d{3,4})\\b", (m) => m[1]),
   rule("want_pets", "\\bno pets?\\b", "no"),
-  rule("want_pets", `${PET} (?:are )?(?:allowed|ok|welcome|fine)`, "yes"),
-  rule("want_outdoor", "\\bwithout (?:an? |any )?(?:balcony|garden|outside space)", "no"),
+  rule("want_pets", `(?<!\\bno )${PET} (?:are )?(?:allowed|ok|welcome|fine)`, "yes"),
+  rule("want_outdoor", `${WITHOUT_IT} (?:an? |any )?(?:balcony|garden|outside space)`, "no"),
   rule("want_outdoor", "somewhere to sit outside|outside space|(?:with|for|want|need|like|love) an? (?:garden|balcony)", "yes"),
 ];
 
-/** "Anywhere but the Hill" names the one area that is out. */
+/** "Anywhere but the Hill" names the one area that is out. "I don't want to live anywhere but the Hill" names the only one. */
 const EXCEPT = {
   field: "want_areas",
-  get pattern() { return new RegExp(`\\b(?:any(?:where| area)|everywhere)(?: else| at all)?,? (?:but|bar|except(?: for)?|apart from|other than|(?:just |but )?not)(?: in| on)? (?:the )?${anArea()}(?:(?:, | or | and )(?:the )?${anArea()})*\\b`, "i"); },
+  get pattern() { return new RegExp(`(?<!${NOT}\\b[^.,;!?]{0,40})\\b(?:any(?:where| area)|everywhere)(?: else| at all)?,? (?:but|bar|except(?: for)?|apart from|other than|(?:just |but )?not)(?: in| on)? (?:the )?${anArea()}(?:(?:, | or | and )(?:the )?${anArea()})*\\b`, "i"); },
   value: ([words]) => {
     const out = namedIn(words);
     return areaNames.filter((name) => !out.some((one) => name.includes(one) || one.includes(name))).join(", ");
   },
 };
 
+/** "Don't forget the Hill" and "why not the Hill?" ask for it. */
+const NOT_DENIED = `(?<!${NOT} (?:(?:want|like|have|need) to |ever |just |even )?)`;
+/** "I can't move to the Hill before March" only puts it off. */
+const LATER = `(?! (?:before|until|till|yet|this|next|right now|by|for (?:now|a while|the moment)|in ${MONTH})\\b)`;
 /** "Not Harbour", "we don't want the Hill any more", "Millrace is too far": areas that somebody turns down. */
 const OUT = {
   get pattern() {
-    const some = `(?:(?:in|on|to|near) )?(?:the )?${anArea()}(?:(?:,| or| and| nor) (?:(?:in|on|to|near) )?(?:the )?${anArea()})*`;
+    const some = `(?:(?:in|on|to|near) )?(?:the )?${anArea()}(?:(?:, (?:the )?${anArea()})*,? (?:or|and|nor) (?:(?:in|on|to|near) )?(?:the )?${anArea()}(?! (?:is|are|would|could|might|sounds?|looks?|works?)\\b))?`;
+    const wish = "(?: (?:to|live|move|go|be|back|anything|anywhere|a|home|flat|any))*";
     return new RegExp([
-      `\\b(?:not|never|no longer|except|without|skip|drop|remove|forget|avoid|hate|dislike|than|instead of|(?:leave|rule|cross|take) out|no)(?: (?:really|want|like|need|to|live|move|go|be|any))* ${some}\\b(?: (?:any ?more|either))?`,
-      `(?:${NOT}|\\bdo not) (?:(?:really|even) )?(?:want|like|fancy|need|take|put|include|afford|consider|(?:move|go) to|care for)(?: (?:to|live|move|go|be|anything|a|home|flat|any))* ${some}\\b(?: (?:any ?more|either))?`,
-      `\\b(?:take|leave|cross|rule|strike) ${some} (?:off|out)\\b`,
-      `(?:the )?${anArea()} (?:is|['’]s) (?:out|off|no good|not (?:an option|for (?:me|us))|too (?!small|big)\\w+)\\b`,
-    ].map((one) => `(?:${one})`).join("|"), "i");
+      `(?:(?<!\\b(?:why|if|whether) )\\b(?:not|never)|\\b(?:no longer|except|without|(?<!\\b(?:nothing|nowhere)\\b[^.,;!?]{0,20})than|instead of|no)|${NOT_DENIED}\\b(?:skip|drop|remove|forget|avoid|hate|dislike|(?:leave|rule|cross|take) out))(?: (?:really|want|like|need|to|live|move|go|be|back|any|anywhere))* ${some}\\b(?: (?:any ?more|either))?${LATER}`,
+      `(?:${NOT}|\\bdo not) (?:(?:really|even) )?(?:want|like|fancy|need|take|put|include|afford|consider|stand|bear|(?:move|go) to|care for)${wish} ${some}\\b(?: (?:any ?more|either))?${LATER}(?! (?:off|out)\\b)`,
+      `${NOT_DENIED}\\b(?:take|leave|cross|rule|strike) ${some} (?:off|out)\\b`,
+      `(?:the )?(?:${anArea()}(?: is|['’]s)|${anArea()} (?:and|or) (?:the )?${anArea()} are) (?:out|off|no good|not (?:an option|for (?:me|us))|too (?:far|expensive|dear|pricey|costly|noisy|loud|busy|crowded|rough|dangerous|hilly|steep|high|windy|damp|cold|dark|dirty|boring|posh|remote|isolated|much for (?:me|us|my|our)))\\b`,
+    ].map((one) => `(?:${one})`).join("|"), "gi");
   },
 };
+/** Areas in a row right in front of "not Harbour". */
+const IN_FRONT = { get pattern() { return new RegExp(`${anArea()}(?:(?:,| or| and) (?:the )?${anArea()})*,?(?: but| and| just)? ?$`, "i"); } };
 
-/** The areas that a text turns down and those that it names besides, with its words, or null. */
+/** The words of a sentence before a match in it. */
+const before = ({ index, input }) => input.slice(0, index).split(/[.!?;\n]/).at(-1);
+/** True when such words are about the home that somebody has now. */
+const tellsOfHome = (words) => BACK.test(words) && stretches(words).at(-1).half === "home";
+/** "We live in Harbour, not on the Hill" and "we do not live in Harbour" turn nothing down. */
+const onlyTells = (one) => (/^(?:not|never|no)\b(?!.*\b(?:want|like|need|move|go)\b)/i.test(one[0]) && tellsOfHome(before(one)))
+  || (/^(?:not|never|no longer) live\b/i.test(one[0]) && /\b(?:i|we|do)\s*$/i.test(before(one)));
+
+/** The areas that a text turns down and those that it names as a wish besides, with the words that turn down, or null. */
 function areasOut(text) {
-  const [words, at] = [OUT.pattern.exec(text)].map((found) => [found?.[0], found?.index])[0];
-  // "We live in Harbour, not on the Hill" tells of one home only.
-  if (!words || (BACK.test(text.slice(0, at)) && !/\b(?:want|like|fancy|need|move|go|take|consider)\b/i.test(words))) return null;
-  const out = namedIn(words);
+  const found = [...text.matchAll(OUT.pattern)].filter((one) => !onlyTells(one));
+  if (!found.length) return null;
+  const out = found.flatMap(([words]) => namedIn(words));
   const left = areaNames.filter((name) => !out.some((one) => name.includes(one) || one.includes(name)));
-  const rest = text.replace(words, " ");
-  const others = BACK.test(rest) ? [] : /\b(?:any ?where|any area|everywhere)\b|\b(?:mind|care) (?:where|which area)\b|\bmatter (?:where|which area)\b/i.test(rest) ? left : namedIn(rest).filter((name) => left.includes(name));
-  return { quote: words, out, others, value: (others.length ? others : left).join(", ") };
+  // Whoever turns an area down speaks of the next home from there on, and "Canalside, not Harbour" names the wish in front.
+  const rest = text.replace(OUT.pattern, (words) => (found.some((one) => one[0] === words) ? " we want " : words));
+  const wishes = stretches(rest, !TURN.test(text.replace(OUT.pattern, " "))).filter(({ half }) => half === "want").map(({ words }) => words);
+  for (const one of found) if (!tellsOfHome(before(one))) wishes.push(IN_FRONT.pattern.exec(before(one))?.[0] ?? "");
+  const anywhereElse = /\b(?:any ?where|any area|everywhere)\b|\b(?:mind|care) (?:where|which area)\b|\bmatter (?:where|which area)\b/i.test(rest);
+  const others = anywhereElse ? left : namedIn(wishes.join(" | ")).filter((name) => left.includes(name));
+  return { quote: found[0][0], out, others, value: (others.length ? others : left).join(", ") };
 }
 
 /** "The same as now", "same area", "stay here": the next home is to be like this one. */
@@ -273,7 +301,7 @@ const STORY = {
     rule("home_lift", `\\b${LIFT}`, "yes"),
     rule("home_stairs", `(?<!no |without )\\b${LIFT}`, 0),
     areaRule("home_area", `(?<!${ELSEWHERE})\\b`),
-    rule("home_rent", "(?:pay|rent(?: is)?|costs?) (\\d{3,4})\\b|\\b(\\d{3,4}) ?(?:a month|per month|/ ?month|pounds|quid|pcm)", (m) => m[1] || m[2]),
+    rule("home_rent", `(?:pay|rent(?: is)?|costs?) (\\d{3,4})\\b|(?<!${EARNS})\\b(\\d{3,4}) ?(?:a month|per month|/ ?month|pounds|quid|pcm)`, (m) => m[1] || m[2]),
     rule("home_rent", BARE_AMOUNT, (m) => m[1]),
     rule("home_pets", "\\bno pets\\b", "no"),
   ],
@@ -329,7 +357,7 @@ const UNASKED = [
   rule("want_pets", "^\\W*(?:(?:actually|and|sorry|we have|i have),? )*no (?:pets?|cats?|dogs?)\\b", "no"),
 ];
 
-const TURN = new RegExp(`->|→|\\byours:|\\b(?:needs?|wants?|wanted|looking (?:for|to)|desperate for|hoping to|in need of|my dream|dreaming of|ideally|(?:(?:${N}|an? studio) (?:or|to) (?:an? )?|between ${N} and )?${N}[ -]${BED}(?: in (?:the )?\\w+)? would|an? (?:studio|bedsit) (?:flat )?would|(?:find|show|get) (?:me|us)|search for|would like|would love|hoping for|prefer|interested in|moving to|in exchange for|in return for|(?:i|we)(?:'d| would| could| can)|and (?:could|can|would) (?:pay|live in|take)|happy with|settle for|for something|anything (?:with|in|on)|something (?:on|with|in|near|close|smaller|bigger|larger|lower|quieter)|(?:(?<!\\bpay\\b.{0,12})for|after) (?:an? )?(?=(?:${SMALL} ?(?:-|to|or) ?)?${SMALL}[ -]?${BED}))\\b`, "i");
+const TURN = new RegExp(`->|→|\\byours:|\\b(?:needs?|wants?|wanted|looking (?:for|to)|desperate for|hoping to|in need of|my dream|dreaming of|ideally|(?:(?:${N}|an? studio) (?:or|to) (?:an? )?|between ${N} and )?${N}[ -]${BED}(?: in (?:the )?\\w+)? would|an? (?:studio|bedsit) (?:flat )?would|(?:find|show|get) (?:me|us)|search for|would like|would love|hoping for|prefer|interested in|moving to|in exchange for|in return for|(?:i|we)(?:'d| would| could| can)|and (?:could|can|would) (?:pay|live in|take)|happy with|settle for|for something|anything (?:with|in|on)|some(?:thing|where) (?:else )?(?:on|with|in|near|close|smaller|bigger|larger|lower|quieter)|(?:(?<!\\b(?:pay|paying|rent|costs?)\\b(?:(?!\\b(?:and|but)\\b)[^.,;!?]){0,40})for|after) (?:an? )?(?=(?:${SMALL} ?(?:-|to|or) ?)?${SMALL}[ -]?${BED}))\\b`, "i");
 const LIMIT = /\b(?:up to|at most|(?:no|not) more than|no higher than|max(?:imum)?|tops|budget|under £|(?:is|would be) (?:ok|enough|the most|all i need|(?:the|my|our) limit)|what (?:i|we)(?:'re| are)? (?:after|want|need))\b/i;
 /** "£428 now", "one bedroom now, not two". "Make it two now" is still about the wish. */
 const TODAY = new RegExp(`^(?!.*\\bmake (?:it|that)\\b).*(?:\\d|\\b${SMALL}\\b|${STUDIO}).*\\b(?:now(?! that\\b)|currently|at the moment|at present)\\b`, "i");
@@ -374,12 +402,13 @@ function stretches(text, wanting) {
 /** "One bedroom, not two" */
 const NOT_THAT_MANY = new RegExp(`\\bnot ${N}\\b(?!-)`, "gi");
 
-/** "Not two bedrooms, three" and "we don't live in Harbour, we live in Millrace": the text without what is not so. */
-const withoutDenied = (text) => text.replace(new RegExp(`${NOT}(?: (?:really|live|living|need|want|have|pay|in|on|at|the|a))* (?:${N}[ -]?${BED}|£?\\d{3,4}|${anArea()})(?=(?: now| any ?more)?(?:,|;| but\\b))`, "gi"), "");
+/** "Not two bedrooms, three", "we don't live in Harbour", "we can't afford £600", "£600 is too much" and "I don't want the flat in Canalside": the text without what is not so. */
+const TOO_MUCH = /£?\d{2,4}(?: a (?:month|week)| ?pcm)? (?:is|was|would be|['’]s) (?:(?:far|way|just|a bit|really|still) )*too (?:much|high|dear|expensive|steep)\b/gi;
+const withoutDenied = (text) => text.replace(TOO_MUCH, "").replace(new RegExp(`${NOT}(?: (?:really|want|like|fancy|love|take|need))* (?:the|this|that) (?:home|flat|house|one|place|ring|offer|swap) (?:in|on|at|by|near) (?:the )?${anArea()}`, "gi"), "").replace(new RegExp(`(?<!\\bwhy )${NOT}(?: (?:really|live|living|need|want|have|pay|afford|in|on|at|the|a|another))* (?:${N}[ -]?${BED}|studio|£?\\d{3,4}|${anArea()})(?=(?: now| any ?more| a month)?(?:[,;.!]|\\s*$| but\\b))`, "gi"), "");
 
 /** Two rents in a story: when one of them is known, the other one is the other. */
 function otherAmount(text, facts, file) {
-  const amounts = new Map([...text.matchAll(/£\s?(\d{3,4})\b(?: a month| ?pcm| per month| ?\/ ?month)?|\b(\d{3,4}) ?(?:a month|per month|\/ ?month|pcm|pounds)\b/gi)].map((m) => [m[1] || m[2], m[0]]));
+  const amounts = new Map([...text.matchAll(new RegExp(`(?<!${EARNS})(?:£\\s?(\\d{3,4})\\b(?: a month| ?pcm| per month| ?/ ?month)?|\\b(\\d{3,4}) ?(?:a month|per month|/ ?month|pcm|pounds)\\b)`, "gi"))].map((m) => [m[1] || m[2], m[0]]));
   const [rent, most] = ["home_rent", "want_rent_max"].map((field) => facts.get(field)?.value);
   if (amounts.size !== 2 || Boolean(rent) === Boolean(most) || !amounts.has(rent || most)) return;
   const [other] = [...amounts].filter(([amount]) => amount !== (rent || most));

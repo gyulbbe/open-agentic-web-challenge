@@ -6,14 +6,31 @@ import { plainDigits } from "./numbers.js";
 /** What a rent a week makes in a month: 52 weeks in 12 months. */
 export const byMonth = (amount) => Math.round((amount * 52) / 12);
 
-const WEEK = "week|wk\\b|weekly|p\\.?/?w\\b|woche|wöchentlich|semaine|semana|settimana|tydzień|tygodni|týden|týdně|hafta|тиждень|тижд|недел|щотижня|أسبوع|اسبوع|هفته|हफ़्त|हफ्त|सप्ताह|সপ্তাহ|ہفت|주일|주에|週|周|viikko|viikossa|vecka|\\buken?\\b|\\bugen?\\b|săptămân|hetente|εβδομάδα|tuần";
+/** A week, which is no weekend. */
+const WEEK = "week(?![ -]?end)|wk\\b|weekly|p\\.?/?w\\b|woche(?!nend)|wöchentlich|semaine|semana|settimana|tydzień|tygodni|týden|týdně|hafta(?! ?(?:sonu|içi))|тиждень|тижд|недел|еженедель|щотижня|wekelijks|أسبوع|اسبوع|هفته|هفتگی|हफ़्त|हफ्त|सप्ताह(?!ां)|সপ্তাহ(?!ান্ত)|ہفت|주일|주에|/ ?주(?!말)|週(?!末)|周(?!末)|星期|礼拜|禮拜|viikko|viikossa|vecka|\\buk(?:en?|a)\\b|\\bugen?\\b|săptămân|hetente|εβδομάδα|tuần";
 const MONTH = "month|pcm|p\\.?/?m\\b|monat|mois|\\bmes\\b|mês|mensual|mensal|mensuel|mensil|\\bmese\\b|miesi|měsí|\\bay(?:da|lık)?\\b|месяц|місяц|شهر|ماه|महीन|माह|달|월|月|kuukau|månad|måned|lună|hónap|havonta|μήνα|tháng|maand";
+/** The money, the rent and the small words that may stand between an amount and its "week". "£428 and I am free at the weekend" has others. */
+const LINKS = [
+  "(?<!\\p{L})(?:gbp|eur|pounds?|quid|sterling|euros?|pfund|livres?|libras?|sterline|funt\\p{L}*|liber|lib[er]\\p{L}*|фунт\\p{L}*|євро|евро|punta\\p{L}*|punnan|kr|kroner|kronor|pond|lei|lire|font\\p{L}*|λίρες|ευρώ|bảng|anh|sterlin|zł|tl|جنيه\\p{L}*|إ?ا?سترليني\\p{L}*|يورو|پوند|یورو|پاؤنڈ|पाउंड|पाउण्ड|पौंड|यूरो|পাউন্ড|ইউরো)(?!\\p{L})",
+  "(?<!\\p{L})(?:rent|(?:kalt|warm)?miete|loyer|alquiler|renta|renda|aluguel|affitto|czynsz\\p{L}*|nájem\\p{L}*|kira|huur|vuokra\\p{L}*|leje|hyra|chirie|оренд\\p{L}*|аренд\\p{L}*|إيجار\\p{L}*|اجاره|کرایہ|किराया|ভাড়া|ενοίκιο)(?!\\p{L})",
+  "(?<!\\p{L})(?:an?|per|each|every|the|in|of|for|der|die|de|pro|je|jede|pr|la|al|alla|le|à|au|par|chaque|cada|por|el|ogni|na|co|za|w|on|om|i|pe|в|на|за|у|каждую|кожен|щотижня|в|كل|في|در|هر|فی|ہر|प्रति|हर|প্রতি|mỗi|một|την|ανά|το|egy)(?!\\p{L})",
+  "(?<!\\p{L})(?:or so|approx|roughly|about|around|(?:al)?together|total|all in|paid|payable|due|each and every|single|incl?|including|bills?|service|charges?|warm|kalt)(?!\\p{L})",
+  "[£€$]|ال|파운드|유로|에|매|한|磅|镑|鎊|英|欧元|歐元|ポンド|ユーロ|元|每|毎|一|个|個|\\.(?!\\s)|[ \\t/()'’–-]",
+].join("|");
 /** "£98 a week", "98 Pfund in der Woche": the unit stands right behind the amount. */
-const BEHIND = new RegExp(`^[^\\d.,;:!?\\n]{0,32}?(?:(?<week>${WEEK})|(?<month>${MONTH}))\\p{L}*`.normalize("NFC"), "iu");
-/** "£430, and I could move in a week" does not say how often the rent is paid. */
-const WHEN = /\b(?:in|next|this|last|within|days|nights|shifts|hours|times) (?:a |the |one |per )?weeks?\b/i;
-/** "My weekly rent is £98", "loyer hebdomadaire : 98". */
-const BEFORE = new RegExp(`(?:\\bweekly|\\brent (?:(?:a|per|each|every) week|p\\.?/?w\\.?)|wochenmiete|wöchentlich\\p{L}*|hebdomadaire|semana(?:l|is)|settimanal\\p{L}*|tygodniow\\p{L}*|týdenn\\p{L}*|haftalık|haftada|недельн\\p{L}*|тижнев\\p{L}*|щотиж\\p{L}*|أسبوعي\\p{L}*|هفتگی|هفته(?:\u200c?ای)?|ہفت\\p{L}*(?: وار)?|साप्ताहिक|हफ़्ते|हफ्ते|सप्ताह|সাপ্তাহিক|সপ্তাহে|viikkovuokr\\p{L}*|veckohyr\\p{L}*|săptămânal\\p{L}*|heti|εβδομαδιαί\\p{L}*|주당|매주|일주일에|每周|每週|一周|一週|毎週|週)[^\\d.,;!?\\n]{0,24}$`.normalize("NFC"), "iu");
+const BEHIND = new RegExp(`^(?:${LINKS}){0,12}?(?:(?<week>${WEEK})|(?<month>${MONTH}))\\p{L}*`.normalize("NFC"), "iu");
+/** Nobody pays less than this by the month. So any words may stand between a smaller amount and its week, as in "£98 with all the bills a week". What comes after a comma tells something else. */
+const SMALL = 200;
+const LOOSELY = new RegExp(`^(?:,(?= ?(?:weekly|(?:every|each|per) week|(?:is )?due|paid))|[^\\d.,;!?、。，；！？\\n]|(?<=approx|ca|in[ck]l?|excl?)\\.|\\.(?!\\s)){0,40}?(?:${WEEK})\\p{L}*`.normalize("NFC"), "iu");
+/** "£430 in a week" and "£430 in the week" do not say how often the rent is paid. */
+const WHEN = /\b(?:in|on) (?:a |the |one )?weeks?\b/i;
+/** "My weekly rent is £98", "loyer hebdomadaire : 98", "I pay every week £98". */
+const BEFORE = new RegExp(`(?:\\b(?:weekly|(?:per|each|every|elke|iedere) week|(?:pro|jede|in der) woche|wekelijkse?|(?:par|chaque) semaine|(?:por|cada|a la) semana|(?:a|ogni|alla) settimana|každý týden)\\b|co tydzień|(?:кожен|на) тиждень|(?:каждую|в) неделю|한 주에|\\brent (?:(?:a|per|each|every) week|p\\.?/?w\\.?)|wochenmiete|wöchentlich\\p{L}*|hebdomadaire|semana(?:l|is)|settimanal\\p{L}*|tygodniow\\p{L}*|týdenn\\p{L}*|haftalık|haftada|недельн\\p{L}*|тижнев\\p{L}*|щотиж\\p{L}*|أسبوعي\\p{L}*|هفتگی|هفته(?:\u200c?ای)?|ہفت\\p{L}*(?: وار)?|साप्ताहिक|हफ़्ते|हफ्ते|सप्ताह|সাপ্তাহিক|সপ্তাহে|viikkovuokr\\p{L}*|veckohyr\\p{L}*|săptămânal\\p{L}*|heti|εβδομαδιαί\\p{L}*|주당|매주|일주일에|每周|每週|一周|一週|毎週|週)(?<between>[^\\d.,;!?、。，；！？\\n]{0,24})$`.normalize("NFC"), "iu");
+
+/** "I clean weekly and pay £428" tells two things. */
+const AND = /(?<!\p{L})(?:and|but|while|und|aber|et|mais|y|pero|e|ma|i|ale|ve|ama|ja|mutta|og|och|men|en|maar|și|dar|és|и|но|а|і|та|але|و|لكن|ولی|اور|और|लेकिन|এবং|και|và)(?!\p{L})|하고|이고|지만/iu;
+/** Money by the week that is no rent: a wage, a pension or the bus fare. */
+const NO_RENT = /(?<!\p{L})(?:earn(?:s|ing)?|wages?|salary|income|take home|brings? in|(?:am|are|is|get|gets|(?:i|we|they|he|she)['’](?:m|re|s)) paid|pension|benefits?|allowance|credit|childcare|nursery|food|shopping|travel|fares?|bus|bills?|heating|electric(?:ity)?|council tax|verdien\p{L}*|lohn|gehalt|rente|gagn\p{L}+|salaire|retraite|gan(?:o|amos)|cobr(?:o|amos)|sueldo|salario|pensión|guadagn\p{L}+|stipendio|pensione|zarabia\p{L}+|pensj\p{L}*|emerytur\p{L}*|vydělá\p{L}+|maaş\p{L}*|kazan\p{L}+|заробля\p{L}+|зарплат\p{L}*|пенс\p{L}*|зарабаты\p{L}+|راتب\p{L}*|حقوق|درآمد|वेतन|कमात\p{L}*|loon|palkka\p{L}*|løn|lön|salariu\p{L}*)(?!\p{L})|월급|주급|급여|工资|工資|給料|給与/iu;
 
 /** The amounts in a text that could be a rent, such as 428.5 in "£428.50 a month", and where each one ends. */
 const amountsIn = (text) => [...plainDigits(text).matchAll(/(?<![\d.,])\d{1,2}[ ,.'’]\d{3}(?!\d)(?:[.,]\d{1,2}(?!\d))?|(?<![\d.,])\d{2,}(?:[.,]\d{1,2}(?!\d))?/g)].map((one) => {
@@ -22,10 +39,25 @@ const amountsIn = (text) => [...plainDigits(text).matchAll(/(?<![\d.,])\d{1,2}[ 
 });
 
 /** How often an amount is paid, by the words around it: "week", "month" or "". `end` is where those words end. */
-function unitOf({ start, end }, text) {
+function unitOf({ amount, start, end }, text) {
   const behind = BEHIND.exec(text.slice(end));
   if (behind && !WHEN.test(behind[0])) return { unit: behind.groups.week ? "week" : "month", end: end + behind[0].length };
-  return { unit: BEFORE.test(text.slice(Math.max(0, start - 48), start)) ? "week" : "", end };
+  const [loosely] = (amount < SMALL && LOOSELY.exec(text.slice(end))) || [];
+  if (loosely && !WHEN.test(loosely) && !AND.test(loosely.replace(/\beach and every\b|\bi(?= (?:pay|give|owe)\b)/gi, ""))) return { unit: "week", end: end + loosely.length };
+  const before = BEFORE.exec(text.slice(Math.max(0, start - 48), start));
+  return { unit: before && !AND.test(before.groups.between) ? "week" : "", end };
+}
+
+/** The words around an amount, up to the next "and", comma or full stop. "£98 a week including heating" is still a rent. */
+const PART = /[.,;!?、。，；！？\n]|(?<!\p{L})(?:and|und|et|y|e)(?!\p{L})/iu;
+const around = ({ start, end }, text) => `${text.slice(0, start).split(PART).at(-1)} ${text.slice(end).split(PART)[0].split(/\b(?:in[ck]l|with|plus)/i)[0]}`;
+
+/** The rent in a cell of a sheet, by the month and in digits: £425 for "£98 pw" or for "98" in a column of `weekly` rents. "£428 pcm (£98 pw)" has both. A cell without an amount stays as it is. */
+export function rentInCell(cell, weekly) {
+  const said = cell.normalize("NFC");
+  const amounts = amountsIn(said).map((one) => ({ ...one, unit: unitOf(one, said).unit || (weekly ? "week" : "month") }));
+  const { amount, unit } = amounts.find((one) => one.unit === "month") ?? amounts[0] ?? {};
+  return amount === undefined ? cell : String(unit === "week" ? byMonth(amount) : amount);
 }
 
 /** True when a text tells a rent by the week. */
@@ -57,7 +89,7 @@ export function rentAMonth(value, words, source) {
   for (let at = source.indexOf(words); at >= 0; at = source.indexOf(words, at + 1)) places.push(...all.filter((one) => one.start === at + told.start));
   const here = places.findLast((one) => one.unit) ?? places.at(-1) ?? { amount: told.amount, unit: "" };
   // Somebody who pays by the week leaves the unit out the second time: "£98 a week, up to £130".
-  const weekly = Math.max(0, ...all.filter((one) => one.unit === "week").map((one) => one.amount));
+  const weekly = Math.max(0, ...all.filter((one) => one.unit === "week" && !NO_RENT.test(around(one, source))).map((one) => one.amount));
   const isWeek = here.unit === "week" || (!here.unit && here.amount < 2 * weekly);
   const from = here.start === undefined ? -1 : here.start - told.start;
   const quote = here.unit === "week" && from >= 0 ? source.slice(from, Math.max(from + words.length, here.end)) : words;

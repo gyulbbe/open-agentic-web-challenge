@@ -13,11 +13,32 @@ test("a rent by the week becomes one by the month, in the visitor's own language
     [98, "98", "주당 98파운드 내요"], [98, "98", "每周98英镑"], [98, "98", "أدفع 98 جنيها في الأسبوع"], [98, "98", "Плачу 98 фунтів на тиждень"],
     [98, "98 sterline", "Pago 98 sterline a settimana."], [98, "98 libras", "Pago 98 libras por semana."], [98, "98 lei", "Plătesc 98 lei pe săptămână"], [98, "98 pond", "Ik betaal 98 pond per week"], [98, "98 sterlin", "Haftada 98 sterlin ödüyorum"],
     [98, "98 liber", "Platím 98 liber týdně"], [98, "98 фунтов", "Плачу 98 фунтов в неделю"], [98, "98 punnan", "Maksan 98 punnan vuokraa viikossa"], [98, "98 kr", "Jeg betaler 98 kr om ugen"], [98, "98 bảng", "Tôi trả 98 bảng mỗi tuần"], [98, "98 λίρες", "Πληρώνω 98 λίρες την εβδομάδα"],
+    [98, "£98", "£98 or so a week"], [98, "£98", "£98 total a week"], [98, "£98", "£98 including service charge per week"], [98, "£98", "£98 each and every week"], [98, "£98", "£98 is what I pay a week"], [98, "£98", "£98 approx. per week"], [98, "£98", "£98 inc. bills a week"], [98, "£98", "£98, weekly"],
+    [98, "98 Euro", "98 Euro warm pro Woche"], [98, "98 euros", "98 euros charges comprises par semaine"], [98, "98 euros", "98 euros de alquiler a la semana"], [98, "98 euro", "98 euro di affitto a settimana"], [98, "98 euro", "wekelijks 98 euro"], [98, "98", "98파운드/주"], [98, "98", "98英镑一个星期"],
     [98, "٩٨ جنيها", "أدفع ٩٨ جنيها في الأسبوع"], [98, "۹۸ پوند", "هفته‌ای ۹۸ پوند می‌دهم"], [98, "९८ पाउंड", "मैं हर हफ़्ते ९८ पाउंड देता हूँ"], [98, "98 پاؤنڈ", "میں 98 پاؤنڈ فی ہفتہ دیتا ہوں"], [98, "৯৮ পাউন্ড", "আমি সপ্তাহে ৯৮ পাউন্ড দিই"],
   ]) {
     assert.equal(rentAMonth(value, words.normalize("NFC"), source.normalize("NFC")).value, 425, source);
     assert.ok(isWeekly(source), source);
   }
+});
+
+test("a dearer rent by the week is one too", () => {
+  for (const [amount, month, said] of [[210, 910, "£210 or so a week"], [220, 953, "£220 total a week"], [205, 888, "£205 inc bills a week"], [210, 910, "£210 paid weekly"]]) assert.equal(rentAMonth(amount, `£${amount}`, said).value, month, said);
+});
+
+test("a week further on in the sentence is not the week of the rent", () => {
+  for (const [rent, said] of [
+    [428, "My rent is £428 and I can show the flat at the weekend."], [430, "£430 and I am home most of the week"], [430, "£430 and I can view any week"], [460, "£460 with a weekly cleaner"],
+    [428, "428 Euro und am Wochenende bin ich da"], [500, "500 € y trabajo toda la semana"], [480, "家賃480、週末に見学可"], [428, "428 puntaa ja viikonloppuna olen kotona"], [428, "اجاره‌ام 428 پوند است و آخر هفته خانه‌ام"],
+    [428, "मेरा किराया 428 है और सप्ताहांत में घर पर हूँ"], [428, "Haftada üç gün çalışıyorum ve 428 ödüyorum"], [428, "428 pounds, weekly bin day"], [450, "Rent £450. Weekly rubbish collection."], [98, "£98 and the weekly bin"], [150, "£150 for me, my mum pays the rest every week"],
+  ]) assert.equal(rentAMonth(rent, String(rent), said.normalize("NFC")).value, rent, said);
+});
+
+test("a wage or a pension by the week says nothing about the rent", () => {
+  for (const [rent, said] of [[500, "I earn £400 a week and my rent is £500"], [428, "My pension is £220 a week and my rent is £428"], [428, "Ich verdiene 400 Euro die Woche, meine Miete ist 428"], [428, "Je gagne 400 euros par semaine et mon loyer est de 428"], [428, "£428 (I'm paid £310 weekly)"], [428, "We take home £380 a week between us, rent £428"]]) {
+    assert.equal(rentAMonth(rent, String(rent), said).value, rent, said);
+  }
+  for (const said of ["I'm on benefits and pay £98 a week, up to £130", "£98 a week including heating, up to £130"]) assert.equal(rentAMonth(130, "£130", said).value, 563, said);
 });
 
 test("the unit comes along with the words, and may be left out the second time", () => {

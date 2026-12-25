@@ -2,8 +2,9 @@
 // the fields of the swap card and "note" for the household's own words. A sheet that somebody
 // has already may call them what it likes, as long as the name is one of those below.
 
-import { byMonth, isWeekly } from "./rents.js";
-import { FIELDS, bedWords, blankCard, parseValue, writeField, cardProblems } from "./swap-card.js";
+import { dayFirst } from "./dates.js";
+import { isWeekly, rentInCell } from "./rents.js";
+import { ANY_STAIRS, FIELDS, bedWords, blankCard, parseValue, writeField, cardProblems } from "./swap-card.js";
 
 /**
  * What landlords call these columns in sheets of their own. "Comments" and "location" are not
@@ -36,8 +37,6 @@ const NAMES = new Map(Object.entries(ALSO).flatMap(([name, words]) => [name, ...
 /** The floor of a home in words. Each floor above the ground is a flight of stairs. */
 const FLOORS = { g: 0, gf: 0, ground: 0, first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6 };
 const floorIn = (text) => String(FLOORS[text.toLowerCase().replace(/ ?floor\b/, "").trim()] ?? text);
-/** A rent by the week as one by the month. */
-const fromWeeks = (text) => { const [week] = /\d+(?:[.,]\d+)?/.exec(text) ?? []; return week ? String(byMonth(Number(week.replace(",", ".")))) : text; };
 
 /** The columns without which no home can be matched, and what to call them. */
 const NEEDED = [["ref", "the number of each home", "ref"], ["home_beds", "how many bedrooms each home has", "bedrooms"], ["want_beds_min", "how many bedrooms each household needs next", "bedrooms needed"]];
@@ -126,6 +125,8 @@ export function sheetSays(text) {
  */
 export function cardsFromCsv(text, { areas = {}, desk = "", prefix = "" } = {}) {
   const { rows, open } = readCsv(text);
+  // Letters that are none, such as a bracket, are for the form to complain about.
+  const letters = /^[A-Z]{1,4}$/.test(prefix) ? prefix : "";
   const problems = [];
   const flex = {};
   const useless = (row, why) => ({ cards: [], flex, problems: [{ row, why }], left: [] });
@@ -142,21 +143,24 @@ export function cardsFromCsv(text, { areas = {}, desk = "", prefix = "" } = {}) 
   const seen = new Set();
   rows.slice(1).forEach((cells, i) => {
     const row = i + 2;
+    const written = (name) => (cells[head.indexOf(name)] ?? "").trim();
     const at = (name) => {
-      const cell = (cells[head.indexOf(name)] ?? "").trim();
-      if (name === "home_stairs") return floorIn(cell);
-      return /rent/.test(name) && (/week|[ _]pw\b/i.test(title(name)) || isWeekly(cell)) ? fromWeeks(cell) : cell;
+      const cell = written(name);
+      if (/_stairs/.test(name)) return name !== "home_stairs" && /^any\b/i.test(cell) ? String(ANY_STAIRS) : floorIn(cell);
+      if (/^move_/.test(name)) return dayFirst(cell);
+      const weekly = /rent/.test(name) && /week|[ _]pw\b/i.test(title(name));
+      return weekly || (/rent/.test(name) && isWeekly(cell)) ? rentInCell(cell, weekly) : cell;
     };
-    const id = numberOf(at("ref"), prefix);
+    const id = numberOf(at("ref"), letters);
     if (!id) { problems.push({ row, why: "This row has no ref." }); return; }
-    if (prefix && !new RegExp(`^${prefix}-\\d{1,5}$`).test(id)) { problems.push({ row, why: `The ref "${id.slice(0, 40)}" is no home number. Write one such as ${prefix}-12, or only 12. An address has no place on a public list.` }); return; }
+    if (letters && !new RegExp(`^${letters}-\\d{1,5}$`).test(id)) { problems.push({ row, why: `The ref "${id.slice(0, 40)}" is no home number. Write one such as ${letters}-12, or only 12. An address has no place on a public list.` }); return; }
     if (seen.has(id)) { problems.push({ row, why: `The ref ${id} is used twice.` }); return; }
     seen.add(id);
     const card = blankCard(id, desk);
     const read = (name, like = name) => {
       if (!head.includes(name) || !at(name)) return undefined;
       const value = parseValue(like, at(name), areas);
-      if (value === undefined) problems.push({ row, why: `${id}: "${at(name)}" does not fit the column "${title(name)}".` });
+      if (value === undefined) problems.push({ row, why: `${id}: "${written(name)}" does not fit the column "${title(name)}".` });
       return value;
     };
     for (const name of Object.keys(FIELDS)) {

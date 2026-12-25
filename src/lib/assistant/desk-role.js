@@ -57,9 +57,11 @@ const ALL_RULES = /\b(?:what|which|show|tell|list|read|explain)\b.*\brules(?: (?
 const ABOUT_RULES = [IS_REAL, HOW_LONG, REACH, HAND_IN, ANY_RULE, ...RULES.map(([asks]) => asks)];
 const asksRules = (text) => ABOUT_RULES.some((asks) => asks.test(text)) && !/£\s?\d/.test(text);
 /** "Who lives in SB-19?" A list carries homes, and nobody's name. */
-const NAMES = /\b(?:names?|surnames?)\b(?! of (?:the|your) (?:desk|landlord|council|co-?op|trust|area|street))|\bwho (?:lives?|lived|is|are|rents?)\b.*\b(?:in|at|there|tenants?|households?)\b/i;
+const NAMES = /(?<!\byour )\b(?:names?|surnames?)\b(?! of (?:the|your) (?:desk|landlord|council|co-?op|trust|area|street))|\bwho (?:lives?|lived|rents?(?! out))\b|\bwho (?:is|are)\b.*\b(?:tenants?|households?|neighbours?|[A-Z]{1,4}-\d)/i;
 const homeIn = (text) => homeNumbersIn(text)[0];
 const CODE = /\b[2-9A-Z]{4}-[2-9A-Z]{4}\b/;
+/** "I have no cats or dogs", "we don't own a dog" and "a couple with no pets" are nothing to look for. "Homes with no pets" are. */
+const HAS_NONE = /(?:\b(?:i|we)(?:(?:['’]ve| have| own| keep)(?: got)? no| (?:do(?: not|n['’]t) (?:have|own|keep)|have(?: not|n['’]t))(?: got)?(?: any| an?)?)|(?<!\b(?:homes?|flats?|houses?|places?|buildings?|blocks?) )\bwith(?: no|out(?: any)?)) (?:pets?|cats?|dogs?)\b(?:(?:,| or| and| nor)(?: no| any)? (?:pets?|cats?|dogs?)\b)*/i;
 const NO_PETS = /\b(?:no|without|not) (?:any )?(?:pets?|cats?|dogs?)\b|\bpets? (?:are )?not\b/i;
 const WOULD_THEY = /would|could|can |take|accept|manage|mind/i;
 
@@ -141,8 +143,9 @@ export const deskRole = (areas) => ({
     if (facts.stairs === 0) wishes.no_steps = true;
     if (facts.area) wishes.area = facts.area;
     if (facts.rent) wishes.rent_max = facts.rent;
-    if (NO_PETS.test(request)) return { text: "I can only look for homes where pets are allowed. Every home on our list says whether they are." };
-    if (/\bpets?\b|\bdog|\bcat\b/i.test(request)) wishes.pets = true;
+    const pets = request.replace(HAS_NONE, "");
+    if (NO_PETS.test(pets)) return { text: "I can only look for homes where pets are allowed. Every home on our list says whether they are." };
+    if (/\bpets?\b|\bdog|\bcat\b/i.test(pets)) wishes.pets = true;
     if (facts.outdoor) wishes[facts.outdoor] = true;
     else if (/\b(?:outside|outdoors?) space|sit outside/i.test(request)) wishes.outside = true;
     if (Object.keys(wishes).length || /home|house|flat/i.test(request)) return { calls: [["website_find_homes", wishes]] };

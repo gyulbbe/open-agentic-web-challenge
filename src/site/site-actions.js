@@ -63,8 +63,8 @@ export function actionsFor(notebook, laws) {
 
   /** What the visitor's landlord has, once a ring is handed in. */
   const handedIn = () => {
-    const { name, reference, reply_by: day } = notebook.receipt;
-    return { handed_in: { to: name, reference, ...(day ? { answers_by: day } : {}), signatures: "That landlord's own window checked every signature again before it gave out the reference.", others: "Each of the other households hands the same ring in to its own landlord." } };
+    const { name, code, reference, reply_by: day } = notebook.receipt;
+    return { handed_in: { ring: code, to: name, reference, ...(day ? { answers_by: day } : {}), ...(notebook.isHandedIn ? {} : { out_of_date: "The visitor has changed their card since then, so they have to tell that landlord." }), signatures: "That landlord's own window checked every signature again before it gave out the reference.", others: "Each of the other households hands the same ring in to its own landlord." } };
   };
 
   /** How many messages have gone to which site. The page lists them word for word. */
@@ -98,7 +98,7 @@ export function actionsFor(notebook, laws) {
         if (!kept.length && !known) return refuse(dropped[0] ? `Nothing was saved. ${dropped[0].why}` : "I found nothing to write on your card there.");
         const left = dropped.length ? ` I left out ${count(dropped.length, "thing")} that I could not find in those words.` : "";
         const saved = kept.length > A_FEW ? `Saved ${count(kept.length, "fact")} from your own words.` : `Noted. ${noted(kept, notebook.card, notebook.areas)}`;
-        const effect = notebook.effect && ` ${notebook.effect}`;
+        const effect = [notebook.effect, notebook.justDown].filter(Boolean).map((one) => ` ${one}`).join("");
         return { ok: true, say: await say(kept.length ? `${saved}${left}${effect}` : `Your home is ${known}.${effect}`), left_out: dropped.map(({ field, why }) => `${field}: ${why}`) };
       },
     },

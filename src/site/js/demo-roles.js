@@ -145,9 +145,11 @@ const frontDoor = role("You are the assistant of Round the Houses.", ({ request,
   // The visitor's own question goes to the landlord they name, in their words.
   const question = /^(?:(?:please|can you|could you),? )*ask (.+?)(: *|,? (?:whether|if|for|about|to) )(.+)$/is.exec(request);
   if (question) return { calls: [["go_between", { request: `${question[1].trim()}: ${LEADS[question[2].trim().replace(/^,\s*/, "").toLowerCase()] ?? ""}${question[3].trim()}` }]] };
-  // Code tells which words put right what was said last (page-line.js).
-  const right = /puts right what they said last: call website_save_card with ([\w ]+?)\. /.exec(note)?.[1].split(" and ") ?? [];
-  const facts = readPlainly(request, String(earlier.at(-1)?.content || ""), right);
+  // Code tells which words put right what was said last, and what somebody needs who turns an offer down (page-line.js).
+  const fields = (before) => new RegExp(`${before}: call website_save_card with ([\\w ]+?)\\. `).exec(note)?.[1].split(" and ");
+  if (/^The visitor wants to see something else/m.test(note)) return { calls: [["website_read_table", {}]] };
+  const theirs = fields("says something of their own");
+  const facts = readPlainly(request, String(earlier.at(-1)?.content || ""), fields("puts right what they said last")).filter(({ field }) => !theirs || theirs.includes(field));
   // "Can my son and I swap?" is a question, though it says how many people they are.
   const states = !asks || (OWN.test(request) && facts.some(({ field }) => field !== "people"));
   // Three facts or more: the visitor describes a home, whatever other words are in there.

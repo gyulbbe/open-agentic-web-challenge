@@ -13,6 +13,10 @@ const SAVE = "call website_save_card with";
 const TABLE = "call website_read_table";
 /** Questions about the rent, which a small model takes for one about the law. */
 const RENT = /(?<!what if .*)\bpay (?:more|less)\b|\bhow much\b.*\b(?:rent|pay)\b/i;
+/** Which tool knows what, for a question in a language that our patterns cannot read. The first one is what a small model forgets. */
+const KNOWS = ": door_knocker if they want the landlords asked, website_explain_page for this page, whether it is real, how it finds rings and what it costs, website_look_up_rights for the law, or website_read_table for the homes and rings here";
+/** Words about the home that somebody has, and not about one on offer. */
+const THEIR_HOME = /\b(?:my|our) (?:rent|home|flat|house|place)\b|\b(?:i|we)(?:['’]ve| (?:(?:now|only|just|already) )?(?:have|live|pay))\b/i;
 const CODE = /\b[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}\b/;
 const PUT = /^\W*(?:(?:yes|ok(?:ay)?|no|please|then|now|and|so|let['’]s)\W+)*(?:put|propose|take|try|ask)\b/i;
 /** "Ask Saint Brigid's whether SB-19 takes four flights" wants a landlord asked, not the table read. */
@@ -45,7 +49,11 @@ export function pageLine(message, { do: now, say, field, call }, { foreign = "",
   // "Put ring K7PQ-2MX4 to everyone" is what the button says, and what somebody says who comes back to a ring.
   const ring = PUT.test(message) && CODE.exec(message)?.[0];
   if (ring) return `The visitor wants ring ${ring} put to everyone: call go_between with this request: Put ring ${ring} to everyone. ${then}`;
-  if (turnedDown) return `The visitor wants to see something else: ${TABLE}. ${then}`;
+  if (turnedDown) {
+    // "I don't like this ring, we need three bedrooms" tells a fact too. "The rent of £505 is too much" is about the ring.
+    const theirs = [...new Set(facts.map((one) => one.field))].filter((name) => !name.startsWith("home_") || THEIR_HOME.test(message));
+    return theirs.length ? `The visitor turns the last offer down and says something of their own: ${SAVE} ${theirs.join(" and ")}. ${then}` : `The visitor wants to see something else: ${TABLE}. ${then}`;
+  }
   // "Sorry, 3" is about what they said before, whatever the page has asked since.
   const right = putsRight(message, last, cardIsOpen).filter((name) => facts.some((one) => one.field === name));
   if (right.length) return `The visitor puts right what they said last: ${SAVE} ${right.join(" and ")}. ${then}`;
@@ -68,7 +76,7 @@ export function pageLine(message, { do: now, say, field, call }, { foreign = "",
     if (onlyAsks || !facts.length) return `The visitor asks about a home: ${TABLE}, or go_between if they want a landlord asked. ${then}`;
   }
   // No word about the next step here: a small model takes it for the answer to any question.
-  if (onlyAsks || (asks && !facts.length)) return `Do not answer from memory. Call the one tool that knows. ${then}`;
+  if (onlyAsks || (asks && !facts.length)) return `Do not answer from memory. Call the one tool that knows${foreign ? KNOWS : ""}. ${then}`;
   if (!cardIsOpen) {
     const fact = facts.length
       ? `The visitor seems to state a fact about themselves: ${quotes}. If so, ${SAVE} ${names}.`

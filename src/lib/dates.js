@@ -9,6 +9,15 @@ export function toDate(text) {
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === match[0] ? match[0] : undefined;
 }
 
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+/** A date with the day first, as British sheets have it, as YYYY-MM-DD: "1/2/2027", "01.02.27", "1-Feb-27" or "1 February 2027". Any other text stays as it is. */
+export function dayFirst(text) {
+  const [, day, name, year] = /^(\d{1,2})(?:st|nd|rd|th)?[ ./-]+(\d{1,2}|[a-z]{3,9})[ .,/-]+(\d{4}|\d{2})(?: \d{1,2}:\d{2}(?::\d{2})?)?$/i.exec(text) ?? [];
+  if (!day) return text;
+  const month = Number(name) || MONTHS.indexOf(name.slice(0, 3).toLowerCase()) + 1;
+  return `${year.length === 2 ? "20" : ""}${year}-${String(month).padStart(2, "0")}-${day.padStart(2, "0")}`;
+}
+
 /** The day that it is where the visitor is, or some days later, as YYYY-MM-DD. */
 export function today(now = new Date(), later = 0) {
   const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + later);

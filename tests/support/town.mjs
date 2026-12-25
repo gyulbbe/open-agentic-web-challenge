@@ -56,13 +56,13 @@ export const upTo = {
   async lists() { const notebook = await upTo.card(); knock(notebook); return notebook; },
   async ring() { const notebook = await upTo.lists(); await readNotes(notebook); return notebook; },
   async no() { const notebook = await upTo.ring(); await notebook.propose((await notebook.next()).ring); return notebook; },
-  async signed() {
+  async mended() {
     const notebook = await upTo.no();
     const { sly_data: sent } = await landlords.saint_brigids.askHousehold({ home: "SB-19", beds: 1, stairs: 4, lift: false, area: "Harbour", rent: 428, pets: true });
     notebook.useAnswer(sent.desk_answer);
-    await notebook.propose((await notebook.next()).ring);
     return notebook;
   },
+  async signed() { const notebook = await upTo.mended(); await notebook.propose((await notebook.next()).ring); return notebook; },
   async handed() {
     const notebook = await upTo.signed();
     const { harbour_row: desk } = landlords;

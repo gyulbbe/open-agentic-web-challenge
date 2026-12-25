@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { plainAnswer } from "../src/lib/yes-no.js";
+import { plainAnswer, wantsAnother } from "../src/lib/yes-no.js";
 
 const all = (answer, texts) => { for (const text of texts) assert.equal(plainAnswer(text), answer, text); };
 
@@ -30,4 +30,16 @@ test("whatever says more than yes or no is left to the model", () => {
     "Yes, but is a ring even legal in Scotland?", "OK, and what does this cost?", "Yes, and my rent is £431 now.", "Yes, but ask Noor first", "Yes, and we have a cat.", "Ja, und wir haben einen Hund", "네, 그리고 고양이가 있어요", "Ja, aber nicht heute", "Sí, pero primero la otra", "네, 하지만 먼저 물어봐 주세요", "Who is in CQ-05?", "Why not CQ-05?", "What happens next to CQ-05?", "What is the next home like?", "What now costs £500?", "Я не знаю, почему нет?", "One", "zwei", "dwie", "parter", "네 명이에요", "Harbour", "hello", "Dzień dobry", "Jó napot", "Si subo un poco la renta", "No problem",
     "", "👍", "Yesterday I moved", "Noor would like that", "Nobody lives there", "Nice", "Okra", "Janet", "I would say yes to a home with a garden, and to one by the canal as well",
   ]);
+});
+
+test("who wants another offer turns this one down, and who asks about it does not", () => {
+  for (const text of [
+    "Show me another ring", "another one please", "I don't like this one", "I don't like this ring, we need three bedrooms", "Something else.", "someone else", "ask someone else", "I'd like a different home, with a garden",
+    "It's too expensive, show me another", "Too expensive, another please", "Can I have another ring?", "Could we have another option?", "I don't like the flat", "We don't want the house", "Not the flat for me", "Can we try someone else?", "Something else in Canalside", "I don't want the flat in Canalside, it's too expensive",
+    "Show me the other ring", "somewhere else please", "not the ring I want", "Zeig mir einen anderen Ring", "Otra opción, por favor",
+  ]) assert.ok(wantsAnother(text), text);
+  for (const text of [
+    "Tell me something else about CQ-05", "No, but someone else in my house has a dog", "Has anyone else asked for this ring? someone else may take it", "Do the other homes have a lift?", "Tell me about the other homes",
+    "What about the other rings?", "Is there another ring?", "Do the landlords have other homes?", "The other home has a garden, right?", "We don't want the flat to be noisy", "Something else in my card is wrong", "HR-12 is not the flat I live in any more", "I'm not the one who signs", "Can the other people see my name?", "I need something else: a garden",
+  ]) assert.ok(!wantsAnother(text), text);
 });

@@ -94,6 +94,19 @@ test("somebody who wants no pets hears what the desk can look for", () => {
   const says = (request) => deskRole({}).answer({ request, results: [], tools: [] });
   assert.match(says("Which homes have no pets?").text, /^I can only look for homes where pets are allowed\./);
   assert.deepEqual(says("Which homes allow a dog?").calls, [["website_find_homes", { pets: true }]]);
+  assert.deepEqual(says("I have no pets, which homes have 2 bedrooms?").calls, [["website_find_homes", { beds: 2 }]]);
+  assert.deepEqual(says("We don't own a dog. Which homes have 2 bedrooms?").calls, [["website_find_homes", { beds: 2 }]]);
+  assert.deepEqual(says("I have no cats or dogs, which homes have 2 bedrooms?").calls, [["website_find_homes", { beds: 2 }]]);
+  assert.deepEqual(says("We are a couple with no pets, any 2 bedroom homes?").calls, [["website_find_homes", { beds: 2 }]]);
+  assert.deepEqual(says("I have no cats but a dog, which homes have 2 bedrooms?").calls, [["website_find_homes", { beds: 2, pets: true }]]);
+  assert.match(says("Homes with no pets please").text, /only look for homes where pets are allowed/);
+  assert.deepEqual(says("I have a dog, which homes have 2 bedrooms?").calls, [["website_find_homes", { beds: 2, pets: true }]]);
+});
+
+test("nobody's name is on a list, and not every question with a name or a who asks for one", () => {
+  const says = (request) => deskRole({}).answer({ request, results: [], tools: [] }).text ?? "";
+  for (const text of ["Who lives in SB-19?", "What are the names of your tenants?", "Who are the tenants?", "Who rents this flat?"]) assert.match(says(text), /^Our list carries no names/, text);
+  for (const text of ["What's your name?", "Who is there at weekends?", "Who are you?", "Who rents out these homes?"]) assert.doesNotMatch(says(text), /names/, text);
 });
 
 test("a garden is a garden, and any outside space is either", async () => {

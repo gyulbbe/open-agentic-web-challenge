@@ -92,6 +92,27 @@ test("an address in the place of a home number never gets onto a public list, an
   assert.deepEqual(sheetSays("Ref,Area\nqh1,12 Quay Street\nQH2,Harbour"), { areas: [], prefix: "QH" });
 });
 
+test("a cell with the rent by the month and by the week has both", () => {
+  const rents = (head, ...cells) => cardsFromCsv(`Ref,Bedrooms,Bedrooms needed,${head}\n${cells.map((cell, i) => `QH${i + 1},1,2,${cell}`).join("\n")}`, { prefix: "QH" }).cards.map((card) => card.home.rent);
+  assert.deepEqual(rents("Rent", "£428 pcm (£98 pw)", "£98 pw", "428"), [428, 425, 428]);
+  assert.deepEqual(rents("Weekly rent", "£428 pcm", "98.50", ""), [428, 427, null]);
+});
+
+test("dates and floors in a sheet may stand there as people write them", () => {
+  const head = "Ref,Bedrooms,Bedrooms needed,Floor,Max floor,Available from,Move by";
+  const { cards, problems } = cardsFromCsv(`${head}\nQH1,1,2,Ground,first,01/02/2027,30 April 2027\nQH2,1,2,2nd floor,Ground,1-Feb-27,\nQH3,1,2,3,any,,30.04.2027`, { prefix: "QH" });
+  assert.deepEqual(problems, []);
+  assert.deepEqual(cards.map(({ home, wants, from, to }) => [home.stairs, wants.stairsMax, from, to]), [[0, 1, "2027-02-01", "2027-04-30"], [2, 0, "2027-02-01", null], [3, 9, null, "2027-04-30"]]);
+  assert.match(cardsFromCsv(`${head}\nQH1,1,2,1,1,4/30/2027,`).problems[0].why, /"4\/30\/2027" does not fit the column "Available from"/, "the words of the sheet, not ours");
+});
+
+test("letters that are none do not stop the check", () => {
+  for (const prefix of ["Q(", "[", "Q\\"]) {
+    assert.equal(cardsFromCsv("Ref,Bedrooms,Bedrooms needed\nQH1,1,2", { prefix }).cards.length, 1, prefix);
+    assert.ok(aboutProblems({ ...ABOUT, prefix }, []).includes("The prefix needs one to four capital letters."), prefix);
+  }
+});
+
 test("no name means two things", () => {
   const names = Object.entries(ALSO).flatMap(([name, words]) => [name, ...words.split(" ")]);
   assert.equal(new Set(names).size, names.length);
