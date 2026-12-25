@@ -51,6 +51,8 @@ const HOW_LONG = /\b(?:how long|how many (?:days|weeks)|how soon|when\b.*\b(?:an
 const REACH = /\b(?:phone|call you|contact|reach|email|address)\b/i;
 const HAND_IN = /\b(?:hand|bring|take|send)(?:ing|s)?\b.*\brings?\b/i;
 const ANY_RULE = /\b(?:rules?|allowed to|refus\w+|reject\w*|say no|permission|conditions?|wait)\b/i;
+/** "What are your rules?" A small model left one of four out. */
+const ALL_RULES = /\b(?:what|which|show|tell|list|read|explain)\b.*\brules(?: (?:here|please|then|you have|for (?:an? |the )?(?:swaps?|swapping(?: homes)?|rings?)|of (?:this|the|your) (?:desk|landlord|board)))*[\s\p{P}]*$/iu;
 const ABOUT_RULES = [IS_REAL, HOW_LONG, REACH, HAND_IN, ANY_RULE, ...RULES.map(([asks]) => asks)];
 const asksRules = (text) => ABOUT_RULES.some((asks) => asks.test(text)) && !/£\s?\d/.test(text);
 /** "Who lives in SB-19?" A list carries homes, and nobody's name. */
@@ -72,6 +74,7 @@ export function deskLine(text) {
   const home = homeIn(text);
   if (home && WOULD_THEY.test(text)) return `The visitor asks what ${home} would agree to: call website_ask_household with that number and only the facts they give. Then quote its "says" word for word.${then}`;
   if (home) return `The visitor asks about ${home}: call website_find_homes with that number alone, or website_ask_household if they ask what it would accept.${then}`;
+  if (ALL_RULES.test(text)) return `The visitor asks for the rules of this desk: call website_read_house_rules. Then name every one of its rules in a few words each, and add nothing.${then}`;
   if (asksRules(text)) return `The visitor asks about this desk or its rules: call website_read_house_rules. Then answer only what they asked, and add nothing.${then}`;
   if (GREETS.test(text)) return "";
   return `Do not answer from memory. If they look for a home, call website_find_homes, and then name every home it found. For anything about this desk, such as its rules, money, how long it takes, how to reach it or whether it is real, call website_read_house_rules, and then answer only what they asked.${then}`;
