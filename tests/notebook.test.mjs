@@ -89,6 +89,17 @@ test("once everybody has signed, that ring is the only one to talk about", async
   assert.deepEqual(mended.best_rings, [], "a ring that waits for an answer is not possible yet");
 });
 
+test("the page says who said no until a landlord has answered, and shows a mended ring on the dates that still count", async () => {
+  assert.deepEqual((await upTo.ring()).refusals, []);
+  assert.deepEqual((await upTo.no()).refusals, ["Tomasz"]);
+  const notebook = await upTo.mended();
+  assert.deepEqual(notebook.refusals, []);
+  const { ring, say } = await notebook.next();
+  assert.deepEqual([notebook.best.id, notebook.best.window], [ring.id, ring.window]);
+  assert.match(say, /^Ring VG6W-VC3B is possible\. You would get CQ-05: 2 bedrooms, Canalside, lift to the door, £498\. Three other households move too, each into the next home\. The yes of CQ-05 still stands, and so does yours\. /);
+  assert.match(notebook.ringWords(ring), /CQ-05 gets MC-08, MC-08 gets SB-19 and SB-19 gets your home$/, "for those who ask");
+});
+
 test("a landlord answers for its own households only, and a strange answer does no harm", async () => {
   const notebook = await upTo.no();
   const { home, topic } = notebook.question;

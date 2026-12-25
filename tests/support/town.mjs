@@ -72,7 +72,7 @@ export const upTo = {
   },
 };
 
-const roles = demoRoles(answers, { desks, areas });
+const roles = demoRoles(read("desks/canal-quarter/readings.json").notes, { desks, areas });
 
 /**
  * Say something to the demo voice, and let it use the page's own actions.

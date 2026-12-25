@@ -25,6 +25,11 @@ for (const [says, topic] of [
   ["Do you know a letting agent?", ""], ["Ask your agent to knock.", ""], ["What is my home number?", ""], ["The numbers of the flats are on the doors.", ""], ["We want two bedrooms in the same area.", ""], ["We both want to stay in the same place.", ""], ["My landlord backed out.", ""],
   ["What does it cost?", "cost"], ["Is it free?", "cost"], ["Who made this?", "maker"], ["Is it open source?", "maker"],
   ["Isn't this just an algorithm with a chatbot on top?", "different"], ["What does the LLM do here?", "different"], ["Do you even need an LLM for this?", "different"], ["Did the LLM read all 154 homes?", "search"], ["Would this work for schools?", "reuse"], ["Is there a school nearby?", ""], ["Are there studies?", "numbers"], ["Who gets the papers for the ring?", ""], ["What is the complexity of the search?", "search"], ["Does it scale to a big city?", "search"],
+  ["Would a real landlord ever use this?", "landlords"], ["Why would a landlord publish their list?", "landlords"], ["What's in it for landlords?", "landlords"], ["Has any council joined?", "landlords"], ["What if nobody joins?", "landlords"], ["How can a landlord join?", "join"], ["Can my landlord join?", "join"],
+  ["Show me the scam note", "scams"], ["What did you set aside?", "scams"], ["Did the AI fall for it?", "scams"], ["What was the scam?", "scams"], ["Why did you set the ring aside?", ""],
+  ["What did the agents do that code could not?", "different"], ["Could code do this alone?", "different"], ["Why not just code?", "different"], ["Where is the AI in this?", "different"], ["Who are you competing with?", "different"],
+  ["Is the ending always the same?", "real"], ["Did you fake the refusal?", "real"], ["Who plays the other tenants?", "real"], ["How fast is it with a real model?", "ai"], ["How do you test this?", "mistakes"], ["How well does it work?", "mistakes"], ["Is there demand for this?", "problem"], ["Why should I care?", "problem"],
+  ["Does my landlord have to agree?", ""], ["Do landlords have to say yes?", ""], ["Will the landlord take my cat?", ""], ["What does my landlord want from me?", ""], ["Would the landlord like to see the papers?", ""], ["Which council is Harbour Row?", ""],
   ["What if a landlord's site is hostile?", "scams"], ["Who is liable if something goes wrong?", "limits"], ["How do sites find each other?", "tech"], ["Is there a registry of agents?", "tech"], ["How do you make money?", "cost"], ["Who funds this?", "cost"], ["Who pays for the removal van?", ""], ["Can I cancel?", "yes"], ["What if somebody dies before the move?", "yes"],
   ["We have a housing system with 20,000 homes. How do we integrate?", "join"], ["Is this ring legally binding now?", "yes"],
   ["Hello, I live in a one bedroom flat.", ""], ["What's the flat MC-08 like?", ""], ["What comes next?", ""], ["Yes, please.", ""], ["Can you help me find a ring?", ""], ["Who has said yes so far?", ""],
@@ -74,6 +79,18 @@ test("the page tells what is made up, and where the words and a key go", () => {
   assert.match(ABOUT.different, /some of them look for rings too/, "rings are not new, and we say so");
   // Where a link leads is no reading matter.
   for (const [topic, text] of Object.entries(ABOUT)) assert.ok(text.replace(/\]\([^)]*\)/g, "]").length <= 400, `${topic} is short enough for somebody who only asked`);
+});
+
+test("what a landlord gains by joining is what the kit counts, wherever we say it", async () => {
+  const { countSwaps } = await import("../src/lib/count-swaps.js");
+  const { TOWN_RULES } = await import("../src/lib/town-story.js");
+  const { wholeTown } = await import("../scripts/town-numbers.mjs");
+  const cards = (await wholeTown()).cards.filter(({ desk }) => desk !== "canal_quarter");
+  const { households, upTo } = countSwaps({ cards: cards.filter(({ desk }) => desk === "harbour_row"), rules: TOWN_RULES });
+  const together = countSwaps({ cards, rules: TOWN_RULES }, "harbour_row").upTo[5];
+  assert.ok(ABOUT.landlords.includes(`${upTo[5]} of ${households} council homes find a ring in their own list. With two more lists it is ${together}.`), `${upTo[5]} of ${households}, ${together}`);
+  const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8").replace(/\s+/g, " ");
+  assert.ok(readme.includes(`${upTo[5]} of ${households} households could find a ring in their own list. With the lists of the two other landlords it is ${together}.`));
 });
 
 test("what the reading is worth is the same number everywhere", () => {

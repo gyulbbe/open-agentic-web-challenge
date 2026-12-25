@@ -47,8 +47,8 @@ export async function standIn({ think = 0, site = "" } = {}) {
   const { demoRoles } = await import(new URL("js/demo-roles.js", BUILT));
   const { DemoVoice } = await import(new URL("lib/assistant/demo-voice.js", BUILT));
   const desks = site ? await (await fetch(new URL("data/desks.json", site))).json() : JSON.parse(await readFile(new URL("data/desks.json", BUILT), "utf8"));
-  const answers = JSON.parse(await readFile(new URL("data/board-answers.json", BUILT), "utf8"));
-  const roles = demoRoles(answers, { desks, areas: Object.assign({}, ...Object.values(desks).map((desk) => desk.areas)) });
+  const { notes } = JSON.parse(await readFile(new URL("data/readings.json", BUILT), "utf8"));
+  const roles = demoRoles(notes, { desks, areas: Object.assign({}, ...Object.values(desks).map((desk) => desk.areas)) });
 
   const server = createServer(async (request, response) => {
     if (request.method !== "POST") { response.writeHead(request.method === "OPTIONS" ? 204 : 404, HEADERS).end(); return; }

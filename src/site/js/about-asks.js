@@ -16,7 +16,16 @@ const ASKS = [
     /\b(?:developers?|builders|other (?:projects|sites)|parts?|pieces?)\b.*\b(?:use|copy|borrow|build on|fork)\b|\bothers? (?:people )?use (?:this|it)\b|\b(?:use|copy|fork) (?:the |your |this |some )?(?:code|parts?)\b/,
     /\buse[- ]cases?\b|\b(?:shifts?|allotments?|schools?|nurser(?:y|ies)|kidneys?|jobs|parking (?:spaces?|spots?)|holiday (?:homes?|lets?))\b.*\b(?:swaps?|rings?|too|as well|this)\b|\b(?:works?|helps?|used?|useful|appl(?:y|ied|ies)|good|suit(?:s|ed|able)?|extend(?:ed)?|swaps?)\b.*\b(?:schools?|shifts?|allotments?|nurser(?:y|ies)|kidneys?|jobs|parking|holiday (?:homes?|lets?)|(?:something|anything) else|other (?:things|goods|domains|areas of life|fields|uses|purposes|problems|industries|sectors))\b/,
   )],
+  ["landlords", any(
+    // Why any of them would, and not what the visitor's own one has to do.
+    /^(?!.*\b(?:my|our|your|their|his|her|the) (?:landlord|council)\b).*\b(?:why|would|will|do|does|should|has|have|is|are)\b.*\b(?:landlords?|councils?|housing associations?)\b.*\b(?:uses?|used|adopt(?:ed)?|wants?|join(?:ed)?|publish|share|open up|benefit|gain|bother|care|interested|take part|taken part|sign(?:ed)? up)\b/,
+    /\bin it for\b.*\b(?:landlords?|councils?|housing associations?|them)\b|\bincentives?\b|\b(?:convince|persuade)\b.*\b(?:landlords?|councils?|housing associations?)\b|\b(?:landlords?|councils?|housing associations?)\b.*\b(?:gets?|benefits?|gains?)\b.*\b(?:out of|from) (?:this|it)\b|\b(?:nobody|no one|no landlords?)\b.*\bjoins?\b/,
+  )],
   ["scams", any(
+    // What this visitor's own reader has set aside, and not a ring that they did not want.
+    /^(?=.*\b(?:was|were|there|show|see|read|say|said|which|notes?|cards?|adverts?)\b)(?!.*\b(?:is|are) (?:this|it)\b).*\bscam(?:my)?\b/,
+    /^(?!.*\brings?\b)\W*(?:what|which|why|who|show|where|how many)\b.*\b(?:set|put) (?:\S+ ){0,3}aside\b/,
+    /\b(?:ai|agents?|models?|assistant|you|it)\b.*\bfall for\b/,
     /\bscams\b|\bscammers?\b|\bfraudsters?\b|\binjections?\b|\bmalicious\b|\bhonest\b|\b(?:rogue|hostile|evil|compromised)\b.*\b(?:landlords?|(?:web)?sites?|desks?|agents?|partners?)\b|\b(?:sites?|websites?|desks?|agents?|partners?|landlords?)\b.*\b(?:rogue|hostile|evil|compromised|hacked)\b|\b(?:fake|dishonest|false) (?:notes?|adverts?|listings?|homes?|cards?)\b/,
     /\b(?:trick|fool|hack|attack|manipulate|hijack|abuse|deceive)\w*\b.*\b(?:agents?|ai|models?|assistant|page|site|it|this|you|them)\b/,
   )],
@@ -29,6 +38,7 @@ const ASKS = [
     /\b(?:hallucinat\w*|makes? (?:things |it |stuff )?up|makes? (?:a |any )?(?:mistakes?|errors?))\b/,
     /\b(?:ai|models?|agents?|assistant|you|it)\b.*\b(?:wrong|mistaken|lie|lies|lying)\b.*\?|\bhow (?:sure|certain|accurate|reliable|correct) (?:are|is)\b/,
     /\b(?:which|what) (?:parts?|things?|bits?|steps?)\b.*\b(?:ai|code|models?)\b/,
+    /\bhow well (?:does|do|did)\b.*\bwork\b|\bhow (?:do|did|have) you (?:test|measure|evaluate)\w*\b|\b(?:benchmark|evaluat|success rate|test result)\w*\b/,
   )],
   ["limits", any(
     /\b(?:limits|limitations?|drawbacks?|downsides?|weakness(?:es)?|disadvantages?)\b|\bwhat\b.*\b(?:can(?:['’]t|not| not)|could|might)\b.*\b(?:it|this|you|the page) do\b|\bgo(?:es)? wrong\b/,
@@ -44,12 +54,14 @@ const ASKS = [
     /\b(?:how|why) (?:is|are|does|do) (?:this|it|that|you|round the houses|the (?:page|site))\b.*\b(?:differ\w*|better|compare)\b/,
     /\bwhat(?:['’]s| is| makes| sets)\b.*\b(?:new(?! (?:home|flat|house|place|landlord|ring|rent|area|one|neighbour))|novel|special|unique|different|original|innovative|apart)\b/,
     /\bexists? already\b|\balready (?:exists?|been done)\b|\bhome ?swapper\b|\bhouse ?exchange\b/,
-    /\b(?:competitors?|alternatives?)\b/,
+    /\b(?:competitors?|alternatives?)\b|\byou\b.*\bcompet(?:e|ing) with\b|\bwhere(?:['’]s| is) the (?:ai|llm|(?:language )?model)\b/,
+    /\bwhy not (?:just |simply |only )?(?:use )?(?:plain |ordinary )?(?:code|an? (?:script|program|algorithm))\b/,
     /\bwhy (?:not|use|(?:do|does|did|would|should) (?:i|we|you|it|this|they|anybody|anyone) (?:need|use|want))\b.*\b(?:agents?|ai|search (?:box|engine)|database|platform|app|(?:web)?site)\b/,
     /^\W*(?:but |and |so )?why (?:the |all these |so many |an? )?(?:agents?|ai|llms?|(?:language )?models?)\b/,
     /\b(?:ai|llms?|(?:language )?models?|agents?)\b.*\b(?:value|worth it|overkill|pointless|gimmick|necessary)\b|\b(?:value|point|use) of (?:the |an? |using )?(?:ai|llms?|(?:language )?models?|agents?)\b/,
     /\bwhat (?:does|do|is|are|did) (?:the |an? )?(?:ai|llms?|(?:language )?models?)\b.*\b(?:do|does|doing|for|contribute|add)\b/,
     /\b(?:do|does|did|would|should) (?:this|it|you|we|they|that|the (?:page|site))\b (?:even |really |actually )?(?:need|require)\b.*\b(?:ai|llms?|agents?|(?:language )?models?)\b/,
+    /\b(?:can|could)(?:n['’]t|['’]t|not| not)?\b (?:just |simply )?(?:plain |ordinary |normal |simple )?(?:code|scripts?|programs?|software|algorithms?|an? (?:script|program|algorithm))\b|\b(?:code|scripts?|programs?|software|algorithms?)\b (?:\w+ )?(?:can|could|cannot)(?:n['’]t|['’]t)?\b/,
     /\b(?:is|are|isn['’]t|aren['’]t|this|it|that)\b.*\b(?:just|only|simply|merely|basically|nothing but)\b (?:(?:a|an|some|another|plain)\b )?(?:[\w-]+ ){0,3}(?:algorithms?|graphs?|search|solvers?|database|filters?|matching|wrapper|gimmick|maths?)\b/,
     /\b(?:could|couldn['’]t|can|can['’]t|would|wouldn['’]t|isn['’]t)\b.*\b(?:database|spreadsheet|search (?:box|engine)|(?:normal|ordinary|central) (?:web)?site)\b/,
   )],
@@ -86,10 +98,12 @@ const ASKS = [
   ["ai", any(
     /\b(?:is|are) (?:this|it|that|you|there)\b.*\b(?:ai|bot|robot|chatbot|human|machine|person)\b|\bam i (?:talking|speaking|writing|chatting) (?:to|with)\b/,
     /\b(?:what|which)(?: (?:kind|sort) of)?(?: language)? (?:ai|models?|llms?)\b|\b(?:use|connect|add|plug in|switch|change)\b(?: \w+)? (?:ai|(?:ai |language |real )?models?|llms?)\b/,
-    /\bown (?:ai|model|llm|key)\b|\b(?:local|small(?:er)?|big(?:ger)?|large(?:r)?|other|open) (?:models?|llms?)\b|\b(?:chat)?gpt\b|\b(?:openai|claude|gemini|llama|mistral|qwen|ollama|openrouter|otari)\b/,
+    /\b(?:own|real) (?:ai|(?:language )?models?|llms?)\b|\bown key\b|\b(?:local|small(?:er)?|big(?:ger)?|large(?:r)?|other|open) (?:models?|llms?)\b|\b(?:chat)?gpt\b|\b(?:openai|claude|gemini|llama|mistral|qwen|ollama|openrouter|otari)\b/,
     /\b(?:speak|understand|read|write in|talk) (?:any )?(?:other languages?|\p{Lu}\p{L}+(?:ish|an|ese|ench|utch|ic|ki|i))\b|\b(?:what|which|how many|other|any) languages?\b/,
   )],
   ["real", any(
+    /\b(?:end(?:ing|s)?|answers?|refusals?|(?:his|her|their|the) no|story|replies)\b.*\b(?:always the same|every time|beforehand|in advance|written|random|fake[ds]?|staged)\b|\b(?:fake[ds]?|stage[ds]?|write|wrote|script(?:ed)?)\b.*\b(?:answers?|refusals?|(?:his|her|their|the) no|ending|story|replies)\b/,
+    /\bwho (?:plays|answers for|speaks for|writes)\b/,
     /\bsimulat(?:e[ds]?|ing|ions?)\b/,
     /\b(?:is|are|was|were)\b.*\b(?:real|fake|fictional|invented|made up|true)\b|\bfor real\b|\breal life\b|\b(?:mock-?up|scripted|simulated|staged|hard-?coded|prototype)\b/,
     /\b(?:has|have|did)\b.*\b(?:tested|tried|used|piloted)\b.*\b(?:tenants?|people|users?|landlords?)\b|\b(?:people|tenants?|anybody|anyone|landlords?|users)\b.*\b(?:tested|tried|used) (?:it|this)\b/,
@@ -107,7 +121,7 @@ const ASKS = [
     /\bwhat (?:do|does|can|will|would)\b.*\b(?:landlords?|council|they|others?)\b.*\b(?:see|know|get|learn)\b/,
     /\b(?:do|does|will|can)\b (?!you\b).*\b(?:know|see|find out|learn)\b.*\b(?:that i|i'm|i am|my|about me|who i am|where i live)\b/,
     /\bwhat\b.*\b(?:data|information|messages?)\b.*\b(?:shared?|sen[dt]|collect|stored?|keep|leaves?|left)\b|\bwhat (?:did |have |has )?(?:you|it|this|the (?:page|agents?)) (?:send|sent|shared?|told)\b/,
-    /\b(?:left|leaves?|leaving) (?:the|this|my) (?:page|browser|tab|computer)\b|\bwhat (?:was|were|is|gets?) sent\b/,
+    /\b(?:left|leaves?|leaving) (?:the|this|my) (?:page|browser|tab|computer)\b|\bwhat (?:was|were|is|gets?) sent\b|\bagainst (?:me|us)\b/,
   )],
   ["yes", any(
     /\b(?:chang|alter|fak|forg|tamper)\w*\b.*\b(?:the ring|signatures?|papers|(?:a|my|the) yes)\b/,
@@ -124,6 +138,7 @@ const ASKS = [
     /\bintegrat\w*|\bdeploy\w*|\broll(?:ed|ing|s)? (?:it |this )?out\b|\badopt(?:s|ed|ing)? (?:this|it)\b|\b(?:housing|existing|legacy|it|management|landlord['’]s|council['’]s|own) (?:management )?(?:systems?|software)\b/,
   )],
   ["problem", any(
+    /\bdemand for\b|\b(?:the|any|your) (?:real )?impact\b|\bwhy should (?:i|we|anybody|anyone|people) care\b|\bwhy does (?:this|it) matter\b/,
     /\b(?:what|which) problems?\b|\bproblems?\b.*\b(?:solves?|fix(?:es)?)\b|\bwho (?:is|are) (?:this|it|that|these|they)\b.*\bfor\b|\bwho (?:needs|uses|would use|benefits)\b|\bwhy (?:does|do|did) (?:this|you|we|it)\b.*\b(?:exist|matter|build|make)\b/,
     /\b(?:is|are) (?:this|it) (?:only |just )?for\b|\b(?:overcrowd\w*|homeless\w*|housing crisis|waiting lists?|private (?:renters?|tenants?|landlords?))\b.*\?/,
     /\bhow many (?:people|households|tenants|families)\b.*\b(?:england|britain|uk|waiting|need|real)\b|\bwhy\b.*\b(?:need a ring|swap (?:directly|with (?:one|just one|somebody|someone|a single)))\b/,
@@ -156,6 +171,7 @@ const HINTS = Object.entries({
   ai: "ai model models llm intelligent script chatbot language languages translate translation",
   privacy: "data share shared public record store stored see visible anonymous consent delete spy personal",
   yes: "sign signed signs signature agreement agree binding valid promise refuse",
+  landlords: "councils adopt adoption incentive incentives demand interested",
   join: "landlords desk join spreadsheet partner partners organisation",
   numbers: "number statistics evidence source percent study research proof",
   real: "real tested pilot demo simulated simulation example",

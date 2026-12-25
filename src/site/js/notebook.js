@@ -25,6 +25,8 @@ const LONGEST_LIST = 2000;
 const MOST_NOTES = 300;
 /** More facts than this without the visitor's words, and more than with them, are no slip. */
 const A_FEW = 3;
+/** Why a fact from a note is left out: the landlord or the union has said something else about the same home. */
+export const LISTED = "The desk's list says something else.";
 /** Words of somebody who wants to know something. */
 const ASKS = /[?？؟]\s*$|^\W*(?:how|what|why|who|where|when|which|is|are|can|could|do|does|did|will|would|tell|show|explain)\b/i;
 /** With a lift to the door there are no stairs to climb, whatever floor it is. Some readers file the floor only. */
@@ -398,7 +400,7 @@ export class Notebook extends EventTarget {
     const each = (now - this.pileFrom) / done.length;
     const late = done.length > 0 && now - this.messageFrom + 2 * each > TIME_FOR_ONE_MESSAGE;
     const waiting = late ? [] : this.pile.filter((note) => note.state === "unread");
-    if (waiting.length) this.changed("reading", { id: waiting[0].id });
+    this.changed("reading", { id: waiting[0]?.id });
     return { note: waiting[0], left: waiting.length, done };
   }
 
@@ -417,7 +419,19 @@ export class Notebook extends EventTarget {
     }
     const warned = checkWarnings(warnings, note.note);
     for (const one of plainWarnings(note.note)) if (!warned.some((other) => other.kind === one.kind)) warned.push(one);
-    Object.assign(note, { facts: withLift(found, note.note), dropped, warnings: warned, state: warned.length ? "aside" : "read" });
+    // What a desk's list states wins over what somebody reads in a note.
+    const listed = [...this.lists.values()].flatMap(({ homes }) => homes).find((card) => card.id === id);
+    const isAgainst = ({ field, value }) => {
+      const stated = listed ? readField(listed, field) : null;
+      return stated !== null && JSON.stringify(stated) !== JSON.stringify(value);
+    };
+    const read = withLift(found, note.note);
+    Object.assign(note, {
+      facts: read.filter((one) => !isAgainst(one)),
+      dropped: [...dropped, ...read.filter(isAgainst).map((one) => ({ ...one, why: LISTED }))],
+      warnings: warned,
+      state: warned.length ? "aside" : "read",
+    });
     this.refresh();
     this.changed("note", { id });
     return note;
@@ -432,7 +446,6 @@ export class Notebook extends EventTarget {
     for (const card of this.adverts) cards.push(copyCard(card));
     const usable = cards.filter((card) => this.notes.get(card.id)?.state !== "aside");
     for (const card of usable) {
-      // What a desk's list states wins over what somebody reads in a note.
       for (const { field, value } of this.notes.get(card.id)?.facts || []) if (readField(card, field) === null) writeField(card, field, value);
       if (this.notes.get(card.id)?.state === "read") {
         Notebook.complete(card);
@@ -517,7 +530,14 @@ export class Notebook extends EventTarget {
   /** The ring the page shows first: a mended one when somebody has dropped out. */
   get best() {
     if (this.papers && !this.papers.broken) return this.papers.ring;
-    return this.mended?.[0] || this.rings[0] || null;
+    const first = this.mended?.[0] || this.rings[0];
+    return first ? this.agreedWindow(first) : null;
+  }
+
+  /** The names of those who said no to the last ring, until a landlord has answered a question about it. */
+  get refusals() {
+    const { papers, answers } = this;
+    return papers?.broken && papers.before === answers.length ? [...papers.answers.values()].filter(({ state }) => state === "no").map(({ name }) => name) : [];
   }
 
   /** The one question that would close a ring, or null. */
@@ -608,7 +628,7 @@ export class Notebook extends EventTarget {
   async propose(ring) {
     const before = this.papers?.yeses || [];
     const code = await ringCode(ring);
-    const papers = { ring, code, yeses: [], answers: new Map(), sealed: false, broken: false, mine: this.myHome };
+    const papers = { ring, code, yeses: [], answers: new Map(), sealed: false, broken: false, mine: this.myHome, before: this.answers.length };
     this.papers = papers;
     this.former = null;
     this.turnedDown.delete(offerKey(ring));
@@ -738,7 +758,7 @@ export class Notebook extends EventTarget {
       const others = standing.filter((id) => id !== this.card.id);
       const theirs = others.length ? `The ${others.length === 1 ? "yes" : "yeses"} of ${list.format(others)} still ${others.length === 1 ? "stands" : "stand"}` : "";
       const kept = standing.length === others.length ? theirs && ` ${theirs}.` : theirs ? ` ${theirs}, and so does yours.` : " Your yes still stands.";
-      return { do: "propose", short: `Shall I put ring ${code} to everyone?`, ring, code, call: ["go_between", `Put ring ${code} to everyone.`], button: "Put this ring to everyone", message: `Put ring ${code} to everyone.`, say: `Ring ${code} is possible. ${this.ringWords(ring)}.${this.warning(ring)}${kept} Shall I put it to everyone?` };
+      return { do: "propose", short: `Shall I put ring ${code} to everyone?`, ring, code, call: ["go_between", `Put ring ${code} to everyone.`], button: "Put this ring to everyone", message: `Put ring ${code} to everyone.`, say: `Ring ${code} is possible. ${this.offerWords(ring)}${this.warning(ring)}${kept} Shall I put it to everyone?` };
     }
     const waiting = this.mended?.length ? [] : this.notesToRead();
     if (waiting.length) {
@@ -839,6 +859,13 @@ export class Notebook extends EventTarget {
   warning(ring) {
     const to = ring.moves.find((move) => move.from === this.card.id)?.to;
     return this.card.wants.pets === null && this.finder?.card(to)?.home.pets === false ? ` No pets are allowed in ${to}.` : "";
+  }
+
+  /** What a ring means for the visitor. Who gets which of the other homes is for those who ask. */
+  offerWords({ homes, moves }) {
+    const { to } = moves.find(({ from }) => from === this.card.id);
+    const others = homes.length > 2 ? `${countWord(homes.length - 1)} other households move too, each into the next home.` : "that household gets yours.";
+    return `You would get ${to}: ${homeWords(this.finder.card(to), this.areas)}. ${others.replace(/^./, (letter) => letter.toUpperCase())}`;
   }
 
   /** One ring in words: the home that the visitor would get, and who gets the others. */

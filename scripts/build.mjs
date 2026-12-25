@@ -84,7 +84,7 @@ class Build {
       return [key, { key, name: label, short, prefix, kind, theme, areas, rules, url: `${this.places.desks[name]}/`, tool: words[`${key}_tool`], takesRings: name !== "canal-quarter" }];
     }));
     files.set("data/desks.json", `${JSON.stringify(desks, null, 2)}\n`);
-    files.set("data/board-answers.json", `${JSON.stringify(Object.fromEntries((await readJson("src/desks/canal-quarter/cards.json")).map(({ id, facts, warnings }) => [id, { facts, warnings }])))}\n`);
+    files.set("data/readings.json", await read("src/desks/canal-quarter/readings.json"));
     await copyFiles(await siteFiles(), folder);
     await cp(path.join(ROOT, "src/site"), folder, { recursive: true, filter: (file) => !/network\.hocon$|agent-manifest\.json$/.test(file) });
     await this.kitFiles(folder);

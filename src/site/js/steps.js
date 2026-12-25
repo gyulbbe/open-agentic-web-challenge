@@ -8,23 +8,11 @@ import { countWord } from "../lib/numbers.js";
 import { bedroomsIn } from "../lib/rooms.js";
 import { FIELDS, homeWords, NO_NUMBER, readField } from "../lib/swap-card.js";
 import { WARNINGS } from "../lib/quotes.js";
+import { noteTitle, noteWords, valueWords } from "./note-card.js";
+import { LISTED } from "./notebook.js";
 
 const NOW = ["home_beds", "home_area", "home_stairs", "home_lift", "home_rent", "home_pets", "home_outdoor", "people"];
 const NEXT = ["want_beds_min", "want_beds_max", "want_areas", "want_stairs_max", "want_lift_ok", "want_rent_max", "want_pets", "want_outdoor", "move_from", "move_to"];
-
-/** A card value as people say it. */
-function valueWords(field, value, areas) {
-  if (value === null) return "";
-  if (value === true) return "yes";
-  if (value === false) return "no";
-  if (Array.isArray(value)) return value.length ? value.map((slug) => areas[slug] || slug).join(", ") : "anywhere";
-  if (field === "home_area") return areas[value] || value;
-  if (/rent/.test(field)) return `£${value}`;
-  if (/^move/.test(field)) return dayWords(value);
-  if (field === "want_stairs_max" && value >= 9) return "any number";
-  if (/_beds/.test(field) && value === 0) return "studio";
-  return String(value);
-}
 
 export class Steps {
   /** @param {{notebook:object, areas:object, isDemo:()=>boolean, onPaste:Function, onDoor:Function, linkFor:Function}} parts */
@@ -169,14 +157,25 @@ export class Steps {
     const notes = [...notebook.notes.values()].filter((note) => note.state !== "unread" || notebook.adverts.some((card) => card.id === note.id));
     const best = notebook.best;
     const read = notes.filter((note) => note.state !== "unread").length;
+    // What was set aside comes first: somebody may want to see why.
+    const order = [...notes].sort((a, b) => (b.state === "aside") - (a.state === "aside"));
     line.textContent = notebook.homesSeen ? `${notebook.rings.length} ${notebook.rings.length === 1 ? "ring" : "rings"} possible${notebook.aside.length ? `, ${notebook.aside.length} set aside` : ""}, ${read} ${read === 1 ? "note" : "notes"} read` : "";
     fill(body,
       best && notebook.finder ? [h("h3", { class: "font-bold" }, best.state === "nearly" ? "One question away" : "The best ring"), this.moves(best)] : h("p", {}, notebook.homesSeen ? `No ${notebook.aside.length ? "other " : ""}ring is possible yet.` : "Nothing to look through yet."),
       notebook.aside.length ? h("div", { class: "flex flex-wrap items-center gap-3" }, `You set ${notebook.aside.length === 1 ? "a ring" : `${notebook.aside.length} rings`} aside.`, notebook.aside.map((ring) => h("button", { type: "button", class: "button-quiet", onclick: () => notebook.takeBack(ring) }, `Offer ${ring.code} again`))) : null,
       notebook.unasked.map((ring) => h("div", { class: "flex flex-wrap items-center gap-3" }, `You did not want to ask ${notebook.desks[ring.question.desk].name} about ${ring.question.home}.`, h("button", { type: "button", class: "button-quiet", onclick: () => notebook.takeBack(ring) }, "Offer the question again"))),
-      notes.length ? [h("h3", { class: "pt-2 font-bold" }, "What the notes say"),
-        this.isDemo() && notebook.lists.size ? h("p", { class: "text-sm" }, "The demo voice is a script and cannot understand what people write. For the noticeboard's cards it files facts that we wrote down beforehand. A real model reads each card itself.") : null,
-        h("ul", { class: "grid gap-5 sm:grid-cols-2" }, notes.map((note) => this.note(note)))] : null);
+      notes.length ? [h("h3", { id: "notes", class: "scroll-mt-3 pt-2 font-bold outline-none", tabindex: "-1" }, "What the notes say"),
+        this.isDemo() && notebook.lists.size ? h("p", { class: "text-sm" }, "The demo voice is a script and cannot read. For each card it repeats what Qwen3-VL 4B, a small open model, filed when it read the cards on 25 December 2026, mistakes and all. A model of your own reads each card itself.") : null,
+        h("ul", { class: "grid gap-5 sm:grid-cols-2" }, order.map((note) => this.note(note)))] : null);
+  }
+
+  /** Go to what the notes say, from the picture further up. */
+  showNotes() {
+    const { box, body } = this.parts[2];
+    box.open = true;
+    const title = body.querySelector("#notes");
+    title.focus({ preventScroll: true });
+    title.scrollIntoView();
   }
 
   moves(ring) {
@@ -194,32 +193,14 @@ export class Steps {
 
   /** A stranger's note, with every filed fact marked in the words it came from. */
   note(note) {
-    const quotes = [...note.warnings.map((one) => ({ quote: one.quote, title: WARNINGS[one.kind].label, bad: true })), ...note.facts.map((one) => ({ quote: one.quote, title: `${FIELDS[one.field].label}: ${valueWords(one.field, one.value, this.areas)}` }))];
+    const against = note.dropped.filter(({ why }) => why === LISTED).length;
+    const unsaid = note.dropped.length - against;
     return h("li", { class: `relative border border-line bg-panel p-4 shadow-md ${note.state === "aside" ? "border-2 border-warn" : ""}` },
-      h("p", { class: "flex flex-wrap items-center justify-between gap-2 font-mono text-sm" }, note.id, note.state === "aside" ? h("strong", { class: "bg-warn px-1.5 text-panel" }, "Set aside") : h("span", { class: "text-soft" }, note.state === "unread" ? "not read yet" : `${note.facts.length} facts`)),
-      h("p", { class: "mt-2 font-hand text-lg leading-snug", dir: "auto", lang: note.lang || null }, Steps.marked(note.note, quotes)),
+      h("p", { class: "flex flex-wrap items-center justify-between gap-2 font-mono text-sm" }, noteTitle(note), note.state === "aside" ? h("strong", { class: "bg-warn px-1.5 text-panel" }, "Set aside") : h("span", { class: "text-soft" }, note.state === "unread" ? "not read yet" : `${note.facts.length} facts`)),
+      h("div", { class: "mt-2" }, noteWords(note, this.areas)),
       note.warnings.length ? h("ul", { class: "mt-3 space-y-1 border-t border-line pt-2 text-sm" }, note.warnings.map((one) => h("li", { class: "font-bold text-warn" }, WARNINGS[one.kind].label))) : null,
-      note.dropped.length ? h("p", { class: "mt-2 text-sm text-soft" }, `${note.dropped.length} left out: the note does not say so.`) : null);
-  }
-
-  /** Split a text at its quotes, and mark them. Text stays text: nothing here is HTML. */
-  static marked(text, quotes) {
-    const spans = [];
-    for (const { quote, title, bad } of quotes) {
-      const at = text.indexOf(quote);
-      if (at < 0) continue;
-      const end = at + quote.length;
-      const same = spans.find((span) => at < span.end && end > span.at);
-      if (same) { same.title += `. ${title}`; same.end = Math.max(same.end, end); same.at = Math.min(same.at, at); same.bad ||= bad; } else spans.push({ at, end, title, bad });
-    }
-    const out = [];
-    let here = 0;
-    for (const { at, end, title, bad } of spans.sort((a, b) => a.at - b.at)) {
-      out.push(text.slice(here, at), h("mark", { class: bad ? "bg-warn text-panel" : "bg-mark text-ink", title }, text.slice(at, end)));
-      here = end;
-    }
-    out.push(text.slice(here));
-    return out;
+      unsaid ? h("p", { class: "mt-2 text-sm text-soft" }, `${unsaid} left out: the note does not say so.`) : null,
+      against ? h("p", { class: "mt-2 text-sm text-soft" }, `${against} left out: the desk's list says otherwise.`) : null);
   }
 
   // --- 4 ------------------------------------------------------------------------------

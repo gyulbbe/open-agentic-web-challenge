@@ -15,7 +15,8 @@ const encoder = new TextEncoder();
 export class DemoVoice {
   /**
    * @param {{knows:(instructions:string)=>boolean, answer:(call:object)=>object}[]} roles
-   *   one script per agent; `answer` returns {text} or {calls:[[tool, arguments], ...]}
+   *   one script per agent; `answer` returns {text} or {calls:[[tool, arguments], ...]}, and
+   *   with `pause` how many words' time it takes to read something first
    */
   constructor(roles, { pace = 14 } = {}) {
     this.roles = roles;
@@ -62,14 +63,15 @@ export class DemoVoice {
   }
 
   async respond(body, signal) {
-    const { text = "", calls = [] } = DemoVoice.reply(this.roles, body);
+    const { text = "", calls = [], pause = 0 } = DemoVoice.reply(this.roles, body);
     const id = `demo-${crypto.randomUUID()}`;
     const chunk = (delta, finish = null) => encoder.encode(`data: ${JSON.stringify({ id, object: "chat.completion.chunk", model: "demo-voice", choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`);
     const { pace } = this;
-    const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+    const stopped = new Promise((resolve) => { signal?.addEventListener("abort", resolve, { once: true }); });
+    const wait = (ms) => Promise.race([stopped, new Promise((resolve) => { setTimeout(resolve, ms); })]);
     const stream = new ReadableStream({
       async start(controller) {
-        await wait(pace * 16);
+        await wait(pace * (16 + pause));
         for (const piece of text.match(/\s*\S+/g) || []) {
           if (signal?.aborted) break;
           controller.enqueue(chunk({ content: piece }));

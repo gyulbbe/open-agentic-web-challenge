@@ -67,6 +67,13 @@ export function actionsFor(notebook, laws) {
     return { handed_in: { ring: code, to: name, reference, ...(day ? { answers_by: day } : {}), ...(notebook.isHandedIn ? {} : { out_of_date: "The visitor has changed their card since then, so they have to tell that landlord." }), signatures: "That landlord's own window checked every signature again before it gave out the reference.", others: "Each of the other households hands the same ring in to its own landlord." } };
   };
 
+  /** What the reader has set aside, and why. Code words it, because the note itself may say anything. */
+  const warned = (notes) => notes.filter((one) => one.state === "aside").map((one) => `I set ${one.id} aside: ${warningWords(one.warnings)}.`).join(" ");
+  const setAside = () => {
+    const words = warned([...notebook.notes.values()]);
+    return words ? `${words} Read the note itself under “What the notes say”, below the picture. ` : "";
+  };
+
   /** How many messages have gone to which site. The page lists them word for word. */
   const whatWent = () => {
     const { sent } = notebook;
@@ -81,9 +88,7 @@ export function actionsFor(notebook, laws) {
       const again = note.again ? " Last time its values were words. Write numbers as digits, dates like 2027-03-01, and otherwise yes or no." : "";
       return { note: { card: note.id, text: note.note }, left, now: `File card ${note.id} with website_file_note before you answer. Copy its words in ${language}.${again}`, fresh: true };
     }
-    const aside = done.filter((one) => one.state === "aside").map((one) => ` I set ${one.id} aside: ${warningWords(one.warnings)}.`);
-    // Code words the report. Otherwise a note could slip its own words into it.
-    return { left: 0, say: await say(`I read ${count(done.length, "note")}.${aside.join("")}`), final: true };
+    return { left: 0, say: await say([`I read ${count(done.length, "note")}.`, warned(done)].filter(Boolean).join(" ")), final: true };
   };
 
   return [
@@ -267,12 +272,12 @@ export function actionsFor(notebook, laws) {
         type: "object",
         additionalProperties: false,
         required: ["about"],
-        properties: { about: { type: "string", enum: ABOUT_TOPICS, description: "what: what this page does and what you can do, also for a greeting. problem: which problem it solves, and for whom. how: how it works, step by step. real: what is real and what is made up. ai: whether an AI, a script or a person answers, which models work, and in which languages. agents: which agents there are and what each does. different: what is new here, how it differs from other swap services, and why it needs agents. search: how rings are found, how long they can be, and Swap Day. rivals: what happens when two people want the same home. mistakes: what happens when a model is wrong, and which parts are code. limits: what a ring or this page cannot do. scams: what happens to dishonest notes, and to somebody who tries to trick the agents. tech: what it is built on, and how the sites talk to each other. numbers: where the statistics come from. trust: why they can trust it, and whether it is safe. yes: what a yes means, and what happens when somebody says no. join: how a landlord or a group gets a door here. privacy: where the visitor's words and card go. key: what happens to an API key, and whether one is needed. reuse: which parts other people can use for their own projects. cost: what it costs. maker: who made it, its code and its name." } },
+        properties: { about: { type: "string", enum: ABOUT_TOPICS, description: "what: what this page does and what you can do, also for a greeting. problem: which problem it solves, and for whom. how: how it works, step by step. real: what is real and what is made up. ai: whether an AI, a script or a person answers, which models work, and in which languages. agents: which agents there are and what each does. different: what is new here, how it differs from other swap services, and why it needs agents. search: how rings are found, how long they can be, and Swap Day. rivals: what happens when two people want the same home. mistakes: what happens when a model is wrong, and which parts are code. limits: what a ring or this page cannot do. scams: what happens to dishonest notes, which ones were set aside here, and what if somebody tries to trick the agents. tech: what it is built on, and how the sites talk to each other. numbers: where the statistics come from. trust: why they can trust it, and whether it is safe. yes: what a yes means, and what happens when somebody says no. landlords: why a landlord would join, and whether a real one has. join: how a landlord or a group gets a door here. privacy: where the visitor's words and card go. key: what happens to an API key, and whether one is needed. reuse: which parts other people can use for their own projects. cost: what it costs. maker: who made it, its code and its name." } },
       },
       execute: async ({ about }) => {
         notebook.explained.add(about);
         notebook.curious = true;
-        const first = { ai: () => `${whoAnswers(notebook.model)} `, privacy: whatWent }[about]?.() ?? "";
+        const first = { ai: () => `${whoAnswers(notebook.model)} `, privacy: whatWent, scams: setAside }[about]?.() ?? "";
         return { ok: true, say: await say(`${first}${ABOUT[about]}`, await notebook.offer()) };
       },
     },

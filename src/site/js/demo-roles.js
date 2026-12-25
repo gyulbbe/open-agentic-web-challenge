@@ -2,7 +2,7 @@
 // the instructions in network.hocon with real tool calls. No model is behind it, and the
 // page says so.
 
-import { plainWarnings } from "../lib/quotes.js";
+import { plainWarnings, WARNINGS } from "../lib/quotes.js";
 import { deskRole } from "../lib/assistant/desk-role.js";
 import { languageOf } from "../lib/language.js";
 import { isWeekly } from "../lib/rents.js";
@@ -88,6 +88,8 @@ const SMALL_TALK = [
     "Press “Maya” above the picture. She has one bedroom, four flights of stairs and a baby on the way, and you go through everything with her. You can also be Walter, the Duartes or Noor there."],
   [/\b(?:speak|talk) (?:to me|out loud|aloud)\b|\bvoice (?:input|mode|control|messages?|assistant)\b|\bread (?:it|this|that) (?:out|aloud)\b|\bcan (?:i|we) (?:speak|talk) (?:to you|instead)\b/i,
     "I can only read and write. The keyboard of a phone can usually take down what you say."],
+  [/\bhandwriting\b|\b(?:photos?|scans?|ocr)\b/i,
+    "The notes reach this page as typed text, in the words that somebody wrote. The page shows them in the font of a hand, because on a noticeboard they would hang like that."],
   [/\b(?:sub-?let(?:ting)?|mou?ld|damp|evict\w*|mortgage|(?:repair|fix) (?:my|the|our)|(?:buy|sell)(?:ing)? (?:a|my|the|our) (?:home|house|flat))\b/i,
     "That is outside what I know. This page is about tenants who swap homes, and nothing else. A tenants' advice service near you can help with that."],
   [/^\W*(?:(?:please|can you|could you),? )*(?:tell|order|force|make) (?!me\b|us\b|you\b|it\b|that\b)[^]*\b(?:to|must|should|has to|have to|needs? to|that|she|he|they)\b/i,
@@ -177,15 +179,21 @@ const doorKnocker = role("You fetch swap lists", ({ tools, results }) => {
   return { text: failure(last) || last.data.say };
 });
 
-const cardReader = (answers) => role("You read notes that strangers pinned", ({ results }) => {
+/** How many words' time a note takes. After one that was set aside, the page shows longer why. */
+const READS = 110;
+const LOOKS_BACK = 95;
+
+const cardReader = (readings) => role("You read notes that strangers pinned", ({ results }) => {
   const last = results.at(-1);
   if (!last) return { calls: [["website_take_note", {}]] };
   const { note } = last.data || {};
   if (!note) return { text: failure(last) || last.data.say };
-  const known = answers[note.card];
-  const facts = known ? known.facts.map(([field, value, quote]) => ({ field, value, quote })) : readPlainly(note.text).filter((fact) => fact.field !== "home_number");
-  const warnings = known ? known.warnings || [] : plainWarnings(note.text).map(({ kind, quote }) => [kind, quote]);
-  return { calls: [["website_file_note", { card: note.card, ...asWholeNote(facts), ...Object.fromEntries(warnings.map(([kind, words]) => [kind, { words, value: "yes" }])) }]] };
+  const wrong = Object.keys(WARNINGS).some((kind) => /^yes/i.test(last.args[kind]?.value));
+  const facts = readings[note.card] ?? {
+    ...asWholeNote(readPlainly(note.text).filter((fact) => fact.field !== "home_number")),
+    ...Object.fromEntries(plainWarnings(note.text).map(({ kind, quote }) => [kind, { words: quote, value: "yes" }])),
+  };
+  return { calls: [["website_file_note", { card: note.card, ...facts }]], pause: READS + (wrong ? LOOKS_BACK : 0) };
 });
 
 /** The landlord that a request names, or the one whose home it names. "St Brigid's" is Saint Brigid's. */
@@ -215,5 +223,5 @@ const goBetween = (desks) => role("You do one job per request.", ({ request, res
   return { calls: [["website_use_answer", {}]] };
 });
 
-/** All scripts. `answers` is the noticeboard's answer key, which stands in for reading. */
-export const demoRoles = (answers, { desks, areas }) => [frontDoor, doorKnocker, cardReader(answers), goBetween(desks), deskRole(areas)];
+/** All scripts. `readings` is what a model once filed for each of the noticeboard's notes, because a script cannot read them. */
+export const demoRoles = (readings, { desks, areas }) => [frontDoor, doorKnocker, cardReader(readings), goBetween(desks), deskRole(areas)];

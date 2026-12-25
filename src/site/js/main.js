@@ -3,7 +3,7 @@
 
 import { dayWords, spanWords } from "../lib/dates.js";
 import { h, fill } from "../lib/dom.js";
-import { countWord } from "../lib/numbers.js";
+import { count, countWord } from "../lib/numbers.js";
 import { inline } from "../lib/assistant/words.js";
 import { ChatPanel } from "../lib/assistant/chat-panel.js";
 import { Dialogs } from "../lib/assistant/dialogs.js";
@@ -17,8 +17,9 @@ import { demoRoles } from "./demo-roles.js";
 import { keepCard } from "./keep-card.js";
 import { agentAt, findDesk, parcels, setDoors } from "./doors.js";
 import { lawsFor } from "./law.js";
-import { pageQuestions } from "./about.js";
+import { STANDARD, pageQuestions } from "./about.js";
 import { quickAnswers } from "./quick-answers.js";
+import { Reading } from "./reading.js";
 import { RingTable } from "./ring-table.js";
 import { Steps } from "./steps.js";
 import { wakeFor } from "./try-desk.js";
@@ -42,6 +43,7 @@ class Page {
   async start() {
     this.activity = new Activity(at("#activity"), { desks });
     this.table = new RingTable(at("#ring"), { areas });
+    this.reading = new Reading(at("#ring"), { areas });
     this.steps = new Steps(at("#steps"), { notebook, areas, isDemo: () => this.room?.isDemo, onPaste: (field) => this.paste(field), onDoor: (address) => this.addDoor(address), linkFor: (ring) => this.ringLink(ring) });
     this.dialogs = new Dialogs({ explainVisit: (info) => this.explainVisit(info), describe: (item) => this.describe(item) });
     const askVisits = this.dialogs.askVisits.bind(this.dialogs);
@@ -56,9 +58,9 @@ class Page {
       this.draw();
       return allowed;
     };
-    this.room = new EngineRoom({ base: new URL("./", document.baseURI).href, dialogs: this.dialogs, roles: demoRoles(await load("board-answers.json"), { desks, areas }), note: (text) => this.prepare(text), ownWords: () => notebook.ownWords(), memory: LAST_EXCHANGE, ...parcels(notebook) });
-    const settings = new SettingsDialog(this.room, { siteName: "Round the Houses" });
-    at("#settings").addEventListener("click", () => settings.open());
+    this.room = new EngineRoom({ base: new URL("./", document.baseURI).href, dialogs: this.dialogs, roles: demoRoles((await load("readings.json")).notes, { desks, areas }), note: (text) => this.prepare(text), ownWords: () => notebook.ownWords(), memory: LAST_EXCHANGE, ...parcels(notebook) });
+    this.settings = new SettingsDialog(this.room, { siteName: "Round the Houses" });
+    at("#settings").addEventListener("click", () => this.settings.open());
     this.chat = new ChatPanel(at("#chat"), {
       room: this.room,
       name: "the assistant",
@@ -67,7 +69,7 @@ class Page {
       say: (event) => this.activity.words(event, this.room.span(event.id)),
       language: () => notebook.language,
       knows: (url) => this.knows(url),
-      onSettings: () => settings.open(),
+      onSettings: () => this.settings.open(),
     });
     this.chat.onSaid = (text, typed) => notebook.hear(text, typed);
     this.chat.onAnswer = () => { notebook.takeReceipt(this.room.engine.slyData.ring_receipt); this.settle(); };
@@ -78,7 +80,7 @@ class Page {
       this.room.engine.trace.addEventListener("event", ({ detail }) => this.hear(detail));
       this.draw();
     });
-    this.room.addEventListener("idle", () => this.draw());
+    this.room.addEventListener("idle", () => { this.reading.end(); this.draw(); });
     this.room.addEventListener("busy", () => { at("#side").scrollTo({ top: 0 }); this.draw(); });
     const { isBack, doors } = keepCard(notebook);
     notebook.addEventListener("change", ({ detail }) => this.onChange(detail));
@@ -104,10 +106,10 @@ class Page {
     else if (isBack) this.chat.add("note", "Your card is still here. Only the lists have to come in again. To start anew, press “myself” above the picture.");
   }
 
-  /** The other sites to which an answer may link: the landlords, the sources of the law, our code and the runtime's. */
+  /** The other sites to which an answer may link: the landlords, the sources of the law and of the landlords' duties, our code and the runtime's. */
   knows({ origin, href }) {
     const sources = laws.flatMap((law) => [law, law.moreThanTwo, law.money]).flatMap((part) => part?.url ?? []);
-    return [...Object.values(desks), ...sources.map((url) => ({ url }))].some(({ url }) => new URL(url).origin === origin) || /^https:\/\/github\.com\/(?:gyulbbe\/open-agentic-web-challenge|cognizant-ai-labs\/agentic-web)(?:\/|$)/.test(href);
+    return [...Object.values(desks), ...[...sources, STANDARD].map((url) => ({ url }))].some(({ url }) => new URL(url).origin === origin) || /^https:\/\/github\.com\/(?:gyulbbe\/open-agentic-web-challenge|cognizant-ai-labs\/agentic-web)(?:\/|$)/.test(href);
   }
 
   /** Before each message: say which doors the agents may knock on, and what the page offers next. */
@@ -154,14 +156,18 @@ class Page {
     this.draw();
   }
 
-  onChange({ what, byHand }) {
-    if (what === "reading" || what === "proposed") this.busy = what;
+  onChange({ what, byHand, id }) {
+    if (what === "proposed") this.busy = what;
+    if (what === "reading" || what === "note") {
+      if (id) this.reading.show(notebook.notes.get(id), notebook.pile);
+      else this.reading.end();
+    }
     // In the chat the answer says it. A change by hand has no answer.
     if (byHand && notebook.effect && notebook.effect !== this.lastEffect) this.chat.add("note", notebook.effect);
     if (!byHand) this.steps.leaveForm();
     this.lastEffect = notebook.effect;
     if (what === "sealed") this.turning = true;
-    if (what === "begin") this.turning = false;
+    if (what === "begin") { this.turning = false; this.reading.clear(); }
     this.draw();
   }
 
@@ -193,14 +199,32 @@ class Page {
   /** The next step in a sentence, with its button. `papers` is the link to a signed ring that the visitor hands in themselves. */
   drawNext(next, papers) {
     const busy = this.room.isBusy;
-    const again = next.do === "done" ? h("button", { type: "button", class: "button-quiet", onclick: () => { this.turning = true; this.draw(); } }, "Watch it turn") : null;
+    const { refusals } = notebook;
+    const no = refusals.length ? `${list.format(refusals)} said no. ` : "";
+    const says = busy ? "The agents are at work. The chat shows what they are doing." : next.do === "card" && !notebook.facts.length ? "Start with your card: say it in the chat, or fill it in by hand below." : no + next.say;
     this.nextHadFocus ||= at("#next").contains(document.activeElement);
-    fill(at("#next"), h("p", { class: "text-lg leading-snug" }, inline(busy ? "The agents are at work. The chat shows what they are doing." : next.do === "card" && !notebook.facts.length ? "Start with your card: say it in the chat, or fill it in by hand below." : next.say)),
-      h("div", { class: "mt-3 flex flex-wrap gap-3 empty:hidden" }, busy || !next.button ? null : h("button", { type: "button", class: "button", onclick: () => this.chat.send(next.message, { own: false, states: Boolean(next.states) }) }, next.button), papers && !busy ? h("a", { class: "button", href: papers, target: "_blank", rel: "noopener" }, "Open the papers") : null, again));
+    fill(at("#next"), h("p", { class: "text-lg leading-snug" }, inline(says)), busy ? null : h("div", { class: "mt-3 flex flex-wrap items-center gap-3 empty:hidden" }, this.nextButtons(next, papers)));
     if (busy) return;
     // The button for the next step takes the place of the one that was pressed.
     if (this.nextHadFocus && document.activeElement === document.body) at("#next button")?.focus({ preventScroll: true });
     this.nextHadFocus = false;
+  }
+
+  nextButtons(next, papers) {
+    const quiet = (label, onclick) => h("button", { type: "button", class: "button-quiet", onclick }, label);
+    const read = [...notebook.notes.values()].filter((note) => note.state !== "unread");
+    const aside = read.filter((note) => note.state === "aside").length;
+    const isDone = next.do === "done";
+    return [
+      next.button ? h("button", { type: "button", class: "button", onclick: () => this.chat.send(next.message, { own: false, states: Boolean(next.states) }) }, next.button) : null,
+      papers ? h("a", { class: "button", href: papers, target: "_blank", rel: "noopener" }, "Open the papers") : null,
+      read.length && !notebook.papers ? quiet(`See the ${count(read.length, "note")}${aside ? `, ${countWord(aside)} set aside` : ""}`, () => this.steps.showNotes()) : null,
+      // Whoever has gone through the story with the script can now see a model do it.
+      isDone && VISITORS[notebook.who] ? (this.room.isDemo
+        ? h("button", { type: "button", class: "button", onclick: () => this.settings.open() }, "Play it with a real model")
+        : quiet("Play it again", () => this.be(notebook.who))) : null,
+      isDone ? quiet("Watch it turn", () => { this.turning = true; this.draw(); }) : null,
+    ];
   }
 
   /** Messages to press instead of typing them, and which of them say something about the visitor. */

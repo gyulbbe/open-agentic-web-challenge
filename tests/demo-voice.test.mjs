@@ -5,8 +5,10 @@ import assert from "node:assert/strict";
 import { DemoVoice } from "../src/lib/assistant/demo-voice.js";
 import { splitNote, withNote } from "../src/lib/assistant/page-note.js";
 import { demoRoles } from "../src/site/js/demo-roles.js";
+import { LISTED } from "../src/site/js/notebook.js";
 import { pageLine } from "../src/site/js/page-line.js";
 import { VISITORS } from "../src/site/js/visitors.js";
+import { answers, read, upTo, use } from "./support/town.mjs";
 
 const desk = (key, name, prefix) => ({ key, name, prefix, tool: key });
 const desks = { harbour_row: desk("harbour_row", "Harbour Row Homes", "HR"), millrace: desk("millrace", "Millrace Housing Co-op", "MC"), saint_brigids: desk("saint_brigids", "Saint Brigid's Trust", "SB"), canal_quarter: desk("canal_quarter", "Canal Quarter Tenants' Union", "CQ") };
@@ -61,6 +63,31 @@ test("a desk's script reads the facts about a home on offer", () => {
   const desk = (request) => DemoVoice.reply(roles, { messages: [{ role: "system", content: "You are the swap desk of Saint Brigid's Trust, a charity landlord." }, { role: "user", content: request }], tools: [] }).calls[0];
   assert.deepEqual(desk("Would SB-19 take HR-12: 4 flights of stairs, no lift, 1 bedroom, Harbour, £428, pets allowed?"), ["website_ask_household", { home: "SB-19", beds: 1, stairs: 4, lift: false, rent: 428, pets: true, area: "Harbour" }]);
   assert.deepEqual(desk("Do you have a two bed on the Hill?"), ["website_find_homes", { beds: 2, area: "St Brigid's Hill" }]);
+});
+
+test("a script cannot read, so it files what a model filed in one run, and the page checks that like any answer", async () => {
+  const { notes } = read("desks/canal-quarter/readings.json");
+  assert.deepEqual(Object.keys(notes), Object.keys(answers));
+  const readers = demoRoles(notes, { desks, areas });
+  const notebook = await upTo.lists();
+  const messages = [{ role: "system", content: "You read notes that strangers pinned to a noticeboard." }, { role: "user", content: "Read the notes." }];
+  const pauses = [];
+  let end = "";
+  while (!end) {
+    const { calls: [[tool, args]] = [[]], text, pause } = DemoVoice.reply(readers, { messages, tools: [] });
+    if (!tool) { end = text; break; }
+    pauses.push(pause ?? 0);
+    const id = `call-${messages.length}`;
+    messages.push({ role: "assistant", content: "", tool_calls: [{ id, function: { name: tool, arguments: JSON.stringify(args) } }] }, { role: "tool", tool_call_id: id, content: JSON.stringify(await use(notebook, tool.slice("website_".length), args)) });
+  }
+  assert.match(end, /^I read 6 notes\. I set CQ-11 aside: it asks for money and gives orders to an AI\. Ring FNJV-K7XJ is possible\./);
+  assert.deepEqual([pauses.length, pauses[0], pauses[4] > pauses[3]], [7, 0, true], "one look at the pile, six notes, and a longer look at what was wrong with the third");
+  for (const card of Object.keys(notes)) assert.equal((await use(notebook, "file_note", { card, ...notes[card] })).ok, true, card);
+  assert.deepEqual([...notebook.notes.values()].filter(({ state }) => state === "aside").map(({ id }) => id), ["CQ-11", "CQ-19"], "the second scam does not get through either");
+  // "Me sobra una habitación" is a room to spare. The model took it for the size of the home, and the union's list knows better.
+  const { facts, dropped } = notebook.notes.get("CQ-06");
+  assert.ok(!facts.some(({ field }) => ["home_beds", "home_area"].includes(field)));
+  assert.deepEqual(dropped.filter(({ why }) => why === LISTED).map(({ field, value }) => [field, value]), [["home_beds", 1], ["home_area", "harbour"]]);
 });
 
 test("the page's line comes off again", () => {

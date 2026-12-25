@@ -48,7 +48,7 @@ test("there are words for every fact that the assistant may file, whatever its v
 
 test("the assistant names what is answering", async () => {
   const notebook = open();
-  assert.match((await use(notebook, "explain_page", { about: "ai" })).say, /^The demo voice answers you now\. You choose that under AI model settings\. The demo voice is a script\./);
+  assert.match((await use(notebook, "explain_page", { about: "ai" })).say, /^The demo voice answers you now\. You choose that under AI model settings\. The demo voice is a script, no AI\./);
   notebook.model = "qwen3-vl:4b";
   assert.match((await use(notebook, "explain_page", { about: "ai" })).say, /^Your own model answers you now: qwen3-vl:4b\. /);
 });

@@ -101,7 +101,14 @@ One two-way swap normally makes two leases, so swaps are roughly HALF the lease 
 - **Academic.** "The plethora of competing platforms, while overcoming the problem of poor access to the marketplace, ironically increases the searching required." AHURI Final Report 307, Oct 2018, p. 23 (Australia). It also proposes a top-trading-cycles swap platform for social housing (p. 23-24), so that idea is prior art. https://www.ahuri.edu.au/sites/default/files/migration/documents/AHURI-Final-Report-307-Matching-markets-in-housing-and-housing-assistance.pdf
 - **Counter-evidence.** Zurich study, p. 17: a ring is seen as much riskier because one refusing landlord "den gesamten Prozess zum Scheitern bringen kann". IKEM for WWF, Sept 2024, p. 10: the biggest problem is too few downsizers; Frankfurt-style ring models are hard to implement. https://www.ikem.de/wp-content/uploads/2024/12/2024-09-02_Studie_Mietwohnungstausch_final-1.pdf
 
-## 9. Waiting list: TRUE
+## 9. What landlords in England must do: TRUE
+Read on 25 December 2026 in the regulator's Tenancy Standard, in force since 1 April 2024. https://www.gov.uk/government/publications/tenancy-standard
+- 1.4.1: "Registered providers must support relevant tenants living in eligible housing to mutually exchange their homes."
+- 2.4.1: "Registered providers must offer a mutual exchange service which allows relevant tenants potentially eligible for mutual exchange, whether pursuant to a statutory right or a policy of the registered provider, to easily access details of all (or the greatest practicable number of) available matches without payment of a fee."
+- Councils too: "The outcomes of the consumer standards apply to all landlords registered with us, including local authorities." https://www.gov.uk/government/collections/regulatory-standards-for-landlords
+- LIMITS: it says "available matches". It does not mention rings, and it does not say that a landlord has to open its list to other sites.
+
+## 10. Waiting list: TRUE
 "There were 1.34 million households on local authority housing registers (commonly known as waiting lists) at 31 March 2025 ... the highest it has been since 2014." MHCLG, 13 Nov 2025 (tenants report, link in section 3). The source warns the total "is likely to overstate" need, and households on two lists count twice.
 
 ## Not opened / failed
