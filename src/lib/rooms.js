@@ -27,6 +27,9 @@ const KINDS = FIRST_PART.map((first, i) => new RegExp(`${start}(?:(?:${first})(?
 const FIGURES = new RegExp(`${start}([1-6])(?:[.,]5)?-?(?: ?(?:-|–|bis|oder|à|ou|tot|of|до|или|або|eller) ?([1-6])(?:[.,]5)?)?(?:-(?:zimmer|raum|kamer)|[- ]?(?:х[- ]?)?(?:${SECOND_PART}|rum och kök|rok(?!\\p{L})|h ?\\+ ?k|\\+ ?kk))|(?<=(?<!\\p{L})(?:un|en|du|le|appartement|logement) )[tf]([1-6])(?!\\d)`, "giu");
 const ONE_ROOM = new RegExp(`${start}(?:${STUDIO})`, "iu");
 
+/** "A studio or a one bed", "un studio": words that name a home with one room for everything. */
+export const namesStudio = (words) => ONE_ROOM.test(words.normalize("NFC"));
+
 /**
  * The numbers of bedrooms that such words stand for, smallest first: [1] for "Zweizimmerwohnung",
  * [1, 2] for "2-3 pièces", [0] for a studio. Empty when the words count bedrooms or say nothing.

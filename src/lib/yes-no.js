@@ -2,6 +2,8 @@
 // language.js). The page offers one step at a time, so code can tell what each of them means.
 // A model does not have to guess it.
 
+import { evenly } from "./spelling.js";
+
 /** How people begin when they agree, a line for each language. */
 const YES = `
   no problem, no worries, no objections?, not a problem, (?:i|we) don't mind, (?:i )?can't wait, (?:i )?don't see why not, i wouldn't say no
@@ -72,7 +74,7 @@ const ONLY_ASKS = /^[^\p{L}]*(?:(?:and|so|ok|okay)[^\p{L}]+)*(?:is there|are the
 
 /** True when somebody turns down what is on offer and asks for something else: "I don't like this one, show me another." */
 export function wantsAnother(text) {
-  const said = String(text).normalize("NFC").replaceAll("’", "'").trim();
+  const said = evenly(text).trim();
   return said.length < 100 && !ONLY_ASKS.test(said) && (ANOTHER.test(said) || ALONE.test(said));
 }
 
@@ -94,6 +96,8 @@ const NEXT = `
 
 const only = (phrases) => new RegExp(`^[^\\p{L}]*(?:(?:and|so|ok|okay),? )?(?:${phrases.trim().split(/\s*[,\n]\s*/).join("|")})[\\s\\p{P}]*$`, "iu");
 const [ASKS_WHY_NOT, ASKS_NEXT] = [only(WHY_NOT), only(NEXT)];
+/** "Could you do that for me, please?" asks nothing. It says yes. */
+const PLEASE_DO = /^\W*(?:(?:yes|ok|okay|sure|great|then|and|so)\W+)*(?:please )?(?:(?:can|could|would|will) you(?: (?:please|just|kindly))?(?: (?:do (?:it|that|this|so)|go ahead|start|begin|go on|get on with (?:it|that)))?|would you mind (?:doing (?:it|that|this|so)|going ahead))(?:,? (?:for (?:me|us)|now|then|please))*\W*$/i;
 
 const starts = (phrases, unspaced) => new RegExp(`^[^\\p{L}]*(?:(?:${phrases.trim().split(/\s*[,\n]\s*/).join("|")})(?![\\p{L}\\p{M}])|${unspaced})`, "iu");
 const AGREES = starts(YES, "はい|ええ|うん|お願い|いいです|いいよ|どうぞ|もちろん|好|是的|可以|行|对|没问题|当然|ใช่|ได้|ตกลง|โอเค");
@@ -104,7 +108,7 @@ const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script
 
 /** How many words stand beside the yes or the no that a text begins with, or -1 when it begins with neither. */
 function beside(text) {
-  const said = String(text).normalize("NFC").replaceAll("’", "'").trim();
+  const said = evenly(text).trim();
   const words = [REFUSES, AGREES].find((one) => one.test(said));
   if (!words) return -1;
   return (said.replace(words, "").match(/[\p{L}\p{M}'-]+/gu) ?? []).reduce((sum, word) => sum + (UNSPACED.test(word) ? [...word].length / 2 : 1), 0);
@@ -124,8 +128,8 @@ export const bareAnswer = (text) => beside(text) === 0;
  * other questions and a "but" say more, so they are left to the model.
  */
 export function plainAnswer(text) {
-  const said = String(text).normalize("NFC").replaceAll("’", "'").trim();
-  if (ASKS_WHY_NOT.test(said)) return "yes";
+  const said = evenly(text).trim();
+  if (ASKS_WHY_NOT.test(said) || PLEASE_DO.test(said)) return "yes";
   if (ASKS_NEXT.test(said)) return "next";
   if (RATHER_NOT.test(said)) return "no";
   const [answer, words] = REFUSES.test(said) ? ["no", REFUSES] : ["yes", AGREES];

@@ -12,7 +12,7 @@ import { buildCss } from "./css.mjs";
 import { ROOT, copyFiles, deskFiles, siteFiles } from "./shared-files.mjs";
 import { DESKS, TARGETS, folderOf } from "./targets.mjs";
 import { FILLED, makeDesk } from "../src/desk-kit/make-desk.js";
-import { fillText, networkFiles } from "../src/desk-kit/network-files.js";
+import { networkFiles } from "../src/desk-kit/network-files.js";
 import { boardCard } from "../src/lib/town-story.js";
 import { AgentNetwork, parseHocon, validateNetwork } from "../vendor/agentic-web/runtime/index.js";
 import { parseExternalAgent } from "../vendor/agentic-web/runtime/kernel.js";

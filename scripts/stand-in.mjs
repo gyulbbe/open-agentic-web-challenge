@@ -58,7 +58,8 @@ export async function standIn({ think = 0, site = "" } = {}) {
     const wrong = complaint(messages);
     if (wrong) { response.writeHead(400, { ...HEADERS, "content-type": "application/json" }).end(JSON.stringify({ error: { message: `The stand-in found ${wrong}.` } })); return; }
 
-    const { text = "", calls = [] } = DemoVoice.reply(roles, { messages, tools });
+    // Without tools the page wants a translation. This stand-in knows no languages, and says the same again.
+    const { text = "", calls = [] } = tools.length ? DemoVoice.reply(roles, { messages, tools }) : { text: messages.at(-1).content };
     const all = calls.length ? [...calls, ...ahead(calls[0][0], tools.map((one) => one.function.name))] : [];
     const id = crypto.randomUUID();
     const chunk = (delta, finish = null) => response.write(`data: ${JSON.stringify({ id, object: "chat.completion.chunk", model: "stand-in", choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`);

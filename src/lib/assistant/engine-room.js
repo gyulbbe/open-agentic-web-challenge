@@ -12,13 +12,17 @@ import { withNote } from "./page-note.js";
 import { forgive } from "./small-models.js";
 import { Visits } from "./visits.js";
 
+const TRANSLATE = "Translate the user's message into English. Write the translation and nothing else. Never answer the message.";
+/** In milliseconds. A small model on a home computer needs 200. */
+const TRANSLATE_WITHIN = 6000;
+
 export class EngineRoom extends EventTarget {
   /**
-   * @param {{base:string, dialogs:object, roles:object[], note?:(text:string)=>Promise<string>, ownWords?:()=>Promise<string>, memory?:number, goesAlong?:Function, comesBack?:Function}} options
+   * @param {{base:string, dialogs:object, roles:object[], note?:(text:string)=>Promise<string>, ownWords?:(didSomething:boolean)=>Promise<string>, memory?:number, goesAlong?:Function, comesBack?:Function}} options
    *   `base` is the folder with agent-manifest.json, `dialogs` asks the visitor (see
    *   dialogs.js), `roles` are the demo voice's scripts, `note` makes the line that the page
    *   adds under each message (see page-note.js), `ownWords` is what the page says itself
-   *   when a model used no tool twice, and `memory` is how many of the latest messages the
+   *   when a model used no tool twice or has no words left, and `memory` is how many of the latest messages the
    *   front agent gets to see again. `goesAlong` and `comesBack` say what may pass on a visit
    *   to another site besides words (see visits.js).
    */
@@ -103,7 +107,8 @@ export class EngineRoom extends EventTarget {
    * line to each message, every message needs a tool. Small models skip it now and then and
    * make something up or say their last answer again. So an answer without a tool is thrown
    * away once, and the second try does not see the earlier messages it could copy. When that
-   * one uses no tool either, the page speaks for itself.
+   * one uses no tool either, the page speaks for itself. So it does when an agent has used its
+   * tools and then says nothing at all.
    */
   async ask(text, onEvent = () => {}) {
     this.visits.forget();
@@ -114,22 +119,43 @@ export class EngineRoom extends EventTarget {
       const note = await this.note(text);
       const before = this.engine.history.slice(-this.memory);
       this.engine.history = [...before];
-      const first = await this.turn(text, note, onEvent);
+      const first = await this.spoken(await this.turn(text, note, onEvent), note);
       if (!note || first.tools || this.steered || this.isDemo) return first;
       this.engine.history = [];
-      const second = await this.turn(text, `Your first answer used no tool, so the page threw it away. ${note}`, onEvent);
-      const said = this.engine.history;
-      if (!second.tools && this.ownWords) {
-        second.text = await this.ownWords();
-        if (said.at(-1)?.role === "assistant") said.at(-1).content = second.text;
-      }
-      this.engine.history = [...before, ...said];
+      const second = await this.spoken(await this.turn(text, `Your first answer used no tool, so the page threw it away. ${note}`, onEvent), note, true);
+      this.engine.history = [...before, ...this.engine.history];
       return second;
     } finally {
       this.stream = null;
       this.isBusy = false;
       this.emit("idle");
     }
+  }
+
+  /**
+   * What the visitor has written, in English, from the model that is about to answer them. ""
+   * when a script answers, when the model does not say it soon enough, or when it says much
+   * more than that. Some models write down what they think first.
+   */
+  async inEnglish(text) {
+    if (this.isDemo) return "";
+    const { llm, network } = this.engine.top;
+    const model = this.setup.model || network.config.llm_config.model_name;
+    try {
+      const { content } = await llm.chat({ model, messages: [{ role: "system", content: TRANSLATE }, { role: "user", content: text }], signal: AbortSignal.timeout(TRANSLATE_WITHIN) });
+      const english = content.replace(/^[^]*<\/think>/, "").trim();
+      return english.length > 3 * text.length + 100 ? "" : english;
+    } catch { return ""; }
+  }
+
+  /** The same result, with the page's own words where an agent has none, or where its `last` try used no tool. */
+  async spoken(result, note, last = false) {
+    const isSilent = result.tools > 0 && !String(result.text ?? "").trim();
+    if (!note || !this.ownWords || !(isSilent || (last && !result.tools))) return result;
+    const said = this.engine.history.at(-1);
+    result.text = await this.ownWords(result.tools > 0);
+    if (said?.role === "assistant") said.content = result.text;
+    return result;
   }
 
   /** Run the network once. The result says how many tools the front agent used. */

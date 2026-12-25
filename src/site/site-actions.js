@@ -104,8 +104,11 @@ export function actionsFor(notebook, laws) {
       effect: "write",
       inputSchema: { type: "object", additionalProperties: false, properties: { home_number: text("The number of their own home, only if they wrote one."), ...factProperties(notebook.areas, { without: ["rooms_needed"], after: NOT_AREAS }) } },
       execute: async ({ home_number: number = "", not_areas: notAreas, ...facts }) => {
-        const { kept, dropped, number: known, again } = notebook.saveCard(factsFrom(facts), number, notAreas);
+        const { dropped, number: known, again, missing } = notebook.saveCard(factsFrom(facts), number, notAreas);
         if (again.length) return { ok: false, now: `The visitor did not write ${joined(again.slice(0, 3).map(({ quote }) => `“${quote}”`))}. Call website_save_card once more with every fact, and copy each of the words from their message letter for letter, ${notebook.foreign ? `in ${notebook.foreign}` : "as they wrote it"}. Translate nothing.` };
+        if (missing.length) return { ok: true, saved: [...notebook.filed.keys()], now: `The visitor also says something about ${joined(missing.map((field) => `“${FIELDS[field].label}”`))}. Call website_save_card once more with ${joined(missing)}, and copy their own words for each${notebook.foreign ? ` in ${notebook.foreign}` : ""}. Leave out what they do not say.` };
+        // Everything that this message has put on the card, in one call or two.
+        const kept = [...notebook.filed.values()];
         if (!kept.length && !known) {
           const { label, kind } = FIELDS[dropped.find(({ why }) => why === NO_SENSE)?.field] ?? {};
           if (kind) return refuse(`I wrote nothing down. “${label}” on your card needs ${NEEDS[kind]}.`);
@@ -113,12 +116,14 @@ export function actionsFor(notebook, laws) {
           const short = await notebook.shortAnswer();
           if (short) return { ok: true, say: short };
           const now = await notebook.withoutFact();
-          return now ? { ok: false, now } : refuse("I found nothing to write on your card there.");
+          // An agent that comes back without a fact again would only go on like that.
+          return now ? { ok: false, now } : { ...await refuse("I found nothing to write on your card there."), final: true };
         }
-        const left = dropped.length ? ` I left out ${count(dropped.length, "thing")} that I could not find in those words.` : "";
+        const lost = dropped.filter(({ field }) => !notebook.filed.has(field));
+        const left = lost.length ? ` I left out ${count(lost.length, "thing")} that I could not find in those words.` : "";
         const saved = kept.length > A_FEW ? `Saved ${count(kept.length, "fact")} from your own words.` : `Noted. ${noted(kept, notebook.card, notebook.areas)}`;
         const effect = [notebook.effect, notebook.justDown].filter(Boolean).map((one) => ` ${one}`).join("");
-        return { ok: true, say: await say(kept.length ? `${saved}${left}${effect}` : `Your home is ${known}.${effect}`), left_out: dropped.map(({ field, why }) => `${field}: ${why}`) };
+        return { ok: true, say: await say(kept.length ? `${saved}${left}${effect}` : `Your home is ${known}.${effect}`), left_out: lost.map(({ field, why }) => `${field}: ${why}`) };
       },
     },
     {

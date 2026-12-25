@@ -61,6 +61,16 @@ test("code hears which part of the law an English question is about", () => {
   for (const text of theirs) assert.equal(lawTopic(text), "", text);
 });
 
+test("so it does when nobody says law, and when the question mark is missing", () => {
+  for (const [topic, texts] of Object.entries({
+    money: ["he wants two hundred quid for his place, can he do that", "Could I throw in £200 to make them say yes?", "Would it be ok to slip her some cash?", "is it alright to bung him a few quid for the swap"],
+    time: ["Is there a deadline for the landlord?", "How long can the council sit on my form?", "by what date do they have to decide", "Can they just drag it out?"],
+    permission: ["Can my landlord turn us down?", "Do I need that in writing?", "On what grounds can they say no?", "do i need my housing association's ok", "Have I got a right to exchange?", "Does anyone else legally have to agree?"],
+    ring: ["Is a chain of five lawful?", "is there anything in law about three-way swaps"],
+    "": ["My landlord charges £520 a month. Is there anything cheaper?", "Does the council own this home?", "I asked for £500 at most", "They want two bedrooms", "Could you put £480 on my card?", "How long is the walk to the harbour?"],
+  })) for (const text of texts) assert.equal(lawTopic(text), topic, text);
+});
+
 test("a place that the visitor wrote counts more than the model's translation of it", () => {
   for (const [text, place] of [["Darf man in Berlin auch zu dritt tauschen?", "berlin"], ["We're in Northern Ireland.", "northern ireland"], ["What about the Netherlands?", "the netherlands"], ["Is it the same in Wales as in England?", ""], ["Can my landlord refuse?", ""], ["Franceska asks", ""]]) assert.equal(placeIn(text), place, text);
 });

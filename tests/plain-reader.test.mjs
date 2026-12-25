@@ -3,7 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { anywhere, liftBeside, livesIn, readBetter, readPlainly, readValue, saysAlso, wordsFor } from "../src/site/js/plain-reader.js";
+import { anywhere, livesIn, readPlainly, saysAlso } from "../src/site/js/plain-reader.js";
+import { liftBeside, readBetter, readValue, wordsFor } from "../src/site/js/second-opinion.js";
 import { VISITORS } from "../src/site/js/visitors.js";
 import { STORIES } from "./support/stories.mjs";
 import { checkFacts } from "../src/lib/quotes.js";
@@ -14,14 +15,14 @@ const values = (text, question) => Object.fromEntries(readPlainly(text, question
 
 test("wishes are not taken for the home, and the other way round", () => {
   assert.deepEqual(values("We live in a 2 bedroom flat in Northgate, second floor, no lift, £470 a month. Two adults and one child. We'd love 2 or 3 bedrooms in Millrace or Harbour."), {
-    home_beds: "2", home_stairs: "2", home_lift: "no", home_area: "Northgate", home_rent: "470", people: "3", want_beds_max: "3", want_beds_min: "2", want_areas: "millrace, harbour",
+    home_beds: "2", home_stairs: "2", home_lift: "no", home_area: "northgate", home_rent: "470", people: "3", want_beds_max: "3", want_beds_min: "2", want_areas: "millrace, harbour",
   });
   assert.deepEqual(values("Ground floor or one flight at most, up to £590, any time from March until June."), { move_from: "2027-03-01", move_to: "2027-06-30", want_stairs_max: "1", want_rent_max: "590" });
-  assert.deepEqual(values("3 bed house in Millrace, garden, £610 a month, for a 2 bed in Canalside or Harbour."), { home_beds: "3", home_area: "Millrace", home_rent: "610", home_outdoor: "garden", want_beds_max: "2", want_beds_min: "2", want_areas: "canalside, harbour" });
+  assert.deepEqual(values("3 bed house in Millrace, garden, £610 a month, for a 2 bed in Canalside or Harbour."), { home_beds: "3", home_area: "millrace", home_rent: "610", home_outdoor: "garden", want_beds_max: "2", want_beds_min: "2", want_areas: "canalside, harbour" });
 });
 
 test(`${STORIES.length} stories in other people's words`, () => {
-  const count = { facts: 0, missing: 0, wrong: [] };
+  const count = { facts: 0, missing: 0, wrong: [], extra: [] };
   const plain = (value) => String(value).toLowerCase().split(", ").sort().join(", ");
   for (const [text, wanted] of STORIES) {
     const got = values(text);
@@ -30,21 +31,23 @@ test(`${STORIES.length} stories in other people's words`, () => {
       if (!(field in got)) count.missing += 1;
       else if (plain(got[field]) !== plain(value)) count.wrong.push(`${field} is ${got[field]}, not ${value}: ${text}`);
     }
+    // "Three bedrooms or more" and "2 beds" tell the fewest. Some keys leave the most open.
+    count.extra.push(...Object.keys(got).filter((field) => !(field in wanted) && field !== "want_beds_max").map((field) => `${field} is ${got[field]}, and nobody said so: ${text}`));
   }
-  assert.ok(count.missing < count.facts * 0.03, `${count.missing} of ${count.facts} facts are missing`);
-  assert.deepEqual(count.wrong, []);
+  assert.ok(count.missing < count.facts * 0.01, `${count.missing} of ${count.facts} facts are missing`);
+  assert.deepEqual([count.wrong, count.extra], [[], []]);
 });
 
 for (const [question, answer, expected] of [
   ["How many bedrooms does your home have now?", "2", { home_beds: "2" }],
   ["How many bedrooms do you need next?", "two or three", { want_beds_max: "3", want_beds_min: "2" }],
-  ["How do you get to your front door: how many flights of stairs, or a lift?", "Lift", { home_stairs: "0" }],
-  ["Which area is your home in?", "Harbour", { home_area: "Harbour" }],
+  ["How do you get to your front door: how many flights of stairs, or a lift?", "Lift", { home_stairs: "0", home_lift: "yes" }],
+  ["Which area is your home in?", "Harbour", { home_area: "harbour" }],
   ["What is your rent a month?", "about 500", { home_rent: "500" }],
   ["How many flights of stairs could you manage?", "none", { want_stairs_max: "0" }],
   ["Which areas would you move to?", "Hill or Harbour", { want_areas: "hill, harbour" }],
-  ["Which areas would you move to?", "Harbor or Ropewalk", { want_areas: "harbor, ropewalk" }],
-  ["", "I live in a one bedroom apartment in Harbor and want two bedrooms on Saint Brigid's Hill.", { home_beds: "1", home_area: "Harbor", want_beds_max: "2", want_beds_min: "2", want_areas: "hill" }],
+  ["Which areas would you move to?", "Harbor or Ropewalk", { want_areas: "harbour, ropewalks" }],
+  ["", "I live in a one bedroom apartment in Harbor and want two bedrooms on Saint Brigid's Hill.", { home_beds: "1", home_area: "harbour", want_beds_max: "2", want_beds_min: "2", want_areas: "hill" }],
   ["What is the most rent you could pay?", "600", { want_rent_max: "600" }],
   ["How many bedrooms does your home have now?", "Tell me about MC-08 and SB-19", {}],
   ["How many bedrooms does your home have now?", "I'm in MC-08", { home_number: "MC-08" }],
@@ -96,6 +99,27 @@ test("a household counts everybody it names, and nobody it leaves open", () => {
   ]) assert.equal(values(words).people, people && String(people), words);
 });
 
+test("whoever moves in counts too, and nobody guesses how many are \"us\"", () => {
+  const people = (text) => values(text).people;
+  assert.equal(people("My rent is £435. My son will be returning to live with me, so we will need two bedrooms."), "2");
+  assert.equal(people("My husband and I have one bedroom. My mum is moving in with us."), "3");
+  assert.equal(people("I live alone but my dad is moving in with me."), "2");
+  assert.equal(people("Me and my son live in Harbour. My son lives with me all the time."), "2");
+  assert.equal(people("We are living in Harbour with my wife and son."), "3");
+  for (const open of ["My mum is coming to live with us.", "My son stays with me every other weekend.", "My son doesn't live with me.", "One bedroom is sufficient for me, and I am looking in Harbour.", "Third floor, no lift. With two teenagers we need three bedrooms."]) assert.equal(people(open), undefined, open);
+});
+
+test("the English of a translation: other words for the same things", () => {
+  const told = [
+    ["We are open to any location.", { want_areas: "any" }], ["The neighborhood is not important to us.", { want_areas: "any" }], ["A flat in any neighborhood, floor doesn't matter.", { want_areas: "any", want_stairs_max: "9" }],
+    ["Floor level is not important!", { want_stairs_max: "9" }], ["We are looking for a flat, no problem with floors.", { want_stairs_max: "9" }], ["We need a flat with maximum one staircase.", { want_stairs_max: "1" }],
+    ["The monthly rent must not exceed £660.", { want_rent_max: "660" }], ["We pay £650 per month and cannot exceed £480.", { home_rent: "650", want_rent_max: "480" }],
+    ["We now have a dog who will come with us.", { want_pets: "yes" }], ["I am also bringing along another cat.", { want_pets: "yes" }], ["We do not keep pets.", { want_pets: "no" }], ["Pets are unfortunately not allowed here.", { home_pets: "no" }],
+    ["We can move in as early as 1 April.", { move_from: "2027-04-01" }], ["Move-in date: April 1st.", { move_from: "2027-04-01" }], ["We cannot give up a balcony or a garden.", { want_outdoor: "yes" }],
+  ];
+  for (const [text, facts] of told) assert.deepEqual(values(text), facts, text);
+});
+
 test("what somebody says of the next home counts, whatever the page has just asked", () => {
   const beds = "How many bedrooms does your home have now?";
   for (const [words, question, expected] of [
@@ -106,9 +130,15 @@ test("what somebody says of the next home counts, whatever the page has just ask
 
 test("code counts the floors that a small model miscounts", () => {
   for (const [words, floor] of [["en un segundo sin ascensor", 2], ["tercera planta", 3], ["drugie piętro bez windy", 2], ["trzecim piętrze", 3], ["im dritten Stock", 3], ["au deuxième étage", 2], ["terceiro andar", 3], ["quarto piano", 4], ["tweede verdieping", 2], ["2nd floor", 2], ["harmadik emelet", 3], ["třetí patro bez výtahu", 3], ["ikinci kat", 2]]) assert.equal(readBetter("home_stairs", words, 1), floor, words);
-  // Not sure: two floors, flights that are counted, a lift, and languages where the first floor is the ground.
-  for (const [words, value] of [["second or third floor", 2], ["third floor, two flights", 2], ["zweiter Stock, drei Treppen", 3], ["toinen kerros", 1], ["segundo con ascensor", 0], ["третій поверх", 2], ["najwyżej jedno piętro", 1], ["dos cuartos", 1]]) assert.equal(readBetter("home_stairs", words, value), undefined, words);
+  // In these languages the first floor is the ground.
+  for (const [words, floor] of [["toinen kerros", 1], ["на третьому поверсі", 2], ["этаж пятый", 4], ["3-й этаж", 2], ["三楼", 2], ["2층에 살고", 1], ["4階", 3], ["trečiame aukšte", 2], ["tầng 3", 2], ["tredje etasje", 2]]) assert.equal(readBetter("home_stairs", words, 5), floor, words);
+  // Not sure: two floors, flights that are counted, and a lift.
+  for (const [words, value] of [["second or third floor", 2], ["third floor, two flights", 2], ["zweiter Stock, drei Treppen", 3], ["segundo con ascensor", 0], ["5층 건물의 2층", 1], ["najwyżej jedno piętro", 1], ["dos cuartos", 1]]) assert.equal(readBetter("home_stairs", words, value), undefined, words);
   assert.equal(readBetter("home_beds", "second bedroom", 1), undefined);
+  // A studio has no bedroom, so the nought is right. In "two bedrooms" it is not.
+  for (const words of ["a studio or a one bed", "1 bed or bedsit"]) assert.equal(readBetter("want_beds_min", words, 0), undefined, words);
+  assert.equal(readBetter("want_beds_min", "two bedrooms", 0), null);
+  for (const words of ["third floor or higher", "first floor and up"]) assert.equal(readBetter("want_stairs_max", words, 9), undefined, words);
   assert.equal(readBetter("move_to", "any time before October", "2027-10-31"), "2027-09-30");
   assert.equal(readBetter("move_to", "until the end of October", "2027-10-31"), undefined);
   for (const words of ["Just me and the cat", "it's just me now", "just me"]) assert.equal(readBetter("people", words, 2), 1, words);
@@ -176,8 +206,8 @@ test("areas that somebody turns down are out, and the others that they name are 
 
 test("what somebody pays for a home is about the home they have", () => {
   const story = values("I pay £428 a month for a one bed in Harbour, second floor. I need 2 beds in Canalside, up to £600");
-  assert.deepEqual([story.home_beds, story.home_area, story.home_stairs, story.home_rent, story.want_beds_min, story.want_areas, story.want_rent_max], ["1", "Harbour", "2", "428", "2", "canalside", "600"]);
-  assert.deepEqual(values("We're paying £98 a week for a 1 bed in Harbour and need 2 beds"), { home_rent: "98", home_beds: "1", home_area: "Harbour", want_beds_max: "2", want_beds_min: "2" });
+  assert.deepEqual([story.home_beds, story.home_area, story.home_stairs, story.home_rent, story.want_beds_min, story.want_areas, story.want_rent_max], ["1", "harbour", "2", "428", "2", "canalside", "600"]);
+  assert.deepEqual(values("We're paying £98 a week for a 1 bed in Harbour and need 2 beds"), { home_rent: "425", home_beds: "1", home_area: "harbour", want_beds_max: "2", want_beds_min: "2" });
   assert.equal(values("Not this one, £498 is too much, we pay £428").home_rent, "428");
 });
 
@@ -231,6 +261,15 @@ for (const [key, { home, says }] of Object.entries(VISITORS)) {
 
 test("before a month is until the end of the one before", () => {
   assert.equal(readValue("move_to", "any time before October"), "2027-09-30");
-  assert.equal(readValue("move_to", "before the end of May"), undefined, "this one is for a model");
+  assert.equal(readValue("move_to", "before the end of May"), "2027-05-31");
   assert.equal(readValue("move_to", "until the end of May"), "2027-05-31");
+});
+
+test("the words beside a fact make sense when they stand alone on the card", () => {
+  const quotes = Object.fromEntries(readPlainly("One bedroom in Harbour now. There will be three of us, so we need two bedrooms. Two flights at most, but a lift is fine. The cat comes too. We can move from February until the end of April.").map(({ field, quote }) => [field, quote]));
+  assert.equal(quotes.people, "There will be three of us");
+  assert.equal(quotes.want_stairs_max, "Two flights at most");
+  assert.equal(quotes.want_lift_ok, "a lift is fine");
+  assert.equal(quotes.want_pets, "The cat comes too");
+  assert.equal(quotes.move_from, "from February until the end of April");
 });

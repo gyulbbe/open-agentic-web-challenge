@@ -2,21 +2,31 @@
 // this site knows. A small model hears the name in "Emme halua asua Harbourissa" and misses the
 // "not", or it takes "Harbour ne serait pas mal" for a refusal. So code points at it.
 
-const words = (lists) => `(?<![\\p{L}\\p{M}])(?:${lists.trim().split(/\s*[,\n]\s*/).join("|")})(?![\\p{L}\\p{M}])`;
-const plain = (text) => String(text).normalize("NFC").replaceAll("’", "'");
+import { evenly } from "./spelling.js";
+
+/** A pattern for some lists of words. A "~" stands for any ending. */
+const words = (lists) => `(?<![\\p{L}\\p{M}])(?:${lists.trim().split(/\s*[,\n]\s*/).join("|").replaceAll("~", "[\\p{L}\\p{M}]*")})(?![\\p{L}\\p{M}])`;
+
+/** In Romanian "ne" is "us": "să ne mutăm", "ne trebuie". */
+const NE = "(?<!(?<!\\p{L})să )ne(?![- ](?:am|ar|mut~|trebui~|dorim|place|ajunge|convine)(?!\\p{L}))";
+
+/** In Welsh "ni" is "we" behind a verb or a "with": "mae gennym ni gi". */
+const NI = "(?<!(?<!\\p{L})(?:gen(?:nym)?|gynn[oy][nm]|ganddo[nm]|gan|gyda|r?ydy[mn]|dyn|r?oedden|byddwn|hoff[ae][mn]|allwn|gallwn) )ni";
 
 /** "Not" and "never", a line for a few languages each, and the scripts that write it inside a word. */
 const NOT = new RegExp(`${words(`
-  no, not, never, none, nicht, kein, keine, keinen, keinem, keiner, nie, niemals, nein
-  non, ne, n'\\p{L}+, pas, jamais, aucun, aucune, nunca, ningún, ninguno, ninguna, tampoco, não, nao, nenhum, nenhuma, nessun, nessuno, nessuna
-  niet, geen, nooit, żaden, żadna, żadne, żadnych, nu, niciun, nicio, değil, yok, hayır, istemem, istemeyiz
+  no, not, never, none, neither, nor, nicht, kein, keine, keinen, keinem, keiner, nie, niemals, nein, weder
+  non, ${NE}, n'\\p{L}+, pas, jamais, aucun, aucune, nunca, ningún, ninguno, ninguna, tampoco, não, nao, nenhum, nenhuma, nessun, nessuno, nessuna, ${NI}, né(?=.+(?<!\\p{L})né(?!\\p{L}))
+  niet, geen, nooit, żaden, żadna, żadne, żadnych, ani, nu, niciun~, nicio, nici, değil, yok, hayır, istemem, istemeyiz
   ei, emme, eivät, en halua, en haluaisi, en voi, en tarvitse, en pysty, inte, ej, ingen, inget, inga, ikke, intet, nem, nincs, nincsenek
-  nemám, nemáme, nechci, nechceme, nemůžu, nemůžeme, není, žádný, žádné, nemam, nemamo, neću, nećemo, nema, nimam, nimamo, nočem, nočemo, neturiu, neturime, nenoriu, nenorime
-  не, нет, немає, нема, ні, нету, нямам, нямаме, όχι, δεν, δε, μη, לא, אין, لا, ليس, ليست, لن, لم, نه, نیست, نداریم, ندارم, نمی\\p{L}*, نمی‌\\p{L}*, نہیں
-  नहीं, नही, না, নেই, নয়, ਨਹੀਂ, નથી, નહીં, இல்லை, வேண்டாம், முடியாது, లేదు, వద్దు, አይ, የለም, không, chưa`)}|\\p{L}m[ıiuü]yor|아니|없|않|(?<!\\p{L})(?:안|못) |싫|嫌|いや|ない|なく|なし|ません|[不没沒无無]|ไม่`, "iu");
+  nemám, nemáme, nechci, nechceme, nemůžu, nemůžeme, není, žádný, žádné, nemam, nemamo, neću, nećemo, nema, nimam, nimamo, nočem, nočemo, neturiu, neturime, nenoriu, nenorime, nėra
+  nuk, s'ka, s'kam, s'kemi, asnjë, dim, ddim, tune, nîne, ma haysto, ma haysanno, ma haysno, ma leh, ma laha, malaha, nahi, nahin, illa, nav, nevar~
+  hatuna, hakuna, hapana, hatutaki, sitaki, wala (?:kaming?|akong?|kong|po|na|pang|namang), hindi (?:kami|ako|namin|pwede|po)
+  не, нет, немає, нема, ні, ни, нету, нямам, нямаме, όχι, δεν, δε, μη, ούτε, κανένα~, καμία, לא, אין, [وف]?(?:لا|ليس|ليست|لن|لم), م[اف]?في?ش, ما ?في, نه, نیست, ندار~, نمی~, نمی‌~, نہیں
+  नहीं, नही, না, নেই, নয়, ਨਹੀਂ, નથી, નહીં, இல்லை, வேண்டாம், முடியாது, లేదు, వద్దు, አይ, የለ~, نییە, نیە, không, chưa`)}|\\p{L}m[ıiuü]yor|아니|없|않|(?<!\\p{L})(?:안|못) |싫|嫌|いや|ない|なく|なし|ません|[不没沒无無]|ไม่`, "iu");
 
 /** "Without" is a not about something else: "Harbour ohne Aufzug". */
-const WITHOUT = "ohne, without, sans, sin, senza, sem, bez, zonder, fără, ilman, utan, uten, uden, nélkül, be, без, χωρίς, בלי, بدون, بغیر, बिना";
+const WITHOUT = "ohne, without, sans, sin, senza, sem, bez, zonder, fără, fara, ilman, utan, uten, uden, nélkül, be, без, χωρίς, χωρις, בלי, بدون, بلا, pa asnjë, la'aan, بغیر, bê, بێ, बिना, बग़ैर, बगैर, ছাড়া, ਬਿਨਾਂ?, વગર~, વિના, இல்லாத, இல்லாமல், లేని, లేకుండా";
 
 /** What turns a "not" round: not away from here, not bad, nothing against it, not only, why not. */
 const ROUND = new RegExp(`${words(`
@@ -34,16 +44,16 @@ const TOO = /(?<!\p{L})(?:trop|troppo|demasiado|demasiada|liian|liikaa|zbyt|za (
 const [HAS_NOT, HAS_WITHOUT] = [NOT, new RegExp(words(WITHOUT), "iu")];
 
 /** True when a text says no to something, or that something is not so or not there: "Wir haben keine Haustiere". */
-export const saysNot = (text) => HAS_NOT.test(plain(text)) || HAS_WITHOUT.test(plain(text));
+export const saysNot = (text) => HAS_NOT.test(evenly(text)) || HAS_WITHOUT.test(evenly(text));
 
 /** True for a "not" and nothing else: "keine" by itself does not tell what somebody has none of. */
-export const isOnlyNot = (text) => HAS_NOT.test(plain(text)) && !/\p{L}/u.test(plain(text).replace(HAS_NOT, ""));
+export const isOnlyNot = (text) => HAS_NOT.test(evenly(text)) && !/\p{L}/u.test(evenly(text).replace(HAS_NOT, ""));
 
 /**
  * True when a short text can only turn down the place that it names: "Emme halua asua
  * Harbourissa", "Harbour, trop cher pour nous". A "not too dear" says that something is all right.
  */
-export const turnsDown = (text) => HAS_NOT.test(plain(text)) !== TOO.test(plain(text)) && !ROUND.test(plain(text)) && !HAS_WITHOUT.test(plain(text));
+export const turnsDown = (text) => HAS_NOT.test(evenly(text)) !== TOO.test(evenly(text)) && !ROUND.test(evenly(text)) && !HAS_WITHOUT.test(evenly(text));
 
 /** True when a text with a "not" speaks for the place that it names: "No queremos irnos de Harbour". */
-export const isForIt = (text) => HAS_NOT.test(plain(text)) && ROUND.test(plain(text));
+export const isForIt = (text) => HAS_NOT.test(evenly(text)) && ROUND.test(evenly(text));

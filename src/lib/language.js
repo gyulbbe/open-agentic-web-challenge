@@ -2,6 +2,8 @@
 // needs to know, because a model that hears "answer in German" does so more often than one
 // that hears "answer in the visitor's language".
 
+import { evenly } from "./spelling.js";
+
 const script = (code, name) => [code, new RegExp(`\\p{Script=${name}}`, "u")];
 
 /** Letters that give a language away. The first match counts. */
@@ -165,7 +167,7 @@ function plain(word) {
 export function languageOf(text, before = "en") {
   const foreign = LETTERS.find(([, letters]) => letters.test(text));
   if (foreign) return foreign[0];
-  const said = String(text).normalize("NFC").toLowerCase().match(/[\p{L}'’]+/gu)?.map((word) => word.replace("’", "'").replace(/(?<=\p{L}{2})'(?:s|re|ll|ve|d)$/u, "")) || [];
+  const said = evenly(text).toLowerCase().match(/[\p{L}'’]+/gu)?.map((word) => word.replace(/(?<=\p{L}{2})'(?:s|re|ll|ve|d)$/u, "")) || [];
   const scores = Object.entries(WORDS).map(([code, words]) => [code, said.reduce((sum, word) => sum + (words.get(word) ?? (SIGNS[code]?.test(word) ? 0.8 : 0)), 0)]);
   const most = Math.max(...scores.map(([, score]) => score));
   const best = scores.filter(([, score]) => score === most).map(([code]) => code);

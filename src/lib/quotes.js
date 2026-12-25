@@ -1,8 +1,12 @@
 // Quote or drop: a fact an agent files must carry the words it came from, and code looks
 // those words up in the text. This is what keeps a made-up fact off a card.
 
+import { fromOrUntil, monthDay } from "./months.js";
+import { saysNot } from "./not.js";
 import { plainDigits } from "./numbers.js";
+import { aboutPermission, forbids } from "./pets.js";
 import { rentAMonth } from "./rents.js";
+import { around } from "./sentences.js";
 import { FIELDS, parseValue } from "./swap-card.js";
 
 /** Warnings a reader may raise about a stranger's note. Nothing else is accepted. */
@@ -36,7 +40,7 @@ function comparable(written) {
   for (let at = 0; at < original.length;) {
     if (groups.has(at)) { at += 1; continue; }
     const letter = String.fromCodePoint(original.codePointAt(at));
-    const plain = MARKS.reduce((word, [mark, simple]) => word.replace(mark, simple), letter.normalize("NFKC")).toLowerCase().replace(/\s+/g, " ");
+    const plain = MARKS.reduce((word, [mark, simple]) => word.replace(mark, simple), letter.normalize("NFKC")).toLowerCase().replace("\u0307", "").replace(/\s+/g, " ");
     const add = plain === " " && (!text || text.endsWith(" ")) ? "" : plain;
     for (let i = 0; i < add.length; i += 1) from.push(at);
     text += add;
@@ -67,6 +71,8 @@ function nearest(wanted, text, most) {
 
 /** Why a fact is dropped whose words nobody wrote. */
 export const NOT_THERE = "These words are not in the text.";
+/** Why a fact is dropped whose words are about something else. */
+export const OFF_TOPIC = "These words say nothing about this field.";
 /** Why a fact with the right words can still be dropped: "secondo piano" is no number. */
 export const NO_SENSE = "The value does not make sense for this field.";
 
@@ -194,19 +200,20 @@ const NUMBERS = [["home_rent", "want_rent_max"], ["home_stairs", "want_stairs_ma
  *
  * @param {{field:string, value:unknown, quote:string}[]} facts what the agent filed
  * @param {string} source the text it read
- * @param {{areas?:object, fields?:string[], reread?:(field:string, words:string)=>unknown, correct?:(field:string, words:string, value:unknown)=>unknown, witness?:(field:string, value:unknown, source:string)=>string, about?:""|"home"|"want", sure?:boolean}} options
+ * @param {{areas?:object, fields?:string[], reread?:(field:string, words:string)=>unknown, correct?:(field:string, words:string, value:unknown)=>unknown, witness?:(field:string, value:unknown, source:string)=>string, isAbout?:(field:string, words:string)=>boolean, about?:""|"home"|"want", sure?:boolean, half?:(fact:object)=>string}} options
  *   the area names, the fields allowed, `reread` for values that came as plain words,
  *   `correct` for what code reads better in the words, or null when the value cannot be right,
  *   and `witness` for a right value with words of the agent's own: it returns the words in the
- *   text that say the same, or "".
+ *   text that say the same, or "". `isAbout` tells whether some words speak of a field at all.
  *   `about` is for the visitor's own words, who may tell one thing at a time: is it about the
  *   home now, or the home next? `sure` when the text has the words of only one of them. A note
- *   on a noticeboard tells both, so it needs neither
+ *   on a noticeboard tells both, so it needs neither. `half` tells for the words of one fact
+ *   whether they are about the "home_" or the "want_" half, or "" when it cannot say
  * @returns {{kept:{field,value,quote}[], dropped:{field,value,quote,why}[], doubled:{field,value,quote}[], reworded:number}}
  *   `doubled` are facts whose words already count for another field, so nothing is lost.
  *   `reworded` counts the facts that hold although the agent put them in words of its own
  */
-export function checkFacts(facts, source, { areas = {}, fields = Object.keys(FIELDS), reread = () => undefined, correct = () => undefined, witness = () => "", about = "", sure = false } = {}) {
+export function checkFacts(facts, source, { areas = {}, fields = Object.keys(FIELDS), reread = () => undefined, correct = () => undefined, witness = () => "", isAbout = () => true, about = "", sure = false, half = () => "" } = {}) {
   const kept = [];
   const dropped = [];
   let reworded = 0;
@@ -219,14 +226,18 @@ export function checkFacts(facts, source, { areas = {}, fields = Object.keys(FIE
     const drop = (why) => dropped.push({ field, value: fact?.value ?? null, quote, why });
     if (!fields.includes(field)) { drop("There is no such field."); continue; }
     if (seen.has(field)) { drop("This field was already filed once."); continue; }
-    const own = (COUNTED.test(field) && otherForms(quote, source)) || findWords(quote, source);
+    const found = (COUNTED.test(field) && otherForms(quote, source)) || findWords(quote, source);
+    const own = found && isAbout(field, found) ? found : "";
     // A number alone can stand anywhere, such as the "one" of "one floor at most". Whole words about the household say more.
     const lone = field === "people" && !/\s/.test(own);
-    let words = (lone && witness(field, fact.value, source)) || own || witness(field, fact.value, source);
+    // A small model may write the value in words too: "no garden or balcony".
+    const meant = reread(field, String(fact.value ?? ""));
+    const elsewhere = () => witness(field, fact.value, source) || witness(field, meant ?? "", source);
+    let words = (lone && elsewhere()) || own || elsewhere();
     if (!words && DENIAL.test(quote)) continue;
-    if (!words) { drop(NOT_THERE); continue; }
+    if (!words) { drop(found ? OFF_TOPIC : NOT_THERE); continue; }
     // An area that the words name is the area, whatever the agent wrote beside them.
-    const readings = [field === "home_area" ? words : undefined, fact.value, reread(field, words), reread(field, String(fact.value ?? ""))];
+    const readings = [field === "home_area" ? words : undefined, fact.value, !own || saysNot(String(fact.value ?? "")) ? meant : undefined, reread(field, words), meant];
     let value = readings.map((one) => parseValue(field, one, areas)).find((one) => one !== undefined);
     const rent = /rent/.test(field) ? rentAMonth(value, words, String(source ?? "").normalize("NFC")) : undefined;
     if (rent !== undefined) value = parseValue(field, rent?.value, areas);
@@ -239,13 +250,19 @@ export function checkFacts(facts, source, { areas = {}, fields = Object.keys(FIE
     kept.push({ field, value, quote: words });
   }
   const doubled = [];
-  for (const find of about ? [borrowedNumber, neverTold, toldForBoth, mixedUpDays] : [borrowedNumber, toldForBoth, mixedUpDays]) for (const fact of find(kept, source, about, sure)) doubled.push(...kept.splice(kept.indexOf(fact), 1));
+  for (const find of about ? [borrowedNumber, neverTold, toldForBoth, mixedUpDays] : [borrowedNumber, toldForBoth, mixedUpDays]) for (const fact of find(kept, source, about, sure, half)) doubled.push(...kept.splice(kept.indexOf(fact), 1));
   return { kept, dropped, doubled, reworded };
 }
 
 const wordsOf = ({ quote }) => comparable(quote).text.trim();
 /** True when the words of one fact stand in the words of the other. */
 export const sameWords = (one, two) => placeOf(wordsOf(one), wordsOf(two)) >= 0 || placeOf(wordsOf(two), wordsOf(one)) >= 0;
+/** True when a text says the shorter words of the two again: "2 bed, Millrace, for a 2 bed on the Hill". Then neither is a copy of the other. */
+export function saidTwice(one, two, source) {
+  const { text } = comparable(String(source ?? "").normalize("NFC"));
+  const [words] = [wordsOf(one), wordsOf(two)].sort((a, b) => a.length - b.length);
+  return placeOf(words, text, placeOf(words, text) + 1) >= 0;
+}
 
 /** The "one" of "one floor at most" is not how many people live there. Returns such a count of people. */
 function borrowedNumber(facts, source) {
@@ -264,8 +281,9 @@ function borrowedNumber(facts, source) {
  * the text itself is `sure`, most of the other half being a copy is enough.
  */
 function neverTold(facts, source, about, sure) {
-  const [home, want] = ["home_", "want_"].map((half) => facts.filter((one) => one.field.startsWith(half)));
-  const borrowed = (half, other) => half.filter((one) => other.some((two) => sameWords(one, two))).length / half.length;
+  // What a landlord allows is told of the home now, whatever the rest of the text is about.
+  const [home, want] = ["home_", "want_"].map((half) => facts.filter((one) => one.field.startsWith(half) && !(one.field === "home_pets" && aboutPermission(one.quote))));
+  const borrowed = (half, other) => half.filter((one) => other.some((two) => sameWords(one, two) && !saidTwice(one, two, source))).length / half.length;
   const [now, next] = [borrowed(home, want), borrowed(want, home)];
   if (sure || (now === 1 && next === 1)) {
     const [other, copied] = about === "want" ? [home, now] : [want, next];
@@ -279,12 +297,19 @@ function neverTold(facts, source, about, sure) {
  * of the text they stand in: a lift among the wishes is a wish. In a stranger's note an area
  * is always the wish, because the list already says where the home is. Returns the wrong facts.
  */
-function toldForBoth(facts, source, about) {
+function toldForBoth(facts, source, about, sure, half) {
   const { text } = comparable(String(source ?? "").normalize("NFC"));
   const place = (fact) => { const words = wordsOf(fact); const start = placeOf(words, text); return { words, start, end: start + words.length }; };
   return (about ? [...NOW_AND_NEXT, ...NUMBERS] : NOW_AND_NEXT).flatMap((pair) => {
     const [now, next] = pair.map((field) => facts.find((one) => one.field === field));
     if (!now || !next || !sameWords(now, next)) return [];
+    if (now.field === "home_pets") {
+      // "They won't let me keep my dog" tells of the rule and of the dog. "Our cat comes along" tells of the cat only.
+      if (now.value !== next.value) return [];
+      if (about && !aboutPermission(next.quote) && !forbids(next.quote)) return [now];
+    }
+    const theirs = half(now);
+    if (theirs) return [theirs === "home_" ? next : now];
     const [short] = [place(now), place(next)].sort((a, b) => a.words.length - b.words.length);
     // Words that stand in the text twice, such as "no lift", may well tell both.
     if (placeOf(short.words, text, short.start + 1) >= 0) return [];
@@ -298,13 +323,19 @@ function toldForBoth(facts, source, about) {
 const endsMonth = (date) => new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).getUTCDate() === 1;
 
 /**
- * Readers mix up "from February" and "until the end of May". When the first day is not
- * before the last one, the end of a month is the last day: swap the two, or return the one
- * that is a copy of the other. "From November until February" is right and crosses a new year.
+ * Readers mix up "from February" and "until the end of May", or file "from February" as the
+ * last day too. When the first day is not before the last one, the end of a month is the last
+ * day: swap the two, or return the one that is a copy of the other. "From November until
+ * February" is right and crosses a new year.
  */
-function mixedUpDays(facts) {
+function mixedUpDays(facts, source) {
   const [first, last] = ["move_from", "move_to"].map((field) => facts.find((one) => one.field === field));
-  if (!first || !last || first.value < last.value) return [];
+  if (!first || !last) return [];
+  const said = sameWords(first, last) ? around(first.quote, source).flat().map(({ part }) => part).join(" ") : "";
+  const oneMonth = said && monthDay(said)?.slice(0, 7) === monthDay(said, true)?.slice(0, 7);
+  const way = oneMonth && fromOrUntil(said);
+  if (way) return [way === "from" ? last : first];
+  if (first.value < last.value) return [];
   if (first.value === last.value) return [endsMonth(first.value) ? first : last];
   if (endsMonth(first.value) && !endsMonth(last.value)) [first.value, first.quote, last.value, last.quote] = [last.value, last.quote, first.value, first.quote];
   else last.value = `${Number(last.value.slice(0, 4)) + 1}${last.value.slice(4)}`;

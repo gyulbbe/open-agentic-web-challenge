@@ -9,6 +9,8 @@ import { isWeekly } from "../lib/rents.js";
 import { plainAnswer } from "../lib/yes-no.js";
 import { FIELDS, homeNumbersIn } from "../lib/swap-card.js";
 import { aboutTopic, nearestTopic } from "./about-asks.js";
+import { homesIn } from "./area-names.js";
+import { asksSomething, asksWhatIf, asksWhatNext, onlyAsked, ORDERS } from "./asking.js";
 import { lawTopic } from "./law.js";
 import { asArguments, asWholeNote, livesIn, onlyAnAmount, readPlainly } from "./plain-reader.js";
 import { meantHome, tableTalk } from "./table-talk.js";
@@ -22,7 +24,7 @@ const LAWFUL = /\b(?:laws?|legal|illegal|allowed|rights?|rules?|swap\w*|exchang\
 /** The words of somebody who agrees to the step on offer: "Go ahead and ask the landlords." One of the first is needed. */
 const words = (text) => text.toLowerCase().replaceAll("’", "'").match(/[\p{L}']+|\d+/gu) ?? [];
 const GO = new Set(words("yes yeah yep yup ok okay sure please great fine good perfect agreed agree go do let's proceed continue start begin ask contact call get fetch put send read knock look try definitely absolutely"));
-const ALONG = new Set([...GO, ...words("ahead on for it that so and then now them everyone everybody all of the their those these this my landlord landlords list lists note notes other others ring rings door doors to me us i i'd i'm you we can could would will love like want just right away straight thanks thank that's sounds is with at both here")]);
+const ALONG = new Set([...GO, ...words("ahead on for it that so and then now them everyone everybody all of the their those these this my landlord landlords list lists note notes other others ring rings door doors to me us i i'd i'm you we can could would will love like want just right away straight thanks thank that's sounds is with at both here fair enough well right cool lovely brilliant love mate why not")]);
 const agrees = (text) => { const said = words(text.replace(/\btry again\b/i, "try")); return said.some((one) => GO.has(one)) && said.every((one) => ALONG.has(one)); };
 /** What asks for nothing but the step on offer. */
 const ON = /^(?:(?:so|and|ok(?:ay)?|how|what|can|could|should|do|would) )*(?:(?:we|i|you|to) )*(?:do |can )?(?:fix|mend|repair|save|solve|go on|carry on|continue|proceed|move on)\b|^\W*(?:(?:ok(?:ay)?|so|right|now|let['’]s) )?(?:ok(?:ay)?|yes|sure|go|start|begin|next|ready)\W*$|\b(?:are we|is it|is that|is this) (?:all )?(?:done|finished|over|complete|it)\W*$/i;
@@ -116,7 +118,7 @@ const LEADS = { whether: "Please tell us whether ", if: "Please tell us whether 
 
 const frontDoor = role("You are the assistant of Round the Houses.", ({ request, note, results, earlier }) => {
   const last = results.at(-1);
-  const asks = /\?\s*$|^\W*(?:how|what|why|when|who|where|which)\b/i.test(request);
+  const asks = asksSomething(request);
   if (last) {
     const wrong = failure(last);
     if (wrong) return { text: wrong };
@@ -128,7 +130,7 @@ const frontDoor = role("You are the assistant of Round the Houses.", ({ request,
       if (meant) return { calls: [["website_read_table", { homes: [meant] }]] };
       // Nothing is on offer after a ring was handed in, or when somebody only looks round.
       const next = data.answer.split("Then end with this: ")[1] ?? "";
-      if (next && (ON.test(request) || plainAnswer(request) === "yes")) return { text: next };
+      if (next && (ON.test(request) || asksWhatNext(request) || plainAnswer(request) === "yes")) return { text: next };
       if (next && WHAT_ELSE.test(request)) return { text: `${asksForFact(next) ? "I ask a few short questions, and then I can look. This is the next one:" : "Nothing else."} ${next}` };
       const talk = tableTalk(request, data, SMALL_TALK);
       const near = !talk && asks && languageOf(request) === "en" && nearestTopic(request);
@@ -140,10 +142,11 @@ const frontDoor = role("You are the assistant of Round the Houses.", ({ request,
   }
   const code = CODE.exec(request)?.[0];
   if (code && /\b(?:put|ask|send|propose|try|take|yes|ok|go)\b/i.test(request)) return { calls: [["go_between", { request: `Put ring ${code} to everyone.` }]] };
-  if (/\bhand\b.*\b(in|over)\b|\b(?:submit|send|give)\b.*\bto (?:my|the) (?:landlord|council)\b/i.test(request) && !asks) return { calls: [["go_between", { request: "Hand the ring in." }]] };
+  const law = lawTopic(request);
+  if (!law && /\bhand\b.*\b(in|over)\b|\b(?:submit|send|give)\b.*\bto (?:my|the) (?:landlord|council)\b/i.test(request) && !asks) return { calls: [["go_between", { request: "Hand the ring in." }]] };
   // A plain yes agrees to the step that the page has just offered. "Go ahead and ask the landlords" says more, but nothing else.
   const offer = /to the last question[:,] call (\w+)\.?(?: with this request: (.+?))? (?:Then|Otherwise|If) /.exec(`${note} Then `);
-  if (offer && !homeNumbersIn(request).length && (plainAnswer(request) === "yes" || (!/\?\s*$/.test(request) && agrees(request)))) return { calls: [[offer[1], offer[1].startsWith("website_") ? {} : { request: offer[2] ?? request }]] };
+  if (offer && !homeNumbersIn(request).length && (plainAnswer(request) === "yes" || (!asks && agrees(request)))) return { calls: [[offer[1], offer[1].startsWith("website_") ? {} : { request: offer[2] ?? request }]] };
   // The visitor's own question goes to the landlord they name, in their words.
   const question = /^(?:(?:please|can you|could you),? )*ask (.+?)(: *|,? (?:whether|if|for|about|to) )(.+)$/is.exec(request);
   if (question) return { calls: [["go_between", { request: `${question[1].trim()}: ${LEADS[question[2].trim().replace(/^,\s*/, "").toLowerCase()] ?? ""}${question[3].trim()}` }]] };
@@ -153,19 +156,18 @@ const frontDoor = role("You are the assistant of Round the Houses.", ({ request,
   const theirs = fields("says something of their own");
   const facts = readPlainly(request, String(earlier.at(-1)?.content || ""), fields("puts right what they said last")).filter(({ field }) => !theirs || theirs.includes(field));
   // "Can my son and I swap?" is a question, though it says how many people they are.
-  const states = !asks || (OWN.test(request) && facts.some(({ field }) => field !== "people"));
+  const states = !asks || facts.some(({ field, quote }) => !onlyAsked(request, quote) || (OWN.test(request) && field !== "people"));
   // Three facts or more: the visitor describes a home, whatever other words are in there.
   if (facts.length > 2 && states) return { calls: [["website_save_card", asArguments(facts)]] };
+  if (!theirs && facts.length < 4 && asksWhatIf(request)) return { calls: [["website_what_if", {}]] };
   if (/\bknock|\b(?:look|search) for (?:a |my )?rings?|\bfind (?:me )?(?:a |my )?ring|^\W*search\b/i.test(request) && !asks) return { calls: [["door_knocker", { request: "Fetch the lists and look for rings." }]] };
   // "Can you read the notes?" asks for it. "Did the AI read the notes?" only wants to know.
-  const orders = !asks || /^\W*(?:(?:ok|yes|and|please),? )*(?:can|could|would|will) you\b/i.test(request);
+  const orders = !asks || ORDERS.test(request);
   if (orders && (/\bread\b.*\b(note|card|advert)s?\b(?<!my card)/i.test(request) || (!asks && /handwritten|adverts/i.test(request)))) return { calls: [["card_reader", { request: "Read the notes." }]] };
   const topic = aboutTopic(request);
-  if (/what if (?:i|we)\b|gave a little|small change/i.test(request) && !topic) return { calls: [["website_what_if", {}]] };
   const country = COUNTRIES.exec(request)?.[0];
-  const law = lawTopic(request);
   if (law || (country && (LAWFUL.test(request) || /not legal advice/.test(earlier.at(-1)?.content)))) return { calls: [["website_look_up_rights", { country: country || "England", about: law || "ring" }]] };
-  const homes = homeNumbersIn(request);
+  const homes = homesIn(request);
   // "What about HR-12?" names a home too. Only "I live in HR-12" says whose it is.
   if (states && facts.length > (homes.length && !livesIn(request) ? 1 : 0)) return { calls: [["website_save_card", asArguments(facts)]] };
   if (topic) return { calls: [["website_explain_page", { about: topic }]] };

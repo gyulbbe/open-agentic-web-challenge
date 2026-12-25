@@ -2,6 +2,8 @@
 // the words of the law, where they stand and when somebody read them.
 
 import { dayWords } from "../lib/dates.js";
+import { inOurWords } from "../lib/spelling.js";
+import { asksSomething } from "./asking.js";
 
 const NAMES = { "GB-ENG": ["england", "uk", "united kingdom", "britain", "gb", "london"], "GB-WLS": ["wales"], "GB-SCT": ["scotland"], "GB-NIR": ["northern ireland"], SE: ["sweden"], NL: ["netherlands", "holland", "the netherlands"], AT: ["austria", "vienna"], DE: ["germany"], "DE-BE": ["berlin"], DK: ["denmark"], FR: ["france", "paris"], NO: ["norway", "oslo"], IE: ["ireland", "dublin"], IT: ["italy", "florence"], KR: ["south korea", "korea"] };
 
@@ -32,9 +34,10 @@ const TOPICS = {
 export const LAW_TOPICS = Object.keys(TOPICS);
 
 /** Money that changes hands for a home, next to the rent. */
-const SUM = "(?: (?:me|us|them|him|her|somebody|someone|for|a|an|the|some|another|about))* (?:[£€$] ?\\d|\\d[\\d,.]* ?(?:pounds|quid|euros)|money|cash)";
-const DEMAND = new RegExp(`\\b(?:holding fee|key money|bribe)\\b|\\b(?:offers|offered|wants|asks|asked|demands|charges)${SUM}`, "i");
-const RENT = /\b(?:a|per|each|every) (?:month|week)\b|\bpcm\b|\brent\b/i;
+const SUM = "\\b(?:[^.?!;£€$\\d]{0,40}?) (?:[£€$] ?\\d|(?:\\d[\\d,.]*|few|hundred|thousand|\\w+ hundred) ?(?:pounds?|quid|euros?)|(?:\\w+ )?grand|money|cash|bung|backhander)";
+const DEMAND = new RegExp(`\\b(?:holding fee|key money|bribe)\\b|(?<!\\b(?:landlords?|councils?|they|association|trust|co-?op) (?:now |only |just |currently )?)\\b(?:offers|offered|wants|asks|asked|demands|charges)${SUM}`, "i");
+/** What is no money for a swap: a rent, or a price for this page. */
+const RENT = /\b(?:to|for) (?:use|using) (?:this|it|the|your)\b|\b(?:a|per|each|every) (?:month|week|wk|mo)\b|\b(?:pcm|pw|pm|monthly|weekly)\b|\brents?\b|\bat most\b|\bor less\b|\bmax(?:imum)?\b/i;
 
 /** "Does it work abroad?" names no country, so every one that we have read about counts. */
 const ANYWHERE = /\b(?:which|what|other|different|across|all|many|any|my)\b.*\bcountries\b|\b(?:my|another|any other) country\b|\b(?:abroad|worldwide|international(?:ly)?)\b|\boutside (?:of )?(?:the uk|england|britain)\b/i;
@@ -42,26 +45,31 @@ const ANYWHERE = /\b(?:which|what|other|different|across|all|many|any|my)\b.*\bc
 /** How people ask in plain English. */
 const ASKS = {
   money: [
-    new RegExp(`\\b(?:ask|charge|take|accept|give|offer)${SUM}`, "i"),
-    /\bpay(?:ing)? (?:somebody|someone|anybody|anyone|people|them|him|her|me|us)\b/i,
+    new RegExp(`\\b(?:ask|charge|take|accept|give|offer|slip|bung|hand|throw|chuck|add|pay)(?:ing|s)?${SUM}`, "i"),
+    /\bpay(?:ing)? (?:somebody|someone|anybody|anyone|people|them|him|her|me|us|(?:an?|the|my|our|another|(?:an|the|some)?other) (?:\w+ )?(?:tenants?|person|people|household|family|neighbour|landlord|side|party))\b/i,
     /\bpay(?:ing)? (?:for|to) (?:a |the |my |their )?(?:swap|exchange|keys?|move)\b/i,
     /\b(?:sell|buy)\b.*\b(?:swap|exchange|tenancy|keys?)\b/i,
-    /\b(?:deposit|premium)\b/i,
+    /\b(?:deposit|premium)\b|\b(?:key|keys|finder's|moving|swap|handover|admin(?:istration)?|agency)["”“']* (?:fee|money)\b/i,
   ],
   time: [
-    /\bhow (?:long|much time|many (?:days|weeks|months))\b.*\b(?:landlord|council|answer|reply|decide|refuse)\b/i,
+    /\bhow (?:long|much time|many (?:days|weeks|months))\b.*\b(?:landlords?|councils?|housing (?:association|office|officer)|answer|reply|decide|refuse|sit on)\b/i,
+    /\bdeadlines?\b|\b(?:by|on|until) (?:what|which) (?:date|day)\b.*\b(?:landlords?|councils?|they|answer|reply|decide|decision)\b|\b(?:drag|string) (?:it|this|things|me|us) (?:out|along)\b/i,
     /^(?!.*\b(?:web)?sites?\b).*\b(?:landlord|council)\b.*(?:n't|\bnot|\bnever)\b.*\b(?:answer|reply|answers|replies|answered|replied)\b/i,
     /(?:n't|\bnot|\bnever)\b.*\b(?:answered|replied)\b.*\blaw\b/i,
     /\btime limit\b|\bwhen (?:will|do|would) (?:i|we) (?:hear|get (?:an answer|a reply|a decision))\b/i,
     /^(?!.*\b(?:find|search|read(?:ing)?|models?|ai|agents?|demo|story)\b).*\bhow long\b.*\btakes?\b/i,
   ],
   permission: [
-    /\b(?:landlords?|councils?)\b.*\b(?:refus(?:e[sd]?|al)|says? (?:no|yes)|said (?:no|yes)|agree[sd]?|object(?:s|ed)?|reject(?:s|ed)?|stops?|den(?:y|ies|ied)|blocks?|approves?)\b/i,
+    /^(?=.*\b(?:law|legal(?:ly)?)\b).*\bwho(?:se)?\b.*\b(?:consents?|agrees?|approves?|approval|permission|allows?|signs?)\b/i,
+    /\b(?:landlords?|councils?)\b.*\b(?:allows?|permits?|lets?) (?:me|us|it|this|a swap|swaps|swapping|tenants)\b/i,
+    /\b(?:landlords?|councils?)\b.*\b(?:refus(?:e[sd]?|al)|says? (?:no|yes)|said (?:no|yes)|agree[sd]?|object(?:s|ed)?|reject(?:s|ed)?|stops?|den(?:y|ies|ied)|blocks?|approves?|turn(?:s|ed|ing)?\b.{0,30}\bdown)\b/i,
+    /\b(?:in writing|written (?:consent|permission|agreement))\b|\blegally\b.*\b(?:ok|okay|agree|approve|consent|sign (?:it )?off|refuse)\b|\b(?:on|for) what (?:grounds|reasons)\b/i,
+    /\b(?:need|needs|get|ask for|without)\b.*\b(?:landlord|council|housing (?:association|office)|their|his|her)(?:['’]s)? (?:consent|approval|say-?so|ok|okay|permission)\b/i,
     /\b(?:ask|tell)\b.*\b(?:landlord|council) first\b/i,
-    /^(?!.*\bagents?\b).*\bpermission\b|\b(?:my|our) rights\b|\bright to swap\b/i,
+    /^(?!.*\bagents?\b).*\bpermission\b|\b(?:my|our) rights\b|\bright\b.{0,20} to (?:swap|exchange)\b/i,
   ],
   ring: [
-    /\b(?:legal|legally|illegal|the law)\b/i,
+    /\b(?:legal|legally|illegal|lawful|(?:the|by|in) law)\b/i,
     /\b(?:swaps?|swapping|rings?|this|that|it)\b.*\ballowed\b|\ballowed\b.*\b(?:swap|ring)\b/i,
     ANYWHERE,
   ],
@@ -70,12 +78,10 @@ const ASKS = {
 const BINDS = /^(?!.*\b(?:landlords?|councils?|law)\b).*\b(?:binding|contract)\b/i;
 const ABOUT_A_HOME = /\b[A-Z]{2}-\d{2}\b|\b(?:pets?|cats?|dogs?)\b/i;
 
-/** Many people leave the question mark out. "May is fine" is no question. */
-const QUESTION = /\?|^\W*(?:(?:so|and|but|ok(?:ay)?|hi|hello)\W+)*(?:how|what|why|when|who|which|where|is|are|can|could|do|does|did|will|would|should|must|may (?:i|we|my|our|they)|am i)\b/i;
-
 /** Which part of the law an English message is about, or "". */
-export function lawTopic(text) {
-  const asks = QUESTION.test(text);
+export function lawTopic(message) {
+  const asks = asksSomething(message);
+  const text = inOurWords(message);
   const isAbout = (topic) => ASKS[topic].some((pattern) => pattern.test(text));
   // Somebody who is asked for money needs this answer, with or without a question mark.
   if (DEMAND.test(text) || (asks && isAbout("money"))) return RENT.test(text) ? "" : "money";

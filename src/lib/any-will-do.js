@@ -1,6 +1,8 @@
 // "Me da igual", "wszystko jedno", "상관없어요": somebody does not mind, in the languages that this
 // site knows. A small model often takes that for no answer, so the page says what it means.
 
+import { evenly } from "./spelling.js";
+
 const PHRASES = `
   any, any of them, all of them, anywhere, wherever, whatever, (?:i |we )?(?:do not|don't) mind, no preference, not fussed, not bothered, doesn't matter, i'm easy
   (?:ist |das ist |is )?(?:mir |uns )?(?:ganz |völlig |total )?egal, (?:ist )?(?:mir|uns) gleich, egal wo, überall, irgendwo, spielt keine rolle, macht nichts aus
@@ -29,4 +31,4 @@ const AROUND = "(?:oh|ach|ah|eh|well|really|honestly|eigentlich|en fait|la verda
 const DOES_NOT_MIND = new RegExp(`^[^\\p{L}]*(?:${AROUND}[^\\p{L}]+)*(?:${PHRASES.trim().split(/\s*[,\n]\s*/).join("|")})(?:[^\\p{L}]+${AROUND})*[^\\p{L}]*$`, "iu");
 
 /** True when a short text says that any of the choices will do, and nothing else. */
-export const anyWillDo = (text) => DOES_NOT_MIND.test(String(text).normalize("NFC").replaceAll("’", "'").trim());
+export const anyWillDo = (text) => DOES_NOT_MIND.test(evenly(text).trim());

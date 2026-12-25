@@ -30,6 +30,8 @@ const [share, shares] = options.share.split("/").map(Number);
 const mine = (tasks) => tasks.filter((_, index) => index % shares === share - 1);
 const board = mine(await read("src/desks/canal-quarter/cards.json"));
 const theirs = options.tasks ? JSON.parse(await readFile(options.tasks, "utf8")) : {};
+/** The arguments of a call in one spelling. A model may say "yes" or true, and the tools take both. */
+const spelled = (args) => JSON.stringify(args).replaceAll('"value":"yes"', '"value":"true"').replaceAll('"value":"no"', '"value":"false"');
 const asked = (list) => list?.map(({ asks, tool, given }) => [asks, tool, given && new RegExp(given, "i")]);
 const people = mine(theirs.people?.map(({ says, facts }) => [says, facts]) ?? PEOPLE);
 const scripted = !options.model;
@@ -185,7 +187,7 @@ async function ask(browser, tasks, ready) {
     const { calls, seconds: took } = await visit.say(text);
     seconds += took;
     const fits = (one) => tool.split("|").some((name) => one.tool === name || one.tool.endsWith(`_${name}`));
-    const good = tool ? calls.some((one) => fits(one) && (!given || given.test(JSON.stringify(one.args)))) : calls.every((one) => one.tool === "website_read_table");
+    const good = tool ? calls.some((one) => fits(one) && (!given || given.test(spelled(one.args)))) : calls.every((one) => one.tool === "website_read_table");
     right += good ? 1 : 0;
     if (!good) console.log(`  missed: ${text} -> ${calls.map((one) => `${one.tool} ${JSON.stringify(one.args).slice(0, 80)}`).join(", ") || "no tool"}`);
     await visit.page.context().close();

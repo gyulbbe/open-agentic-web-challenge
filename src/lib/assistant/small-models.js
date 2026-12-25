@@ -106,6 +106,28 @@ const resultOf = (message) => (message?.role === "tool" && parsed(message.conten
 /** A call to one of the page's own actions that did not fit it, so it never ran. */
 const refused = ({ role, name = "", content }) => role === "tool" && name.startsWith("website_") && String(content).startsWith("Error from tool");
 
+/** How often the page may refuse one and the same call before an agent has to stop. */
+const ENOUGH = 2;
+
+/** Every call in these messages that was refused, as often as it was. */
+function refusals(messages) {
+  let open = new Map();
+  return messages.flatMap((one) => {
+    if (one.tool_calls?.length) open = new Map(one.tool_calls.map((call) => [call.id, call.function]));
+    return refused(one) && open.has(one.tool_call_id) ? [open.get(one.tool_call_id)] : [];
+  });
+}
+
+/** True when a model wants nothing but what has been refused more than once. It would go on until its steps are used up. */
+const isStuck = (toolCalls, before) => toolCalls.length > 0 && toolCalls.every(({ function: { name, arguments: args } }) => before.filter((one) => one.name === name && one.arguments === args).length >= ENOUGH);
+
+/** "Invalid arguments.about." does not say what would have been right. The tool's schema does. */
+function explain(message, tools = []) {
+  if (!refused(message)) return message;
+  const words = tools.find((one) => one.function?.name === message.name)?.function.parameters?.properties?.[/arguments\.(\w+)/.exec(message.content)?.[1]]?.enum;
+  return words ? { ...message, content: `${message.content} It can only be one of these: ${words.join(", ")}. If none of them fits, call another tool.` } : message;
+}
+
 /** What an agent still has to do before it may answer, or undefined. A refused call changes nothing about that. */
 const openJob = (messages) => resultOf(messages.findLast((one) => one.role !== "assistant" && !refused(one))).now;
 
@@ -141,6 +163,8 @@ const isNobody = ({ content, toolCalls, finishReason, usage, model }) => !conten
  * - an address that answers without any model behind it is an error, and no empty answer;
  * - an agent that answers while its last result still names a job, in "now", is reminded once,
  *   also after a call that did not fit;
+ * - a refused call comes back with the values that would have fitted, and an agent that makes
+ *   the same one again and again is stopped, so that the page can speak instead;
  * - a job marked "fresh" is seen without the ones before it;
  * - a result marked "final" is the agent's answer as it stands, so nobody is asked to say it again.
  */
@@ -158,10 +182,11 @@ export function forgive(llm, helpers = new Set()) {
     const { final, say } = resultOf(request.messages.at(-1));
     const job = openJob(request.messages);
     if (final) return { content: say, toolCalls: [], finishReason: "stop", usage: null, model: "" };
-    const call = { ...request, messages: freshEyes(request.messages) };
+    const call = { ...request, messages: freshEyes(request.messages).map((one) => explain(one, request.tools)) };
     let answer = await ask(call);
     if (job && !answer.toolCalls?.length) answer = await ask({ ...call, messages: [...call.messages, { role: "user", content: `You are not done yet. ${job}` }] });
     fitCalls(answer.toolCalls, call.tools);
+    if (isStuck(answer.toolCalls ?? [], refusals(request.messages))) return { content: "", toolCalls: [], finishReason: "stop", usage: null, model: "" };
     return { ...answer, content: (answer.content ?? "").replaceAll("\\n", "\n"), toolCalls: sideBySide(answer.toolCalls ?? [], helpers) };
   };
 }

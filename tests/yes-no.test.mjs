@@ -15,6 +15,11 @@ test("a plain yes, in many languages", () => {
   ]);
 });
 
+test("a yes in the shape of a question", () => {
+  all("yes", ["Can you do that, please?", "Could you do that for me?", "Could you, please?", "can you go ahead", "Would you mind doing that?", "Yes, could you do that please?"]);
+  all("", ["Can you do that again?", "Can you do this in Polish?", "Would you do it for £300?", "Can you tell me more?", "Will you do that if I say no?"]);
+});
+
 test("a plain no, and not yet", () => {
   all("no", [
     "No", "No thanks.", "Not yet", "not now, maybe tomorrow", "Later", "wait", "Nein danke", "Noch nicht", "Non merci", "Pas encore", "Todavía no", "Não, obrigado", "Ainda não", "Più tardi", "Nee, dank je", "Nie, dziękuję", "Jeszcze nie", "Nu, mulțumesc", "Hayır", "Nej tack", "Ei kiitos",

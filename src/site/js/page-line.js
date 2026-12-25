@@ -5,13 +5,17 @@
 
 import { anyWillDo } from "../lib/any-will-do.js";
 import { isForIt, saysNot, turnsDown } from "../lib/not.js";
-import { petsIn } from "../lib/pets.js";
-import { homeNumbersIn } from "../lib/swap-card.js";
+import { aboutPermission, petsIn } from "../lib/pets.js";
+import { answersIt } from "../lib/their-words.js";
 import { plainAnswer, saysMore } from "../lib/yes-no.js";
 import { aboutTopic } from "./about-asks.js";
+import { homesIn } from "./area-names.js";
+import { asksSomething, asksWhatIf, asksWhatNext, endsAsking, onlyAsked } from "./asking.js";
 import { ANY } from "./filing.js";
 import { lawTopic } from "./law.js";
-import { aboutPermission, placesIn, putsRight, readPlainly, saysAlso } from "./plain-reader.js";
+import { putsRight, readPlainly, saysAlso } from "./plain-reader.js";
+import { onlyPlaces, placesIn } from "./second-opinion.js";
+import { asksTheTable } from "./table-talk.js";
 
 const SAVE = "call website_save_card with";
 const TABLE = "call website_read_table";
@@ -19,16 +23,19 @@ const TABLE = "call website_read_table";
 const THINGS = "a pet, a room, stairs, a lift, a garden, an area, money or a date";
 /** "This does not work" is no yes, whatever else it may be. */
 const NEGATIVE = /\b(?:not|never|nobody|nothing|cannot|\p{L}+n['’]t)\b/iu;
+/** Which tool knows what, for a question in another language. Code may have found no place for it, and a small model forgets the first ones. */
+const KNOWS = ": website_what_if if they ask what a small change would open, door_knocker if they want the landlords asked, website_explain_page for this page, whether it is real, how it finds rings and what it costs, website_look_up_rights for the law, or website_read_table for the homes and rings here";
 /** Questions about the rent, which a small model takes for one about the law. */
 const RENT = /(?<!what if .*)\bpay (?:more|less)\b|\bhow much\b.*\b(?:rent|pay)\b/i;
-/** Which tool knows what, for a question in a language that our patterns cannot read. The first one is what a small model forgets. */
-const KNOWS = ": door_knocker if they want the landlords asked, website_explain_page for this page, whether it is real, how it finds rings and what it costs, website_look_up_rights for the law, or website_read_table for the homes and rings here";
 /** Words about the home that somebody has, and not about one on offer. */
 const THEIR_HOME = /\b(?:my|our) (?:rent|home|flat|house|place)\b|\b(?:i|we)(?:['’]ve| (?:(?:now|only|just|already) )?(?:have|live|pay))\b/i;
 const CODE = /\b[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}\b/;
 const PUT = /^\W*(?:(?:yes|ok(?:ay)?|no|please|then|now|and|so|let['’]s)\W+)*(?:put|propose|take|try|ask)\b/i;
 /** "Ask Saint Brigid's whether SB-19 takes four flights" wants a landlord asked, not the table read. */
 const ASK_THEM = /(?:^|[,;] |\bplease |\byou (?:please )?)(?:ask|find out from|check with)\b|(?<!\p{L})(?:frage?n?|pregunt\p{L}+|demande[rz]?|chied\p{L}+|pergunt\p{L}+|zapyta\p{L}+|vra(?:ag|gen))(?!\p{L})/iu;
+
+/** True for a message that code can read in any language: a yes, a no, a number, or the names of areas. */
+export const saysItself = (message) => !/\p{L}/u.test(message) || onlyPlaces(message) || Boolean(plainAnswer(message) && !saysMore(message));
 
 /** The call that a yes agrees to, in words, up to the end of the sentence. */
 export const stepWords = (call) => (call[1] ? call.join(" with this request: ").replace(/(?<![.?!])$/, ".") : `${call[0]}.`);
@@ -37,22 +44,29 @@ export const stepWords = (call) => (call[1] ? call.join(" with this request: ").
  * @param {string} message what the visitor wrote
  * @param {{do:string, say:string, field?:string, call?:string[]}} next the page's next step:
  *   its question, the field that it asks for, and the call that a yes agrees to
- * @param {{foreign?:string, last?:string[], turnedDown?:boolean}} about the visitor's language when
- *   it is not English, the fields that their last words filled in, and whether this message has
- *   just turned down what was on offer
+ * @param {{foreign?:string, english?:string, last?:string[], turnedDown?:boolean}} about the
+ *   visitor's language when it is not English, what their model says that the message means in
+ *   English, the fields that their last words filled in, and whether this message has just
+ *   turned down what was on offer
  */
-export function pageLine(message, { do: now, say, field, call }, { foreign = "", last = [], turnedDown = false } = {}) {
+export function pageLine(message, { do: now, say, field, call }, { foreign = "", english = "", last = [], turnedDown = false } = {}) {
+  /** What our patterns for English can read. Without a translation they still know a number, or the name of an area. */
+  const said = english || message;
+  const isEnglish = !foreign || Boolean(english);
   const cardIsOpen = now === "card";
-  const facts = readPlainly(message, say, last);
+  const facts = readPlainly(said, say, last);
   const names = [...new Set(facts.map((one) => one.field))].join(" and ");
-  const quotes = facts.map((one) => `“${one.quote}”`).join(", ");
-  const asks = /[?？؟]\s*$/.test(message);
+  // An agent has to copy the visitor's own words, so it does not get to see those of a translation.
+  const quotes = english ? "" : `: ${facts.map((one) => `“${one.quote}”`).join(", ")}`;
+  const asks = endsAsking(message) || (isEnglish && asksSomething(said));
   const onlyAsks = asks && !/[.!;。]\s/.test(message);
+  /** The facts that somebody states. In "Is SB-30 on the ground floor?" nobody states any. */
+  const told = asks && isEnglish ? facts.filter((one) => THEIR_HOME.test(said) || !onlyAsked(said, one.quote)) : facts;
   const inParts = /[,;\n]|[.!] /.test(message);
 
   const then = foreign ? `Then translate all its sentences into ${foreign}. Write ${foreign} only.` : "Then repeat all its sentences.";
   const step = call && stepWords(call);
-  const story = message.length > 140
+  const story = said.length > 140
     ? `The visitor describes their home and wishes here: ${SAVE} every fact. ${then}`
     : `The visitor describes their home, household or wishes here: ${SAVE} every fact they state, and with nothing else. If they state none, ${TABLE}. ${then}`;
 
@@ -61,54 +75,59 @@ export function pageLine(message, { do: now, say, field, call }, { foreign = "",
   if (ring) return `The visitor wants ring ${ring} put to everyone: call go_between with this request: Put ring ${ring} to everyone. ${then}`;
   if (turnedDown) {
     // "I don't like this ring, we need three bedrooms" tells a fact too. "The rent of £505 is too much" is about the ring.
-    const theirs = [...new Set(facts.map((one) => one.field))].filter((name) => !name.startsWith("home_") || THEIR_HOME.test(message));
+    const theirs = [...new Set(facts.map((one) => one.field))].filter((name) => !name.startsWith("home_") || THEIR_HOME.test(said));
     return theirs.length ? `The visitor turns the last offer down and says something of their own: ${SAVE} ${theirs.join(" and ")}. ${then}` : `The visitor wants to see something else: ${TABLE}. ${then}`;
   }
+  if (isEnglish && facts.length < 4 && asksWhatIf(said)) return `The visitor asks what a small change would open: call website_what_if. ${then}`;
   // "Sorry, 3" is about what they said before, whatever the page has asked since.
-  const right = putsRight(message, last, cardIsOpen).filter((name) => facts.some((one) => one.field === name));
+  const right = putsRight(said, last, cardIsOpen).filter((name) => facts.some((one) => one.field === name));
   if (right.length) return `The visitor puts right what they said last: ${SAVE} ${right.join(" and ")}. ${then}`;
   // Three facts or more: somebody describes a home, whatever they ask besides.
-  const law = facts.length < 3 && lawTopic(message);
+  const law = facts.length < 3 && lawTopic(said);
   if (law) return `The visitor asks about the law: call website_look_up_rights with about "${law}", and with the country they name, or else England. ${then}`;
   // The patterns for that are English, and in Italian "scale" are stairs. So a longer text in
   // another language that asks nothing is somebody's story.
-  const tells = foreign && cardIsOpen && !asks && message.length > 60;
-  const topic = facts.length || tells ? "" : aboutTopic(message);
+  const tells = !isEnglish && cardIsOpen && !asks && said.length > 60;
+  const topic = told.length || tells ? "" : aboutTopic(said);
   if (topic) return `The visitor asks about this page: call website_explain_page with about "${topic}". ${then}`;
   // Code sees which area a message in another language names. Whether they want to live there, it can only guess.
   const places = foreign && (!cardIsOpen || field === "want_areas") && facts.every((one) => one.field === "want_areas") ? placesIn(message).map((name) => `“${name}”`).join(" or ") : "";
+  // "Canalside" and "Hill ou Harbour" name what the page has asked for, and nothing else.
+  if (places && field === "want_areas" && !saysNot(message) && onlyPlaces(message)) return `The visitor names where they would live: ${SAVE} want_areas ${places}. ${then}`;
   if (places && turnsDown(message)) return `The visitor turns ${places} down here: ${SAVE} not_areas ${places}. Only if they do want to live there, fill in want_areas ${places} instead. ${then}`;
   if (places && isForIt(message)) return `The visitor would live in ${places} here: ${SAVE} want_areas ${places}. Only if they turn it down, fill in not_areas ${places} instead. ${then}`;
   if (places && saysAlso(message) && !saysNot(message)) return `The visitor names one more area here: ${SAVE} want_areas ${places}. ${then}`;
   if (places) return `The visitor changes their wishes here: ${SAVE} not_areas ${places} if they do not want to live there, or with want_areas ${places} if they do. ${then}`;
   // A plain yes, no or "what now?" can only be about the step on offer. In "Nie mamy psa" a fact comes with the no.
-  const answer = facts.length ? "" : plainAnswer(message);
-  if (answer === "next") return `The visitor asks what comes next: ${TABLE}. ${then}`;
+  const answer = facts.length ? "" : plainAnswer(message) || plainAnswer(said);
+  if (answer === "next" || (isEnglish && !told.length && asksWhatNext(said))) return `The visitor asks what comes next: ${TABLE}. ${then}`;
   if (call && answer && !(foreign && saysMore(message))) return `The visitor says ${answer} to the last question: call ${answer === "yes" ? step : "website_read_table."} ${then}`;
-  if (cardIsOpen && message.length > 60 && !onlyAsks) return story;
-  if (asks && RENT.test(message)) return `The visitor asks about a rent: ${TABLE}. ${then}`;
-  if (homeNumbersIn(message).length && facts.length < 3) {
-    if (ASK_THEM.test(message)) return `The visitor wants a landlord asked about a home: call go_between with their question. ${then}`;
-    if (onlyAsks || !facts.length) return `The visitor asks about a home: ${TABLE}, or go_between if they want a landlord asked. ${then}`;
+  if (cardIsOpen && said.length > 60 && !onlyAsks && (foreign || !asks || told.length)) return story;
+  if (asks && !told.length && isEnglish && !homesIn(message).length && asksTheTable(said)) return `The visitor asks about the homes, the rings, the answers or their card here: ${TABLE}. ${then}`;
+  if (asks && RENT.test(said)) return `The visitor asks about a rent: ${TABLE}. ${then}`;
+  if (homesIn(message).length && facts.length < 3) {
+    if (ASK_THEM.test(message) || ASK_THEM.test(said)) return `The visitor wants a landlord asked about a home: call go_between with their question. ${then}`;
+    if (onlyAsks || !told.length) return `The visitor asks about a home: ${TABLE}, or go_between if they want a landlord asked. ${then}`;
   }
   // No word about the next step here: a small model takes it for the answer to any question.
-  if (onlyAsks || (asks && !facts.length)) return `Do not answer from memory. Call the one tool that knows${foreign ? KNOWS : ""}. ${then}`;
+  if ((asks && !told.length) || (onlyAsks && !isEnglish)) return `${english ? `The visitor asks: “${english}” ` : ""}Do not answer from memory. Call the one tool that knows${foreign ? KNOWS : ""}. ${then}`;
   // "Nie mamy psa" and "У нас є кіт". What a landlord allows has other words.
   if (foreign && !facts.length && !/[.!;\n] ?\p{L}/u.test(message) && message.length < 80 && petsIn(message) && !aboutPermission(message)) return `The visitor says here whether they have a pet: ${SAVE} want_pets. ${then}`;
   if (!cardIsOpen) {
     const fits = "Otherwise call the one tool that fits.";
-    if (facts.length) return `The visitor seems to state a fact about themselves: ${quotes}. If so, ${SAVE} ${names}.${call ? ` If they agree to the last question, call ${step}` : ""} ${fits} ${then}`;
+    if (facts.length) return `The visitor seems to state a fact about themselves${quotes}. If so, ${SAVE} ${names}.${call ? ` If they agree to the last question, call ${step}` : ""} ${fits} ${then}`;
     if (foreign && saysNot(message)) return `The visitor says here what they do not have, do not need or cannot do: ${SAVE} it. It can be about a person, ${THINGS}. ${then}`;
     // A small model takes the reader's step for the answer to anything, when its whole request stands here.
     const agrees = call ? `If it says yes to the last question, call ${now === "read" ? `${call[0]}.` : step} If it says no or wait, ${TABLE}. ${fits}` : fits;
-    return `If the message tells something new about the visitor, such as a person, a baby, ${THINGS}, ${SAVE} it. ${call && NEGATIVE.test(message) ? `Otherwise ${TABLE}.` : agrees} ${then}`;
+    return `If the message tells something new about the visitor, such as a person, a baby, ${THINGS}, ${SAVE} it. ${call && NEGATIVE.test(said) ? `Otherwise ${TABLE}.` : agrees} ${then}`;
   }
   // The page has asked for one field, and this is a short message.
   const answers = `The visitor answers the question “${say}” here`;
   if (facts.some((one) => one.field === field)) return inParts ? `${answers}, and says more: ${SAVE} ${field} and every other fact they state. ${then}` : `${answers}: ${SAVE} ${field}. ${then}`;
   // "Me da igual" is an answer, and a small model takes it for none.
-  if (ANY[field] && anyWillDo(message)) return `${answers}, and any will do: ${SAVE} ${field} “${ANY[field]}”. ${then}`;
+  if (ANY[field] && (anyWillDo(message) || anyWillDo(said))) return `${answers}, and any will do: ${SAVE} ${field} “${ANY[field]}”. ${then}`;
   if (inParts) return story;
-  if (facts.length) return `The visitor states a fact here: ${quotes}. So ${SAVE} ${names}. ${then}`;
+  if (foreign && answersIt(field, message)) return `${answers}: ${SAVE} ${field}. ${then}`;
+  if (facts.length) return `The visitor states a fact here${quotes}. So ${SAVE} ${names}. ${then}`;
   return `${answers}: ${SAVE} ${field}. If it is no answer, ${TABLE}. ${then}`;
 }

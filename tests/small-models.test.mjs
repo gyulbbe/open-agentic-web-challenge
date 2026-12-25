@@ -121,6 +121,18 @@ test("an agent that stops too early is reminded once", async () => {
   assert.equal(calm.asked.length, 1);
 });
 
+test("a refused call comes back with what would have fitted, and nobody makes it for ever", async () => {
+  const page = [{ type: "function", function: { name: "website_explain", parameters: { type: "object", properties: { about: { type: "string", enum: ["cost", "trust"] }, other: text } } } }];
+  const no = "Error from tool 'website_explain': Invalid arguments.about.";
+  const wrong = () => ({ id: "one", function: { name: "website_explain", arguments: '{"about":"money"}' } });
+  const again = (times) => [{ role: "user", content: "Free?" }, ...Array.from({ length: times }).flatMap(() => [{ role: "assistant", content: null, tool_calls: [wrong()] }, { role: "tool", tool_call_id: "one", name: "website_explain", content: no }])];
+  const llm = scripted({ content: "", toolCalls: [wrong()] }, { content: "", toolCalls: [wrong()] }, calls(["website_explain", '{"about":"cost"}']));
+  assert.equal((await llm.chat({ messages: again(1), tools: page })).toolCalls.length, 1, "a second try is fine");
+  assert.equal(llm.asked[0].messages.at(-1).content, `${no} It can only be one of these: cost, trust. If none of them fits, call another tool.`);
+  assert.deepEqual(await llm.chat({ messages: again(2), tools: page }).then(({ content, toolCalls }) => ({ content, toolCalls })), { content: "", toolCalls: [] }, "the third one would not help either");
+  assert.equal((await llm.chat({ messages: again(2), tools: page })).toolCalls.length, 1, "another call may go ahead");
+});
+
 test("an answer that goes round in circles is cut off after the first round", async () => {
   const [start, round] = ["You have not told me yet. ", "How can I help you with that?\n"];
   assert.equal(loopAt(`${start}${round.repeat(3)}`), -1, "three times may be on purpose");

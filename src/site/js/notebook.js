@@ -11,9 +11,11 @@ import { checkFacts, checkWarnings, NO_SENSE, plainWarnings, warningWords } from
 import { isLanguage, languageName, languageOf } from "../lib/language.js";
 import { plainAnswer, wantsAnother } from "../lib/yes-no.js";
 import { makeSigner, moveTerms, ringCode, signYes, checkPapers } from "../lib/ring-terms.js";
+import { learnDesk } from "./area-names.js";
 import { Filing, withLift } from "./filing.js";
-import { pageLine, stepWords } from "./page-line.js";
-import { learnDesk, livesIn, namesOwnHome, readBetter, readValue, wordsFor } from "./plain-reader.js";
+import { pageLine, saysItself, stepWords } from "./page-line.js";
+import { livesIn, namesOwnHome, readPlainly } from "./plain-reader.js";
+import { readBetter, readValue, wordsFor } from "./second-opinion.js";
 
 /** The runtime lets one message reach this many other sites. */
 const DOORS_AT_ONCE = 4;
@@ -27,6 +29,8 @@ const MOST_NOTES = 300;
 export const LISTED = "The desk's list says something else.";
 /** Words of somebody who wants to know something. */
 const ASKS = /[?？؟]\s*$|^\W*(?:how|what|why|who|where|when|which|is|are|can|could|do|does|did|will|would|tell|show|explain)\b/i;
+/** "Two bedrooms" is one wish, although the card has a line for the fewest and one for the most. */
+const OTHER_END = { want_beds_min: "want_beds_max", want_beds_max: "want_beds_min" };
 /** The rooms to sleep in that a household needs, by its own wish. A studio has one. */
 const roomsFor = ({ bedsMin }) => (bedsMin === null ? null : Math.max(1, bedsMin));
 /** What tells one offer from another: a ring by its homes, a question by whom it asks about what. */
@@ -65,6 +69,10 @@ export class Notebook extends EventTarget {
     /** All that the visitor has written, and the field that the page had asked them for when the last message came. */
     this.said = [];
     this.asks = undefined;
+    /** The last message in English when it came in another language, the facts that code hears in it, and what it has put on the card. */
+    this.english = "";
+    this.heard = [];
+    this.filed = new Map();
     this.lists = new Map();
     this.asked = new Set();
     this.round = Object.values(this.desks);
@@ -126,6 +134,10 @@ export class Notebook extends EventTarget {
     this.curious = false;
     this.askedAgain = false;
     this.sentOn = false;
+    this.remindedOnce = false;
+    this.filed = new Map();
+    this.english = "";
+    this.heard = [];
     this.justDown = "";
     this.effect = "";
     if (typed) this.language = languageOf(text, this.language);
@@ -144,7 +156,9 @@ export class Notebook extends EventTarget {
   saveCard(facts = [], homeNumber = "", notAreas = undefined) {
     const written = String(homeNumber).trim().toUpperCase();
     const number = isHomeNumber(written) && this.said.some((text) => namesOwnHome(text, written)) ? written : "";
-    const { kept, dropped, adds, translated } = new Filing(this, this.asks).sort(facts, notAreas);
+    // A small model now and then writes "Northgate" where the number belongs.
+    const place = written && !number && !facts.some((one) => one.field === "home_area") ? [{ field: "home_area", value: written, quote: written }] : [];
+    const { kept, dropped, adds, translated } = new Filing(this, this.asks).sort([...facts, ...place], notAreas, Boolean(written) && !number);
     if (number) this.nameHome(number);
     const { areas } = this.card.wants;
     for (const { field, value, quote } of kept) {
@@ -159,7 +173,23 @@ export class Notebook extends EventTarget {
     // A reader that translates what it should copy gets one more try.
     const again = this.askedAgain ? [] : translated;
     this.askedAgain ||= again.length > 0;
-    return { kept, dropped, number, again };
+    for (const fact of kept) this.filed.set(fact.field, fact);
+    return { kept, dropped, number, again, missing: again.length ? [] : this.leftOut(new Set(this.foreign ? [] : facts.map((one) => one.field))) };
+  }
+
+  /**
+   * The fields of which the last message says something, as far as code can hear it in English,
+   * and which nobody has filled in. An agent hears of them once: a small model finds most facts
+   * of a long message at its first look, and the others when somebody names them. It still has
+   * to find the visitor's own words for them. `tried` are the fields that it need not try again.
+   */
+  leftOut(tried) {
+    if (this.remindedOnce) return [];
+    this.remindedOnce = true;
+    const isKnown = ({ field, value }) => this.filed.has(field) || this.filed.has(OTHER_END[field]) || String(readField(this.card, field)) === String(parseValue(field, String(value), this.areas));
+    const missing = new Set(this.heard.filter((one) => one.field !== "home_number" && !tried.has(one.field) && !isKnown(one)).map((one) => one.field));
+    if (missing.has("want_beds_min")) missing.delete(OTHER_END.want_beds_min);
+    return [...missing];
   }
 
   /** Give the visitor's home its number, and see whose home that is. */
@@ -759,11 +789,18 @@ export class Notebook extends EventTarget {
       : { ...step, button: "Knock on the new doors", message: "Knock on the new doors and look for a ring.", say: `Nobody has asked ${names} yet. Shall I ask for their lists?` };
   }
 
-  /** The line that the page adds under a visitor's message for the front agent. */
-  async stepForAgents(message = "") {
+  /**
+   * The line that the page adds under a visitor's message for the front agent. For a message in
+   * another language, `inEnglish` asks the visitor's model what it says.
+   */
+  async stepForAgents(message = "", inEnglish = async () => "") {
     this.messageFrom = Date.now();
     if (wantsAnother(message)) this.turnDown(await this.next());
-    return pageLine(message, await this.next(), { foreign: this.foreign, last: this.lastNoted, turnedDown: Boolean(this.justDown) });
+    const translation = this.foreign && !saysItself(message) ? await inEnglish(message) : "";
+    this.english = languageOf(translation, "en") === "en" ? translation : "";
+    const next = await this.next();
+    this.heard = this.foreign && !this.english ? [] : readPlainly(this.english || message, next.say, this.lastNoted);
+    return pageLine(message, next, { foreign: this.foreign, english: this.english, last: this.lastNoted, turnedDown: Boolean(this.justDown) });
   }
 
   /** What to say when the last message was a plain "what now?" or turned the offer down, or "". */
@@ -789,9 +826,9 @@ export class Notebook extends EventTarget {
     return plainAnswer(this.said.at(-1) ?? "") === "yes" ? `The visitor says yes to the last question: call ${stepWords(call)}` : "The visitor stated no fact for the card. Call website_read_table, and answer what they said.";
   }
 
-  /** What the page says itself when a model has twice said something without doing anything. */
-  async ownWords() {
-    return await this.shortAnswer() || `Sorry, I could not do anything with that. ${(await this.next()).say}`;
+  /** What the page says itself when a model has twice said something without doing anything, or has done something and says nothing. */
+  async ownWords(didSomething = false) {
+    return await this.shortAnswer() || `${didSomething ? "" : "Sorry, I could not do anything with that. "}${(await this.next()).say}`;
   }
 
   /**

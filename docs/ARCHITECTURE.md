@@ -46,7 +46,9 @@ stayed the same still hold. The desk checks every signature again before it take
 **6. Code says what comes next.** Every tool result brings `say`: what happened and which step fits now, worded by code. An
 agent passes it on in the visitor's language. The page also adds one line under each message, which tells the front
 agent which tool fits, what a plain "yes" would mean and which language to write. Code picks that line by what it can see: a
-question, a whole story, an answer to the page's own question, or a fact that comes unasked. The same offer stands above the
+question, a whole story, an answer to the page's own question, or a fact that comes unasked. It sees that in English. When somebody writes
+in another language, the page first has their own model put the message into English. That version only helps to point: a fact still
+needs the visitor's own words. When a message says more than the agent has filed, code names what is missing, once. The same offer stands above the
 page's main button, so a visitor without any model can press it. A desk's page adds such a line too, when somebody asks about its
 rules or about one of its homes.
 

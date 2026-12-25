@@ -217,9 +217,10 @@ test("facts that the visitor did not say are dropped", () => {
   const notebook = open();
   notebook.hear("I live in a two bedroom flat in Harbour.");
   const { kept, dropped, number } = notebook.saveCard([{ field: "home_beds", value: "2", quote: "two bedroom" }, { field: "home_rent", value: "500", quote: "£500 a month" }], "HR-12");
-  assert.deepEqual([kept.length, dropped.length, number], [1, 1, ""]);
+  assert.deepEqual([dropped.length, number], [1, ""]);
   assert.equal(notebook.card.home.rent, null);
   assert.equal(notebook.card.id, NO_NUMBER);
+  assert.deepEqual(kept.map(({ field }) => field), ["home_beds", "home_area"], "a reader that makes up a number has not read closely, so code adds what it left out");
 });
 
 test("a search that opens nothing says so once", async () => {
@@ -231,17 +232,25 @@ test("a search that opens nothing says so once", async () => {
 });
 
 test("a model that translates the words it should copy gets one more try", async () => {
+  // Swahili, which none of the page's lists of words knows.
   const notebook = open();
-  const story = "Somos quatro num apartamento de dois quartos em Northgate, segundo andar sem elevador, 500 libras por mês. Procuramos três quartos.";
-  notebook.hear(story);
+  notebook.hear("Tuko wanne katika nyumba ya vyumba viwili huko Northgate, ghorofa ya pili, pauni 500 kwa mwezi. Tunatafuta vyumba vitatu.");
   const filed = (...facts) => Object.fromEntries(facts.map(([field, value, words]) => [field, { words, value }]));
-  const english = filed(["people", "4", "four people"], ["home_beds", "2", "two rooms"], ["home_stairs", "2", "second floor"], ["home_rent", "500", "500 pounds"], ["home_area", "northgate", "Northgate"]);
+  const english = filed(["people", "4", "four people"], ["home_beds", "2", "two rooms"], ["home_stairs", "2", "second floor"], ["want_beds_min", "3", "three rooms"], ["home_area", "northgate", "Northgate"]);
   const first = await use(notebook, "save_card", english);
   assert.deepEqual([first.ok, notebook.card.home.area, notebook.card.home.beds], [false, "northgate", null]);
-  assert.match(first.now, /did not write “two rooms”, “second floor” and “500 pounds”\. Call website_save_card once more .*in Portuguese\. Translate nothing\.$/);
+  assert.match(first.now, /did not write “four people”, “two rooms” and “second floor”\. Call website_save_card once more .*in the visitor's own language\. Translate nothing\.$/);
   assert.equal((await use(notebook, "save_card", english)).ok, true, "the same again is counted, not sent back a second time");
-  const own = await use(notebook, "save_card", filed(["people", "4", "Somos quatro"], ["home_beds", "2", "dois quartos"], ["home_stairs", "2", "segundo andar"], ["home_rent", "500", "500 libras"]));
+  const own = await use(notebook, "save_card", filed(["people", "4", "Tuko wanne"], ["home_beds", "2", "vyumba viwili"], ["home_stairs", "2", "ghorofa ya pili"], ["home_rent", "500", "pauni 500"]));
   assert.deepEqual([own.ok, notebook.card.home.beds, notebook.card.home.stairs, notebook.card.home.rent], [true, 2, 2, 500]);
+});
+
+test("a right value in English words counts when code finds the same in the visitor's own ones", async () => {
+  const notebook = open();
+  notebook.hear("Somos quatro num apartamento de dois quartos em Northgate, segundo andar sem elevador, 500 libras por mês. Procuramos três quartos.");
+  await use(notebook, "save_card", { people: { words: "four people", value: "4" }, home_beds: { words: "two rooms", value: "2" }, home_stairs: { words: "second floor", value: "2" }, home_lift: { words: "no lift", value: "no" }, home_rent: { words: "500 pounds", value: "500" }, want_beds_min: { words: "four rooms", value: "4" } });
+  assert.deepEqual(notebook.facts.map(({ field, quote }) => [field, quote]), [["people", "Somos quatro"], ["home_beds", "dois quartos"], ["home_stairs", "segundo andar"], ["home_lift", "segundo andar sem elevador"], ["home_rent", "500 libras por mês"]]);
+  assert.equal(notebook.card.wants.bedsMin, null, "nobody wrote four");
 });
 
 test("when a no leaves no ring, the notes that nobody has read yet can open another", async () => {
@@ -518,8 +527,8 @@ test("the page's line names the tool and the language", async () => {
   await tell(notebook, says);
   assert.equal(await line("Yes."), "The visitor says yes to the last question: call door_knocker with this request: Fetch the lists and look for rings. Then repeat all its sentences.");
   assert.equal(await line("Not yet."), "The visitor says no to the last question: call website_read_table. Then repeat all its sentences.");
-  assert.match(await line("Yes, and we have a cat."), /^The visitor seems to state a fact about themselves: “have a cat”\. If so, call website_save_card with want_pets\. If they agree to the last question, call door_knocker with this request: .* Otherwise call the one tool that fits\. Then repeat all its sentences\.$/, "this is more than a yes");
-  assert.match(await line("We could go up to £600 now."), /^The visitor seems to state a fact about themselves: “up to £600”\. If so, call website_save_card with want_rent_max\. If they agree/);
+  assert.match(await line("Yes, and we have a cat."), /^The visitor seems to state a fact about themselves: “we have a cat”\. If so, call website_save_card with want_pets\. If they agree to the last question, call door_knocker with this request: .* Otherwise call the one tool that fits\. Then repeat all its sentences\.$/, "this is more than a yes");
+  assert.match(await line("We could go up to £600 now."), /^The visitor seems to state a fact about themselves: “go up to £600”\. If so, call website_save_card with want_rent_max\. If they agree/);
   assert.match(await line("Millrace ginge auch."), /“Millrace”\. If so, call website_save_card with want_areas\./, "an area is an area in every language");
   assert.match(await line("Can we see the homes in Millrace?"), /^Do not answer from memory\. Call the one tool that knows\. Then/, "a question gets no hint of the next step, because a small model takes it");
   assert.match(await line("What happens next?"), /^The visitor asks what comes next: call website_read_table\./);
@@ -532,6 +541,123 @@ test("the page's line names the tool and the language", async () => {
   assert.match(await line(`${says} Can my landlord say no?`), /^(?!The visitor asks about the law)/, "a home and a question: the home comes first");
   notebook.hear("Ja, bitte frag sie nach ihren Listen.");
   assert.match(await line("Ja, bitte frag sie nach ihren Listen."), /door_knocker .* Then translate all its sentences into German\. Write German only\.$/);
+});
+
+test("the page's line hears a question without a question mark, and a fact in one that has it", async () => {
+  const notebook = await upTo.card();
+  const line = (message) => notebook.stepForAgents(message);
+  for (const text of ["if i could manage one more flight of stairs would that open anything up", "What if I gave a little? Which small change would open rings?", "no joy yet then. what could i give up to get things moving"]) assert.match(await line(text), /^The visitor asks what a small change would open: call website_what_if\./, text);
+  for (const text of ["right thats my card filled in. what happens now", "What are we waiting for?", "what next"]) assert.match(await line(text), /^The visitor asks what comes next: call website_read_table\./, text);
+  assert.match(await line("any three beds on them lists"), /^Do not answer from memory\. Call the one tool that knows\. Then/);
+  for (const text of ["who's said yes so far and who's still holding out", "How many homes are on the lists?", "What have you got written down about me so far?"]) assert.match(await line(text), /^The visitor asks about the homes, the rings, the answers or their card here: call website_read_table\./, text);
+  for (const text of ["Is SB-30 upstairs or on the ground floor?", "HR-41, how much is the rent on that one"]) assert.match(await line(text), /^The visitor asks about a (?:home|rent): call website_read_table/, text);
+  assert.match(await line("Suppose the computer gets it wrong and puts me down for a fourth floor when I said ground. Then what?"), /call website_explain_page with about "mistakes"\./, "nobody lives on that fourth floor");
+  assert.match(await line("does anyone else legally have to ok it"), /call website_look_up_rights with about "permission",/);
+  // An order in the shape of a question still changes the card.
+  for (const [text, fields] of [["Can you change my rent to £500?", "home_rent"], ["could you put us down for three bedrooms", "want_beds"], ["What about the Hill? Put it in as well.", "want_areas"]]) assert.match(await line(text), new RegExp(`call website_save_card with ${fields}`), text);
+});
+
+test("a question in another language goes through English, where code can point", async () => {
+  /** The page's line for a message, when the visitor's model says that this is what it means in English. */
+  const line = async (message, english, notebook) => {
+    const on = notebook ?? await upTo.card();
+    on.hear(message);
+    line.asked = [];
+    return on.stepForAgents(message, async (words) => { line.asked.push(words); return english; });
+  };
+  assert.equal(await line("Czy to coś kosztuje?", "Does this cost anything?"), 'The visitor asks about this page: call website_explain_page with about "cost". Then translate all its sentences into Polish. Write Polish only.');
+  assert.deepEqual(line.asked, ["Czy to coś kosztuje?"]);
+  for (const [message, english, points] of [
+    ["Vecinul îmi cere 300 de lire. E legal?", "My neighbour asks me for 300 pounds. Is it legal?", /^The visitor asks about the law: call website_look_up_rights with about "money", and with the country they name, or else England\./],
+    ["Lift nélkül több esélyem lenne?", "Would I have better chances if I accepted no lift?", /^The visitor asks what a small change would open: call website_what_if\./],
+    ["Που βρισκόμαστε τώρα;", "What happens now?", /^The visitor asks what comes next: call website_read_table\./],
+    ["¿Puedes hacerlo, por favor?", "Can you do that, please?", /^The visitor says yes to the last question: call door_knocker with this request: Fetch the lists and look for rings\./],
+    ["Скільки спалень у MC-08?", "How many bedrooms does MC-08 have?", /^The visitor asks about a home: call website_read_table, or go_between/],
+    ["Welke woningen hebben een tuin?", "Which homes have a garden?", /^The visitor asks: “Which homes have a garden\?” Do not answer from memory\. Call the one tool that knows: website_what_if if /],
+  ]) assert.match(await line(message, english), points, message);
+  // A fact has to be in the visitor's own words, so an agent does not get to see the English ones.
+  const dog = await line("Ja, wir haben einen Hund.", "Yes, we have a dog.");
+  assert.match(dog, /^The visitor seems to state a fact about themselves\. If so, call website_save_card with want_pets\./);
+  assert.doesNotMatch(dog, /a dog/);
+  const story = "Siamo in cinque in un appartamento a Ropewalks, primo piano, 520 sterline al mese. Cerchiamo tre camere, al massimo due piani di scale. Ci potete aiutare?";
+  assert.match(await line(story, "There are five of us in a flat in Ropewalks, first floor, £520 a month. We are looking for three bedrooms, two flights of stairs at most. Can you help us?", open()), /^The visitor describes their home/);
+});
+
+test("the page asks for no English where it can read a message itself, and can do without", async () => {
+  const line = async (message, english) => { const notebook = await upTo.card(); notebook.hear(message); let asked = 0; return [await notebook.stepForAgents(message, async () => { asked += 1; return english; }), asked]; };
+  for (const message of ["Nein danke.", "Oui", "Harbour, Hill", "Is it free?"]) assert.equal((await line(message, "Nothing"))[1], 0, message);
+  // A model that answers the question, or says it again in the same language, has not translated it.
+  for (const useless of ["", "Czy to coś kosztuje?", "Nie, korzystanie z tej strony jest bezpłatne."]) {
+    const [said] = await line("Czy to coś kosztuje?", useless);
+    assert.match(said, /^Do not answer from memory\. Call the one tool that knows: website_what_if if they ask what a small change would open/, useless);
+  }
+});
+
+test("what a model leaves out of a long message it gets to hear once", async () => {
+  const says = "Siamo in tre, con un cane. Abitiamo a Millrace, una camera da letto, primo piano, 480 sterline. Cerchiamo due camere, al massimo 600 sterline.";
+  const english = "There are three of us, with a dog. We live in Millrace, one bedroom, first floor, £480. We are looking for two bedrooms, £600 at most.";
+  const first = { people: ["Siamo in tre", "3"], home_beds: ["una camera da letto", "1"], home_area: ["Millrace", "millrace"], home_rent: ["480 sterline", "480"], home_stairs: ["primo piano", "1"] };
+  const rest = { want_beds_min: ["due camere", "2"], want_rent_max: ["al massimo 600 sterline", "600"], want_pets: ["con un cane", "yes"] };
+  const start = async (translation = english) => { const notebook = open(); notebook.hear(says); await notebook.stepForAgents(says, async () => translation); return notebook; };
+
+  const notebook = await start();
+  const half = await use(notebook, "save_card", filed(first));
+  assert.equal(half.now, "The visitor also says something about “Fewest bedrooms”, “Highest rent, a month” and “Pets must be allowed”. Call website_save_card once more with want_beds_min, want_rent_max and want_pets, and copy their own words for each in Italian. Leave out what they do not say.");
+  const whole = await use(notebook, "save_card", filed(rest));
+  assert.equal(whole.now, undefined);
+  assert.match(whole.say, /^Saved 8 facts from your own words\. /, "one message, one count");
+
+  // A model that finds nothing more is not asked a third time, and one that has it all is not asked at all.
+  const stubborn = await start();
+  await use(stubborn, "save_card", filed(first));
+  assert.match((await use(stubborn, "save_card", {})).say, /^Saved 5 facts from your own words\. /);
+  assert.equal((await use(await start(), "save_card", filed({ ...first, ...rest }))).now, undefined);
+  // Without a translation nobody knows what is missing.
+  assert.equal((await use(await start(""), "save_card", filed(first))).now, undefined);
+});
+
+test("a value that nobody can read comes from the translation, with the visitor's own words", async () => {
+  const says = "Au fait, ma mère vient vivre avec nous, donc on sera quatre à déménager.";
+  const notebook = await upTo.lists();
+  notebook.hear(says);
+  await notebook.stepForAgents(says, async () => "By the way, my mother is moving in with us, so there will be four of us.");
+  const { say } = await use(notebook, "save_card", filed({ people: ["on sera quatre à déménager", "ma mère vient aussi"] }));
+  assert.match(say, /^Noted\. The move: 4 people\./);
+  assert.equal(notebook.facts.find((one) => one.field === "people").quote, "on sera quatre à déménager");
+});
+
+test("when the message and its English version tell the same, their sentence stands for words that nobody wrote", async () => {
+  const says = "Bonjour, je vis avec ma fille sur le Hill, dans un appartement de deux chambres. Le loyer est de 495 livres par mois. On cherche dans Harbour.";
+  const english = "Hello, I live with my daughter on the Hill, in a two-bedroom apartment. The rent is £495 per month. We are looking in Harbour.";
+  const filedAs = async (people, translation = english) => {
+    const notebook = open();
+    notebook.hear(says);
+    await notebook.stepForAgents(says, async () => translation);
+    await use(notebook, "save_card", filed({ home_beds: ["deux chambres", "2"], people }));
+    return notebook.facts.find((one) => one.field === "people");
+  };
+  assert.deepEqual(await filedAs(["nous deux", "2"]), { field: "people", value: 2, quote: "Bonjour, je vis avec ma fille sur le Hill, dans un appartement de deux chambres" });
+  assert.equal(await filedAs(["nous trois", "3"]), undefined, "two readings that tell something else are no proof");
+  assert.equal(await filedAs(["nous deux", "2"], "I live with my daughter on the Hill."), undefined, "and without the same sentences nobody knows where it stands");
+});
+
+test("an agent that comes back twice without a fact is let go", async () => {
+  const notebook = await upTo.card();
+  notebook.hear("Forty-two is the answer to everything.");
+  const facts = filed({ people: ["seven dwarfs", "7"] });
+  const first = await use(notebook, "save_card", facts);
+  assert.deepEqual([first.ok, first.final], [false, undefined]);
+  const second = await use(notebook, "save_card", facts);
+  assert.deepEqual([second.ok, second.final], [false, true], "a third try would only go on like that");
+  assert.match(second.say, /\?$/, "and the visitor gets the next question");
+});
+
+test("a value written in words, and one that leaves out the not, say what the visitor said", async () => {
+  const after = async (words, facts) => { const notebook = await upTo.card(); notebook.hear(words); await use(notebook, "save_card", filed(facts)); return notebook.card; };
+  for (const [words, value] of [["no garden or balcony", "no garden or balcony"], ["a garden or a balcony", "garden"], ["a garden", "not needed"]]) assert.equal((await after("We don't need a garden or a balcony next time.", { want_outdoor: [words, value] })).wants.outdoor, false, `${words}: ${value}`);
+  assert.equal((await after("A garden would be lovely.", { want_outdoor: ["A garden", "garden"] })).wants.outdoor, true);
+  const { home, wants } = await after("Haustiere erlaubt? Nein, und wir haben auch keine Katze.", { want_pets: ["keine Katze", "Katze"] });
+  assert.deepEqual([home.pets, wants.pets], [true, false]);
 });
 
 /** What an agent files, as a tool gets it. */

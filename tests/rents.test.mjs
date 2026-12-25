@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkFacts } from "../src/lib/quotes.js";
-import { byMonth, isWeekly, rentAMonth } from "../src/lib/rents.js";
+import { byMonth, isLimit, isWeekly, rentAMonth, rentsIn } from "../src/lib/rents.js";
 
 test("a rent by the week becomes one by the month, in the visitor's own language", () => {
   assert.equal(byMonth(98), 425);
@@ -65,4 +65,17 @@ test("a reader who files the £98, or does the sum, gets the same rent on the ca
     assert.deepEqual(kept.map(({ value, quote }) => [value, quote]), [[425, "£98 a week"], [561, "up to £129.50 a week"]], `${now} ${most}`);
   }
   assert.deepEqual(checkFacts([{ field: "home_rent", value: "428.50", quote: "£428.50" }], "£428.50 a month").kept.map(({ value }) => value), [429]);
+});
+
+test("the most that somebody can pay is about the next home", () => {
+  for (const text of ["bis zu 600 Pfund", "nicht mehr als 600 im Monat", "Hasta 620 libras", "do 600 funtów", "en fazla 600 sterlin", "600 파운드까지", "hyd at £600", "максимум 600", "600 पाउंड तक", "no more than £600"]) assert.equal(isLimit(text), true, text);
+  for (const text of ["Wir zahlen 480 Pfund", "Płacę 480 funtów", "£480 a month", "Üçüncü kat", ""]) assert.equal(isLimit(text), false, text);
+});
+
+test("all rents of a text come by the month, each with its place", () => {
+  const rents = (text) => rentsIn(text).map(({ rent, start, end }) => [rent, text.slice(start, end)]);
+  assert.deepEqual(rents("£98 a week and up to £600 a month"), [[425, "98 a week"], [600, "600 a month"]]);
+  assert.deepEqual(rents("Haftada 114 sterlin, en fazla 700"), [[494, "114"], [700, "700"]]);
+  assert.deepEqual(rents("Pago 1.050 libras al mes"), [[1050, "1.050 libras al mes"]]);
+  assert.deepEqual(rents("3 beds, 2 floors"), []);
 });

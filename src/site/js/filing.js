@@ -3,13 +3,19 @@
 // small models are known to get wrong. It never makes up a fact: every one has words of theirs.
 
 import { anyWillDo } from "../lib/any-will-do.js";
-import { isOnlyNot, turnsDown } from "../lib/not.js";
+import { AREA } from "../lib/home-words.js";
+import { isOnlyNot, saysNot, turnsDown } from "../lib/not.js";
 import { nowOrNext } from "../lib/now-or-next.js";
-import { petsIn } from "../lib/pets.js";
-import { checkFacts, findWords, NOT_THERE, sameWords } from "../lib/quotes.js";
-import { parseValue, readField } from "../lib/swap-card.js";
+import { aboutPermission, petsIn } from "../lib/pets.js";
+import { PlainEnglish } from "../lib/plain-english.js";
+import { checkFacts, findWords, NOT_THERE, saidTwice, sameWords } from "../lib/quotes.js";
+import { isLimit } from "../lib/rents.js";
+import { around, halfAround, sentencesOf } from "../lib/sentences.js";
+import { FIELDS, parseValue, readField } from "../lib/swap-card.js";
+import { isAbout } from "../lib/their-words.js";
 import { bareAnswer } from "../lib/yes-no.js";
-import { aboutPermission, anywhere, areasNamed, liftBeside, readPlainly, readValue, sameAsNow, saysAlso, speaksOfNext } from "./plain-reader.js";
+import { anywhere, readPlainly, sameAsNow, saysAlso, speaksOfNext } from "./plain-reader.js";
+import { areasNamed, liftBeside, readValue } from "./second-opinion.js";
 
 /** More facts than this without the visitor's words, and more than with them, are no slip. */
 const A_FEW = 3;
@@ -26,6 +32,10 @@ const AS_WISH = {
 /** What a wish is about in the home that somebody has now. "The same as now" fills one in from the other. */
 const AS_NOW = { want_beds_min: "home_beds", want_stairs_max: "home_stairs", want_areas: "home_area", want_rent_max: "home_rent" };
 
+const plainly = (words) => new PlainEnglish(words).text;
+
+/** Fields that take a yes or a no, or a "none". */
+const YES_OR_NO = /_(?:pets|lift|lift_ok|outdoor)$/;
 /** What a card says of somebody who does not mind. */
 export const ANY = { want_areas: "any", want_stairs_max: "9" };
 
@@ -48,15 +58,20 @@ export class Filing {
    * @param {object} notebook with what they have `said`, their `card`, the `facts` on it, the `areas`, and how to do the `reading`
    * @param {string} asked the field that the page has asked them for, or ""
    */
-  constructor({ said, card, facts, areas, reading, foreign }, asked = "") {
-    Object.assign(this, { card, known: facts, areas, reading, foreign, asked });
+  constructor({ said, card, facts, areas, reading, foreign, english = "" }, asked = "") {
+    Object.assign(this, { card, known: facts, areas, reading, foreign, english, asked });
     this.latest = said.at(-1) ?? "";
     // The last message goes first, so that its words count before the same words in an earlier one.
     this.source = [...said].reverse().join("\n");
     this.short = this.latest.length < ONE_SENTENCE;
     /** The home that the words speak of. If they do not say, the question that they answer does. */
     this.says = nowOrNext(this.latest);
-    this.about = this.says || (speaksOfNext(this.latest) || asked.startsWith("want_") ? "want" : "home");
+    /** What code finds in English words by itself. */
+    this.heard = foreign ? [] : readPlainly(this.latest, FIELDS[asked]?.ask);
+    /** And in the translation of others. It helps where nobody can read a value, and never overrules one. */
+    this.translated = foreign && english ? readPlainly(english, FIELDS[asked]?.ask) : [];
+    const halves = [...new Set(this.heard.map(halfOf).filter(Boolean))];
+    this.about = this.says || (halves.length === 1 ? halves[0].slice(0, -1) : speaksOfNext(this.latest) || asked.startsWith("want_") ? "want" : "home");
   }
 
   /**
@@ -64,29 +79,116 @@ export class Filing {
    *
    * @param {{field:string, value:*, quote:string}[]} filed
    * @param {{words:string, value:string}} notAreas the areas that they turn down, if the reader names any
+   * @param {boolean} madeUp whether the reader has given their home a number that they never wrote
    * @returns {{kept:object[], dropped:object[], adds:boolean, translated:object[]}} what goes on the card, and what
    *   does not. `adds` says that the areas come on top of the others, and `translated` holds the quotes that nobody
    *   wrote when there are too many of them for a slip.
    */
-  sort(filed, notAreas) {
+  sort(filed, notAreas, madeUp = false) {
     const { latest, asked } = this;
-    const place = anywhere(latest) ?? this.unwanted(notAreas, filed);
-    const reread = (field, words) => readValue(field, words) ?? (field.endsWith("_pets") ? petsIn(words) : undefined);
-    const checked = checkFacts(this.placed(filed, place), this.source, { ...this.reading, reread, about: this.about, sure: Boolean(this.says) });
-    const kept = withLift(this.asWish(checked.kept.filter((fact) => !this.isOld(fact) && !this.isBare(fact) && !this.isEverywhere(fact, filed))), this.source);
+    const place = anywhere(latest, asked) ?? this.unwanted(notAreas, filed);
+    const careless = madeUp || this.isCareless(filed);
+    // A number that nobody can place may still be right. A yes or a no about something else never is.
+    const fits = (field, words) => field === asked || !(careless || YES_OR_NO.test(field)) || isAbout(field, words, this.source);
+    const checked = checkFacts(this.placed(filed, place), this.source, { ...this.reading, reread: (field, words) => this.reread(field, words), isAbout: fits, about: this.about, sure: Boolean(this.says), half: (fact) => this.halfOfWords(fact) });
+    checked.kept.push(...this.agreed(checked.dropped));
+    const kept = withLift(this.asWish(checked.kept.filter((fact) => !this.isOld(fact) && !this.isBare(fact) && !this.isEverywhere(fact, filed) && !this.isWish(fact, checked.kept))), this.source);
     const instead = (field, value, quote) => { const at = kept.findIndex((one) => one.field === field); kept.splice(at < 0 ? kept.length : at, 1, { field, value, quote }); };
     // "Anywhere but the Hill" is not a wish for the Hill, whatever the model made of it.
-    const wish = kept.find((one) => one.field === "want_areas")?.value;
-    if (place && (place.value !== "any" || wish === undefined)) instead("want_areas", this.areasLeft(place, wish), place.quote);
+    const wish = kept.find((one) => one.field === "want_areas");
+    if (place && (place.value !== "any" || !wish)) {
+      const left = this.areasLeft(place, wish?.value);
+      instead("want_areas", left, wish && String(left) === String(wish.value) ? wish.quote : place.quote);
+    }
+    if (!place) this.notHere(kept);
     // "The same as now" is what the card says of the home.
     const now = AS_NOW[asked] && sameAsNow(latest) ? readField(this.card, AS_NOW[asked]) : null;
     if (now !== null) instead(asked, asked === "want_areas" ? [now] : now, latest.trim());
     if (ANY[asked] && anyWillDo(latest)) instead(asked, parseValue(asked, ANY[asked], this.areas), latest.trim());
+    if (careless) this.readAgain(kept);
     const dropped = checked.dropped.filter((one) => !kept.some(({ field }) => field === one.field));
     // A small model now and then translates the words that it should copy.
     const translated = dropped.filter((one) => one.why === NOT_THERE);
     const many = (asked || !this.short) && translated.length + checked.reworded > Math.max(A_FEW, kept.length - checked.reworded);
     return { kept, dropped, adds: !place?.out && saysAlso(latest), translated: many ? translated : [] };
+  }
+
+  /**
+   * A small model may file "2 people" with words that nobody wrote. When code finds the same
+   * in its English version, two readings agree, and the sentence at that place in the
+   * visitor's own message bears it out.
+   */
+  agreed(dropped) {
+    const [theirs, english] = [this.latest, this.english].map(sentencesOf);
+    if (theirs.length !== english.length) return [];
+    const plain = (field, value) => [parseValue(field, value, this.areas) ?? ""].flat().sort().join();
+    // "First floor" is up a flight in one language and on the ground in another.
+    return dropped.filter(({ field, why }) => why === NOT_THERE && !field.includes("stairs")).flatMap(({ field, value }) => {
+      const told = this.translated.find((one) => one.field === field && plain(field, one.value) === plain(field, value));
+      const quote = told && theirs[english.findIndex((sentence) => sentence.includes(told.quote))];
+      return quote ? [{ field, value: parseValue(field, value, this.areas), quote }] : [];
+    });
+  }
+
+  /** What some words say of a field, for a reader that has written no usable value: "garden" out of "we don't need a garden" is a no. */
+  reread(field, words) {
+    const heard = this.heard.find((one) => one.field === field);
+    if (heard) return heard.value;
+    const value = readValue(field, words) ?? (field.endsWith("_pets") ? petsIn(words) : undefined);
+    if (value === undefined) return parseValue(field, words, this.areas) === undefined ? this.translated.find((one) => one.field === field)?.value : undefined;
+    const denied = value === "yes" && around(words, this.latest).flat().some(({ part }) => saysNot(part));
+    return denied ? "no" : value;
+  }
+
+  /** "Near the gurdwara, Ropewalks" names one area. A small model adds the one where they live now, and only "the same area or Ropewalks" says so. */
+  notHere(kept) {
+    const [wish, home] = ["want_areas", "home_area"].map((field) => kept.find((one) => one.field === field));
+    const here = home?.value ?? this.card.home.area;
+    const named = wish ? this.areasFrom(areasNamed(wish.quote)) : [];
+    const heard = this.areasFrom(this.heard.find((one) => one.field === "want_areas")?.value ?? "");
+    const same = heard.includes(here) || (wish && around(wish.quote, this.source).flat().some(({ part }) => AREA.test(part)));
+    if (named.length && !same && wish.value?.length > 1 && wish.value.includes(here) && !named.includes(here)) wish.value = wish.value.filter((slug) => slug !== here);
+  }
+
+  /** Whether the words of a fact are about the home now or the next one, or "" when code finds them on neither side, or on both. */
+  halfOfWords(fact) {
+    if (this.foreign) {
+      const half = fact.field.includes("rent") && isLimit(around(fact.quote, this.source).flat().map(({ part }) => part).join(" ")) ? "want" : halfAround(fact.quote, this.source);
+      return half && `${half}_`;
+    }
+    const halvesIn = (facts) => [...new Set(facts.filter((one) => topicOf(one) === topicOf(fact)).map(halfOf))];
+    const halves = halvesIn(this.heard.filter((one) => sameWords(one, fact)));
+    if (halves.length) return halves.length === 1 ? halves[0] : "";
+    // By itself, a part of a sentence is about the home they have, unless it says something else: "ground floor only".
+    const near = halvesIn(around(fact.quote, this.source).flat().flatMap(({ part }) => readPlainly(part)));
+    return near.join() === "want_" ? "want_" : "";
+  }
+
+  /** What only the wishes tell is no fact about the home they have, whatever a small model files: "no lift for us". */
+  isWish(fact, facts) {
+    const wished = (one) => halfOf(one) === "want_" && topicOf(one) === topicOf(fact);
+    return !this.foreign && halfOf(fact) === "home_" && facts.some(wished) && this.halfOfWords(fact) === "want_";
+  }
+
+  /** A reader that fills the whole form with "none" and "any", or that quotes what nobody wrote, has not read closely. */
+  isCareless(filed) {
+    return filed.filter(({ quote }) => /[\p{L}\d]/u.test(quote) && !findWords(quote, this.latest)).length > 1;
+  }
+
+  /**
+   * What such a reader has `kept` gets better with what code hears in English words: a fact
+   * goes to the home that its words speak of, a number has to stand in them, and what is
+   * missing comes on top. What a careful reader leaves out it leaves out for a reason.
+   */
+  readAgain(kept) {
+    const heard = this.heard.map(({ field, value, quote }) => ({ field, value: parseValue(field, value, this.areas), quote })).filter(({ field, value }) => field !== "home_number" && value !== undefined);
+    const counts = (one) => typeof one.value === "number" && !/\d|\ban?\b/.test(plainly(one.quote));
+    for (const fact of [...kept]) {
+      const half = !this.foreign && this.halfOfWords(fact);
+      if ((half && half !== halfOf(fact)) || (counts(fact) && heard.some((one) => one.field === fact.field && !counts(one)))) kept.splice(kept.indexOf(fact), 1);
+    }
+    const taken = (one) => kept.some((fact) => fact.field === one.field || (topicOf(fact) === topicOf(one) && sameWords(fact, one) && !saidTwice(fact, one, this.latest)));
+    kept.push(...heard.filter((one) => readField(this.card, one.field) === null && !taken(one)));
   }
 
   /** Nobody lives in two areas: "Millrace ginge auch" is about where they would go, and so is "no queremos vivir en Harbour". */
@@ -127,10 +229,13 @@ export class Filing {
   /**
    * One short sentence with one fact in it is about the next home when its verb says so, and a
    * small model does not always hear that: "Il nous faut un jardin" is no garden that they have.
+   * In a longer message the words around the fact have to say so, and the card has to know already
+   * what is so now: "Fikrimi değiştirdim, bir kat merdiven çıkabilirim".
    */
   asWish(facts) {
     const [one] = facts;
-    if (facts.length !== 1 || !AS_WISH[one.field] || !isOneClause(this.latest)) return facts;
+    if (facts.length !== 1 || !AS_WISH[one.field]) return facts;
+    if (!isOneClause(this.latest) && !(readField(this.card, one.field) !== null && this.says === "want" && this.halfOfWords(one) === "want_")) return facts;
     // "Wir haben keine Haustiere" is about those who move. What a landlord allows has other words.
     if (this.says !== "want" && !(one.field === "home_pets" && this.foreign && !aboutPermission(this.latest))) return facts;
     const [field, value] = AS_WISH[one.field](one.value);

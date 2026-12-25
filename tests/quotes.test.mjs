@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { checkFacts, checkWarnings, findWords, plainWarnings } from "../src/lib/quotes.js";
 import { AREA_ALIASES } from "../src/lib/town-story.js";
-import { readValue } from "../src/site/js/plain-reader.js";
+import { readValue } from "../src/site/js/second-opinion.js";
 
 const board = JSON.parse(readFileSync(new URL("../src/desks/canal-quarter/cards.json", import.meta.url), "utf8"));
 

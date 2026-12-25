@@ -2,13 +2,14 @@
 // A card holds rents by the month, so that sum is done here. A small model files 98.
 
 import { plainDigits } from "./numbers.js";
+import { evenly } from "./spelling.js";
 
 /** What a rent a week makes in a month: 52 weeks in 12 months. */
 export const byMonth = (amount) => Math.round((amount * 52) / 12);
 
 /** A week, which is no weekend. */
-const WEEK = "week(?![ -]?end)|wk\\b|weekly|p\\.?/?w\\b|woche(?!nend)|wöchentlich|semaine|semana|settimana|tydzień|tygodni|týden|týdně|hafta(?! ?(?:sonu|içi))|тиждень|тижд|недел|еженедель|щотижня|wekelijks|أسبوع|اسبوع|هفته|هفتگی|हफ़्त|हफ्त|सप्ताह(?!ां)|সপ্তাহ(?!ান্ত)|ہفت|주일|주에|/ ?주(?!말)|週(?!末)|周(?!末)|星期|礼拜|禮拜|viikko|viikossa|vecka|\\buk(?:en?|a)\\b|\\bugen?\\b|săptămân|hetente|εβδομάδα|tuần";
-const MONTH = "month|pcm|p\\.?/?m\\b|monat|mois|\\bmes\\b|mês|mensual|mensal|mensuel|mensil|\\bmese\\b|miesi|měsí|\\bay(?:da|lık)?\\b|месяц|місяц|شهر|ماه|महीन|माह|달|월|月|kuukau|månad|måned|lună|hónap|havonta|μήνα|tháng|maand";
+const WEEK = "week(?![ -]?end)|(?<=\\b(?:every|each) )(?:mon|tues|wednes|thurs|fri|satur|sun)day\\b|wk\\b|weekly|p\\.?/?w\\b|woche(?!nend)|wöchentlich|semaine|semana|settimana|tydzień|tygodni|týden|týdně|hafta(?! ?(?:sonu|içi))|тиждень|тижд|недел|еженедель|щотижня|wekelijks|أسبوع|اسبوع|هفته|هفتگی|हफ़्त|हफ्त|सप्ताह(?!ां)|সপ্তাহ(?!ান্ত)|ہفت|주일|주에|/ ?주(?!말)|週(?!末)|周(?!末)|星期|礼拜|禮拜|viikko|viikossa|vecka|\\buk(?:en?|a)\\b|\\bugen?\\b|săptămân|hetente|εβδομάδα|tuần|седмиц|sedmi[čc]n|týžd|teden(?!\\p{L}*konec)|tedensk|tjedn|ned(?:j)?eljn|savait|nedēļ|nädal(?!avahet)|jav[eë]\\b|heftê|\\bh[ae]fte\\b|wythnos|usbuuc|toddobaad|linggo|minggu|שבוע(?! ?הבא)|ਹਫ਼?ਤ|અઠવાડ|வாரத்|வாரம்|వారా|వారం|ሳምንት|สัปดาห์";
+const MONTH = "month|pcm|p\\.?/?m\\b|monat|mois|\\bmes\\b|mês|mensual|mensal|mensuel|mensil|\\bmese\\b|miesi|měsí|\\bay(?:da|lık)?\\b|месяц|місяц|شهر|ماه|महीन|माह|달|월|月|kuukau|månad|måned|lună|hónap|havonta|μήνα|tháng|maand|месец|месеч|mesia[cč]|mesa[cč]n|mjese[cč]|mese[cč]|mėnes|mēnes|\\bkuus?\\b|\\bmuaj|\\bmeh(?:ê|ane)\\b|\\by mis\\b|\\bbish(?:ii|a)?\\b|\\bbil(?:ka|kii)\\b|חודש|ਮਹੀਨ|મહિન|மாத|నెల|ወር|เดือน";
 /** The money, the rent and the small words that may stand between an amount and its "week". "£428 and I am free at the weekend" has others. */
 const LINKS = [
   "(?<!\\p{L})(?:gbp|eur|pounds?|quid|sterling|euros?|pfund|livres?|libras?|sterline|funt\\p{L}*|liber|lib[er]\\p{L}*|фунт\\p{L}*|євро|евро|punta\\p{L}*|punnan|kr|kroner|kronor|pond|lei|lire|font\\p{L}*|λίρες|ευρώ|bảng|anh|sterlin|zł|tl|جنيه\\p{L}*|إ?ا?سترليني\\p{L}*|يورو|پوند|یورو|پاؤنڈ|पाउंड|पाउण्ड|पौंड|यूरो|পাউন্ড|ইউরো)(?!\\p{L})",
@@ -25,7 +26,10 @@ const LOOSELY = new RegExp(`^(?:,(?= ?(?:weekly|(?:every|each|per) week|(?:is )?
 /** "£430 in a week" and "£430 in the week" do not say how often the rent is paid. */
 const WHEN = /\b(?:in|on) (?:a |the |one )?weeks?\b/i;
 /** "My weekly rent is £98", "loyer hebdomadaire : 98", "I pay every week £98". */
-const BEFORE = new RegExp(`(?:\\b(?:weekly|(?:per|each|every|elke|iedere) week|(?:pro|jede|in der) woche|wekelijkse?|(?:par|chaque) semaine|(?:por|cada|a la) semana|(?:a|ogni|alla) settimana|každý týden)\\b|co tydzień|(?:кожен|на) тиждень|(?:каждую|в) неделю|한 주에|\\brent (?:(?:a|per|each|every) week|p\\.?/?w\\.?)|wochenmiete|wöchentlich\\p{L}*|hebdomadaire|semana(?:l|is)|settimanal\\p{L}*|tygodniow\\p{L}*|týdenn\\p{L}*|haftalık|haftada|недельн\\p{L}*|тижнев\\p{L}*|щотиж\\p{L}*|أسبوعي\\p{L}*|هفتگی|هفته(?:\u200c?ای)?|ہفت\\p{L}*(?: وار)?|साप्ताहिक|हफ़्ते|हफ्ते|सप्ताह|সাপ্তাহিক|সপ্তাহে|viikkovuokr\\p{L}*|veckohyr\\p{L}*|săptămânal\\p{L}*|heti|εβδομαδιαί\\p{L}*|주당|매주|일주일에|每周|每週|一周|一週|毎週|週)(?<between>[^\\d.,;!?、。，；！？\\n]{0,24})$`.normalize("NFC"), "iu");
+const BEFORE = new RegExp(`(?:\\b(?:weekly|(?:every|each) (?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:per|each|every|elke|iedere) week|(?:pro|jede|in der) woche|wekelijkse?|(?:par|chaque) semaine|(?:por|cada|a la) semana|(?:a|ogni|alla) settimana|každý týden)\\b|co tydzień|(?:кожен|на) тиждень|(?:каждую|в) неделю|한 주에|\\brent (?:(?:a|per|each|every) week|p\\.?/?w\\.?)|wochenmiete|wöchentlich\\p{L}*|hebdomadaire|semana(?:l|is)|settimanal\\p{L}*|tygodniow\\p{L}*|týdenn\\p{L}*|haftalık|haftada|недельн\\p{L}*|тижнев\\p{L}*|щотиж\\p{L}*|أسبوعي\\p{L}*|هفتگی|هفته(?:\u200c?ای)?|ہفت\\p{L}*(?: وار)?|साप्ताहिक|हफ़्ते|हफ्ते|सप्ताह|সাপ্তাহিক|সপ্তাহে|viikkovuokr\\p{L}*|veckohyr\\p{L}*|săptămânal\\p{L}*|heti|εβδομαδιαί\\p{L}*|주당|매주|일주일에|每周|每週|一周|一週|毎週|週)(?<between>[^\\d.,;!?、。，；！？\\n]{0,24})$`.normalize("NFC"), "iu");
+
+/** In front of a small amount any word for a week will do: "周租90镑", "herî zêde heftê 155 pound". */
+const ANY_WEEK_BEFORE = new RegExp(`(?:${WEEK})\\p{L}*(?<between>[^\\d.,;!?、。，；！？\\n]{0,24})$`.normalize("NFC"), "iu");
 
 /** "I clean weekly and pay £428" tells two things. */
 const AND = /(?<!\p{L})(?:and|but|while|und|aber|et|mais|y|pero|e|ma|i|ale|ve|ama|ja|mutta|og|och|men|en|maar|și|dar|és|и|но|а|і|та|але|و|لكن|ولی|اور|और|लेकिन|এবং|και|và)(?!\p{L})|하고|이고|지만/iu;
@@ -44,7 +48,8 @@ function unitOf({ amount, start, end }, text) {
   if (behind && !WHEN.test(behind[0])) return { unit: behind.groups.week ? "week" : "month", end: end + behind[0].length };
   const [loosely] = (amount < SMALL && LOOSELY.exec(text.slice(end))) || [];
   if (loosely && !WHEN.test(loosely) && !AND.test(loosely.replace(/\beach and every\b|\bi(?= (?:pay|give|owe)\b)/gi, ""))) return { unit: "week", end: end + loosely.length };
-  const before = BEFORE.exec(text.slice(Math.max(0, start - 48), start));
+  const earlier = text.slice(Math.max(0, start - 48), start);
+  const before = BEFORE.exec(earlier) ?? (amount < SMALL ? ANY_WEEK_BEFORE.exec(earlier) : null);
   return { unit: before && !AND.test(before.groups.between) ? "week" : "", end };
 }
 
@@ -52,12 +57,29 @@ function unitOf({ amount, start, end }, text) {
 const PART = /[.,;!?、。，；！？\n]|(?<!\p{L})(?:and|und|et|y|e)(?!\p{L})/iu;
 const around = ({ start, end }, text) => `${text.slice(0, start).split(PART).at(-1)} ${text.slice(end).split(PART)[0].split(/\b(?:in[ck]l|with|plus)/i)[0]}`;
 
+/** "At most", "up to" and "we can pay" make an amount the limit for the next home. */
+const LIMIT = new RegExp(`(?<![\\p{L}\\p{M}])(?:${`
+  up to, at most, no more than, max, maximum, maximal, maximaal, höchstens, bis zu, nicht mehr als, nicht über, niet meer dan, inte mer än, ikke mere? end, ikke mer enn, maximum, jusqu'à, au plus, au maximum, pas plus, hasta, como mucho, como máximo, no más, até, no máximo, fino a, al massimo, non più, tot, hoogstens
+  do, najwyżej, maksymalnie, nie więcej, cel mult, până la, maxim, en fazla, en çok, azami, högst, upp till, højst, op til, maks, høyst, opptil, enintään, korkeintaan, legfeljebb, maximálně, maximálne, nejvýše, najviac, najviše, največ, maksimalno
+  ne daugiau, daugiausia, iki, ne vairāk, līdz, kuni, mitte rohkem, kõige rohkem, maksimum, maksimumi, shumta, щонайбільше, не більше, до, максимум, не больше, най-много, максимално, μέχρι, το πολύ, עד, לכל היותר, على الأكثر, حتى, كحد أقصى, كحد اقصى, بحد أقصى
+  ar y mwyaf?, mwy na, hyd at, deri n[ëe], ilaa, ka badan ma, herî zêde, geçmesin, geçmemeli, geçmeyen, sudhi, varaikkum, varai, не надхвърля, не дороже, не дорожче, не выше, не вище, pas dépasser
+  تک, तक, ਤੱਕ, સુધી, পর্যন্ত, বেশি পারব না, বেশি না, বেশি নয়, እስከ, በላይ አልችልም, زیاترین, ئەوپەڕی
+  حداکثر, تا, زیادہ سے زیادہ, अधिकतम, ज़?्?यादा से ज़?्?यादा, সর্বোচ্চ, ਵੱਧ ਤੋਂ ਵੱਧ, વધુમાં વધુ, அதிகபட்சம், గరిష్టంగా, tối đa, ugu badnaan, hanggang
+`.normalize("NFC").trim().split(/\s*[,\n]\s*/).join("|")})(?![\\p{L}\\p{M}])|kadar(?!\\p{L})|최대|까지|வரை|まで|最大|最多|最高|不超过|不超過|ไม่เกิน`, "iu");
+export const isLimit = (text) => LIMIT.test(evenly(text));
+
 /** The rent in a cell of a sheet, by the month and in digits: £425 for "£98 pw" or for "98" in a column of `weekly` rents. "£428 pcm (£98 pw)" has both. A cell without an amount stays as it is. */
 export function rentInCell(cell, weekly) {
   const said = cell.normalize("NFC");
   const amounts = amountsIn(said).map((one) => ({ ...one, unit: unitOf(one, said).unit || (weekly ? "week" : "month") }));
   const { amount, unit } = amounts.find((one) => one.unit === "month") ?? amounts[0] ?? {};
   return amount === undefined ? cell : String(unit === "week" ? byMonth(amount) : amount);
+}
+
+/** The amounts in a text that could be a rent, by the month, each with the place of its words. */
+export function rentsIn(text) {
+  const said = text.normalize("NFC");
+  return amountsIn(said).map((one) => ({ ...one, ...unitOf(one, said) })).map(({ amount, unit, start, end }) => ({ amount, rent: unit === "week" ? byMonth(amount) : Math.round(amount), start, end }));
 }
 
 /** True when a text tells a rent by the week. */

@@ -14,7 +14,7 @@ ring to your landlord.
 - Built for the [Open Agentic Web Challenge](https://cognizant-agenticweb.devpost.com/) on the open source
   [agentic-web runtime](https://github.com/cognizant-ai-labs/agentic-web)
 
-![Four brick houses on a ring road, each with a green tick, around a sign that reads VG6W-VC3B. Beside them the chat: Tomasz says no, Noor's landlord is asked one question, and the ring is complete.](docs/images/ring-complete.png)
+![Four brick houses on a ring road, each with a green tick, around a sign that reads VG6W-VC3B. Beside them the chat: Noor's landlord answers one question, the ring is put to everybody, and all four say yes.](docs/images/ring-complete.png)
 
 Saltmere is made up: its three landlords, its tenants' union and its 154 cards, two of them scams. The sites, the calls between them, the
 arithmetic, the signatures and the law are real. Without a key, a script speaks for the agents. In the picture a 4B open model on a home PC

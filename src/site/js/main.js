@@ -58,7 +58,7 @@ class Page {
       this.draw();
       return allowed;
     };
-    this.room = new EngineRoom({ base: new URL("./", document.baseURI).href, dialogs: this.dialogs, roles: demoRoles((await load("readings.json")).notes, { desks, areas }), note: (text) => this.prepare(text), ownWords: () => notebook.ownWords(), memory: LAST_EXCHANGE, ...parcels(notebook) });
+    this.room = new EngineRoom({ base: new URL("./", document.baseURI).href, dialogs: this.dialogs, roles: demoRoles((await load("readings.json")).notes, { desks, areas }), note: (text) => this.prepare(text), ownWords: (didSomething) => notebook.ownWords(didSomething), memory: LAST_EXCHANGE, ...parcels(notebook) });
     this.settings = new SettingsDialog(this.room, { siteName: "Round the Houses" });
     at("#settings").addEventListener("click", () => this.settings.open());
     this.chat = new ChatPanel(at("#chat"), {
@@ -117,7 +117,7 @@ class Page {
     notebook.round = notebook.doors;
     notebook.model = this.room.isDemo ? "" : this.room.setup.model || "the one that this site suggests";
     setDoors(this.room.engine, desks, notebook.round);
-    return notebook.stepForAgents(text);
+    return notebook.stepForAgents(text, (words) => this.room.inEnglish(words));
   }
 
   // --- Whose move is it ------------------------------------------------------------------

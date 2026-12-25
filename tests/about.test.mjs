@@ -44,12 +44,34 @@ for (const [says, topic] of [
   ["When do I get the key to the new flat?", ""], ["Does my landlord keep the key?", ""], ["Do I need the keys on the day?", ""],
 ]) test(`"${says}" is about ${topic || "something else"}`, () => assert.equal(aboutTopic(says), topic));
 
+// The ways in which people asked who had never seen the page before.
+for (const [topic, texts] of Object.entries({
+  what: ["just saying hello", "In one sentence for my readers, please: what is this website for?"],
+  how: ["talk me through it, I'm slow with computers", "Take me through how the page works"],
+  search: ["What method finds the loops?", "how on earth did you work out that ring", "Is that cycle detection?"],
+  different: ["What can you do that the others can't?", "How is that better than the big exchange websites?"],
+  agents: ["Which bots are at work here?", "You said four agents. What does each of them do?"],
+  ai: ["Is somebody typing this at the other end?", "are these answers canned"],
+  scams: ["What if a note has hidden instructions in it?", "Would the bot obey a stranger?", "could someone trick your computer into signing"],
+  mistakes: ["What happens when the computer misunderstands me?", "does it ever mix up two homes?"],
+  numbers: ["Says who? Who counted the empty bedrooms?", "Where is that statistic from?"],
+  real: ["Are there genuine families behind these cards?", "Where on earth is Saltmere?", "did you invent the tenants"],
+  maker: ["whose work is this", "Whoever built this, are they a landlord?"],
+  reuse: ["Which components could I lift for my own project?"],
+  privacy: ["Is what I type stored anywhere?", "does any of this get passed on"],
+  yes: ["am I stuck with it once I say yes", "Can I sign away my home by accident?"],
+  join: ["How do we get our homes on here?", "I manage lettings for a small trust. What would we need?", "As a landlord, what do I have to do?"],
+  problem: ["Why is swapping so hard?", "What are you trying to fix?"],
+  limits: ["What is beyond you?", "Will you book the removal van too?"],
+  fair: ["Do you favour big families?"],
+})) for (const says of texts) test(`"${says}" is about ${topic}, too`, () => assert.equal(aboutTopic(says), topic));
+
 test("what people say about homes, rings and landlords is not taken for a question about the page", () => {
   for (const says of [
     "What is the new flat like?", "What's the rent of the new home?", "Would others take my flat?", "Do others take pets?", "Does my landlord have to approve?", "I've been on the waiting list for six years.", "We're overcrowded.",
     "Who pays for the removal van?", "Can I have a tour of the flat?", "Give me a summary of the ring.", "Is there a balcony?", "Is it near the port?", "Which floor is it on?", "Does the flat need work?", "My neighbours are noisy.",
     "The kids share a room.", "We need more room.", "Is Walter still in?", "What did Noor's landlord say?", "Could somebody else in the ring wait until May?", "Show me the homes with a garden.", "What does the note from CQ-05 say?",
-    "I work at the port.", "I can't climb stairs.", "It's a nice area.", "My rent went up.", "Can we move in summer?", "When does the ring start?", "Is the lift reliable enough for a pram?",
+    "To be honest I'd take anything.", "My brother works out at the port.", "Who pays for the removal men?", "I'm stuck on the fourth floor.", "I work at the port.", "I can't climb stairs.", "It's a nice area.", "My rent went up.", "Can we move in summer?", "When does the ring start?", "Is the lift reliable enough for a pram?",
   ]) assert.equal(aboutTopic(says), "", says);
 });
 

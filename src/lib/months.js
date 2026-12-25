@@ -1,11 +1,26 @@
 // "Dopiero od marca" and "bis Ende Mai": the month that a text names, in the languages that this
 // site knows. Nobody has to list the names. The browser has them.
 
+import { saysNot } from "./not.js";
+import { evenly } from "./spelling.js";
+
 const LANGUAGES = "en de fr es pt it nl pl ro tr sv da nb fi cs sk hr sl sr hu lt lv sq cy uk ru bg el he ar fa ur hi bn pa gu ta te ko ja zh vi th am so fil".split(" ");
 const LETTER = "[\\p{L}\\p{M}]";
 
 /** "Vor Oktober" ends in September, and "nicht vor Oktober" begins in October. */
 const EARLIER = /(?<!\p{L})(?:before|vor|avant|antes|prima|przed|voor|önce|före|før|ennen|před|pred|prije|pre|înainte|перед|преди|πριν|לפני|قبل|पहले|trước)(?!\p{L})|월 ?전|月[以之]?前/iu;
+
+/** Words before or behind a day that make it the first one, and those that make it the last one. */
+const FROM = /(?<!\p{L})(?:from|after|since|ab|nach|à partir|dès|après|desde|a partir|después|depois|dal|dall|dopo|vanaf|na|od|po|din|de la|după|från|efter|fra|etter|alates|pärast|no|pēc|nuo|po|nga|pas|o|ji|с|со|з|із|від|після|от|после|след|από|μετά|من|بعد|از|سے|کے بعد|से|के बाद|থেকে|পর|ਤੋਂ|ਬਾਅਦ|થી|પછી|laga bilaabo|từ|sau|mula)(?!\p{L})|(?:dan|den|tan|ten)(?:\s|$)(?!önce)|sonra|(?<!\bha)(?:sta|stä|lta|ltä)(?:\s|$)|jälkeen|tól|től|után|부터|이후|から|以降|从|從|起|以后|以後|之后|ตั้งแต่|หลัง|இலிருந்து|முதல்|నుండి|తర్వాత|(?:^|\s)[מב](?=\p{L})|(?:^|\s)ከ/iu;
+const UNTIL = /(?<!\p{L})(?:until|till|by|before|bis|vor|jusqu|avant|d'ici|hasta|antes|até|entro|fino|prima|tot|voor|do|przed|najpóźniej|până|înainte|till|före|senast|til|før|senest|innen|kuni|enne|līdz|pirms|iki|deri|para|tan|heta|до|перед|преди|μέχρι|έως|πριν|עד|לפני|حتى|قبل|تا|پیش|تک|پہلے|तक|पहले|পর্যন্ত|মধ্যে|আগে|ਤੱਕ|ਪਹਿਲਾਂ|સુધી|પહેલાં|trước|đến|muộn nhất|ilaa|hanggang|bago)(?!\p{L})|kadar|önce|mennessä|asti|saakka|ennen|(?:ig|előtt)(?:\s|$)|까지|전에|이전|まで|前|到|之前|以前|ก่อน|ถึง|வரை|முன்|వరకు|ముందు|እስከ|በፊት/iu;
+/** "from" or "until" when a text says only one of them about a day, otherwise "". "Not before April" is from April, and any other "not" leaves it open. */
+export function fromOrUntil(text) {
+  const said = evenly(text);
+  const [from, until] = [FROM.test(said), UNTIL.exec(said)];
+  if (from === Boolean(until)) return "";
+  if (from || saysNot(said.slice(0, until.index).trim().split(/\s+/).at(-1))) return "from";
+  return saysNot(said) ? "" : "until";
+}
 
 let known;
 /** The names of all months, as they stand alone, beside a day and beside a year ("marzec" and "marca"), each with its number, and a pattern for them. */
@@ -23,9 +38,15 @@ function months() {
   }
   const names = [...numbers].filter(([, month]) => month).map(([name]) => name).sort((a, b) => b.length - a.length);
   // Many languages add an ending: "maaliskuusta". Behind a short name the word has to end, except where nobody writes spaces: "三月以后".
-  const written = names.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + (name.length < 4 && !/\p{Script=Han}/u.test(name) ? `(?!${LETTER})` : ""));
+  const written = names.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + (name.length < 4 && !/\p{Script=Han}/u.test(name) ? `(?:(?!${LETTER})|(?<=maj)(?=(?:u|em|it)(?!${LETTER})))` : ""));
   known = { numbers, pattern: new RegExp(`(?<!(?!\\p{Script=Han})${LETTER})(${written.join("|")})|(\\d{1,2}) ?[月월]`, "giu") };
   return known;
+}
+
+/** "Vor Oktober": the last day before the month or the day that a text names, or undefined. */
+export function dayBefore(text) {
+  const day = EARLIER.test(evenly(text)) ? monthDay(text) : undefined;
+  return day && new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 }
 
 /**
@@ -34,7 +55,7 @@ function months() {
  * in 2027.
  */
 export function monthDay(text, until = false, year = 2027) {
-  const said = String(text).normalize("NFC");
+  const said = evenly(text);
   if (until && EARLIER.test(said)) return undefined;
   const { numbers, pattern } = months();
   const found = [...said.matchAll(pattern)].map((hit) => ({ hit, month: hit[1] ? numbers.get(hit[1].toLowerCase()) : Number(hit[2]) })).filter(({ month }) => month >= 1 && month <= 12);
@@ -42,6 +63,6 @@ export function monthDay(text, until = false, year = 2027) {
   const { hit, month } = found.at(until ? -1 : 0);
   const [before, after] = [said.slice(0, hit.index), said.slice(hit.index + hit[0].length)];
   const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  const day = Number(/(?<!\d)(\d{1,2})(?:\.º?|º|er|st|nd|rd|th|-?го|-?ro)? ?(?:de |di |of )?$/u.exec(before)?.[1] ?? /^ ?(\d{1,2}) ?[日일]/u.exec(after)?.[1]);
+  const day = Number(/(?<!\d)(\d{1,2})(?:\.º?|º|er|st|nd|rd|th|-?го|-?ro)? ?(?:de |di |of )?$/u.exec(before)?.[1] ?? /^ ?(\d{1,2})(?: ?[日일]|(?!\d)(?=\.?(?:[\s\p{P}]*$|[,;)]| ?d\.|[-–]\p{L})))/u.exec(after)?.[1]);
   return `${year}-${String(month).padStart(2, "0")}-${String(day >= 1 && day <= last ? day : until ? last : 1).padStart(2, "0")}`;
 }

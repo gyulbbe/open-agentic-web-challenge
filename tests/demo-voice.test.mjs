@@ -91,7 +91,7 @@ test("a script cannot read, so it files what a model filed in one run, and the p
   // "Me sobra una habitación" is a room to spare. The model took it for the size of the home, and the union's list knows better.
   const { facts, dropped } = notebook.notes.get("CQ-06");
   assert.ok(!facts.some(({ field }) => ["home_beds", "home_area"].includes(field)));
-  assert.deepEqual(dropped.filter(({ why }) => why === LISTED).map(({ field, value }) => [field, value]), [["home_beds", 1], ["home_area", "harbour"]]);
+  assert.deepEqual(dropped.filter(({ why }) => why === LISTED).map(({ field, value }) => [field, value]), [["home_beds", 1]]);
 });
 
 test("the page's line comes off again", () => {

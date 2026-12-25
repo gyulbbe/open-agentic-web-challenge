@@ -3,6 +3,7 @@
 // then quotes "vier Personen", which nobody wrote.
 
 import { plainDigits } from "./numbers.js";
+import { evenly } from "./spelling.js";
 
 /** "I live alone", as people write it who are asked about their home. */
 const LIVES_ALONE = new RegExp(`(?<!\\p{L})(?:${[
@@ -13,15 +14,17 @@ const LIVES_ALONE = new RegExp(`(?<!\\p{L})(?:${[
   "(?:أعيش|أسكن) (?:لوحدي|وحدي|بمفردي)", "تنها زندگی", "अकेल[ाे] रहता", "अकेली रहती", "اکیلا رہتا", "اکیلی رہتی", "혼자 (?:살|삽|사는)", "一人暮らし|独り暮らし|一个人住|一個人住|独居|獨居", "sống một mình",
 ].join("|")})`, "iu");
 
-/** What stands before the number, the words for two to six, and what stands after it. For English see plain-reader.js. */
+/** What stands before the number, the words for two to six, and what stands after it. For English see people.js. */
 const TOGETHER = [
   ["(?:zu|wir sind|sind wir|familie mit) ", "zwei|zweit drei|dritt vier|viert fünf|fünft sechs|sechst"],
+  ["(?:tous les|toutes les|(?:los|las|os|as|nosotros|nosotras|nós|noi|we) ?|tutti e |alle )", "deux|dos|dois|duas|due|twee trois|tres|três|tre|drie quatre|cuatro|quatro|quattro|vier cinq|cinco|cinque|vijf six|seis|sei|zes", "(?=[\\s\\p{P}]*(?:$|[.,;!?]))"],
   ["met (?:z['’]n|ons|zijn) ", "tweeën drieën vieren vijven zessen"],
   ["(?:nous sommes|on est|famille de) ", "deux trois quatre cinq six"],
   ["(?:somos|família de|familia de) (?:una familia de |uma família de )?", "dos|dois|duas tres|três cuatro|quatro cinco seis"],
   ["(?:siamo in|viviamo in|abitiamo in|famiglia di) ", "due tre quattro cinque sei"],
   ["(?:suntem|familie de) ", "doi|două trei patru cinci șase"],
   ["(?:(?:jest|mieszka|będzie) nas|we|w) ", "dwoje|dwójkę troje|trójkę czworo|czwórkę pięcioro|piątkę sześcioro|szóstkę"],
+  ["(?:naszej|nas|dla) ", "dwójki|dwojga trójki|trojga czwórki|czworga piątki|pięciorga szóstki|sześciorga"],
   ["(?:jsme|sme) ", "dva|dvě|dvaja tři|traja čtyři|štyria pět|piati šest|šiesti"],
   ["", "вдвоём|вдвоем|вдвох|удвох втроём|втроем|втрьох|утрьох вчетвером|вчотирьох|учотирьох впятером|вп['’]ятьох вшестером|вшістьох"],
   ["нас(?: в семье| в сім['’]ї)? ", "двое|двоє трое|троє четверо пятеро|п['’]ятеро шестеро"],
@@ -29,10 +32,13 @@ const TOGETHER = [
   ["", "kahdestaan kolmestaan neljästään viidestään kuudestaan"],
   ["meitä on ", "kaksi kolme neljä viisi kuusi"],
   ["(?:vi är|vi er) ", "två|to tre fyra|fire fem sex|seks"],
-  ["", "ketten hárman négyen öten hatan"],
+  ["", "ketten|kettesben hárman|hármasban négyen|négyesben öten|ötösben hatan|hatosban"],
+  ["", "dviese trise keturiese penkiese šešiese"],
+  ["(?:divatā|esam|mēs esam) ?", "divi trīs|trijatā četri|četratā pieci|piecatā seši"],
+  ["(?:jemi|të) ", "dy tre|tri katër pesë gjashtë"],
   ["", "iki üç dört beş altı", " kişi\\p{L}*"],
-  ["είμαστε ", "δύο|δυο τρεις τέσσερις|τέσσερα πέντε έξι"],
-  ["(?:نحن|عددنا|أسرة من|عائلة من) ", "اثنان|اثنين ثلاثة أربعة خمسة ستة"],
+  ["(?:είμαστε|και οι|εμείς οι) ", "δύο|δυο τρεις τέσσερις|τέσσερα πέντε έξι"],
+  ["(?:نحن|عددنا|أسرة من|عائلة من) ", "اثنان|اثنين ثلاثة|الثلاثة أربعة|الأربعة خمسة|الخمسة ستة|الستة"],
   ["", "دو سه چهار پنج شش", " نفر\\p{L}*"],
   ["(?:हम|परिवार में) ", "दो तीन चार पाँच|पांच छह|छः", " (?:लोग|जन|सदस्य)"],
   ["(?:আমরা|পরিবারে) ", "দুই|দু তিন চার পাঁচ ছয়|ছয়", " ?জন"],
@@ -54,9 +60,10 @@ const TOGETHER = [
  * so once and the number is the one asked for. Otherwise "".
  */
 export function householdOf(people, text) {
-  const source = text.normalize("NFC").replaceAll("’", "'");
-  if (Number(people) === 1) return LIVES_ALONE.exec(source)?.[0] ?? "";
-  const plain = plainDigits(source);
-  const found = TOGETHER.flatMap((one) => { const hit = one.pattern.exec(plain); return hit ? [{ people: one.people, words: source.slice(hit.index, hit.index + hit[0].length) }] : []; });
+  const source = text.normalize("NFC");
+  const plain = plainDigits(evenly(source));
+  const words = (hit) => source.slice(hit.index, hit.index + hit[0].length);
+  if (Number(people) === 1) return [LIVES_ALONE.exec(plain)].filter(Boolean).map(words)[0] ?? "";
+  const found = TOGETHER.flatMap((one) => { const hit = one.pattern.exec(plain); return hit ? [{ people: one.people, words: words(hit) }] : []; });
   return found.length && found.every((one) => one.people === Number(people)) ? found[0].words : "";
 }

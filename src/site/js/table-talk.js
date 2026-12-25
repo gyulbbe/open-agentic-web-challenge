@@ -3,6 +3,7 @@
 // the fact that a plain English question is about.
 
 import { dayWords, spanWords, toDate } from "../lib/dates.js";
+import { inOurWords } from "../lib/spelling.js";
 import { NO_NUMBER } from "../lib/swap-card.js";
 import { VISITORS } from "./visitors.js";
 
@@ -60,9 +61,18 @@ const cardLine = ({ visitor: { home, is, wants, dates: days } }) => {
 const FACT = "(?:bedrooms?|rooms|beds|stairs|flights?|rent|areas?|pets?|people)";
 /** "What does my card say?" and "How many bedrooms do I have?" */
 const MY_CARD = new RegExp([
-  "\\bwhat\\b.*\\b(?:you|have you|did you) (?:saved?|wr[io]te|written|note[d]?|know|got|understand|understood|remember)\\b", "\\b(?:show|read|what(?:'s| is)|see|check)\\b.*\\bmy card\\b", "\\bmy card\\b.*\\b(?:say|right|correct|complete)\\b", "\\babout (?:me|us)\\b",
+  "\\bwhat\\b.*\\b(?:you|have you|did you) (?:saved?|wr[io]te|written|note[d]?|know|got|understand|understood|remember)\\b", "\\b(?:show|read|what(?:'s| is)|see|check)\\b.*\\bmy card\\b", "\\b(?:which|what|how (?:much|many))\\b.*\\b(?:did|have) (?:you|i|we) (?:put|note|write|written|enter(?:ed)?|fill(?:ed)?|save|saved)\\b", "\\bmy card\\b.*\\b(?:say|right|correct|complete)\\b", "\\babout (?:me|us)\\b", "\\bwhat(?:'s| is| has been| was| stands)\\b.*\\b(?:written|noted|saved|stands?|on)\\b.*\\bmy card\\b",
   "\\bwhat (?:did|have) (?:i|we) (?:say|said|tell|told|write|written)\\b", `\\b(?:how many|how much|which|what)\\b.*\\b${FACT}\\b.*\\b(?:do|did) (?:i|we) (?:have|need|want|pay|say|said)\\b`, "\\bwhat(?:'s| is| are) my (?:rent|area|wish(?:es)?|home|dates?)\\b", "\\bhow much (?:do|can) (?:i|we) pay\\b",
 ].join("|"), "i");
+
+/** "Has anybody said yes yet?" */
+const ANSWERS = /\b(?:who|what)\b.*\b(?:said|answered|signed|agreed|replied|say yes|say no)\b|\b(?:who|which|whose|how many)\b.*\bwaiting (?:for|on)\b|\banswers\b|\b(?:has|have|did) (?:(?:any|every|some)(?:body|one)|they all|all of them|the others)\b/i;
+/** "How many homes are there?" */
+const HOW_MANY = /\bhow many (?:homes|flats|houses|cards|households|people)\b(?!.*\brings?\b(?! road))/i;
+const HOW_MANY_RINGS = /\bhow many (?:[\w-]+ ){0,3}(?:rings?|circles?|groups?|chains?|loops?|match(?:es)?)\b/i;
+
+/** True when an English question can only be about the homes, the rings, the answers or the card on this table. */
+export const asksTheTable = (text) => { const said = inOurWords(text); return [MY_CARD, ANSWERS, HOW_MANY, HOW_MANY_RINGS].some((one) => one.test(said)); };
 
 /** Each question with the answer that the table's facts give, or "" when they give none. */
 const TALK = [
@@ -70,7 +80,7 @@ const TALK = [
   [/\bwho(?:['’]s| is| are| was| were)\b/i, (facts, request) => [...theirLines(request), ...theirAnswers(facts, request)].join("\n")],
   // "Why did Tomasz say no?" Somebody who has not been asked yet has only said what they need.
   [/./, (facts, request) => theirAnswers(facts, request).join(" ") || theirLines(request).join("\n")],
-  [/\b(?:who|what)\b.*\b(?:said|answered|signed|say yes|say no)\b|\banswers\b|\b(?:has|have|did) (?:everybody|everyone|they all|all of them)\b/i, ({ answers }) => (Array.isArray(answers) ? answers.map(({ home, name, said }) => `- **${name === "not known yet" ? home : name}**: ${said === "waiting" ? "no answer yet" : said}`).join("\n") : answers)],
+  [ANSWERS, ({ answers }) => (Array.isArray(answers) ? answers.map(({ home, name, said }) => `- **${name === "not known yet" ? home : name}**: ${said === "waiting" ? "no answer yet" : said}`).join("\n") : answers)],
   [MY_CARD, cardLine],
   [/\bwhy\b.*\b(?:this|that|the first) (?:one|ring|choice|order)\b|\bwhy (?:me|us|them|these)\b/i, ({ best_rings: [best] = [] }) => (best ? "Because every home in it suits the household that moves in, on all of the facts that people gave. When several rings are possible, I put first the one in which the least lucky household still does best, and then the shorter one." : "")],
   [/\bwhen\b.*\b(?:move|start|happen|keys?)\b|\b(?:what|which) (?:date|day|month)s?\b|\bhow soon\b/i, ({ best_rings: [best] = [] }) => (best ? `You would move ${dates(best.dates)}, if ${best.said ? "" : "everybody says yes and "}every landlord agrees in writing. Those are the days that suit all ${best.homes} households in the ring.` : "There is no ring yet, so there is no date. The days that suit every household in a ring come from their cards.")],

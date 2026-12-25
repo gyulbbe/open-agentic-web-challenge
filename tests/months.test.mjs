@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { monthDay } from "../src/lib/months.js";
+import { dayBefore, fromOrUntil, monthDay } from "../src/lib/months.js";
 
 test("the month from which somebody can move", () => {
   for (const [text, day] of [
@@ -20,4 +20,15 @@ test("a text without a month has no day", () => {
   for (const text of ["", "ab sofort", "Maisonette", "640 Pfund", "listopad", "wir können jederzeit", "13月"]) assert.equal(monthDay(text), undefined, text);
   // Before May is not until May. Code leaves that to the model.
   for (const text of ["vor Mai", "przed majem", "avant mai", "mayıstan önce", "5월 전에"]) assert.equal(monthDay(text, true), undefined, text);
+});
+
+test("before a month ends with the one before it", () => {
+  for (const [text, day] of [["vor Mai", "2027-04-30"], ["avant septembre", "2027-08-31"], ["przed majem", "2027-04-30"], ["antes de marzo", "2027-02-28"], ["5월 전에", "2027-04-30"], ["avant le 15 juin", "2027-06-14"]]) assert.equal(dayBefore(text), day, text);
+  for (const text of ["bis Mai", "ab März", "vor allem ruhig", ""]) assert.equal(dayBefore(text), undefined, text);
+});
+
+test("a day is the first or the last one when the words say one of them", () => {
+  for (const text of ["ab März", "dopiero od marca", "à partir de mars", "from April", "nicht vor April", "not before April"]) assert.equal(fromOrUntil(text), "from", text);
+  for (const text of ["bis Ende Mai", "do końca maja", "hasta mayo", "until May", "avant septembre"]) assert.equal(fromOrUntil(text), "until", text);
+  for (const text of ["März", "from April until May", "od marca do maja", ""]) assert.equal(fromOrUntil(text), "", text);
 });

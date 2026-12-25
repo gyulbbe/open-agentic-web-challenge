@@ -177,6 +177,21 @@ which areas are left. In 48 tries it never left Harbour out. Now the tool also t
 the model has just read, and code strikes them off the list. Code hears the "not" and the "too loud" in such a short sentence as well
 ([`not.js`](../src/lib/not.js)), and points at it.
 
+For these two changes we wrote 218 short remarks in 32 languages, some of them answers and some of them facts, and sent each one at three points of
+the story. The page before them put 409 of 654 where they belong. Now it is 631. We tuned the page with these remarks, so with new ones it will be fewer.
+
+**Into English first, and back to the visitor's own words.** The line under a message can point at far more when code can read the message, and code reads
+English best. So for any other language the page asks the visitor's own model for a translation first, one short request without tools. On the 4B
+that takes about 0.2 seconds. Code reads the translation and points: at the law, at a question about the page, at a fact. The model then answers the
+visitor's own words, and nothing from the translation can get on a card. Of 80 questions in 40 languages, 48 reached the right place before, and 68 now.
+
+**What was left out is named once.** The model files seven facts of a story, says that it is done, and forgets the other two. Now code compares the card with
+what it has read in the English text or the translation. If something is missing, the tool's answer says so, once: "The visitor also says something about “no lift”."
+The model looks again and decides. In 60 stories in 30 languages, from Welsh to Tamil, that raised the facts that were right from 435 to 464 of 510.
+
+**A refusal says what would have fitted.** "Invalid arguments.about" taught the model nothing, and it sent the same call again until its steps were gone. Now
+the refusal lists the values that the tool takes. If the same call still comes a third time, the page ends that step and speaks for itself.
+
 **Fewer agents.** We started with five. The one for legal questions had nothing left to decide, so it went.
 
 ## Large models have habits too
