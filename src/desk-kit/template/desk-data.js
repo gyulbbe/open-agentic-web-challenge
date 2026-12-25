@@ -163,6 +163,8 @@ export class Desk {
       ...(madeUp ? { are_you_real: `No. This ${layout === "board" ? "noticeboard" : "landlord"}, its homes and its tenants are made up for a demo.${canReach ? " The phone number and the address do not work." : ""}` } : {}),
       landlord: name,
       kind,
+      // So does this. "We cannot refuse a swap if there are rent arrears", a small model once said, and quoted the rule against it.
+      can_you_refuse: replyDays ? "Yes, when a swap breaks one of these rules." : "Each home's own landlord decides that.",
       rules: ruleWords,
       answer_within_days: replyDays ?? "This noticeboard is not a landlord. Each home's own landlord decides.",
       contact: canReach ? contact : "This desk has not said how to reach it.",

@@ -3,7 +3,7 @@
 Visitors bring their own model, or none at all. Many people who swap homes will not pay for a large one. So we wanted to
 know what a small open model can do here, and we changed the site until it could do the whole job.
 
-This page says what we measured, what helped, and what still goes wrong. One command makes the table of results again. The counts
+This page says what we measured, what helped, and what still goes wrong. One command makes the tables of results again. The counts
 under "What made the difference" are from our notes while we built the page: each compares two ways of doing one thing, and the way
 that lost is no longer in the code.
 
@@ -158,6 +158,14 @@ written that, so 10 of its facts were dropped. When most of a card comes back li
 **A living room is no bedroom.** A "2-Zimmer-Wohnung" in Berlin has one bedroom, and so has a "deux-pièces" in Paris and a "kaksio" in
 Helsinki. In five stories told like that, the model wrote the number of rooms for the bedrooms nine times out of ten. Now code knows such
 words in sixteen languages ([`rooms.js`](../src/lib/rooms.js)) and counts right. The card shows the words beside the number, as always.
+
+**A rent may come by the week.** Many council tenants say "£98 a week". A card holds rents by the month, and the model files 98, because that is the
+number it read. Now code looks at the words around the amount ([`rents.js`](../src/lib/rents.js)), puts £425 on the card, and the answer
+names both. Who has said it once may leave it out the next time: "we could go up to £130".
+
+**"No" can mean "another one".** The model took "Not that one, is there another?" for a question, and showed the same ring again. Code now hears that somebody
+turns an offer down, in the languages in which it knows a plain no, and the line under the message says so. The ring is set aside, the next step is
+offered, and a button takes the ring back.
 
 **Fewer agents.** We started with five. The one for legal questions had nothing left to decide, so it went.
 

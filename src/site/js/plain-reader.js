@@ -2,6 +2,7 @@
 // people without a model can still type their own words. It also gives a second opinion when
 // a small model copies the right words but writes no usable value. A real model reads more.
 
+import { householdOf } from "../lib/household.js";
 import { plainDigits } from "../lib/numbers.js";
 import { bedroomsIn } from "../lib/rooms.js";
 import { FIELDS, openIn } from "../lib/swap-card.js";
@@ -500,22 +501,13 @@ export function liftBeside(words, text) {
   return ONLY_A_LIFT.test(rest) ? words + rest : "";
 }
 
-/** "I live alone", as people write it who are asked about their home. */
-const LIVES_ALONE = new RegExp(`(?<!\\p{L})(?:${[
-  "vivo (?:yo )?sol[oa]", "(?:vivo|abito) da sol[oa]", "(?:moro|vivo) sozinh[oa]", "(?:je vis|j'habite) seule?",
-  "(?:wohne|lebe)(?: \\p{L}+){0,3} alleine?", "für mich alleine?", "(?:woon|leef)(?: \\p{L}+){0,3} alleen", "voor mij alleen",
-  "mieszkam sama?", "(?:bydlím|žiji|žiju|bývam|žijem|živim) s[aá]ma?", "(?:locuiesc|stau|trăiesc) singur[ăa]?", "egyedül (?:élek|lakom)",
-  "живу (?:сама?|один|одна)", "(?:yalnız|tek başıma) (?:yaşıyorum|oturuyorum)", "bor (?:\\p{L}+ )?(?:ensam|alene|aleine)", "asun (?:\\p{L}+ )?yksin", "(?:μένω|ζω) μόν(?:ος|η)",
-  "(?:أعيش|أسكن) (?:لوحدي|وحدي|بمفردي)", "تنها زندگی", "अकेल[ाे] रहता", "अकेली रहती", "اکیلا رہتا", "اکیلی رہتی", "혼자 (?:살|삽|사는)", "一人暮らし|独り暮らし|一个人住|一個人住|独居|獨居", "sống một mình",
-].join("|")})`, "iu");
-
 /**
  * The words that say what a small model has read rightly but quoted in words of its own, such as
  * "1" for "vivo sola". Code has to read the same value there by itself. Otherwise "".
  */
 export function wordsFor(field, value, text) {
-  const alone = field === "people" && /^\D*1\D*$/.test(String(value)) && LIVES_ALONE.exec(text.normalize("NFC").replaceAll("’", "'"));
-  return alone?.[0] ?? readPlainly(text).find((one) => one.field === field && one.value === String(value).trim().toLowerCase())?.quote ?? "";
+  const [, people] = field === "people" ? /^\D*([1-6])\D*$/.exec(plainDigits(String(value))) || [] : [];
+  return (people && householdOf(people, text)) || (readPlainly(text).find((one) => one.field === field && one.value === String(value).trim().toLowerCase())?.quote ?? "");
 }
 
 /**

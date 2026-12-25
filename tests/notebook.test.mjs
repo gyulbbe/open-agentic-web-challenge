@@ -226,7 +226,7 @@ test("a model that translates the words it should copy gets one more try", async
   const english = filed(["people", "4", "four people"], ["home_beds", "2", "two rooms"], ["home_stairs", "2", "second floor"], ["home_rent", "500", "500 pounds"], ["home_area", "northgate", "Northgate"]);
   const first = await use(notebook, "save_card", english);
   assert.deepEqual([first.ok, notebook.card.home.area, notebook.card.home.beds], [false, "northgate", null]);
-  assert.match(first.now, /did not write “four people”, “two rooms” and “second floor”\. Call website_save_card once more .*in Portuguese\. Translate nothing\.$/);
+  assert.match(first.now, /did not write “two rooms”, “second floor” and “500 pounds”\. Call website_save_card once more .*in Portuguese\. Translate nothing\.$/);
   assert.equal((await use(notebook, "save_card", english)).ok, true, "the same again is counted, not sent back a second time");
   const own = await use(notebook, "save_card", filed(["people", "4", "Somos quatro"], ["home_beds", "2", "dois quartos"], ["home_stairs", "2", "segundo andar"], ["home_rent", "500", "500 libras"]));
   assert.deepEqual([own.ok, notebook.card.home.beds, notebook.card.home.stairs, notebook.card.home.rent], [true, 2, 2, 500]);

@@ -1,0 +1,62 @@
+// "Wir sind zu viert", "втроём" and "vivo sola": how people say how many they are, in words
+// that a dictionary does not give for the number. A small model often reads them rightly and
+// then quotes "vier Personen", which nobody wrote.
+
+import { plainDigits } from "./numbers.js";
+
+/** "I live alone", as people write it who are asked about their home. */
+const LIVES_ALONE = new RegExp(`(?<!\\p{L})(?:${[
+  "vivo (?:yo )?sol[oa]", "(?:vivo|abito) da sol[oa]", "(?:moro|vivo) sozinh[oa]", "(?:je vis|j'habite) seule?",
+  "(?:wohne|lebe)(?: \\p{L}+){0,3} alleine?", "für mich alleine?", "(?:woon|leef)(?: \\p{L}+){0,3} alleen", "voor mij alleen",
+  "mieszkam sama?", "(?:bydlím|žiji|žiju|bývam|žijem|živim) s[aá]ma?", "(?:locuiesc|stau|trăiesc) singur[ăa]?", "egyedül (?:élek|lakom)",
+  "живу (?:сама?|один|одна)", "(?:yalnız|tek başıma) (?:yaşıyorum|oturuyorum)", "bor (?:\\p{L}+ )?(?:ensam|alene|aleine)", "asun (?:\\p{L}+ )?yksin", "(?:μένω|ζω) μόν(?:ος|η)",
+  "(?:أعيش|أسكن) (?:لوحدي|وحدي|بمفردي)", "تنها زندگی", "अकेल[ाे] रहता", "अकेली रहती", "اکیلا رہتا", "اکیلی رہتی", "혼자 (?:살|삽|사는)", "一人暮らし|独り暮らし|一个人住|一個人住|独居|獨居", "sống một mình",
+].join("|")})`, "iu");
+
+/** What stands before the number, the words for two to six, and what stands after it. For English see plain-reader.js. */
+const TOGETHER = [
+  ["(?:zu|wir sind|sind wir|familie mit) ", "zwei|zweit drei|dritt vier|viert fünf|fünft sechs|sechst"],
+  ["met (?:z['’]n|ons|zijn) ", "tweeën drieën vieren vijven zessen"],
+  ["(?:nous sommes|on est|famille de) ", "deux trois quatre cinq six"],
+  ["(?:somos|família de|familia de) (?:una familia de |uma família de )?", "dos|dois|duas tres|três cuatro|quatro cinco seis"],
+  ["(?:siamo in|viviamo in|abitiamo in|famiglia di) ", "due tre quattro cinque sei"],
+  ["(?:suntem|familie de) ", "doi|două trei patru cinci șase"],
+  ["(?:(?:jest|mieszka|będzie) nas|we|w) ", "dwoje|dwójkę troje|trójkę czworo|czwórkę pięcioro|piątkę sześcioro|szóstkę"],
+  ["(?:jsme|sme) ", "dva|dvě|dvaja tři|traja čtyři|štyria pět|piati šest|šiesti"],
+  ["", "вдвоём|вдвоем|вдвох|удвох втроём|втроем|втрьох|утрьох вчетвером|вчотирьох|учотирьох впятером|вп['’]ятьох вшестером|вшістьох"],
+  ["нас(?: в семье| в сім['’]ї)? ", "двое|двоє трое|троє четверо пятеро|п['’]ятеро шестеро"],
+  ["", "двама трима четирима петима шестима", " сме"],
+  ["", "kahdestaan kolmestaan neljästään viidestään kuudestaan"],
+  ["meitä on ", "kaksi kolme neljä viisi kuusi"],
+  ["(?:vi är|vi er) ", "två|to tre fyra|fire fem sex|seks"],
+  ["", "ketten hárman négyen öten hatan"],
+  ["", "iki üç dört beş altı", " kişi\\p{L}*"],
+  ["είμαστε ", "δύο|δυο τρεις τέσσερις|τέσσερα πέντε έξι"],
+  ["(?:نحن|عددنا|أسرة من|عائلة من) ", "اثنان|اثنين ثلاثة أربعة خمسة ستة"],
+  ["", "دو سه چهار پنج شش", " نفر\\p{L}*"],
+  ["(?:हम|परिवार में) ", "दो तीन चार पाँच|पांच छह|छः", " (?:लोग|जन|सदस्य)"],
+  ["(?:আমরা|পরিবারে) ", "দুই|দু তিন চার পাঁচ ছয়|ছয়", " ?জন"],
+  ["(?:ہم|خاندان میں) ", "دو تین چار پانچ چھ", " (?:لوگ|افراد)"],
+  ["(?:ਅਸੀਂ|ਪਰਿਵਾਰ ਵਿੱਚ) ", "ਦੋ ਤਿੰਨ ਚਾਰ ਪੰਜ ਛੇ", " (?:ਜਣੇ|ਲੋਕ|ਜੀਅ)"],
+  ["(?:我们|我們|咱们|一家|家里有?|家裡有?)", "[两兩二] 三 四 五 六", "(?:口|个人|個人|人)", ""],
+  ["", "[二2] [三3] [四4] [五5] [六6]", "人(?:暮らし|家族|で住)", ""],
+  ["", "둘이|두 셋이|세 넷이|네 다섯 여섯", "(?:서 (?:살|삽|사는)| ?(?:명|식구|가족|사람))\\p{L}*"],
+  ["(?:chúng tôi|chúng tôi có|gia đình tôi có|nhà tôi có) ", "hai ba bốn năm sáu", " người"],
+  ["(?:waxaan nahay|waxaannu nahay) ", "laba saddex afar shan lix"],
+].flatMap(([before, words, after = "", apart = "(?![\\p{L}\\p{M}\\d-])"]) => words.normalize("NFC").split(" ").map((word, i) => ({
+  people: i + 2,
+  // Chinese and Japanese put no spaces between words, so there is nothing to look for around them.
+  pattern: new RegExp(`${apart && "(?<!\\p{L})"}${before.normalize("NFC")}(?:${word}${before ? `|${i + 2}` : ""})${after.normalize("NFC")}${apart}`, "iu"),
+})));
+
+/**
+ * The words in which a text says how many people live together, such as "zu viert", when it says
+ * so once and the number is the one asked for. Otherwise "".
+ */
+export function householdOf(people, text) {
+  const source = text.normalize("NFC").replaceAll("’", "'");
+  if (Number(people) === 1) return LIVES_ALONE.exec(source)?.[0] ?? "";
+  const plain = plainDigits(source);
+  const found = TOGETHER.flatMap((one) => { const hit = one.pattern.exec(plain); return hit ? [{ people: one.people, words: source.slice(hit.index, hit.index + hit[0].length) }] : []; });
+  return found.length && found.every((one) => one.people === Number(people)) ? found[0].words : "";
+}

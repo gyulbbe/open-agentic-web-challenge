@@ -154,7 +154,7 @@ export class Notebook extends EventTarget {
     // Nobody lives in two areas: "Millrace ginge auch" is about where they would go.
     const elsewhere = says !== "home" && this.card.home.area && saysAlso(latest) && !facts.some((one) => one.field === "want_areas");
     const meant = elsewhere ? facts.map((one) => (one.field === "home_area" ? { ...one, field: "want_areas" } : one)) : facts;
-    const { kept: found, dropped: left } = checkFacts(meant, source, { ...this.reading, about, sure: Boolean(says) });
+    const { kept: found, dropped: left, reworded } = checkFacts(meant, source, { ...this.reading, about, sure: Boolean(says) });
     // Earlier words that already tell about one home do not tell about the other one now,
     // unless the page has just asked: "The same as now" may well point back to them.
     const half = ({ field }) => /^(?:home|want)_/.exec(field)?.[0];
@@ -184,7 +184,7 @@ export class Notebook extends EventTarget {
     const dropped = left.filter((one) => !kept.some(({ field }) => field === one.field));
     // A small model now and then translates the words that it should copy. It gets one more try.
     const foreign = dropped.filter((one) => one.why === NOT_THERE);
-    const again = !this.askedAgain && foreign.length > Math.max(A_FEW, kept.length) ? foreign : [];
+    const again = !this.askedAgain && foreign.length + reworded > Math.max(A_FEW, kept.length - reworded) ? foreign : [];
     this.askedAgain ||= again.length > 0;
     return { kept, dropped, number, again };
   }

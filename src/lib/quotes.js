@@ -199,12 +199,14 @@ const NUMBERS = [["home_rent", "want_rent_max"], ["home_stairs", "want_stairs_ma
  *   `about` is for the visitor's own words, who may tell one thing at a time: is it about the
  *   home now, or the home next? `sure` when the text has the words of only one of them. A note
  *   on a noticeboard tells both, so it needs neither
- * @returns {{kept:{field,value,quote}[], dropped:{field,value,quote,why}[], doubled:{field,value,quote}[]}}
- *   `doubled` are facts whose words already count for another field, so nothing is lost
+ * @returns {{kept:{field,value,quote}[], dropped:{field,value,quote,why}[], doubled:{field,value,quote}[], reworded:number}}
+ *   `doubled` are facts whose words already count for another field, so nothing is lost.
+ *   `reworded` counts the facts that hold although the agent put them in words of its own
  */
 export function checkFacts(facts, source, { areas = {}, fields = Object.keys(FIELDS), reread = () => undefined, correct = () => undefined, witness = () => "", about = "", sure = false } = {}) {
   const kept = [];
   const dropped = [];
+  let reworded = 0;
   const seen = new Set();
   for (const fact of Array.isArray(facts) ? facts : []) {
     const field = String(fact?.field ?? "");
@@ -214,7 +216,10 @@ export function checkFacts(facts, source, { areas = {}, fields = Object.keys(FIE
     const drop = (why) => dropped.push({ field, value: fact?.value ?? null, quote, why });
     if (!fields.includes(field)) { drop("There is no such field."); continue; }
     if (seen.has(field)) { drop("This field was already filed once."); continue; }
-    let words = (COUNTED.test(field) && otherForms(quote, source)) || findWords(quote, source) || witness(field, fact.value, source);
+    const own = (COUNTED.test(field) && otherForms(quote, source)) || findWords(quote, source);
+    // A number alone can stand anywhere, such as the "one" of "one floor at most". Whole words about the household say more.
+    const lone = field === "people" && !/\s/.test(own);
+    let words = (lone && witness(field, fact.value, source)) || own || witness(field, fact.value, source);
     if (!words && DENIAL.test(quote)) continue;
     if (!words) { drop(NOT_THERE); continue; }
     // An area that the words name is the area, whatever the agent wrote beside them.
@@ -227,11 +232,12 @@ export function checkFacts(facts, source, { areas = {}, fields = Object.keys(FIE
     value = better === null ? undefined : better ?? value;
     if (value === undefined) { drop(NO_SENSE); continue; }
     seen.add(field);
+    if (!own) reworded += 1;
     kept.push({ field, value, quote: words });
   }
   const doubled = [];
   for (const find of about ? [borrowedNumber, neverTold, toldForBoth, mixedUpDays] : [borrowedNumber, toldForBoth, mixedUpDays]) for (const fact of find(kept, source, about, sure)) doubled.push(...kept.splice(kept.indexOf(fact), 1));
-  return { kept, dropped, doubled };
+  return { kept, dropped, doubled, reworded };
 }
 
 const wordsOf = ({ quote }) => comparable(quote).text.trim();
