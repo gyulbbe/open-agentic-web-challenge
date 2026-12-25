@@ -12,7 +12,7 @@ import { nowOrNext } from "../lib/now-or-next.js";
 import { plainAnswer } from "../lib/yes-no.js";
 import { makeSigner, moveTerms, ringCode, signYes, checkPapers } from "../lib/ring-terms.js";
 import { pageLine } from "./page-line.js";
-import { learnDesk, liftBeside, namesOwnHome, readBetter, readValue, saysAlso, speaksOfNext } from "./plain-reader.js";
+import { anywhere, learnDesk, liftBeside, namesOwnHome, readBetter, readValue, saysAlso, speaksOfNext, wordsFor } from "./plain-reader.js";
 
 /** The runtime lets one message reach this many other sites. */
 const DOORS_AT_ONCE = 4;
@@ -44,7 +44,7 @@ export class Notebook extends EventTarget {
     super();
     this.desks = desks;
     this.areas = areas;
-    this.reading = { areas, reread: readValue, correct: readBetter };
+    this.reading = { areas, reread: readValue, correct: readBetter, witness: wordsFor };
     this.cast = cast;
     this.pause = pause;
     /** What the visitor has read about this page, and whether they have just asked about it. */
@@ -128,6 +128,10 @@ export class Notebook extends EventTarget {
     const half = ({ field }) => /^(?:home|want)_/.exec(field)?.[0];
     const old = (fact) => fact.field !== asked && half(fact) && !latest.includes(fact.quote) && this.facts.some((one) => half(one) && half(one) !== half(fact) && sameWords(one, fact));
     const kept = withLift(found.filter((fact) => !old(fact)), source);
+    const place = anywhere(latest);
+    const filed = kept.findIndex((one) => one.field === "want_areas");
+    // "Anywhere but the Hill" is not a wish for the Hill, whatever the model made of it.
+    if (place && (filed < 0 || place.value !== "any")) kept.splice(filed < 0 ? kept.length : filed, 1, { field: "want_areas", value: parseValue("want_areas", place.value, this.areas), quote: place.quote });
     if (number) {
       this.card.id = number;
       this.card.desk = Object.values(this.desks).find((desk) => number.startsWith(`${desk.prefix}-`))?.key || "";

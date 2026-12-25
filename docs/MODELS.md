@@ -143,6 +143,11 @@ Britain does. We ran 87 recorded cards through the old code and the new: 16 wron
 the model filed "najwyżej jedno piętro", one floor at most, as no stairs at all, in 8 of 42 readings of the same Polish card. Code reads
 such words now as well. And when the model files "secondo piano" and leaves out "con ascensore", code finds the lift beside the floor.
 
+**A right value in the wrong words.** The model read "vivo sola", I live alone, as one person, and gave "1" as the words it came from. Nobody
+had written a 1, so 41 times out of 42 the fact was dropped. "Dwóch sypialni", two bedrooms, came back as "dwa sypialnie", in the dictionary
+form. Now the text's own words count when code reads the same value there by itself, and a number may come back in another form. We ran 351
+recorded cards through the old code and the new: 108 missing facts became 11, and none became wrong.
+
 **Fewer agents.** We started with five. The one for legal questions had nothing left to decide, so it went.
 
 ## Large models have habits too
@@ -186,10 +191,9 @@ a tiresome thing to hear nine times. Now the assistant says what it understood: 
 
 ## What still goes wrong
 
-- **Counting people.** "Couple + 1 toddler" becomes two, and "we are four and soon five", in German, becomes four. Somebody who writes "vivo sola", I
-  live alone, is not counted at all. The search then goes by the number of bedrooms they ask for.
+- **Counting people.** "We are four and soon five", in German, becomes four. Where the count is missing, the search goes by the number of bedrooms that
+  somebody asks for.
 - **Grumbling.** Somebody with a dog writes: "No pets here, which is daft." The model leaves the wish for pets out, or files the opposite.
-- **Gardens and balconies** get left out now and then.
 - **Answering in the visitor's language.** The model reads fifteen languages well and still tends to answer in English, even when
   the page tells it to write German only. The page's own buttons are in English too.
 

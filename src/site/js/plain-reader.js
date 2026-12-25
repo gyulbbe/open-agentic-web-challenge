@@ -6,6 +6,9 @@ import { FIELDS, openIn } from "../lib/swap-card.js";
 
 const COUNT = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
 const N = "(\\d+|one|two|three|four|five|six)";
+/** "2 bed", "two bedrooms", "2BR". */
+const BED = "(?:bed(?:room)?s?|brs?\\b)";
+const SMALL = "(?:[1-9]|one|two|three|four|five|six)";
 const FEW = "(?<![\\d£])([1-9]|one|two|three|four|five|six)(?!\\d)";
 /** What Saltmere calls its areas, and how its home numbers begin. */
 const areaNames = ["harbour", "ropewalks", "canalside", "millrace", "northgate", "hill"];
@@ -54,20 +57,20 @@ export function namesOwnHome(text, number) {
 }
 
 /** People whom somebody lives with. A baby on the way is not there yet. */
-const KIN = "(?:partner|wife|husband|girlfriend|boyfriend|fianc[ée]e?|spouse|sons?|daughters?|kids?|child(?:ren)?|bab(?:y|ies)|toddlers?|teen(?:ager)?s?|twins|mum|mom|mother|dad|father|parents?|sisters?|brothers?|grand(?:son|daughter|mother|father|child|children|parents|ma|pa)s?|nan|gran|nieces?|nephews?|aunt|uncle|cousins?|friends?|flatmates?|lodger|adults?)\\b(?!\\W+(?:is |are )?(?:on the way|due|coming))";
-const MEMBER = `(?:me|myself|i|(?:an? )?couple(?! of)|(?:(?:my|our|an?|the|other|grown-up|adult|teenage|little|young|older|elderly|${N.slice(1, -1).replace("\\d+", "[1-9]")}) ){0,4}${KIN})\\b`;
-const TOGETHER = "(?:,? (?:and|with|plus|have|have got|(?:live|living)(?: here| alone| together)? with) |, | & )";
+const KIN = "(?:partner|wife|husband|girlfriend|boyfriend|fianc[ée]e?|spouse|sons?|daughters?|kids?|child(?:ren)?|bab(?:y|ies)|toddlers?|teen(?:ager)?s?|twins|mum|mom|mother|dad|father|parents?|sisters?|brothers?|grand(?:son|daughter|mother|father|child|children|parents|ma|pa)s?|nan|gran|nieces?|nephews?|aunt|uncle|cousins?|friends?|flatmates?|lodger|boys?|girls?|adults?)\\b(?!\\W+(?:is |are )?(?:on the way|due|coming))";
+const MEMBER = `(?:me|myself|i|(?:an? )?couple(?! of)|(?:an? )?single (?:mum|mom|mother|dad|father|parent)|(?:the )?${SMALL} of us|(?:(?:my|our|an?|the|other|grown-up|adult|teenage|little|young|older|elderly|${SMALL}) ){0,4}${KIN})\\b`;
+const TOGETHER = "(?:,? (?:and|with|plus|have|have got|(?:live|living)(?: here| alone| together)? with) |, | & | ?\\+ ?)";
 /** "Me and my two kids", "a couple with a baby", "two adults and one child". */
 const HOUSEHOLD = `\\b${MEMBER}(?:${TOGETHER}${MEMBER})+`;
 /** These words alone leave open how many there are. */
-const SEVERAL = /\b(?:sons|daughters|kids|children|babies|toddlers|teens|teenagers|sisters|brothers|grand\w+s|grandchildren|nieces|nephews|cousins|friends|flatmates|adults)\b/i;
+const SEVERAL = /\b(?:sons|daughters|kids|children|babies|toddlers|teens|teenagers|sisters|brothers|grand\w+s|grandchildren|nieces|nephews|cousins|friends|flatmates|boys|girls|adults)\b/i;
 
 /** How many people such a list names, or undefined. "My kids and me" can be any number, and "I have two kids" leaves a partner open. */
 function headcount(list) {
   if (/^i have\b/i.test(list)) return undefined;
   const members = list.match(new RegExp(MEMBER, "gi"));
   // Two brothers are not the writer's household unless the writer is in it.
-  if (!members.some((one) => /^(?:me|myself|i)$|couple|\badults?$/i.test(one))) return undefined;
+  if (!members.some((one) => /^(?:me|myself|i)$|couple|single|\bus$|\badults?$/i.test(one))) return undefined;
   const counts = members.map((one) => {
     const named = new RegExp(`\\b${N}\\b`, "i").exec(one);
     return named ? number(named[1]) : /couple|twins|parents$/i.test(one) ? 2 : SEVERAL.test(one) ? NaN : 1;
@@ -81,6 +84,7 @@ const LIFT = "(?:lift|elevator)\\b";
 const ALWAYS = [
   rule("people", HOUSEHOLD, (m) => headcount(m[0])),
   rule("people", `${N} of us|${N} people|family of ${N}`, (m) => number(m[1] || m[2] || m[3])),
+  rule("people", "\\b(?:retired|young|old(?:er)?|elderly|married|(?:we're|we are|as) an?) couple\\b(?! (?:of|with|and)\\b| ?\\+)", 2),
   rule("people", `${N} adults?(?:,? (?:and |with )?${N} (?:children|child|kids?))?`, (m) => number(m[1]) + (m[2] ? number(m[2]) : 0)),
   rule("people", `\\b(?:it's |its )?just me\\b(?!${TOGETHER}${MEMBER})|\\b(?:on my own|live alone)\\b(?! with (?!(?:\\w+ )?(?:cat|dog)))`, 1),
   rule("want_pets", "pets must be allowed|(?:the|my|our|a) (?:cat|dog) (?:comes|is coming)(?: too)?", "yes"),
@@ -96,36 +100,64 @@ const ALWAYS = [
   rule("move_to", BEFORE, endBefore),
 ];
 
+/** Somebody's work or family is not where they live. */
+const ELSEWHERE = "\\b(?:work|works|working|job|school|nursery|hospital|office|daughter|son|sister|brother|mum|mother|dad|father|parents|family|friends?)\\b.{0,16}";
+
 const HOME = [
-  rule("home_beds", `${N}[ -]?bed(?:room)?s?`, (m) => number(m[1])),
+  rule("home_beds", `${N}[ -]?${BED}`, (m) => number(m[1])),
   rule("home_lift", `(?:with|there is|there's|by) (?:an? )?${LIFT}|lift to the door`, "yes"),
   rule("home_stairs", `(?:with|there is|there's|by) (?:an? )?${LIFT}|lift to the door`, 0),
   rule("home_stairs", `${N} flights?(?: of stairs)? up`, (m) => number(m[1])),
-  rule("home_stairs", "ground floor|no steps|step-free", 0),
-  rule("home_stairs", FLOOR, (m) => FLOORS[m[1].toLowerCase()]),
+  // A home has one floor, so the first one named counts.
+  rule("home_stairs", `ground floor|no steps|step-free|top floor[ ,]*\\(?(?:the )?(${Object.keys(FLOORS).join("|")})\\b|${FLOOR}|\\bfloor ([1-9])\\b`, (m) => FLOORS[(m[1] || m[2])?.toLowerCase()] ?? Number(m[3] || 0)),
   rule("home_lift", `(?:no|without(?: an?)?) ${LIFT}`, "no"),
-  areaRule("home_area", "(?:in|on|by|near) (?:the )?"),
+  areaRule("home_area", `(?:\\b(?:live|living|rent|renting|flat|house|apartment|place|home|bungalow)|${BED})(?: is| are|,)? (?:in|on|at|by) (?:the )?`),
+  areaRule("home_area", `(?<!${ELSEWHERE})(?:in|on|by|near) (?:the )?`),
   rule("home_rent", "£\\s?(\\d{2,4})(?: a month| ?pcm| per month| ?/ ?month)?", (m) => m[1]),
-  rule("home_rent", "\\b(?:my|our) rent (?:(?:is|was|to|at|of|now|actually|should be) )*(\\d{3,4})\\b", (m) => m[1]),
+  rule("home_rent", "\\b(?:my|our) rent(?:'s)? (?:(?:is|was|to|at|of|now|actually|should be) )*(\\d{3,4})\\b", (m) => m[1]),
   rule("home_pets", "no pets|pets (?:are )?not allowed", "no"),
   rule("home_pets", `${PET} (?:are )?(?:allowed|ok|welcome|fine)`, "yes"),
   rule("home_outdoor", "garden|balcony", (m) => m[0].toLowerCase()),
 ];
 
 const WANT = [
-  rule("want_beds_max", `${N}(?: ?(?:to|or|-) ?${N})?[ -]?bed(?:room)?s?`, (m) => number(m[2] || m[1])),
-  rule("want_beds_min", `${N}(?: ?(?:to|or|-) ?${N})?[ -]?bed(?:room)?s?`, (m) => number(m[1])),
-  rule("want_stairs_max", `(?:up to|manage|accept) ${N} flights?|${N} flights?(?: of stairs)? (?:at most|max|(?:is|are|would be) (?:fine|ok))`, (m) => number(m[1] || m[2])),
+  rule("want_beds_max", `${N}[ -]?${BED} (?:or|to) (?:an? )?${N}[ -]?${BED}`, (m) => number(m[2])),
+  rule("want_beds_max", `${N}(?: ?(?:to|or|-) ?${N})?[ -]?${BED}`, (m) => number(m[2] || m[1])),
+  rule("want_beds_min", `at least ${N}\\b(?! ?(?:flights?|people|pets?|weeks?|months?))`, (m) => number(m[1])),
+  rule("want_beds_min", `${N}(?: ?(?:to|or|-) ?${N})?[ -]?${BED}`, (m) => number(m[1])),
+  rule("want_stairs_max", `(?:up to|manage|accept) ${N} flights?|${N} flights?(?: of stairs)? (?:at most|max|(?:(?:is|are|would be) )?(?:fine|ok))`, (m) => number(m[1] || m[2])),
+  rule("want_stairs_max", "\\b(?:max(?:imum)?|up to) floor ([1-9])\\b", (m) => Number(m[1])),
+  rule("want_stairs_max", `\\b(?:otherwise|if not,?) (?:the )?${FLOOR}`, (m) => FLOORS[m[1].toLowerCase()]),
+  rule("want_stairs_max", `\\b(?:lower than|below|under) (?:the )?${FLOOR}`, (m) => FLOORS[m[1].toLowerCase()] - 1),
+  rule("want_stairs_max", "\\ba flight or two\\b", 2),
+  rule("want_stairs_max", "any floor(?! (?:with|if|as long|so long))|stairs (?:don't|do not) (?:matter|bother)", 9),
+  rule("want_stairs_max", `\\bground(?: floor)? or (?:the |an? )?${FLOOR}`, (m) => FLOORS[m[1].toLowerCase()]),
+  rule("want_stairs_max", `\\bor (?:just |only )?${N} (?:(?:floors?|flights?) )?up\\b`, (m) => number(m[1])),
   rule("want_stairs_max", "\\b(?:no|0) (?:stairs|steps)\\b|step-free|ground floor", 0),
-  rule("want_stairs_max", "any floor|stairs (?:don't|do not) (?:matter|bother)", 9),
   rule("want_lift_ok", `\\bno ${LIFT}`, "no"),
-  rule("want_lift_ok", `(?:an? )?${LIFT} (?:is |would be )?(?:fine|ok|good)|(?:or|with) an? ${LIFT}`, "yes"),
+  rule("want_lift_ok", `(?:an? )?${LIFT} (?:is |would be )?(?:fine|ok|good|essential|needed|required|a must)|(?:or|with) an? ${LIFT}`, "yes"),
   rule("want_rent_max", "(?:up to|at most|no more than) £\\s?(\\d{2,4})|£\\s?(\\d{2,4}) (?:at most|max|tops)", (m) => m[1] || m[2]),
   rule("want_pets", "\\bno pets?\\b", "no"),
   rule("want_pets", `${PET} (?:are )?(?:allowed|ok|welcome|fine)`, "yes"),
   rule("want_outdoor", "\\bwithout (?:an? |any )?(?:balcony|garden|outside space)", "no"),
   rule("want_outdoor", "somewhere to sit outside|outside space|(?:with|for|want|need|like|love) an? (?:garden|balcony)", "yes"),
 ];
+
+/** "Anywhere but the Hill" names the one area that is out. */
+const EXCEPT = {
+  field: "want_areas",
+  get pattern() { return new RegExp(`\\b(?:any(?:where| area)|everywhere)(?: else| at all)?,? (?:but|bar|except(?: for)?|apart from|other than|(?:just |but )?not)(?: in| on)? (?:the )?${areaPattern()}(?:(?:, | or | and )(?:the )?${areaPattern()})*\\b`, "i"); },
+  value: ([words]) => {
+    const out = areaNames.filter((name) => new RegExp(`\\b${name}\\b`, "i").test(words));
+    return areaNames.filter((name) => !out.some((one) => name.includes(one) || one.includes(name))).join(", ");
+  },
+};
+
+/** Any area will do. "I don't mind where, but not the Hill" says something else. */
+const ANYWHERE = "\\b(?:(?:don't|dont|do not) (?:really )?(?:mind|care) (?:where|which area)|(?:doesn't|doesnt|does not) (?:really )?matter (?:where|which area))\\b(?! (?:you|he|she|it|they)\\b)(?!,? (?:but|except|as long|so long|if|unless)\\b)";
+
+/** "No lift, 428." No other number in such a story has three digits, except a door's. */
+const BARE_AMOUNT = "(?<!\\b(?:flat|number|no\\.?|room) ?)(?<![\\d.,#-])\\b([2-9]\\d{2})(?=[,.;)]|\\s*$)";
 
 /**
  * What else people write when they tell the whole story. In a short message or a question
@@ -142,22 +174,24 @@ const STORY = {
     rule("home_stairs", `${N} (?:flights?|floors? up)`, (m) => number(m[1])),
     rule("home_lift", `\\b${LIFT}`, "yes"),
     rule("home_stairs", `(?<!no |without )\\b${LIFT}`, 0),
-    areaRule("home_area", "(?<!\\b(?:work|job|school)\\b.{0,16})\\b"),
-    rule("home_rent", "(?:pay|rent(?: is)?|costs?) (\\d{3,4})\\b|\\b(\\d{3,4}) ?(?:a month|per month|/ ?month|pounds|pcm)|(?:^|[,.])\\s*(\\d{3,4})(?=[,.]|\\s*$)", (m) => m[1] || m[2] || m[3]),
+    areaRule("home_area", `(?<!${ELSEWHERE})\\b`),
+    rule("home_rent", "(?:pay|rent(?: is)?|costs?) (\\d{3,4})\\b|\\b(\\d{3,4}) ?(?:a month|per month|/ ?month|pounds|pcm)", (m) => m[1] || m[2]),
+    rule("home_rent", BARE_AMOUNT, (m) => m[1]),
   ],
   want: [
     ...["want_beds_max", "want_beds_min"].flatMap((field) => [rule(field, `(?:need|want) ${N}(?=[.,;!]|\\s*$)`, (m) => number(m[1])), rule(field, "\\ba second bedroom\\b", 2)]),
     rule("want_stairs_max", `(?:no more than|not more than|max(?:imum)?) ${N} flights?|${N} flights?`, (m) => number(m[1] || m[2])),
-    rule("want_stairs_max", `(?:no higher than|up to|not above) (?:the )?${FLOOR}|${FLOOR} at most`, (m) => FLOORS[(m[1] || m[2]).toLowerCase()]),
+    rule("want_stairs_max", `(?:no higher than|up to|not above) (?:the )?${FLOOR}|${FLOOR} (?:max|at (?:most|the (?:most|highest)))`, (m) => FLOORS[(m[1] || m[2]).toLowerCase()]),
     rule("want_stairs_max", "without (?:any )?stairs|(?:can't|cannot|can not) (?:do|manage|climb) (?:the )?(?:stairs|steps)", 0),
     rule("want_stairs_max", "stairs are (?:fine|ok|no problem|not a problem)|any number of stairs|(?:don't|do not) mind (?:the )?stairs", 9),
     rule("want_stairs_max", `(?:need|want|with|and) (?:an? )?${LIFT}|\\bor ground\\b`, 0),
     rule("want_lift_ok", `(?:need|want|with|and|or|there's|there is) (?:an? )?${LIFT}|\\b${LIFT} or\\b`, "yes"),
     rule("want_rent_max", "£\\s?(\\d{3,4})", (m) => m[1]),
-    rule("want_rent_max", "(?:max(?:imum)?|up to|budget(?: of| is)?|pay|afford|most) (\\d{3,4})\\b|\\b(\\d{3,4}) ?(?:pounds|a month|per month|/ ?month|max|tops|at most)", (m) => m[1] || m[2]),
+    rule("want_rent_max", "(?:max(?:imum)?|up to|budget(?: of| is)?|pay|afford|most|(?:no|not) more than) (\\d{3,4})\\b|\\b(\\d{3,4}) ?(?:pounds|a month|per month|/ ?month|max|tops|at most)", (m) => m[1] || m[2]),
+    rule("want_rent_max", BARE_AMOUNT, (m) => m[1]),
     rule("want_pets", "\\b(?:cat|dog)\\b", "yes"),
     rule("want_outdoor", "garden|balcony", "yes"),
-    rule("want_areas", "\\bany(?:where| area)\\b|not fussy about the area", "any"),
+    rule("want_areas", `\\bany(?:where| area)\\b|not (?:too |really |that )?(?:fussy|picky|fussed|bothered) (?:(?:about|on|which|what) (?:the )?area|where)|${ANYWHERE}`, "any"),
   ],
 };
 
@@ -179,17 +213,17 @@ const SHORT = [
 ];
 /** What people say of their next home whatever the page has just asked. */
 const UNASKED = [
-  rule("want_areas", "^\\W*(?:(?:really|well|i don't mind,?|we don't mind,?) )?any ?(?:where|area)\\b|\\b(?:don't|do not) mind where\\b", "any"),
+  rule("want_areas", "^\\W*(?:(?:really|well|i don't mind,?|we don't mind,?) )?any ?(?:where|area)\\b|" + ANYWHERE, "any"),
   rule("want_rent_max", "\\b(?:max(?:imum)?|up to|at most|no more than|budget|limit)\\D{0,12}(\\d{3,4})\\b|\\b(\\d{3,4}) ?(?:pounds )?(?:max(?:imum)?|tops|at most)\\b", (m) => m[1] || m[2]),
 ];
 
-const TURN = new RegExp(`->|→|\\byours:|\\b(?:needs?|wants?|looking (?:for|to)|(?:find|show|get) (?:me|us)|search for|would like|would love|hoping for|prefer|interested in|moving to|in exchange for|in return for|(?:i|we)(?:'d| would| could| can)|and (?:could|can|would) (?:pay|live in|take)|for something|(?:(?<!\\bpay\\b.{0,12})for|after) (?:an? )?(?=${N}[ -]?bed))\\b`, "i");
+const TURN = new RegExp(`->|→|\\byours:|\\b(?:needs?|wants?|wanted|looking (?:for|to)|desperate for|hoping to|in need of|my dream|dreaming of|ideally|(?:${N} or )?${N}[ -]${BED}(?: in (?:the )?\\w+)? would|(?:find|show|get) (?:me|us)|search for|would like|would love|hoping for|prefer|interested in|moving to|in exchange for|in return for|(?:i|we)(?:'d| would| could| can)|and (?:could|can|would) (?:pay|live in|take)|happy with|settle for|for something|anything (?:with|in|on)|something (?:on|with|in|near|close|smaller|bigger|larger|lower|quieter)|(?:(?<!\\bpay\\b.{0,12})for|after) (?:an? )?(?=(?:${SMALL} ?(?:-|to|or) ?)?${SMALL}[ -]?${BED}))\\b`, "i");
 const LIMIT = /\b(?:up to|at most|(?:no|not) more than|no higher than|max(?:imum)?|tops|budget|under £|(?:is|would be) (?:ok|enough|the most|all i need|(?:the|my|our) limit)|what (?:i|we)(?:'re| are)? (?:after|want|need))\b/i;
 /** "£428 now" */
 const TODAY = /\d.*\bnow\W*$/i;
 
 /** Words that lead back to the home somebody has now, also after a wish. A cat or a child is no home. */
-const BACK = /\bmine:|\b(?:my|our) (?:\S+ ){0,3}(?:rent|flat|home|house|place)\b|\b(?:i|we) (?:pay|live|rent)\b|\b(?:i|we)(?:'ve| have)(?: got| currently)?(?: an?| only)? (?=(?:\S+ ){0,2}\S*(?:bed|flat|house|home))|\b(?:currently|moving out of|i'm in|i am in|we're in|we are in)\b/i;
+const BACK = /\b(?:mine|have|now):|\bmine (?:is|has|costs)\b|\b(?:my|our) (?:\S+ ){0,3}(?:rent|flat|home|house|place)\b|\b(?:i|we) (?:pay|live|rent)\b|\b(?:(?:i|we|they)(?:'ve| have)|(?:she|he)(?:'s| has))(?: got| currently)?(?: an?| only)? (?=(?:\S+ ){0,2}\S*(?:bed|flat|house|home))|\b(?:currently|moving out of|i'm in|i am in|we're in|we are in|(?:i'm|i am|we're|we are) on (?=(?:the )?(?:ground|top|first|second|third|fourth|fifth|\d(?:st|nd|rd|th))\b))\b/i;
 
 /** True when an English text speaks of the next home. */
 export const speaksOfNext = (text) => TURN.test(text) || LIMIT.test(text);
@@ -218,11 +252,22 @@ function stretches(text, wanting) {
   for (const piece of text.split(/(?<=[.!?;\n]|,(?=\s))/)) {
     const cues = [["want", TURN], ["home", BACK]].map(([about, words]) => [about, words.exec(piece)?.index ?? -1]).filter(([, at]) => at >= 0).sort(([, a], [, b]) => a - b);
     // "Up to £590" is a wish, also when nothing there says "want".
-    if (!cues.length) { add(piece, LIMIT.test(piece) ? "want" : TODAY.test(piece) ? "home" : half); continue; }
+    if (!cues.length) { add(piece, LIMIT.test(piece) || /\b(?:please|wanted|needed)\W*$/i.test(piece) ? "want" : TODAY.test(piece) ? "home" : half); continue; }
     add(piece.slice(0, cues[0][1]), half);
     cues.forEach(([about, at], i) => add(piece.slice(at, cues[i + 1]?.[1]), about));
   }
   return found;
+}
+
+/** Two rents in a story: when one of them is known, the other one is the other. */
+function otherAmount(text, facts, file) {
+  const amounts = new Map([...text.matchAll(/£\s?(\d{3,4})\b(?: a month| ?pcm| per month| ?\/ ?month)?|\b(\d{3,4}) ?(?:a month|per month|\/ ?month|pcm|pounds)\b/gi)].map((m) => [m[1] || m[2], m[0]]));
+  const [rent, most] = ["home_rent", "want_rent_max"].map((field) => facts.get(field)?.value);
+  if (amounts.size !== 2 || Boolean(rent) === Boolean(most) || !amounts.has(rent || most)) return;
+  const [other] = [...amounts].filter(([amount]) => amount !== (rent || most));
+  // £200 for the van is no rent.
+  const share = Number(other[0]) / Number(rent || most);
+  if (share > 0.6 && share < 1.8) file(rent ? "want_rent_max" : "home_rent", ...other);
 }
 
 /**
@@ -241,7 +286,7 @@ export function readPlainly(text, question = "") {
   const [own] = clauses(text).filter((part) => !ASKS_FOR.test(part)).map(homeNumberIn).filter(Boolean);
   if (own) file("home_number", own.toUpperCase().replace(/[ -]?(?=\d)/, "-"), own);
   const parts = stretches(text, asked.startsWith("want_") || open.length > 0);
-  apply(ALWAYS, text);
+  apply([EXCEPT, ...ALWAYS], text);
   for (const { half, words } of parts) {
     apply(half === "want" ? WANT : HOME, words);
     const areas = half === "want" && areasIn(words);
@@ -250,6 +295,7 @@ export function readPlainly(text, question = "") {
   if (facts.size > 2) {
     apply(STORY.always, text);
     for (const { half, words } of parts) apply(STORY[half], words);
+    otherAmount(text, facts, file);
   }
   const short = text.length < 40 && !/\?|[A-Z]-\d/.test(text);
   // The words of one fact do not answer the question as well.
@@ -287,6 +333,7 @@ const FLOOR_COUNTS = [
   "four|4|vier|quatre|cuatro|quattro|quatro|cztery",
 ].map((names) => new RegExp(`(?<![\\p{L}\\d])(?:${names}) (?:flights?|floors?|treppen?|stockwerke?|etagen?|étages?|pisos?|tramos?|lances?|andar(?:es)?|pian[io]|ramp[ae]|pi[eę]tr\\p{L}+|verdieping(?:en)?|trap(?:pen)?)(?!\\p{L})`, "iu"));
 const NO_STAIRS = /(?<!\p{L})(?:no|without|keine?|ohne|sin|sans|senza|sem|bez|geen|zonder) (?:stairs|steps|treppen?|stufen|escaleras|escaliers?|scale|escadas|schod\p{L}+|trap(?:pen)?)(?!\p{L})/iu;
+const ANY_FLOOR = /\bany (?:floor|number of (?:stairs|flights))\b|\bstairs (?:(?:don't|don’t|dont|do not) (?:matter|bother)|are (?:fine|ok|no problem|not a problem))|\b(?:don't|don’t|dont|do not) mind (?:the )?stairs\b/i;
 const ANY_LIFT = /(?<!\p{L})(?:lift|elevator|aufzug|fahrstuhl|ascens\p{L}+|elevador|wind[aąy])(?!\p{L})/iu;
 /** Words that tell of a lift and of nothing else, such as "there's a lift". */
 const ONLY_A_LIFT = /^\W*(?:(?:yes|but|and|aber|und|pero|ma|mais|mas|ale),? )?(?:(?:there(?:['’]s| is)|it has|we have|with|mit|es gibt|con|hay|avec|com|tem|jest|z) )?(?:(?:an?|the|einen?|einem|une?|una?|um) )?(?:lift|elevator|aufzug|fahrstuhl|ascens\p{L}+|elevador|wind[aąy])(?: to the (?:front )?door)?\W*$/iu;
@@ -301,7 +348,13 @@ const ALONE = /^(?:it'?s )?just me(?: now)?(?:(?: and|,| with) (?:the|my|our|a) 
  * day "before October" is. Undefined when it is not sure.
  */
 export function readBetter(field, words, value) {
-  if (field === "people") return ALONE.test(words.trim()) ? 1 : undefined;
+  if (field === "people") {
+    if (ALONE.test(words.trim())) return 1;
+    // "Couple + 1 toddler" names three people. The model may know of more, but not of fewer.
+    const together = new RegExp(HOUSEHOLD, "i").exec(words)?.[0];
+    const named = together && headcount(together);
+    return named > (Number(value) || 0) ? named : undefined;
+  }
   if (field === "move_to") {
     const before = new RegExp(BEFORE, "i").exec(words);
     return before ? endBefore(before) : undefined;
@@ -311,6 +364,7 @@ export function readBetter(field, words, value) {
   const named = only(FLOOR_NAMES);
   if (field === "want_stairs_max") {
     if (NO_STAIRS.test(words)) return 0;
+    if (ANY_FLOOR.test(words) && !ANY_LIFT.test(words)) return 9;
     const most = ANY_LIFT.test(words) ? undefined : only(FLOOR_COUNTS);
     if (most) return most;
   } else if (ONLY_A_LIFT.test(words)) return 0;
@@ -329,10 +383,45 @@ export function liftBeside(words, text) {
   return ONLY_A_LIFT.test(rest) ? words + rest : "";
 }
 
-/** The value of one field in a few English words about it, or undefined. */
+/** "I live alone", as people write it who are asked about their home. */
+const LIVES_ALONE = new RegExp(`(?<!\\p{L})(?:${[
+  "vivo (?:yo )?sol[oa]", "(?:vivo|abito) da sol[oa]", "(?:moro|vivo) sozinh[oa]", "(?:je vis|j'habite) seule?",
+  "(?:wohne|lebe)(?: \\p{L}+){0,3} alleine?", "für mich alleine?", "(?:woon|leef)(?: \\p{L}+){0,3} alleen", "voor mij alleen",
+  "mieszkam sama?", "(?:bydlím|žiji|žiju|bývam|žijem|živim) s[aá]ma?", "(?:locuiesc|stau|trăiesc) singur[ăa]?", "egyedül (?:élek|lakom)",
+  "живу (?:сама?|один|одна)", "(?:yalnız|tek başıma) (?:yaşıyorum|oturuyorum)", "bor (?:\\p{L}+ )?(?:ensam|alene|aleine)", "asun (?:\\p{L}+ )?yksin", "(?:μένω|ζω) μόν(?:ος|η)",
+  "(?:أعيش|أسكن) (?:لوحدي|وحدي|بمفردي)", "تنها زندگی", "अकेल[ाे] रहता", "अकेली रहती", "اکیلا رہتا", "اکیلی رہتی", "혼자 (?:살|삽|사는)", "一人暮らし|独り暮らし|一个人住|一個人住|独居|獨居", "sống một mình",
+].join("|")})`, "iu");
+
+/**
+ * The words that say what a small model has read rightly but quoted in words of its own, such as
+ * "1" for "vivo sola". Code has to read the same value there by itself. Otherwise "".
+ */
+export function wordsFor(field, value, text) {
+  const alone = field === "people" && /^\D*1\D*$/.test(String(value)) && LIVES_ALONE.exec(text.normalize("NFC").replaceAll("’", "'"));
+  return alone?.[0] ?? readPlainly(text).find((one) => one.field === field && one.value === String(value).trim().toLowerCase())?.quote ?? "";
+}
+
+/** "Don't mind where" and "anywhere but the Hill", which small models leave out or turn round: the areas, and the words. */
+export function anywhere(text) {
+  const out = EXCEPT.pattern.exec(text);
+  const quote = out?.[0] ?? new RegExp(ANYWHERE, "i").exec(text)?.[0];
+  return quote ? { quote, value: out ? EXCEPT.value(out) : "any" } : null;
+}
+
+const OUTDOORS = {
+  garden: /garden|garten|gärten|jard[ií]n|jardim|giardin|\btuin|ogr[óo]d|gr[ăa]din|bahçe|(?<!\p{L})сад|حديقة|باغ|باغیچہ|बगीच|বাগান|정원|花园|花園|vườn/iu,
+  balcony: /balcon|balcón|balkon|varanda|veranda|terra[sz]|балкон|شرفة|بلكونة|بالکن|बालकनी|বারান্দা|발코니|阳台|陽台|ban công/iu,
+};
+/** "Kein Balkon", "балкона немає". */
+const WITHOUT = /(?<!\p{L})(?:no|not|none|without|keine?n?|ohne|sin|sans|pas|senza|sem|bez|nie|geen|zonder|fără|yok|немає|нет|без|بدون|لا|नहीं|নেই|없)(?!\p{L})/iu;
+
+/** The value of one field in a few words about it, or undefined. Most of it is for English. */
 export function readValue(field, words) {
-  // "Balcony or garden" repeats the question.
-  if (field === "home_outdoor" && /garden/i.test(words) && /balcony/i.test(words)) return undefined;
+  if (field === "home_outdoor") {
+    // "Balcony or garden" repeats the question.
+    const named = Object.keys(OUTDOORS).filter((one) => OUTDOORS[one].test(words));
+    return named.length === 1 && !WITHOUT.test(words) ? named[0] : undefined;
+  }
   const rules = [...ALWAYS, ...(field.startsWith("want_") ? WANT : HOME), ...SHORT].filter((one) => one.field === field);
   for (const { pattern, value } of rules) {
     const match = pattern.exec(words);

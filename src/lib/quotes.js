@@ -62,7 +62,6 @@ function nearest(wanted, text, most) {
 /** Why a fact with the right words can still be dropped: "secondo piano" is no number. */
 export const NO_SENSE = "The value does not make sense for this field.";
 
-const digits = (text) => text.replace(/\D/g, "");
 const LETTER = /[\p{L}\p{N}]/u;
 /** One sign that can be a whole answer: "2", or a word like 二 or 둘. */
 const ONE_SIGN = /^[\p{N}\p{Script=Han}\p{Script=Hangul}]$/u;
@@ -70,6 +69,30 @@ const ONE_SIGN = /^[\p{N}\p{Script=Han}\p{Script=Hangul}]$/u;
 const BARE = /^(?:yes|no|none|not|any)$/;
 /** Signs of scripts that put a space between two words. */
 const SPACED = /[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{N}]/u;
+
+/** One to six in languages where numbers change with the grammar. "Dwa", "dwie" and "dwóch" are all two, and their first letters tell. */
+const BENT = [
+  "jed(?:en$|n)|один$|одн|yksi|yhde|yhta$",
+  "dwa$|dwaj|dwie|dwoch|dwom|dwoj|dwu|dva$|dve$|dvema|dvou|dvoch|dvoma|dvoj|dvij|два$|две$|дви$|дву|дво[емхє]|kaks|kahd|kaht",
+  "trz|tri$|tri[jm]|tre[cm]|tro[cjm]|три$|тре[мх]|тро[ехє]|трь|kolm",
+  "czter|czwo|ctyr|ctv|styr|stir|cetir|cetv|четыр|четв|чотир|nelj",
+  "piec|pet$|peti|pat$|piat|п'?ят|viisi|viide|viitt",
+  "szes|sest|шест|шист|kuusi|kuude|kuutt",
+].map((starts) => new RegExp(`^(?:${starts})`));
+const countOf = (plain) => BENT.findIndex((starts) => starts.test(plain));
+const wordsIn = (text) => [...text.matchAll(/[\p{L}\p{N}\p{M}'’]+/gu)].map(({ index, 0: word }) => ({
+  at: index, word, plain: word.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("і", "и").replaceAll("’", "'"),
+}));
+/** The numbers in a text, whether they are digits or bent words. */
+const numbersIn = (text) => [text.replace(/\D/g, ""), ...wordsIn(text).map(({ plain }) => countOf(plain)).filter((n) => n >= 0)].join(" ");
+/** True for two forms of one word: "kerros" and "kerroksessa". */
+function sameStem(one, two) {
+  if (one === two) return true;
+  if (countOf(one) >= 0 || countOf(two) >= 0) return countOf(one) === countOf(two);
+  let same = 0;
+  while (same < one.length && one[same] === two[same]) same += 1;
+  return same > 3 && same >= 0.7 * Math.min(one.length, two.length);
+}
 
 /** Where the words stand in the text, or -1. "No" does not stand in "Northgate", and £28 not in £428. */
 function placeOf(wanted, text, from = 0) {
@@ -123,9 +146,28 @@ function findOnePiece(quote, source) {
     [at, end] = close;
     while (at > 0 && LETTER.test(text[at - 1]) && LETTER.test(text[at])) at -= 1;
     while (end < text.length && LETTER.test(text[end - 1]) && LETTER.test(text[end])) end += 1;
-    if (digits(text.slice(at, end)) !== digits(wanted)) return "";
+    if (numbersIn(text.slice(at, end)) !== numbersIn(wanted)) return "";
   }
   return original.slice(from[at], end < from.length ? from[end] : original.length).trim();
+}
+
+/** Fields that count something. */
+const COUNTED = /_beds_|_beds$|_stairs|^people$/;
+
+/**
+ * Small models put a foreign number back into its dictionary form: "dwa sypialnie" where the text
+ * says "dwóch sypialni". Returns the text's own words, or "" when they stand there as they are or
+ * not at all. For counts only: a word for "with a lift" and one for "without" can begin alike.
+ */
+function otherForms(quote, source) {
+  const text = String(source ?? "").normalize("NFC");
+  if (comparable(text).text.includes(comparable(quote.normalize("NFC")).text)) return "";
+  const [wanted, words] = [wordsIn(quote.normalize("NFC")), wordsIn(text)];
+  if (wanted.length < 2 || !wanted.some(({ plain }) => countOf(plain) >= 0)) return "";
+  const start = words.findIndex((_, i) => i + wanted.length <= words.length && wanted.every(({ plain }, k) => sameStem(plain, words[i + k].plain)));
+  if (start < 0) return "";
+  const last = words[start + wanted.length - 1];
+  return text.slice(words[start].at, last.at + last.word.length);
 }
 
 /** Fields that readers mix up: the same thing about the home now and about the home next. */
@@ -141,16 +183,17 @@ const longNumbers = (text) => [...text.replace(/(\d)[ ,.](?=\d{3}\b)/g, "$1").ma
  *
  * @param {{field:string, value:unknown, quote:string}[]} facts what the agent filed
  * @param {string} source the text it read
- * @param {{areas?:object, fields?:string[], reread?:(field:string, words:string)=>unknown, correct?:(field:string, words:string, value:unknown)=>unknown, about?:""|"home"|"want", sure?:boolean}} options
- *   the area names, the fields allowed, `reread` for values that came as plain words, and
- *   `correct` for what code reads better in the words. `about` is for the visitor's own
- *   words, who may tell one thing at a time: is it about the home now, or the home next?
- *   `sure` when the text has the words of only one of them. A note on a noticeboard tells
- *   both, so it needs neither
+ * @param {{areas?:object, fields?:string[], reread?:(field:string, words:string)=>unknown, correct?:(field:string, words:string, value:unknown)=>unknown, witness?:(field:string, value:unknown, source:string)=>string, about?:""|"home"|"want", sure?:boolean}} options
+ *   the area names, the fields allowed, `reread` for values that came as plain words,
+ *   `correct` for what code reads better in the words, and `witness` for a right value with
+ *   words of the agent's own: it returns the words in the text that say the same, or "".
+ *   `about` is for the visitor's own words, who may tell one thing at a time: is it about the
+ *   home now, or the home next? `sure` when the text has the words of only one of them. A note
+ *   on a noticeboard tells both, so it needs neither
  * @returns {{kept:{field,value,quote}[], dropped:{field,value,quote,why}[], doubled:{field,value,quote}[]}}
  *   `doubled` are facts whose words already count for another field, so nothing is lost
  */
-export function checkFacts(facts, source, { areas = {}, fields = Object.keys(FIELDS), reread = () => undefined, correct = () => undefined, about = "", sure = false } = {}) {
+export function checkFacts(facts, source, { areas = {}, fields = Object.keys(FIELDS), reread = () => undefined, correct = () => undefined, witness = () => "", about = "", sure = false } = {}) {
   const kept = [];
   const dropped = [];
   const seen = new Set();
@@ -162,7 +205,7 @@ export function checkFacts(facts, source, { areas = {}, fields = Object.keys(FIE
     const drop = (why) => dropped.push({ field, value: fact?.value ?? null, quote, why });
     if (!fields.includes(field)) { drop("There is no such field."); continue; }
     if (seen.has(field)) { drop("This field was already filed once."); continue; }
-    const words = findWords(quote, source);
+    const words = (COUNTED.test(field) && otherForms(quote, source)) || findWords(quote, source) || witness(field, fact.value, source);
     if (!words && DENIAL.test(quote)) continue;
     if (!words) { drop("These words are not in the text."); continue; }
     const readings = [fact.value, reread(field, words), reread(field, String(fact.value ?? ""))];

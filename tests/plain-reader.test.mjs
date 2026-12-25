@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { liftBeside, readBetter, readPlainly, readValue, saysAlso } from "../src/site/js/plain-reader.js";
+import { anywhere, liftBeside, readBetter, readPlainly, readValue, saysAlso, wordsFor } from "../src/site/js/plain-reader.js";
 import { VISITORS } from "../src/site/js/visitors.js";
 import { STORIES } from "./support/stories.mjs";
 import { checkFacts } from "../src/lib/quotes.js";
@@ -22,12 +22,13 @@ test("wishes are not taken for the home, and the other way round", () => {
 
 test(`${STORIES.length} stories in other people's words`, () => {
   const count = { facts: 0, missing: 0, wrong: [] };
+  const plain = (value) => String(value).toLowerCase().split(", ").sort().join(", ");
   for (const [text, wanted] of STORIES) {
     const got = values(text);
     for (const [field, value] of Object.entries(wanted)) {
       count.facts += 1;
       if (!(field in got)) count.missing += 1;
-      else if (got[field].toLowerCase() !== String(value).toLowerCase()) count.wrong.push(`${field} is ${got[field]}, not ${value}: ${text}`);
+      else if (plain(got[field]) !== plain(value)) count.wrong.push(`${field} is ${got[field]}, not ${value}: ${text}`);
     }
   }
   assert.ok(count.missing < count.facts * 0.03, `${count.missing} of ${count.facts} facts are missing`);
@@ -65,7 +66,7 @@ test("words that add something, in several languages", () => {
 
 test("a household counts everybody it names, and nobody it leaves open", () => {
   for (const [words, people] of [
-    ["just me and my daughter", 2], ["It's just me and my two kids", 3], ["me and my elderly mother", 2], ["We are a couple with two kids", 4], ["my partner, my son and me", 3], ["My wife and I have two kids", 4],
+    ["just me and my daughter", 2], ["It's just me and my two kids", 3], ["me and my elderly mother", 2], ["We are a couple with two kids", 4], ["Couple + 1 toddler", 3], ["me+my son", 2], ["my partner, my son and me", 3], ["My wife and I have two kids", 4],
     ["Me, my husband, two kids and a dog", 4], ["two adults and a baby", 3], ["me, my wife and our twins", 4], ["I live with my parents and my brother", 4], ["just me and the cat", 1], ["Just me.", 1], ["I live alone with my cat", 1],
     ["my husband and I, and a baby on the way", 2], ["Me and my partner, and a baby is due in May", 2],
     ["me and my kids", undefined], ["just me and my kids", undefined], ["I have two kids", undefined], ["a couple of weeks", undefined], ["my son and my daughter go to school here", undefined],
@@ -93,7 +94,31 @@ test("code counts the floors that a small model miscounts", () => {
 
 test("code counts the flights that somebody could climb, also when a small model says none", () => {
   for (const [words, most] of [["najwyżej jedno piętro", 1], ["un piso de escaleras como mucho", 1], ["höchstens ein Stockwerk Treppen", 1], ["one flight at most", 1], ["até dois lances de escadas", 2], ["zwei Treppen gehen noch", 2], ["al massimo tre piani di scale", 3], ["sin escaleras o con ascensor", 0], ["bez schodów", 0], ["no stairs please", 0], ["one or two flights", 2]]) assert.equal(readBetter("want_stairs_max", words, 0), most, words);
-  for (const words of ["any floor", "any floor is fine", "one floor or a lift", "pot urca oricâte etaje", "계단은 세 층까지"]) assert.equal(readBetter("want_stairs_max", words, 9), undefined, words);
+  for (const words of ["any floor", "any floor is fine", "don't mind the stairs", "stairs are no problem"]) assert.equal(readBetter("want_stairs_max", words, 0), 9, words);
+  for (const words of ["any floor if there's a lift", "one floor or a lift", "pot urca oricâte etaje", "계단은 세 층까지"]) assert.equal(readBetter("want_stairs_max", words, 9), undefined, words);
+});
+
+test("words that name more people than the model counted decide", () => {
+  for (const [words, model, people] of [["Couple + 1 toddler", 2, 3], ["me, my wife and two kids", 3, 4], ["me+my son", 1, 2]]) assert.equal(readBetter("people", words, model), people, words);
+  // The model may have read on: a third child, or a baby on the way.
+  for (const [words, model] of [["couple with a baby", 4], ["Couple + 1 toddler", 3], ["my kids and me", 2], ["Somos cinco", 5], ["", 2]]) assert.equal(readBetter("people", words, model), undefined, words);
+});
+
+test("a right value whose words are not in the text gets the words that say it", () => {
+  for (const [text, words] of [
+    ["Vivo sola en un piso de dos habitaciones", "Vivo sola"], ["Vivo da solo in centro", "Vivo da solo"], ["Je vis seule avec mon chat", "Je vis seule"], ["Ich wohne seit Jahren allein", "wohne seit Jahren allein"],
+    ["Veel te groot voor mij alleen.", "voor mij alleen"], ["Mieszkam sama na trzecim piętrze", "Mieszkam sama"], ["Живу один у квартирі", "Живу один"], ["Asun yksin kaksiossa", "Asun yksin"], ["혼자 살고 있어요", "혼자 살"], ["मैं अकेला रहता हूँ", "अकेला रहता"], ["من تنها زندگی می‌کنم", "تنها زندگی"],
+    ["Living here on my own", "on my own"], ["Somos cinco en casa", ""], ["Ich wohne in der Alleestraße", ""],
+  ]) assert.equal(wordsFor("people", "1", text), words, text);
+  assert.equal(wordsFor("people", "2", "Vivo sola"), "", "code reads another value");
+  const story = "hiya, theres 4 of us squashed in a 2 bed on the third floor in millrace, no lift, 505 a month. need a 3 bed, dont mind where, two flights max, could stretch to 620";
+  assert.deepEqual([wordsFor("want_areas", "any", story), wordsFor("want_beds_min", "3", story), wordsFor("want_beds_min", "2", story)], ["dont mind where", "3 bed", ""]);
+});
+
+test("not minding where is a wish for any area", () => {
+  assert.equal(values("I'm in a 2 bed in Harbour, second floor, no lift, £505 a month. Need a 3 bed, don't mind where.").want_areas, "any");
+  for (const text of ["dont mind where", "We don't really mind where."]) assert.equal(anywhere(text)?.value, "any", text);
+  for (const text of ["I don't mind where, but not the Hill", "I don't mind where he lives", "Where can I go?"]) assert.equal(anywhere(text), null, text);
 });
 
 test("a lift beside the floor is read too, and a missing one is not", () => {

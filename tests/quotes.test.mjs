@@ -72,7 +72,10 @@ test("words that ask for money do not count as asking for private details", () =
 test("when the value repeats the question, the words decide", () => {
   const value = (quote, note) => checkFacts([{ field: "home_outdoor", value: "balcony or garden", quote }], note, { reread: readValue }).kept[0]?.value;
   assert.equal(value("garden", "Big old house, garden, £628"), "garden");
-  assert.equal(value("mały ogródek", "Parter, mały ogródek."), undefined, "code cannot read this word, and a guess would be wrong half the time");
+  assert.equal(value("mały ogródek", "Parter, mały ogródek."), "garden");
+  assert.equal(value("com varanda", "Um quarto, com varanda."), "balcony");
+  for (const none of ["kein Balkon", "балкона немає"]) assert.equal(value(none, `Erdgeschoss, ${none}.`), undefined, none);
+  assert.equal(value("ulkotila", "Kaksio, oma ulkotila."), undefined, "code cannot read this word, and a guess would be wrong half the time");
 });
 
 test("words filed for both homes belong to the half they stand in", () => {
@@ -135,6 +138,18 @@ test("a slightly wrong copy becomes the source's own words", () => {
   assert.equal(findWords("Millrace, Northgate", polish), "", "one of them is not there");
   assert.equal(findWords("Millrace, Harbour", polish), "", "they stand too far apart");
   assert.equal(findWords("Mieszkamy z jedna sypialnia", "Mieszkamy z jedną sypialnią na Canalside"), "Mieszkamy z jedną sypialnią");
+});
+
+test("a number may come back in its dictionary form", () => {
+  const filed = (field, value, quote, source) => checkFacts([{ field, value, quote }], source).kept[0]?.quote ?? "";
+  const polish = "Mieszkamy we troje w kawalerce z jedną sypialnią, drugie piętro bez windy. Szukamy dwóch sypialni w Millrace.";
+  for (const words of ["dwa sypialnie", "dwie sypialnie", "dwa sypialni"]) assert.equal(filed("want_beds_min", "2", words, polish), "dwóch sypialni", words);
+  assert.equal(filed("home_stairs", "3", "kolmas kerros", "Asun yksin kolmannessa kerroksessa ilman hissiä."), "kolmannessa kerroksessa");
+  assert.equal(filed("want_beds_min", "2", "дві спальні", "Шукаємо квартиру з двома спальнями на Hill."), "двома спальнями");
+  assert.equal(filed("want_beds_min", "3", "trzy sypialnie", polish), "", "nobody wrote three");
+  assert.equal(filed("want_beds_min", "2", "dwa", polish), "", "a number alone proves too little");
+  assert.equal(filed("want_beds_min", "2", "dwa sypialni", "Mieszkamy w kawalerce z jedną sypialnią."), "", "one bedroom is no quote for two");
+  assert.equal(filed("home_lift", "yes", "kolmas kerros", "Asun yksin kolmannessa kerroksessa ilman hissiä."), "", "only counts may bend");
 });
 
 test("a number counts in both spellings, when it does not stand alone", () => {
