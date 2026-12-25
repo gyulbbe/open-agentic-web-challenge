@@ -93,7 +93,7 @@ npm test
 ## Read more
 
 - [How it is built](docs/ARCHITECTURE.md): the agents, what each may do, what leaves the page, and what happens when a
-  note gives orders
+  note gives orders or another site misbehaves
 - [How small can the model be?](docs/MODELS.md) What a 4B open model on a home PC does here, what helped it, and what it
   still gets wrong
 - [The swap card](docs/SWAP_CARD.md): the format, and what a signature does and does not show

@@ -86,7 +86,7 @@ What the [minimum specification](https://github.com/cognizant-ai-labs/agentic-we
 | 3.2 Calling another site | four desks with manifests of their own. Only named fields of `sly_data` pass between the networks |
 | 3.3 Public files | `agent-manifest.json`, the network and the actions of each site, written by [`scripts/build.mjs`](../scripts/build.mjs) |
 | 4. Any model | the settings dialog: provider address, model and key, or signing in to a router. The key stays in the tab unless the visitor asks the browser to keep it |
-| 5. Security and privacy | consent with the exact words before each contact, notes treated as data, limits on calls and time from the runtime |
+| 5. Security and privacy | consent with the exact address and words before each contact, [one gate](#when-another-site-misbehaves) for everything that passes between two sites, notes treated as data, limits on calls and time from the runtime |
 
 `node conformance/check_site.mjs` from the organisers' repository passes for all five addresses. It also passes for a desk fresh from the
 kit, made in the browser from the example spreadsheet and unpacked on another host.
@@ -105,6 +105,26 @@ It cannot get far:
 - The agent that can send things never gets a note's text.
 - Anything that leaves the page, or cannot be undone, waits for the visitor's own press on a button that shows
   exactly what will happen.
+
+## When another site misbehaves
+
+Anybody can put a desk on the ring road, so the page trusts none of them. Every visit to another site's agent goes through one
+gate, [`visits.js`](../src/lib/assistant/visits.js):
+
+- The visitor sees each address, the exact words and what goes along with them. The gate lets out nothing else, whatever an
+  agent on either side asks for.
+- Only one thing ever goes along: the signed ring, to the visitor's own landlord, in the visit that hands it in.
+- A desk speaks for itself only. Its list and its answers count for its own homes, whatever name it writes on them. A receipt counts
+  only from the landlord who was just given that ring ([`doors.js`](../src/site/js/doors.js)).
+- A partner's network may think with its own agents and use its own site's actions. One that wants to call a third site
+  is not run, because nobody has asked the visitor about that one.
+- A site that does not answer within 20 seconds is left alone. It may open a window only while something is handed to it.
+- In an answer, an address becomes a link only when it leads to this site, to a desk on the ring road, to a source of the law or to
+  our code. Any other one stays plain text.
+
+We played the other side ourselves, with desks that borrow a landlord's name, pass a question on to a third site, forge a yes or a
+receipt, send a broken list, or never answer. [`visits.test.mjs`](../tests/visits.test.mjs) and
+[`notebook.test.mjs`](../tests/notebook.test.mjs) keep what we learned.
 
 ## What leaves the page
 
@@ -140,7 +160,9 @@ what a text says. The script finds plain English patterns only, so for the notic
 page says both where it happens.
 
 With a key from any OpenAI-compatible provider, or a model on the visitor's own computer, the same network runs on that
-model.
+model. The key goes straight from the browser to the provider whose address stands in the settings, and to nobody else. When the page
+does not know whose key it is, it asks for that address first and sends nothing. The key is gone when the tab is closed, unless
+the visitor asks the browser to keep it, and one button forgets it ([`key-store.js`](../src/lib/assistant/key-store.js)).
 
 ## Swap Day
 
