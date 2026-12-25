@@ -43,8 +43,8 @@ const frontDoor = role("You are the assistant of Round the Houses.", ({ request,
   const code = CODE.exec(request)?.[0];
   if (code) return { calls: [["go_between", { request: `Put ring ${code} to everyone.` }]] };
   if (/\bhand\b.*\b(in|over)\b/i.test(request)) return { calls: [["go_between", { request: "Hand the ring in." }]] };
-  const question = /^ask ([^:]+): *(.+)$/is.exec(request);
-  if (question) return { calls: [["go_between", { request: `${question[1].trim()}: ${question[2].trim()}` }]] };
+  const question = /^(?:(?:please|can you|could you),? )*ask (.+?)(: *|,? (?:whether|if) )(.+)$/is.exec(request);
+  if (question) return { calls: [["go_between", { request: `${question[1].trim()}: ${question[2].startsWith(":") ? "" : "Please tell us whether "}${question[3].trim()}` }]] };
   // A plain yes agrees to the step that the page has just offered.
   const step = plainAnswer(request) === "yes" && /to the last question: call (\w+)\.?(?: with this request: (.+?))? Then /.exec(note);
   if (step) return { calls: [[step[1], step[2] ? { request: step[2] } : {}]] };
@@ -90,7 +90,9 @@ const goBetween = role("You do one job per request.", ({ request, results, tools
     if (code) return { calls: [["website_propose_ring", { ring: code }]] };
     if (/^hand/i.test(request)) return { calls: [["website_ready_papers", {}]] };
     const [name, ...rest] = request.split(":");
-    const key = { harbour: "harbour_row", millrace: "millrace", saint: "saint_brigids", st: "saint_brigids" }[name.trim().toLowerCase().split(/\W/)[0]];
+    // "Ask their landlord whether SB-19 …" names the landlord by the home's number.
+    const key = { harbour: "harbour_row", millrace: "millrace", saint: "saint_brigids", st: "saint_brigids" }[name.trim().toLowerCase().split(/\W/)[0]]
+      || { HR: "harbour_row", MC: "millrace", SB: "saint_brigids" }[/\b([A-Z]{2})-\d{2}\b/.exec(request)?.[1]];
     const tool = tools.find((one) => key && one.endsWith(key));
     return tool ? { calls: [[tool, { request: rest.join(":").trim() }]] } : { text: "Which landlord should I ask, and what exactly?" };
   }

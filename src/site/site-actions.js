@@ -55,7 +55,8 @@ export function actionsFor(notebook, laws) {
     const { note, left, done } = notebook.takeNote();
     if (note) {
       const language = note.lang ? LANGUAGES.of(note.lang) : "its own language";
-      return { note: { card: note.id, text: note.note }, left, now: `File card ${note.id} with website_file_note before you answer. Copy its words in ${language}.`, fresh: true };
+      const again = note.again ? " Last time its values were words. Write numbers as digits, dates like 2027-03-01, and otherwise yes or no." : "";
+      return { note: { card: note.id, text: note.note }, left, now: `File card ${note.id} with website_file_note before you answer. Copy its words in ${language}.${again}`, fresh: true };
     }
     const aside = done.filter((one) => one.state === "aside").map((one) => ` I set ${one.id} aside: it ${joined(one.warnings.map(({ kind }) => WARNINGS[kind].label[0].toLowerCase() + WARNINGS[kind].label.slice(1)))}.`);
     // Code words the report. Otherwise a note could slip its own words into it.

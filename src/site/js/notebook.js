@@ -5,7 +5,7 @@
 import { RingFinder } from "../lib/ring-finder.js";
 import { AREA_ALIASES } from "../lib/town-story.js";
 import { accessWords, bedWords, blankCard, cardProblems, copyCard, fromTable, homeLine, isHomeNumber, openQuestions, parseValue, readField, wantsLine, writeField } from "../lib/swap-card.js";
-import { checkFacts, checkWarnings, plainWarnings, sameWords, WARNINGS } from "../lib/quotes.js";
+import { checkFacts, checkWarnings, NO_SENSE, plainWarnings, sameWords, WARNINGS } from "../lib/quotes.js";
 import { languageName, languageOf } from "../lib/language.js";
 import { nowOrNext } from "../lib/now-or-next.js";
 import { plainAnswer } from "../lib/yes-no.js";
@@ -214,6 +214,11 @@ export class Notebook extends EventTarget {
     const note = this.notes.get(id);
     if (!note) return null;
     const { kept, dropped } = checkFacts(facts, note.note, READING);
+    // A reader who wrote words where numbers and dates belong gets the same note once more.
+    if (!note.again && dropped.filter((one) => one.why === NO_SENSE).length > 2) {
+      note.again = true;
+      return note;
+    }
     // With a lift to the door there are no stairs to climb, whatever floor it is.
     const stairs = kept.find((one) => one.field === "home_stairs");
     if (stairs && kept.some((one) => one.field === "home_lift" && one.value)) stairs.value = 0;

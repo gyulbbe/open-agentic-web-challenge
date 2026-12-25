@@ -10,21 +10,6 @@ const FEW = "(?<![\\d£])([1-9]|one|two|three|four|five|six)(?!\\d)";
 const AREA = "(harbour|ropewalks|canalside|millrace|northgate|hill)";
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
 const FLOORS = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5 };
-/**
- * The first to the fifth floor in languages that count from the one above the ground, as
- * people do in Britain. In Ukrainian or Korean the first floor is the ground, so they are not here.
- */
-const FLOOR_NAMES = [
-  "first|1st|erste[nrs]?|premier|1er|primer[oa]?|primeiro|primo|eerste|pierwsz\\p{L}+",
-  "second|2nd|zweite[nrs]?|deuxième|2e|segund[oa]|secondo|tweede|drugi\\p{L}*",
-  "third|3rd|dritte[nrs]?|troisième|3e|tercer[oa]?|terceiro|terzo|derde|trzeci\\p{L}*",
-  "fourth|4th|vierte[nrs]?|quatrième|4e|cuart[oa]|quarto|vierde|czwart\\p{L}+",
-  "fifth|5th|fünfte[nrs]?|cinquième|5e|quint[oa]|vijfde|piąt\\p{L}+",
-].map((names) => new RegExp(`(?<!\\p{L})(?:${names})(?!\\p{L})`, "iu"));
-/** Words that count the stairs themselves, whatever floor it is. */
-const FLIGHTS = /\bflights?\b|trepp|tramos?\b|lances?\b/i;
-/** Nobody but the writer, and perhaps a pet. */
-const ALONE = /^(?:it'?s )?just me(?: now)?(?:(?: and|,| with) (?:the|my|our|a) (?:cat|dog|pet)s?)?$/i;
 const number = (text) => COUNT[text.toLowerCase()] ?? Number(text);
 const rule = (field, pattern, value) => ({ field, pattern: new RegExp(pattern, "i"), value: typeof value === "function" ? value : () => value });
 
@@ -35,11 +20,15 @@ function dayOf(day, month, end) {
   return `2027-${String(at).padStart(2, "0")}-${String(day ? Number(day) : end ? last : 1).padStart(2, "0")}`;
 }
 
+/** Before October is until the end of September. */
+const BEFORE = `before (?:the )?(?:start of |beginning of )?(${MONTHS.slice(1).join("|")})`;
+const endBefore = (match) => dayOf("", MONTHS[MONTHS.indexOf(match[1].toLowerCase()) - 1], true);
+
 const HOME_NUMBER = /\b(?:HR|MC|SB|CQ)-\d{2}\b/i;
 /** Words that ask for a home. "Tell me about MC-08" does not say where the writer lives. */
 const ASKS_FOR = new RegExp([
   "\\b(?:tell|show|give) (?:me|us)\\b", "\\babout (?:home |flat )?[A-Z]{2}-\\d", "^\\W*(?:please |(?:can|could|would) you (?:please )?)?ask\\b",
-  "(?<!\\p{L})(?:zeig|sag|erzähl|muéstr|enséñ|cuént|montr|mostr|pokaż|powiedz|vertel)\\p{L}*", "(?<!\\p{L})(?:dime|dimmi|dis-moi|dites-moi|diga-me|toon|laat)(?!\\p{L})",
+  "(?<!\\p{L})(?:zeig|erzähl|muéstr|enséñ|cuént|montrez|mostr|pokaż|powiedz|vertel)\\p{L}*", "(?<!\\p{L})(?:sag|sagen|montre|dime|dimmi|dis-moi|dites-moi|diga-me|toon|laat)(?!\\p{L})",
 ].join("|"), "iu");
 const clauses = (text) => text.split(/[.!?,;\n]/);
 
@@ -56,8 +45,7 @@ const ALWAYS = [
   rule("want_pets", "pets must be allowed|(?:the|my|our|a) (?:cat|dog) (?:comes|is coming)(?: too)?", "yes"),
   rule("move_from", `from (?:the )?(\\d{1,2})?(?:st|nd|rd|th)?(?: of)? ?(${MONTHS.join("|")})`, (m) => dayOf(m[1], m[2], false)),
   rule("move_to", `(?:until|till|to) (?:the )?(end of )?(\\d{1,2})?(?:st|nd|rd|th)?(?: of)? ?(${MONTHS.join("|")})`, (m) => dayOf(m[2], m[3], !m[2])),
-  // Before October is until the end of September.
-  rule("move_to", `before (?:the )?(?:start of |beginning of )?(${MONTHS.slice(1).join("|")})`, (m) => dayOf("", MONTHS[MONTHS.indexOf(m[1].toLowerCase()) - 1], true)),
+  rule("move_to", BEFORE, endBefore),
 ];
 
 const HOME = [
@@ -168,11 +156,32 @@ export const asArguments = (facts) => Object.fromEntries(facts.map(({ field, val
 export const asWholeNote = (facts) => ({ ...Object.fromEntries(Object.keys(FIELDS).map((name) => [name, { words: "", value: "" }])), ...asArguments(facts) });
 
 /**
+ * The first to the fifth floor in languages that count from the one above the ground, as
+ * people do in Britain. In Ukrainian or Korean the first floor is the ground, so they are not here.
+ */
+const FLOOR_NAMES = [
+  "first|1st|erste[nrs]?|premier|1er|primer[oa]?|primeiro|primo|eerste|pierwsz\\p{L}+",
+  "second|2nd|zweite[nrs]?|deuxième|2e|segund[oa]|secondo|tweede|drugi\\p{L}*",
+  "third|3rd|dritte[nrs]?|troisième|3e|tercer[oa]?|terceiro|terzo|derde|trzeci\\p{L}*",
+  "fourth|4th|vierte[nrs]?|quatrième|4e|cuart[oa]|quarto|vierde|czwart\\p{L}+",
+  "fifth|5th|fünfte[nrs]?|cinquième|5e|quint[oa]|vijfde|piąt\\p{L}+",
+].map((names) => new RegExp(`(?<!\\p{L})(?:${names})(?!\\p{L})`, "iu"));
+/** Words that count the stairs themselves, whatever floor it is. */
+const FLIGHTS = /\bflights?\b|trepp|tramos?\b|lances?\b/i;
+/** Nobody but the writer, and perhaps a pet. */
+const ALONE = /^(?:it'?s )?just me(?: now)?(?:(?: and|,| with) (?:the|my|our|a) (?:cat|dog|pet)s?)?$/i;
+
+/**
  * What code reads better than a small model in the words that the model chose: which floor
- * they name, and that "just me and the cat" is one person. Undefined when it is not sure.
+ * they name, that "just me and the cat" is one person, and which day "before October" is.
+ * Undefined when it is not sure.
  */
 export function readBetter(field, words, value) {
   if (field === "people") return ALONE.test(words.trim()) ? 1 : undefined;
+  if (field === "move_to") {
+    const before = new RegExp(BEFORE, "i").exec(words);
+    return before ? endBefore(before) : undefined;
+  }
   // No stairs at all: then it is the ground floor, or there is a lift.
   if (!/_stairs/.test(field) || !(value > 0) || FLIGHTS.test(words)) return undefined;
   const named = FLOOR_NAMES.flatMap((names, at) => (names.test(words) ? [at + 1] : []));
@@ -181,6 +190,8 @@ export function readBetter(field, words, value) {
 
 /** The value of one field in a few English words about it, or undefined. */
 export function readValue(field, words) {
+  // "Balcony or garden" repeats the question.
+  if (field === "home_outdoor" && /garden/i.test(words) && /balcony/i.test(words)) return undefined;
   const rules = [...ALWAYS, ...(field.startsWith("want_") ? WANT : HOME), ...SHORT].filter((one) => one.field === field);
   for (const { pattern, value } of rules) {
     const match = pattern.exec(words);

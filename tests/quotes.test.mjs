@@ -54,6 +54,12 @@ test("the words correct the value", () => {
   assert.deepEqual(dropped, [], "leaving out what nobody said is no mistake");
 });
 
+test("when the value repeats the question, the words decide", () => {
+  const value = (quote, note) => checkFacts([{ field: "home_outdoor", value: "balcony or garden", quote }], note, { reread: readValue }).kept[0]?.value;
+  assert.equal(value("garden", "Big old house, garden, £628"), "garden");
+  assert.equal(value("mały ogródek", "Parter, mały ogródek."), undefined, "code cannot read this word, and a guess would be wrong half the time");
+});
+
 test("words filed for both homes belong to the half they stand in", () => {
   const note = "Zwei Schlafzimmer im Erdgeschoss, 512 Pfund im Monat, Haustiere erlaubt. Wir brauchen drei Schlafzimmer, höchstens ein Stockwerk Treppen, Aufzug ist in Ordnung. Bis 590 Pfund.";
   const { kept, dropped, doubled } = checkFacts([

@@ -177,6 +177,19 @@ test("a note filed under a wrong number comes back", async () => {
   assert.notEqual(right.note.card, note.card);
 });
 
+test("a note whose values are words comes back once, with a word on how to write them", async () => {
+  const notebook = open();
+  await tell(notebook, VISITORS.maya.says);
+  knock(notebook);
+  const { note } = await use(notebook, "take_note");
+  // A 4B model did this to an Italian note: the right words, and the same words again as values.
+  const words = asWholeNote(answers[note.card].facts.map(([field, , quote]) => ({ field, value: "secondo piano", quote })));
+  const again = await use(notebook, "file_note", { card: note.card, ...words });
+  assert.deepEqual([again.note, again.fresh], [note, true]);
+  assert.match(again.now, /Write numbers as digits, dates like 2027-03-01, and otherwise yes or no\.$/);
+  assert.notEqual((await use(notebook, "file_note", { card: note.card, ...words })).note.card, note.card, "once, not for ever");
+});
+
 test("the second pile of notes is offered as more notes", async () => {
   const notebook = open();
   await tell(notebook, VISITORS.maya.says);

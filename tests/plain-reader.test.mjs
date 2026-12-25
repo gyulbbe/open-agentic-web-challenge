@@ -52,6 +52,8 @@ test("code counts the floors that a small model miscounts", () => {
   // Not sure: two floors, flights that are counted, a lift, and languages where the first floor is the ground.
   for (const [words, value] of [["second or third floor", 2], ["third floor, two flights", 2], ["zweiter Stock, drei Treppen", 3], ["segundo con ascensor", 0], ["третій поверх", 2], ["najwyżej jedno piętro", 1], ["dos cuartos", 1]]) assert.equal(readBetter("home_stairs", words, value), undefined, words);
   assert.equal(readBetter("home_beds", "second bedroom", 1), undefined);
+  assert.equal(readBetter("move_to", "any time before October", "2027-10-31"), "2027-09-30");
+  assert.equal(readBetter("move_to", "until the end of October", "2027-10-31"), undefined);
   for (const words of ["Just me and the cat", "it's just me now", "just me"]) assert.equal(readBetter("people", words, 2), 1, words);
   for (const words of ["just me and my son", "just me and the cat and my mum"]) assert.equal(readBetter("people", words, 2), undefined, words);
 });

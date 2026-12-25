@@ -55,6 +55,9 @@ function nearest(wanted, text, most) {
   return row[end].wrong <= most ? [row[end].start, end] : null;
 }
 
+/** Why a fact with the right words can still be dropped: "secondo piano" is no number. */
+export const NO_SENSE = "The value does not make sense for this field.";
+
 const digits = (text) => text.replace(/\D/g, "");
 const LETTER = /[\p{L}\p{N}]/u;
 /** One sign that can be a whole answer: "2", or a word like 二 or 둘. */
@@ -158,13 +161,13 @@ export function checkFacts(facts, source, { areas = {}, fields = Object.keys(FIE
     const words = findWords(quote, source);
     if (!words && DENIAL.test(quote)) continue;
     if (!words) { drop("These words are not in the text."); continue; }
-    const readings = [fact.value, reread(field, String(fact.value ?? "")), reread(field, words)];
+    const readings = [fact.value, reread(field, words), reread(field, String(fact.value ?? ""))];
     let value = readings.map((one) => parseValue(field, one, areas)).find((one) => one !== undefined);
     if (/rent/.test(field)) {
       const numbers = longNumbers(words);
       if (numbers.length && !numbers.includes(String(value))) value = numbers.length === 1 ? parseValue(field, numbers[0], areas) : undefined;
     }
-    if (value === undefined) { drop("The value does not make sense for this field."); continue; }
+    if (value === undefined) { drop(NO_SENSE); continue; }
     seen.add(field);
     kept.push({ field, value: correct(field, words, value) ?? value, quote: words });
   }

@@ -44,6 +44,15 @@ for (const [tool, request] of [
   assert.equal(ask("Yes, but is that legal?")[0], "website_look_up_rights", "a yes with a but is no plain yes");
 });
 
+test("somebody may ask a landlord in their own words", () => {
+  assert.deepEqual(calls("Ask Saint Brigid's whether SB-19 would take four flights of stairs."), ["go_between", { request: "Saint Brigid's: Please tell us whether SB-19 would take four flights of stairs." }]);
+  assert.deepEqual(calls("Could you please ask the landlord if SB-19 can have a cat?"), ["go_between", { request: "the landlord: Please tell us whether SB-19 can have a cat?" }]);
+  const between = (request) => DemoVoice.reply(roles, { messages: [{ role: "system", content: "You do one job per request." }, { role: "user", content: request }], tools: ["harbour_row", "millrace", "saint_brigids"].map((name) => ({ function: { name } })) });
+  assert.deepEqual(between("Saint Brigid's: Please tell us whether SB-19 would take four flights of stairs.").calls, [["saint_brigids", { request: "Please tell us whether SB-19 would take four flights of stairs." }]]);
+  assert.deepEqual(between("the landlord: Please tell us whether SB-19 can have a cat?").calls, [["saint_brigids", { request: "Please tell us whether SB-19 can have a cat?" }]]);
+  assert.match(between("them: Please tell us whether they like it").text, /^Which landlord should I ask/);
+});
+
 test("the page's line comes off again", () => {
   const words = "Yes.\n\nWe are three.";
   assert.deepEqual(splitNote(withNote(words, "Call one tool.")), { text: words, note: "Call one tool." });
