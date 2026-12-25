@@ -63,6 +63,16 @@ npx github:gyulbbe/open-agentic-web-challenge init my-desk
 npx github:gyulbbe/open-agentic-web-challenge build my-desk
 ```
 
+**Before you talk anybody into joining,** count what it would bring. Two landlords can do this on one computer, with nothing published
+and no AI model asked:
+
+```
+npx github:gyulbbe/open-agentic-web-challenge count our-desk their-desk
+```
+
+For Harbour Row Homes in the made-up town it says that 13 of 58 households could find a ring in their own list. With the lists of the
+two other landlords it is 44.
+
 Every desk has a link that opens Round the Houses with its door on the ring road. Signed rings reach the landlord by email or in
 a system of its own, and the desk checks every signature again. The format behind it is small and open: [the swap card](docs/SWAP_CARD.md).
 

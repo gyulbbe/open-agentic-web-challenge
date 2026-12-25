@@ -5,7 +5,7 @@
 import { RingFinder } from "../lib/ring-finder.js";
 import { dayWords } from "../lib/dates.js";
 import { count, countWord } from "../lib/numbers.js";
-import { accessWords, bedWords, blankCard, cardProblems, copyCard, fromTable, homeLine, isHomeNumber, leftOpen, NO_NUMBER, openQuestions, parseValue, readField, SOFT_TOPICS, wantsLine, writeField } from "../lib/swap-card.js";
+import { accessWords, bedWords, blankCard, cardProblems, copyCard, fromTable, homeLine, homeWords, isHomeNumber, leftOpen, NO_NUMBER, openQuestions, parseValue, readField, SOFT_TOPICS, wantsLine, writeField } from "../lib/swap-card.js";
 import { checkFacts, checkWarnings, NO_SENSE, plainWarnings, sameWords, WARNINGS } from "../lib/quotes.js";
 import { isLanguage, languageName, languageOf } from "../lib/language.js";
 import { nowOrNext } from "../lib/now-or-next.js";
@@ -533,7 +533,7 @@ export class Notebook extends EventTarget {
       const ring = this.agreedWindow(ready);
       const code = await ringCode(ring);
       const kept = ring.kept ? ` ${ring.kept === 1 ? "One earlier yes still stands." : `${ring.kept} earlier yeses still stand.`}` : "";
-      return { do: "propose", ring, code, call: ["go_between", `Put ring ${code} to everyone.`], button: "Put this ring to everyone", message: `Put ring ${code} to everyone.`, say: `Ring ${code} is possible: ${this.ringWords(ring)}.${this.warning(ring)}${kept} Shall I put it to everyone?` };
+      return { do: "propose", ring, code, call: ["go_between", `Put ring ${code} to everyone.`], button: "Put this ring to everyone", message: `Put ring ${code} to everyone.`, say: `Ring ${code} is possible. ${this.ringWords(ring)}.${this.warning(ring)}${kept} Shall I put it to everyone?` };
     }
     const waiting = this.mended ? [] : this.notesToRead();
     if (waiting.length) {
@@ -621,10 +621,11 @@ export class Notebook extends EventTarget {
     return this.card.wants.pets === null && this.finder?.card(to)?.home.pets === false ? ` No pets are allowed in ${to}.` : "";
   }
 
-  /** One ring in words: who moves where, beginning with the visitor. */
+  /** One ring in words: the home that the visitor would get, and who gets the others. */
   ringWords({ homes, moves }) {
     const start = homes.indexOf(this.card.id);
-    return [...moves.slice(start), ...moves.slice(0, start)].map(({ from, to }, i) => `${["you would move to", "the household in"][i] || "the one in"} ${i ? `${from} to ` : ""}${to === this.card.id ? "your home" : to}`).join(", ");
+    const [{ to: mine }, ...others] = [...moves.slice(start), ...moves.slice(0, start)];
+    return `You would get ${mine}: ${homeWords(this.finder.card(mine), this.areas)}. ${list.format(others.map(({ from, to }) => `${from} gets ${to === this.card.id ? "your home" : to}`))}`;
   }
 
   describeHome(id) {

@@ -230,6 +230,11 @@ export function accessWords(home) {
   return home.stairs === 1 ? "one flight of stairs" : `${home.stairs} flights of stairs`;
 }
 
+/** What matters most about a home, in one breath: "2 bedrooms, Canalside, lift to the door, £498". */
+export function homeWords({ home }, areas) {
+  return `${bedWords(home.beds)}, ${areas[home.area] || "area not stated"}, ${accessWords(home)}${home.rent ? `, £${home.rent}` : ""}${home.pets === false ? ", no pets" : ""}`;
+}
+
 /** Say what a household can manage on the way to its front door. */
 export function reachWords(wants) {
   if (wants.stairsMax === null || wants.stairsMax === undefined) return "stairs not stated";

@@ -2,9 +2,11 @@
 // tool, inside the visitor's browser.
 
 import { h, fill } from "../lib/dom.js";
+import { countSwaps, joinLists } from "../lib/count-swaps.js";
 import { cardsFromCsv } from "../lib/csv.js";
 import { count } from "../lib/numbers.js";
 import { bedWords } from "../lib/swap-card.js";
+import { TOWN_AREAS, TOWN_RULES } from "../lib/town-story.js";
 import { zip } from "../lib/zip.js";
 import { ABOUT, SHEET } from "../kit/example.js";
 import { FILLED, makeDesk } from "../kit/make-desk.js";
@@ -83,6 +85,23 @@ async function sharedFiles() {
   return Promise.all(paths.map(async ([from, to]) => [to, new Uint8Array(await (await fetch(here(from))).arrayBuffer())]));
 }
 
+/** Longer lists than this keep the page busy for more than about two seconds. */
+const COUNTED = 600;
+
+/** How many of these households could find a swap in their own list, and how many with the made-up town's lists. */
+async function whoCouldSwap({ key, areas, rules, madeUp }, homes) {
+  if (homes.length > COUNTED) return null;
+  const mine = { key, areas, rules, homes };
+  const some = (n) => (n === 0 ? "nobody" : n === homes.length ? "every household" : `${n} of ${count(homes.length, "household")}`);
+  const { upTo: { 2: pairs, 5: rings } } = countSwaps(joinLists([mine]));
+  const alone = `Inside this list alone, ${rings ? `${some(pairs)} could swap with one other home, and ${some(rings)} in a ring of up to five` : "nobody could find a swap"}.`;
+  const why = h("span", { class: "block text-sm text-soft" }, "Each household is counted as if no other ring were under way.");
+  if (!madeUp) return h("p", {}, `${alone} Lists that join can only add to that.`, why);
+  const town = JSON.parse(await text("data/town.json"));
+  const others = Object.keys(TOWN_RULES).map((desk) => ({ key: desk, areas: TOWN_AREAS, rules: TOWN_RULES[desk], homes: town.filter((card) => card.desk === desk) }));
+  return h("p", {}, `${alone} Together with the four desks of Saltmere, ${some(countSwaps(joinLists([mine, ...others]), key).upTo[5])} could.`, why);
+}
+
 /** Ways to use the desk at once, in this browser, before it is on any web host. */
 async function tryIt(details, files) {
   const address = canTry() && await tryDesk(details.prefix, files).catch(() => "");
@@ -108,8 +127,8 @@ async function make(event) {
     if (problems.length) { stop(problems); return; }
     const all = new Map([...files, ...await sharedFiles()]);
     const blob = await zip(new Map([...all].map(([name, content]) => [`${details.key}/${name}`, content])));
-    const [size, now] = [`${all.size} files, ${Math.round(blob.size / 1024)} KB`, await tryIt(details, all)];
-    fill(made, h("div", { class: "space-y-3" }, h("p", { class: "font-display text-2xl", tabindex: "-1", id: "ready" }, `${details.name} has a desk.`), now,
+    const [size, counted, now] = [`${all.size} files, ${Math.round(blob.size / 1024)} KB`, await whoCouldSwap(details, cards), await tryIt(details, all)];
+    fill(made, h("div", { class: "space-y-3" }, h("p", { class: "font-display text-2xl", tabindex: "-1", id: "ready" }, `${details.name} has a desk.`), counted, now,
       h("p", {}, h("a", { class: now ? "link" : "button", href: URL.createObjectURL(blob), download: `${details.key}-swap-desk.zip` }, "Download it as a ZIP file"), ` (${size}). Put the folder on any web host, and every site's agents can ask it.`)));
     made.querySelector("#ready").focus();
   } catch (error) {

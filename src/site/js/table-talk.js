@@ -14,7 +14,7 @@ const A_FACT = /\b(?:rent|pay|cost|big|stairs?|steps?|lift|elevator|(?:bed)?room
 
 /** The number of the home that a question means without naming it, or "". */
 export function meantHome(request, { homes, best_rings: [best] = [] }) {
-  return !homes.length && best && !/\brings?\b/i.test(request) && THAT_HOME.test(request) && A_FACT.test(request) ? /^you would move to (\S+?),/.exec(best.moves)?.[1] ?? "" : "";
+  return !homes.length && best && !/\brings?\b/i.test(request) && THAT_HOME.test(request) && A_FACT.test(request) ? /^You would get (\S+?):/.exec(best.moves)?.[1] ?? "" : "";
 }
 
 /** Each question with the answer that the table's facts give, or "" when they give none. */
@@ -27,7 +27,7 @@ const TALK = [
   [/\b(?:where|which home|what home|what)\b.*\b(?:i|we)\b.*\b(?:move|get|go|end up|live)\b|\bwho\b.*\b(?:my|our|mine)\b|\b(?:other|another|more|which|how many|best|show me|see|list)\b.*\brings?\b/i, ({ possible_rings: count = 0, best_rings: best = [] }) => (best.length ? `${count === 1 ? "One ring is" : `${count} rings are`} possible. ${best.length > 1 ? "These suit you best" : "It goes like this"}:\n${best.map(({ ring, moves }) => `- **${ring}**: ${moves}`).join("\n")}` : "No ring is possible yet.")],
   [/\bwhy\b.*\b(?:no|not|none|nothing|nobody|didn't|doesn't|isn't|can't)\b/i, ({ best_rings: best }) => (best && !best.length ? "In a ring every home has to fit the household that moves in: bedrooms, stairs, area, rent, pets and dates, and the landlords' house rules. With what is known so far, no ring closes." : "")],
   [/\bhand(?:ing)?\b.*\bin\b|\bsubmit\b/i, () => "The ring goes to your own landlord's website once everybody has said yes. Their assistant opens their own window, and there you check the ring and say how they can reach you. What you type there goes to them and never reaches me."],
-  [/\b(?:the|this|that|my|our|your|a) ring\b/i, ({ best_rings: [best] = [] }) => (best ? `**${best.ring}** joins ${best.homes} homes: ${best.moves}. Everybody moves once, between ${dates(best.dates)}.` : "No ring is possible yet.")],
+  [/\b(?:the|this|that|my|our|your|a) ring\b/i, ({ best_rings: [best] = [] }) => (best ? `**${best.ring}** joins ${best.homes} homes. ${best.moves}. Everybody moves once, between ${dates(best.dates)}.` : "No ring is possible yet.")],
   [/\b(?:any|which|what|find|show|list|are there|do you have|see)\b.*\b(?:homes?|flats?|houses?|bed(?:room)?s?)\b|\bhow many (?:homes|flats|houses)\b/i, ({ lists }) => `I look for rings, not for single homes, because a home here is only free when its household gets another one. Each website can search its own list: ${links(lists)}.`],
   [/\b(?:landlords?|desks?|doors?|websites|council|co-?op|trust|union|noticeboard|harbour row|millrace housing|saint brigid|st\.? brigid|canal quarter|rules)\b/i, ({ lists }, request) => {
     const named = lists.filter(({ landlord }) => request.toLowerCase().includes(landlord.toLowerCase().split(" ").slice(0, 2).join(" ").replace("saint", "").trim()));

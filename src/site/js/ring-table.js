@@ -5,7 +5,7 @@ import { dayWords } from "../lib/dates.js";
 import { h, fill } from "../lib/dom.js";
 import { doorShape, doorWords, paintOf } from "../lib/door.js";
 import { countWord } from "../lib/numbers.js";
-import { accessWords, bedWords, NO_NUMBER } from "../lib/swap-card.js";
+import { bedWords, NO_NUMBER } from "../lib/swap-card.js";
 
 const WIDE = 720;
 const HIGH = 610;
@@ -132,9 +132,4 @@ export class RingTable {
     const front = sorted.filter((one) => depth(one) >= CENTRE.y);
     fill(this.svg, RingTable.road(), plate, back.map((one) => one.door), vans, back.map((one) => one.sign), front.map((one) => [one.door, one.sign]));
   }
-}
-
-/** One home in a few words, for the list under the picture. */
-export function homeWords(card, areas) {
-  return `${bedWords(card.home.beds)}, ${areas[card.home.area] || "area not stated"}, ${accessWords(card.home)}${card.home.rent ? `, £${card.home.rent}` : ""}${card.home.pets === false ? ", no pets" : ""}`;
 }

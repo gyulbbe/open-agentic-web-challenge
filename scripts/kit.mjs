@@ -3,6 +3,7 @@
 //
 //   swap-desk init  <folder>          start a desk: desk.json and homes.csv
 //   swap-desk check <folder>          look for mistakes
+//   swap-desk count <folder> […]      how many households could swap, alone and with the other lists
 //   swap-desk build <folder> [out]    write the website, by default into <folder>/site
 
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
@@ -11,6 +12,7 @@ import { buildCss } from "./css.mjs";
 import { ROOT, copyFiles, deskFiles } from "./shared-files.mjs";
 import { ABOUT, SHEET } from "../src/desk-kit/example.js";
 import { FILLED, makeDesk } from "../src/desk-kit/make-desk.js";
+import { countSwaps, joinLists } from "../src/lib/count-swaps.js";
 import { cardsFromCsv } from "../src/lib/csv.js";
 import { AgentNetwork, parseHocon, validateNetwork } from "../vendor/agentic-web/runtime/index.js";
 
@@ -40,7 +42,7 @@ async function make(folder) {
     if (problems.length) stop(problems.map(({ row, why }) => `homes.csv, row ${row}: ${why}`).join("\n"));
     homes = cards;
     Object.assign(flex, answers);
-  } else homes = JSON.parse(await read(path.join(folder, "homes.json")));
+  } else homes = JSON.parse(await read(path.join(folder, "homes.json")).catch(() => stop(`There is no homes.csv in ${folder}.`)));
   const template = Object.fromEntries(await Promise.all(FILLED.map(async (name) => [name, await read(path.join(ROOT, "src/desk-kit/template", name))])));
   const bridgePage = await read(path.join(ROOT, "vendor/agentic-web/templates/bridge/action-bridge.html"));
   const { files, problems } = makeDesk({ about, homes, flex, ringCallers, webring, template, bridgePage, runtime: { parseHocon, AgentNetwork, validateNetwork } });
@@ -56,8 +58,21 @@ async function build(folder, out = path.join(folder, "site")) {
   console.log(`${about.name}: ${homes.length} homes. The site is in ${out}. Put that folder on any web host.`);
 }
 
+/** What would it bring to join? Nothing is published, and no AI model is asked. */
+async function countAll(folders) {
+  const desks = [];
+  for (const one of folders) { const { about, homes } = await make(one); desks.push({ ...about, homes }); }
+  const say = ({ upTo }) => `${upTo[2]} could swap with one other home, ${upTo[5]} in a ring of up to five`;
+  for (const desk of desks) {
+    console.log(`${desk.name}, ${desk.homes.length} households`);
+    console.log(`  on its own:            ${say(countSwaps(joinLists([desk])))}`);
+    if (desks.length > 1) console.log(`  with the other lists:  ${say(countSwaps(joinLists(desks), desk.key))}`);
+  }
+}
+
 const [command, folder, out] = process.argv.slice(2);
 if (command === "init" && folder) await init(folder);
 else if (command === "check" && folder) console.log(`${(await make(folder)).homes.length} homes, no mistakes found.`);
+else if (command === "count" && folder) await countAll(process.argv.slice(3));
 else if (command === "build" && folder) await build(folder, out);
-else stop("Use: swap-desk init <folder>, swap-desk check <folder>, or swap-desk build <folder> [out]");
+else stop("Use: swap-desk init <folder>, swap-desk check <folder>, swap-desk count <folder> [<folder>], or swap-desk build <folder> [out]");

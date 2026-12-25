@@ -6,7 +6,8 @@ import { dayWords } from "../lib/dates.js";
 import { h, fill } from "../lib/dom.js";
 import { doorPicture } from "../lib/door.js";
 import { checkPapers, makeSigner, moveTerms, packLink, ringCode, signYes, unpackLink } from "../lib/ring-terms.js";
-import { RingTable, homeWords } from "./ring-table.js";
+import { homeWords } from "../lib/swap-card.js";
+import { RingTable } from "./ring-table.js";
 
 const HOME = /^[A-Z]{1,4}-\d{1,5}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;

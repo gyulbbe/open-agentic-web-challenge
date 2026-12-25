@@ -5,9 +5,8 @@ import { dayWords } from "../lib/dates.js";
 import { h, fill } from "../lib/dom.js";
 import { doorPicture } from "../lib/door.js";
 import { countWord } from "../lib/numbers.js";
-import { FIELDS, NO_NUMBER, readField } from "../lib/swap-card.js";
+import { FIELDS, homeWords, NO_NUMBER, readField } from "../lib/swap-card.js";
 import { WARNINGS } from "../lib/quotes.js";
-import { homeWords } from "./ring-table.js";
 
 const NOW = ["home_beds", "home_area", "home_stairs", "home_lift", "home_rent", "home_pets", "home_outdoor", "people"];
 const NEXT = ["want_beds_min", "want_beds_max", "want_areas", "want_stairs_max", "want_lift_ok", "want_rent_max", "want_pets", "want_outdoor", "move_from", "move_to"];

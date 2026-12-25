@@ -55,7 +55,7 @@ const QUESTIONS = {
   ring: [
     ["why did you set CQ-11 aside?", [TABLE], /The note was set aside: asks for money/],
     ["when would I move?", [TABLE], /Between 1 February 2027 and 15 April 2027/],
-    ["Which home do I get?", [TABLE], /you would move to CQ-05/],
+    ["Which home do I get?", [TABLE], /You would get CQ-05/],
     ["Tell me about the ring", [TABLE], /joins 4 homes/],
     ["How much is the rent there?", [TABLE, TABLE], /\*\*CQ-05\*\*.*£498 a month/],
     ["Is it accessible for a pram?", [TABLE, TABLE], /lift to the door/],

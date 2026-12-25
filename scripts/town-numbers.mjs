@@ -6,7 +6,8 @@
 
 import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { townFinder } from "../src/lib/town-story.js";
+import { countSwaps } from "../src/lib/count-swaps.js";
+import { TOWN_RULES, townFinder } from "../src/lib/town-story.js";
 
 const file = (name) => new URL(`../src/${name}`, import.meta.url);
 const read = async (name) => JSON.parse(await readFile(file(name), "utf8"));
@@ -22,17 +23,11 @@ export async function wholeTown() {
 
 /** @returns {Promise<{households:number, rows:{key:string, count:number}[]}>} */
 export async function townNumbers() {
-  const finder = await wholeTown();
-  const count = { own: 0, pair: 0, ring3: 0, ring4: 0, ring5: 0 };
-  for (const { id, desk } of finder.cards) {
-    const sizes = finder.rings(id, { limit: 5000 }).map((ring) => ring.homes);
-    if (sizes.some((homes) => homes.length === 2 && homes.every((one) => finder.card(one).desk === desk))) count.own += 1;
-    if (sizes.some((homes) => homes.length === 2)) count.pair += 1;
-    if (sizes.some((homes) => homes.length <= 3)) count.ring3 += 1;
-    if (sizes.some((homes) => homes.length <= 4)) count.ring4 += 1;
-    if (sizes.length) count.ring5 += 1;
-  }
-  return { households: finder.cards.length, rows: Object.entries(count).map(([key, value]) => ({ key, count: value })) };
+  const { cards } = await wholeTown();
+  const { households, upTo } = countSwaps({ cards, rules: TOWN_RULES });
+  const own = Object.keys(TOWN_RULES).reduce((sum, desk) => sum + countSwaps({ cards: cards.filter((card) => card.desk === desk), rules: TOWN_RULES }).upTo[2], 0);
+  const count = { own, pair: upTo[2], ring3: upTo[3], ring4: upTo[4], ring5: upTo[5] };
+  return { households, rows: Object.entries(count).map(([key, value]) => ({ key, count: value })) };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
