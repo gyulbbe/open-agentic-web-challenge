@@ -36,6 +36,9 @@ const SUM = "(?: (?:me|us|them|him|her|somebody|someone|for|a|an|the|some|anothe
 const DEMAND = new RegExp(`\\b(?:holding fee|key money|bribe)\\b|\\b(?:offers|offered|wants|asks|asked|demands|charges)${SUM}`, "i");
 const RENT = /\b(?:a|per|each|every) (?:month|week)\b|\bpcm\b|\brent\b/i;
 
+/** "Does it work abroad?" names no country, so every one that we have read about counts. */
+const ANYWHERE = /\b(?:which|what|other|different|across|all|many|any|my)\b.*\bcountries\b|\b(?:my|another|any other) country\b|\b(?:abroad|worldwide|international(?:ly)?)\b|\boutside (?:of )?(?:the uk|england|britain)\b/i;
+
 /** How people ask in plain English. */
 const ASKS = {
   money: [
@@ -53,15 +56,18 @@ const ASKS = {
     /\bhow long\b.*\btakes?\b(?!.*\b(?:find|search|read)\b)/i,
   ],
   permission: [
-    /\b(?:landlord|council)\b.*\b(?:refus(?:e[sd]?|al)|say no|says no|said no|agree[sd]?|object(?:s|ed)?|reject(?:s|ed)?|stops?|den(?:y|ies|ied)|blocks?|approves?)\b/i,
+    /\b(?:landlords?|councils?)\b.*\b(?:refus(?:e[sd]?|al)|say no|says no|said no|agree[sd]?|object(?:s|ed)?|reject(?:s|ed)?|stops?|den(?:y|ies|ied)|blocks?|approves?)\b/i,
     /\b(?:ask|tell)\b.*\b(?:landlord|council) first\b/i,
     /^(?!.*\bagents?\b).*\bpermission\b|\b(?:my|our) rights\b|\bright to swap\b/i,
   ],
   ring: [
     /\b(?:legal|legally|illegal|the law)\b/i,
     /\b(?:swaps?|swapping|rings?|this|that|it)\b.*\ballowed\b|\ballowed\b.*\b(?:swap|ring)\b/i,
+    ANYWHERE,
   ],
 };
+/** Whether a yes binds is about the ring here. What the law says about swaps does not answer it. */
+const BINDS = /^(?!.*\b(?:landlords?|councils?|law)\b).*\b(?:binding|contract)\b/i;
 const ABOUT_A_HOME = /\b[A-Z]{2}-\d{2}\b|\b(?:pets?|cats?|dogs?)\b/i;
 
 /** Many people leave the question mark out. "May is fine" is no question. */
@@ -73,16 +79,22 @@ export function lawTopic(text) {
   const isAbout = (topic) => ASKS[topic].some((pattern) => pattern.test(text));
   // Somebody who is asked for money needs this answer, with or without a question mark.
   if (DEMAND.test(text) || (asks && isAbout("money"))) return RENT.test(text) ? "" : "money";
-  return asks && !ABOUT_A_HOME.test(text) ? LAW_TOPICS.find(isAbout) || "" : "";
+  return asks && !ABOUT_A_HOME.test(text) && !BINDS.test(text) ? LAW_TOPICS.find(isAbout) || "" : "";
 }
+
+/** True when somebody asks about countries, but about none in particular. */
+export const namesNoCountry = (text) => ANYWHERE.test(text) && !placeIn(text);
 
 /**
  * The answer to one question about one country's law. Code words it, because a small model
- * that wrote it from the same facts once allowed paying for keys in England.
+ * that wrote it from the same facts once allowed paying for keys in England. Without a
+ * `country` it says which ones we have read about.
  */
 export function lookUpLaw(laws, country, about = "ring") {
+  const known = [...new Set(laws.map((one) => one.country.split(",")[0]))].join(", ");
+  if (!country) return { ok: true, say: `A ring works the same way everywhere, but the law differs. We have read what it says in ${known}. Name one of them, and you get its words. Anywhere else, ask a tenants' group there.` };
   const [law, second] = lawsFor(laws, country);
-  if (!law) return { ok: false, say: `We have not looked at the law of ${country}. We have read about ${[...new Set(laws.map((one) => one.country.split(",")[0]))].join(", ")}.` };
+  if (!law) return { ok: false, say: `We have not looked at the law of ${country}. We have read about ${known}.` };
   const { title, find } = TOPICS[about];
   const [answer, words] = find(law);
   const other = second && find(second)[0];

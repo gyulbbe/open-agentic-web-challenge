@@ -64,6 +64,10 @@ const SMALL_TALK = [
     "A ring travels as a link. When there is one, you find “Copy the ring as a link” under “Everybody says yes”. Whoever opens the link sees the exact moves, and can sign, save or print them. Your card alone stays here and is gone when you close the tab."],
   [/\b(?:paste|add|use)\b.*\b(?:advert|listing|post)s?\b|\badverts? (?:from|on)\b/i,
     "Yes, paste it under “The doors”, at “Paste adverts from anywhere”. I read it like a note on the board, and look for rings through that home."],
+  [/\bwhy\b.*\b(?:need|ask(?:ing)?|want|know|tell|say|give)\b.*\b(?:bedrooms?|rent|stairs|area|dates?|pets?|how many|all (?:this|that)|so much)\b/i,
+    "A ring closes only when every home suits the household that moves in. So I need to know what yours is like, and what you need next. Nothing of it leaves this page before you say yes."],
+  [/^(?!.*\bwhy\b).*\b(?:(?:swap|exchange|move)\b.*\b(?:directly|direct|one[- ]to[- ]one|with (?:just |only )?one (?:other )?(?:person|household|family|tenant))|two[- ]way swaps?)\b/i,
+    "Yes, when somebody wants your home and you want theirs. That is rare, so I also look for rings of three, four and five homes."],
   [/\b(?:my|our) own (?:home|flat|house|place|data)\b/i,
     "Of course. Tell me about it here in your own words, or fill in the card by hand under the picture. Nothing leaves this page before you say yes."],
   [/\bwho (?:lives|lived|is) (?:there|in)\b|\bwho are the (?:other|others|rest)\b/i,
@@ -97,13 +101,14 @@ const frontDoor = role("You are the assistant of Round the Houses.", ({ request,
       if (data.say) return { text: data.say };
       const meant = results.length === 1 && meantHome(request, data);
       if (meant) return { calls: [["website_read_table", { homes: [meant] }]] };
-      const next = data.answer.split("Then end with this: ")[1];
-      if (ON.test(request) || plainAnswer(request) === "yes") return { text: next };
+      // Nothing is on offer after a ring was handed in, or when somebody only looks round.
+      const next = data.answer.split("Then end with this: ")[1] ?? "";
+      if (next && (ON.test(request) || plainAnswer(request) === "yes")) return { text: next };
       const talk = tableTalk(request, data, SMALL_TALK);
       const near = !talk && asks && languageOf(request) === "en" && nearestTopic(request);
       if (near) return { calls: [["website_explain_page", { about: near }]] };
       const known = talk || lost(request, next, String(earlier.at(-1)?.content || ""));
-      return { text: `${known}\n\n${next}` };
+      return { text: next ? `${known}\n\n${next}` : known };
     }
     return { text: said(last) };
   }

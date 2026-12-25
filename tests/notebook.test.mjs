@@ -44,7 +44,9 @@ test("Maya's whole story, step by step", async () => {
 
   const again = await notebook.next();
   assert.equal(again.do, "propose");
-  assert.match(again.say, /2 earlier yeses still stand/);
+  assert.match(again.say, /The yes of CQ-05 still stands, and so does yours\./);
+  assert.deepEqual(notebook.standing(again.ring), ["HR-12", "CQ-05"]);
+  assert.deepEqual(notebook.standing({ ...again.ring, window: { ...again.ring.window, to: "2027-04-01" } }), [], "other dates need a new yes from everybody");
   const sealed = await notebook.propose(again.ring);
   assert.equal(sealed.sealed, true);
   assert.equal([...sealed.answers.values()].filter((one) => one.kept).length, 2);

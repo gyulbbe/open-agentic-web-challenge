@@ -22,6 +22,8 @@ const TIME_FOR_ONE_MESSAGE = 85_000;
 const LONGEST_LIST = 2000;
 /** As many notes. Each of them could still fit any home, so every one makes the search longer. */
 const MOST_NOTES = 300;
+/** Words of somebody who wants to know something. */
+const ASKS = /[?？؟]\s*$|^\W*(?:how|what|why|who|where|when|which|is|are|can|could|do|does|did|will|would|tell|show|explain)\b/i;
 const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
 const either = new Intl.ListFormat("en-GB", { type: "disjunction" });
 
@@ -40,6 +42,9 @@ export class Notebook extends EventTarget {
     /** What the visitor has read about this page, and whether they have just asked about it. */
     this.explained = new Set();
     this.curious = false;
+    /** Whether the page has asked for the visitor's home, and to which sites something has gone. */
+    this.invited = false;
+    this.sent = [];
     this.begin();
   }
 
@@ -422,6 +427,13 @@ export class Notebook extends EventTarget {
     return fits ? { ...ring, window: { ...old } } : ring;
   }
 
+  /** The homes whose earlier yes still counts in a mended ring: the same move on the same dates. */
+  standing({ moves, window }) {
+    const { ring, yeses, broken } = this.papers ?? {};
+    if (!broken || ring.window.from !== window.from || ring.window.to !== window.to) return [];
+    return moves.filter(({ from, to }) => yeses.some((yes) => yes.home === from) && ring.moves.some((old) => old.from === from && old.to === to)).map(({ from }) => from);
+  }
+
   /** The name behind a home. A household tells it only with its answer. */
   nameOf(id) {
     if (id === this.card.id) return "You";
@@ -454,8 +466,8 @@ export class Notebook extends EventTarget {
       const again = index >= 0 && await checkPapers({ ring, yeses: [yes] });
       if (again && again.signed.includes(yes.home)) {
         papers.yeses.push(yes);
-        const actor = yes.home === this.card.id ? { name: "You" } : this.actor(yes.home);
-        papers.answers.set(yes.home, { state: "yes", name: actor.name, says: "Their yes still stands: the same move on the same dates.", kept: true });
+        const [name, whose] = yes.home === this.card.id ? ["You", "Your"] : [this.actor(yes.home).name, "Their"];
+        papers.answers.set(yes.home, { state: "yes", name, says: `${whose} yes still stands: the same move on the same dates.`, kept: true });
       }
     }
     this.changed("proposed");
@@ -533,18 +545,19 @@ export class Notebook extends EventTarget {
   /**
    * The next useful thing to do. `say` offers it to the visitor in one sentence: the page
    * shows it above its main button, and the agents end their answers with it, so a small
-   * model never has to work out the order of things.
+   * model never has to work out the order of things. `short` is the same offer for somebody
+   * who has read it already and has asked something else.
    */
   async next() {
     if (this.receipt) {
-      const { name, reference, by } = this.receipt;
-      return { do: "done", say: `${by === "email" ? `Your email brings the ring to ${name}` : `${name} has your ring`} under ${reference}. Nobody moves before every landlord has agreed in writing.` };
+      const { name, reference, by, reply_by: day } = this.receipt;
+      return { do: "done", short: "", say: `${by === "email" ? `Your email brings the ring to ${name}` : `${name} has your ring`} under ${reference}${day ? ` and answers by ${dayWords(day)}` : ""}. The others hand the same ring in to their own landlords. Nobody moves before every landlord has agreed in writing.` };
     }
     if (this.papers?.sealed) {
       const { landlord } = this;
       return landlord
         ? { do: "hand_in", call: ["go_between", "Hand the ring in."], button: `Hand it in to ${landlord.name}`, message: `Hand the ring in to ${landlord.name}.`, say: `Everybody has said yes. Shall I hand the ring in to ${landlord.name}?` }
-        : { do: "done", say: "Everybody has said yes. Now each household takes the ring to its own landlord." };
+        : { do: "done", papers: true, say: "Everybody has said yes. Your home is on a noticeboard, so you take the ring to your landlord yourself, and so do the others. Open the papers to save, print or send them." };
     }
     if (this.papers && !this.papers.broken) return { do: "wait", say: "The households are still answering." };
     const [gap] = this.gaps();
@@ -554,8 +567,11 @@ export class Notebook extends EventTarget {
     if (ready) {
       const ring = this.agreedWindow(ready);
       const code = await ringCode(ring);
-      const kept = ring.kept ? ` ${ring.kept === 1 ? "One earlier yes still stands." : `${ring.kept} earlier yeses still stand.`}` : "";
-      return { do: "propose", ring, code, call: ["go_between", `Put ring ${code} to everyone.`], button: "Put this ring to everyone", message: `Put ring ${code} to everyone.`, say: `Ring ${code} is possible. ${this.ringWords(ring)}.${this.warning(ring)}${kept} Shall I put it to everyone?` };
+      const standing = this.standing(ring);
+      const others = standing.filter((id) => id !== this.card.id);
+      const theirs = others.length ? `The ${others.length === 1 ? "yes" : "yeses"} of ${list.format(others)} still ${others.length === 1 ? "stands" : "stand"}` : "";
+      const kept = standing.length === others.length ? theirs && ` ${theirs}.` : theirs ? ` ${theirs}, and so does yours.` : " Your yes still stands.";
+      return { do: "propose", short: `Shall I put ring ${code} to everyone?`, ring, code, call: ["go_between", `Put ring ${code} to everyone.`], button: "Put this ring to everyone", message: `Put ring ${code} to everyone.`, say: `Ring ${code} is possible. ${this.ringWords(ring)}.${this.warning(ring)}${kept} Shall I put it to everyone?` };
     }
     const waiting = this.mended ? [] : this.notesToRead();
     if (waiting.length) {
@@ -574,6 +590,18 @@ export class Notebook extends EventTarget {
         : { do: "stuck", say: "No single small change opens a ring. You can change two wishes at once, paste adverts from anywhere, or add another landlord's door below." };
     }
     return { do: "give", call: ["website_what_if"], button: "What if I gave a little?", message: "What if I gave a little? Which small change would open rings?", say: "No ring is possible with these wishes. Shall I work out which small change would open one?" };
+  }
+
+  /**
+   * The offer with which an answer ends, or "". Somebody who only looks round is asked for
+   * their home once, and after that gets answers without a question under each of them.
+   */
+  async offer() {
+    const { say, short = say } = await this.next();
+    if (this.facts.length || this.card.id !== NO_NUMBER) return short;
+    const again = this.invited && ASKS.test(this.said.at(-1) ?? "");
+    this.invited = true;
+    return again ? "" : short;
   }
 
   /** The offer to ask landlords for their lists. */

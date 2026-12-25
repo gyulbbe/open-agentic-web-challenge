@@ -128,7 +128,8 @@ async function make(event) {
     const all = new Map([...files, ...await sharedFiles()]);
     const blob = await zip(new Map([...all].map(([name, content]) => [`${details.key}/${name}`, content])));
     const [size, counted, now] = [`${all.size} files, ${Math.round(blob.size / 1024)} KB`, await whoCouldSwap(details, cards), await tryIt(details, all)];
-    fill(made, h("div", { class: "space-y-3" }, h("p", { class: "font-display text-2xl", tabindex: "-1", id: "ready" }, `${details.name} has a desk.`), counted, now,
+    fill(made, h("div", { class: "space-y-3" }, h("p", { class: "font-display text-2xl", tabindex: "-1", id: "ready" }, `${details.name} has a desk.`), counted,
+      now ?? h("p", {}, "In this window it cannot run before it is on a web host. That is usual in private windows."),
       h("p", {}, h("a", { class: now ? "link" : "button", href: URL.createObjectURL(blob), download: `${details.key}-swap-desk.zip` }, "Download it as a ZIP file"), ` (${size}). Put the folder on any web host, and every site's agents can ask it.`)));
     made.querySelector("#ready").focus();
   } catch (error) {

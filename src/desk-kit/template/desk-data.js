@@ -53,10 +53,16 @@ export class Desk {
   }
 
   /**
-   * Homes that fit a few simple wishes. A card that leaves something open is no match, but
-   * the answer names it: "not stated" is not the same as "no".
+   * One home by its number, or homes that fit a few simple wishes. A card that leaves
+   * something open is no match, but the answer names it: "not stated" is not the same as "no".
    */
-  findHomes({ beds, no_steps, area, rent_max, pets, outside, garden, balcony } = {}) {
+  findHomes({ home, beds, no_steps, area, rent_max, pets, outside, garden, balcony } = {}) {
+    const words = (card) => ({ home: card.id, is: homeLine(card, this.about.areas), wants: wantsLine(card, this.about.areas) });
+    if (home !== undefined) {
+      const card = this.home(home);
+      if (!card) return { ok: false, reason: `We have no home with the number ${home}.` };
+      return { ok: true, found: 1, homes: [words(card)], ...(card.note ? { note: "The card on our page has the household's own words too." } : {}), ids: [card.id] };
+    }
     const slug = this.areaSlug(area);
     if (area && !slug) return { ok: false, reason: `There is no area called ${area}. We have ${Object.values(this.about.areas).join(", ")}.` };
     const spaces = [garden && "garden", balcony && "balcony"].filter(Boolean);
@@ -77,7 +83,7 @@ export class Desk {
     return {
       ok: true,
       found: found.length,
-      homes: found.slice(0, 8).map((card) => ({ home: card.id, is: homeLine(card, this.about.areas), wants: wantsLine(card, this.about.areas) })),
+      homes: found.slice(0, 8).map(words),
       ...(unsure.length ? { not_stated: `${count(unsure.length, found.length ? "more card" : "card")} may fit, but ${unsure.length === 1 ? "does" : "do"} not say ${list.format(unsaid)}: ${unsure.slice(0, 8).map((card) => card.id).join(", ")}${more}.` } : {}),
       ids: (found.length ? found : unsure).map((card) => card.id),
     };
@@ -148,7 +154,7 @@ export class Desk {
   }
 
   houseRules() {
-    const { name, kind, ruleWords, replyDays, contact, madeUp } = this.about;
+    const { name, kind, ruleWords, replyDays, contact, madeUp, ringCallers = [] } = this.about;
     return {
       ok: true,
       landlord: name,
@@ -156,7 +162,8 @@ export class Desk {
       rules: ruleWords,
       answer_within_days: replyDays ?? "This noticeboard is not a landlord. Each home's own landlord decides.",
       contact: Object.keys(contact || {}).length ? contact : "This desk has not said how to reach it.",
-      ...(madeUp ? { note: "This desk is made up for a demo. The phone number and the address do not work." } : {}),
+      handing_in: ringCallers.length ? "Bring us a ring when every household in it has signed. The page that put it together knocks here, and our own window opens for it." : "We take in no rings. Each household hands the ring in to its own landlord.",
+      ...(madeUp ? { made_up: "This desk is made up for a demo. The phone number and the address do not work." } : {}),
     };
   }
 

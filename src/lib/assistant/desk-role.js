@@ -36,8 +36,36 @@ function factsIn(text, areas) {
   return facts;
 }
 
+/** What a question about the rules may be about, with the rules that speak of it. */
+const RULES = [
+  [/\b(?:arrears|owe[sd]?|debts?|behind (?:with|on)|late with)\b/i, /\brent\b/i],
+  [/\b(?:money|pay|paid|cash|sell|buy|bribe|fees?)\b/i, /\b(?:pay|money)\b/i],
+  [/\bhow many people\b|\b(?:spare|overcrowd\w*)\b/i, /\b(?:bedrooms?|people)\b/i],
+  [/\b(?:papers?|documents?)\b/i, /\bpapers?\b/i],
+];
+const IS_REAL = /\b(?:real|made up|fake|fictional|genuine|exists?|demo)\b/i;
+const HOW_LONG = /\b(?:how long|how many (?:days|weeks)|how soon|when\b.*\b(?:answer|reply|decide)|waiting time)\b/i;
+const REACH = /\b(?:phone|call you|contact|reach|email|address)\b/i;
+const HAND_IN = /\b(?:hand|bring|take|send)(?:ing|s)?\b.*\brings?\b/i;
+const ANY_RULE = /\b(?:rules?|allowed to|refus\w+|reject\w*|say no|permission|conditions?|wait)\b/i;
+const ABOUT_RULES = [IS_REAL, HOW_LONG, REACH, HAND_IN, ANY_RULE, ...RULES.map(([asks]) => asks)];
+
+/** The part of the rules that answers a question, or all of them. */
+function rulesWords({ landlord, rules, answer_within_days: days, contact, handing_in: handing, made_up: madeUp }, request) {
+  const answers = typeof days === "number" ? `We answer a swap within ${days} days.` : days;
+  const reach = contact.phone ? `You can reach us on ${contact.phone}.` : "";
+  if (IS_REAL.test(request)) return madeUp ?? `This is the swap desk of ${landlord}.`;
+  if (HAND_IN.test(request)) return handing;
+  if (HOW_LONG.test(request)) return answers;
+  if (REACH.test(request)) return `${reach || "This desk has not said how to reach it."}${madeUp ? ` ${madeUp}` : ""}`;
+  const about = RULES.filter(([asks]) => asks.test(request)).map(([, says]) => says);
+  const named = rules.filter((rule) => about.some((says) => says.test(rule)));
+  return named.length ? named.join(" ") : `${rules.map((rule) => `- ${rule}`).join("\n")}\n\n${[answers, reach].filter(Boolean).join(" ")}`;
+}
+
 /** The homes that a search found, and the cards that leave it open. */
-function foundWords({ found, homes, not_stated: open = "" }, wishes) {
+function foundWords({ found, homes, not_stated: open = "", note = "" }, wishes) {
+  if (wishes.home) return `${homes.map((one) => `**${one.home}**: ${one.is}. Looking for: ${one.wants}.`).join("\n")}${note && ` ${note}`}`;
   if (!found) return open || "Nothing on our list fits that. Try fewer wishes.";
   const lines = homes.slice(0, 5).map((one) => `- **${one.home}**: ${one.is}`).join("\n");
   const all = Object.keys(wishes).length ? `${found === 1 ? "One home fits" : `${found} homes fit`}` : `We have ${count(found, "home")} on our list`;
@@ -45,7 +73,7 @@ function foundWords({ found, homes, not_stated: open = "" }, wishes) {
 }
 
 /** Put one tool's answer into a sentence or two. */
-function report({ tool, args, data, text }) {
+function report({ tool, args, data, text }, request) {
   if (!data || typeof data !== "object") return `That did not work here: ${text}`;
   // An action that did not come through, such as a window that the visitor left closed.
   if (/bridge closed/.test(data.error)) return "The window was closed before the end, so there is no receipt.";
@@ -54,7 +82,7 @@ function report({ tool, args, data, text }) {
   // Without an answer from the household, the words are the desk's own.
   if (tool === "website_ask_household") return data.answer === "no_answer" ? data.says : `${data.home} says: "${data.says}"`;
   if (tool === "website_hand_in_ring") return data.say;
-  if (tool === "website_read_house_rules") return `${data.rules.map((rule) => `- ${rule}`).join("\n")}\n\n${typeof data.answer_within_days === "number" ? `We answer a swap within ${data.answer_within_days} days.` : data.answer_within_days}${data.contact.phone ? ` You can reach us on ${data.contact.phone}.` : ""}`;
+  if (tool === "website_read_house_rules") return rulesWords(data, request);
   return foundWords(data, args);
 }
 
@@ -63,13 +91,14 @@ export const deskRole = (areas) => ({
   knows: (instructions) => /^\s*You are the swap desk of /m.test(instructions),
   answer({ request, results }) {
     const last = results.at(-1);
-    if (last) return { text: report(last) };
+    if (last) return { text: report(last, request) };
     const code = /\b[2-9A-Z]{4}-[2-9A-Z]{4}\b/.exec(request)?.[0];
     if (code && /ring|hand|take in/i.test(request)) return { calls: [["website_hand_in_ring", { code }]] };
     const home = /\b[A-Z]{1,4}-\d{1,3}\b/.exec(request)?.[0];
     if (home && /would|could|can |take|accept|manage|mind/i.test(request)) return { calls: [["website_ask_household", { home, ...factsIn(request.replace(home, ""), areas) }]] };
     if (/swap list|knock|whole list|your list/i.test(request)) return { calls: [["website_read_swap_list", {}]] };
-    if (/rule|money|pay|cash|how long|wait|phone|contact|reach|allowed to/i.test(request)) return { calls: [["website_read_house_rules", {}]] };
+    if (home) return { calls: [["website_find_homes", { home }]] };
+    if (ABOUT_RULES.some((asks) => asks.test(request)) && !/£\s?\d/.test(request)) return { calls: [["website_read_house_rules", {}]] };
     const facts = factsIn(request, areas);
     const wishes = {};
     if (facts.beds) wishes.beds = facts.beds;

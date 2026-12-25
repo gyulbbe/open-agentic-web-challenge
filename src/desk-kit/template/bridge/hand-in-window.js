@@ -93,7 +93,7 @@ export class HandInWindow {
       h("h1", { class: "font-display text-3xl leading-tight", tabindex: "-1" }, `Hand in ring ${check.code}`),
       h("p", {}, `The assistant on ${caller} brought this ring. We checked its ${check.signed} signatures again just now, and each fits its own move.`),
       h("ol", { class: "divide-y divide-line border-y border-line" }, papers.ring.moves.map(line)),
-      h("p", {}, `Everybody can move between ${dayWords(papers.ring.window?.from)} and ${dayWords(papers.ring.window?.to)}.`),
+      h("p", {}, `Everybody can move between ${dayWords(papers.ring.window?.from)} and ${dayWords(papers.ring.window?.to)}.${papers.ring.moves.every(({ from }) => desk.home(from)) ? "" : " We decide about our own homes only. The other households hand this ring in to their own landlords."}`),
       form,
       h("p", { class: "text-sm" }, `${goes} The page that brought you here only gets our reference.`));
     document.body.className = "bg-paper";

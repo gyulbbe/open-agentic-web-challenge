@@ -9,7 +9,7 @@ import { languageName } from "./lib/language.js";
 import { FIELDS, isHomeNumber } from "./lib/swap-card.js";
 import { WARNINGS, warningWords } from "./lib/quotes.js";
 import { ringCode } from "./lib/ring-terms.js";
-import { LAW_TOPICS, lookUpLaw, placeIn } from "./js/law.js";
+import { LAW_TOPICS, lookUpLaw, namesNoCountry, placeIn } from "./js/law.js";
 import { ABOUT, ABOUT_TOPICS, whoAnswers } from "./js/about.js";
 import { noted } from "./js/noted.js";
 
@@ -45,7 +45,10 @@ const factsFrom = (args) => Object.entries(args).filter(([name]) => Object.hasOw
 /** Make the page's actions work on one notebook. Tests use a notebook of their own. */
 export function actionsFor(notebook, laws) {
   /** What to tell the visitor: what happened, and what the page offers next. After a long answer that gets a paragraph of its own. */
-  const say = async (happened = "") => `${happened}${happened.includes("\n") || happened.length > 200 ? "\n\n" : happened && " "}${(await notebook.next()).say}`;
+  const say = async (happened = "", offer = undefined) => {
+    const next = offer ?? (await notebook.next()).say;
+    return `${happened}${!next || !happened ? "" : happened.includes("\n") || happened.length > 200 ? "\n\n" : " "}${next}`;
+  };
   const refuse = async (reason) => ({ ok: false, say: await say(reason) });
 
   const doors = () => Object.values(notebook.desks).map((desk) => ({ landlord: desk.name, link: desk.url, homes: notebook.lists.get(desk.key)?.homes.length ?? "not asked yet" }));
@@ -55,6 +58,18 @@ export function actionsFor(notebook, laws) {
     const signed = notebook.papers?.sealed ? { said: "everybody in it has said yes" } : {};
     const rings = await Promise.all(notebook.talkedOf.slice(0, 3).map(async (ring) => ({ ring: await ringCode(ring), homes: ring.homes.length, moves: notebook.ringWords(ring), dates: `${ring.window.from} to ${ring.window.to}`, ...signed })));
     return { possible_rings: notebook.talkedOf.length, best_rings: rings };
+  };
+
+  /** What the visitor's landlord has, once a ring is handed in. */
+  const handedIn = () => {
+    const { name, reference, reply_by: day } = notebook.receipt;
+    return { handed_in: { to: name, reference, ...(day ? { answers_by: day } : {}), signatures: "That landlord's own window checked every signature again before it gave out the reference.", others: "Each of the other households hands the same ring in to its own landlord." } };
+  };
+
+  /** How many messages have gone to which site. The page lists them word for word. */
+  const whatWent = () => {
+    const { sent } = notebook;
+    return sent.length ? `So far ${count(sent.length, "message has", "messages have")} left this page: ${joined([...new Set(sent)].map((name) => `${sent.filter((one) => one === name).length} to ${name}`))}. ` : "";
   };
 
   /** The next note for the reader, or what the whole pile came to. */
@@ -92,15 +107,17 @@ export function actionsFor(notebook, laws) {
       execute: async ({ homes = [] }) => {
         const short = await notebook.shortAnswer();
         if (short) return { ok: true, say: short };
+        const offer = await notebook.offer();
         return {
           ok: true,
           visitor: { home: notebook.card.id, ...notebook.cardWords() },
           homes: homes.map((id) => String(id).trim().toUpperCase()).filter(isHomeNumber).map((id) => notebook.describeHome(id) || { home: id, is: "not on any list that came in" }),
           lists: doors(),
           ...(notebook.finder ? await ringReport() : {}),
+          ...(notebook.receipt ? handedIn() : {}),
           answers: notebook.papers ? [...notebook.papers.answers].map(([home, one]) => ({ home, name: one.name || "not known yet", said: one.state, words: one.says })) : "Nobody has said yes or no yet, because no ring was put to anybody.",
           // Nothing comes after the last sentence, because a small model repeats that too.
-          answer: `${notebook.foreign && `Write ${notebook.foreign} only. `}Answer the visitor's question from these facts, in one to three short sentences. Then end with this: ${await say()}`,
+          answer: `${notebook.foreign && `Write ${notebook.foreign} only. `}Answer the visitor's question from these facts, in one to three short sentences.${offer && ` Then end with this: ${offer}`}`,
         };
       },
     },
@@ -231,7 +248,10 @@ export function actionsFor(notebook, laws) {
           about: { type: "string", enum: LAW_TOPICS, description: "money: any money for a swap or for keys, also whether that is allowed. time: how long a landlord has. permission: who must agree, and who may say no. ring: is a swap allowed at all, or one of more than two homes." },
         },
       },
-      execute: async ({ country, about }) => lookUpLaw(laws, placeIn(notebook.said.at(-1) ?? "") || country, about),
+      execute: async ({ country, about }) => {
+        const words = notebook.said.at(-1) ?? "";
+        return lookUpLaw(laws, placeIn(words) || (namesNoCountry(words) ? "" : country), about);
+      },
     },
     {
       name: "explain_page",
@@ -246,7 +266,8 @@ export function actionsFor(notebook, laws) {
       execute: async ({ about }) => {
         notebook.explained.add(about);
         notebook.curious = true;
-        return { ok: true, say: await say(`${about === "ai" ? `${whoAnswers(notebook.model)} ` : ""}${ABOUT[about]}`) };
+        const first = { ai: () => `${whoAnswers(notebook.model)} `, privacy: whatWent }[about]?.() ?? "";
+        return { ok: true, say: await say(`${first}${ABOUT[about]}`, await notebook.offer()) };
       },
     },
   ].map((action) => ({ availability: "local-only", ...action }));

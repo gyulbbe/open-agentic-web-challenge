@@ -20,8 +20,8 @@ const template = Object.fromEntries(FILLED.map((name) => [name, read(`src/desk-k
 const bridgePage = read("vendor/agentic-web/templates/bridge/action-bridge.html");
 
 /** One desk with its agent, the way the build makes it. */
-function open({ about, homes, flex = {} }) {
-  const { files, problems } = makeDesk({ about, homes, flex, template, bridgePage, runtime: { AgentNetwork, parseHocon, validateNetwork } });
+function open({ about, homes, flex = {}, ringCallers = [] }) {
+  const { files, problems } = makeDesk({ about, homes, flex, ringCallers, template, bridgePage, runtime: { AgentNetwork, parseHocon, validateNetwork } });
   assert.deepEqual(problems, []);
   const desk = new Desk(JSON.parse(files.get("desk.json")), homes, flex);
   const { metadata, tools: [{ instructions }] } = JSON.parse(files.get(`${about.key}.network.json`));
@@ -41,7 +41,7 @@ function open({ about, homes, flex = {} }) {
   return { desk, ask, suggested: metadata.sample_queries };
 }
 
-const landlord = (folder) => open({ about: json(`${folder}/desk`), homes: json(`${folder}/homes`), flex: json(`${folder}/flex`) });
+const landlord = (folder) => open({ about: json(`${folder}/desk`), homes: json(`${folder}/homes`), flex: json(`${folder}/flex`), ringCallers: ["https://round.example"] });
 const board = () => open({ about: json("canal-quarter/desk"), homes: json("canal-quarter/cards").map((entry) => boardCard(entry)) });
 const kit = () => { const { cards, flex } = cardsFromCsv(SHEET, { areas: ABOUT.areas, desk: ABOUT.key }); return open({ about: ABOUT, homes: cards, flex }); };
 
@@ -58,11 +58,34 @@ for (const [name, make] of [["Harbour Row", () => landlord("harbour-row")], ["Mi
     assert.deepEqual(search.result.ids, right, suggested[0]);
     for (const id of right.slice(0, 5)) assert.match(search.text, new RegExp(id));
 
-    for (const { text } of [rules, money]) for (const rule of desk.about.ruleWords) assert.ok(text.includes(rule));
+    for (const rule of desk.about.ruleWords) assert.ok(rules.text.includes(rule), rule);
+    // Somebody who asks about money wants to hear about money.
+    for (const rule of desk.about.ruleWords) assert.equal(money.text.includes(rule), /\b(?:pay|money)\b/i.test(rule), rule);
     if (example.name === "website_ask_household") assert.match(example.text, new RegExp(`^${example.args.home} says: "(?:Yes|No)`));
     else assert.ok(example.result.found > 0, suggested[2]);
   });
 }
+
+test("a desk knows its homes by number, and says what it is", async () => {
+  const { ask } = landlord("harbour-row");
+  for (const [words, name, answer] of [
+    ["Tell me about HR-12", "website_find_homes", /^\*\*HR-12\*\*: 1 bedroom, Harbour, 4 flights of stairs, £428 a month.* Looking for: 2 bedrooms/],
+    ["What is the rent of HR-20?", "website_find_homes", /^\*\*HR-20\*\*: .*£489 a month/],
+    ["Tell me about MC-08", "website_find_homes", /^We have no home with the number MC-08\.$/],
+    ["Are you a real landlord?", "website_read_house_rules", /^This desk is made up for a demo\./],
+    ["Can I hand in a ring here?", "website_read_house_rules", /when every household in it has signed/],
+    ["Can you refuse a swap for rent arrears?", "website_read_house_rules", /^Rent must be up to date before anybody moves\.$/],
+    ["How long do you take to answer?", "website_read_house_rules", /^We answer a swap within 42 days\.$/],
+    ["How can I reach you?", "website_read_house_rules", /01632 960 112/],
+    ["Which homes have a rent under £450?", "website_find_homes", /^\d+ homes fit/],
+  ]) {
+    const heard = await ask(words);
+    assert.equal(heard.name, name, words);
+    assert.match(heard.text, answer, words);
+  }
+  const { ask: askBoard } = board();
+  assert.match((await askBoard("Can I hand in a ring here?")).text, /^We take in no rings\. Each household hands the ring in to its own landlord\.$/);
+});
 
 test("a garden is a garden, and any outside space is either", async () => {
   const { desk, ask } = landlord("harbour-row");

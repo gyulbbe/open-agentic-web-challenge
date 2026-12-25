@@ -2,6 +2,7 @@
 //
 //   npm run report -- --router http://localhost:11434/v1 --model qwen3-vl:4b-instruct
 //   npm run report -- --part notes --verbose …      one part only, with every mistake
+//   npm run report -- --part world …                forty questions in nineteen languages
 //   npm run report -- --share 1/3 …                 the first third of every part
 //   npm run report -- --stand-in 12                 a script with the habits of a large model,
 //                                                   which thinks for 12 seconds before each answer
@@ -15,7 +16,7 @@ import { parseArgs } from "node:util";
 import { chromium } from "playwright-core";
 import { checkWarnings, WARNINGS } from "../src/lib/quotes.js";
 import { NO_NUMBER } from "../src/lib/swap-card.js";
-import { FIFTH, FIRST, PEOPLE, QUESTIONS, STORY, TALKS } from "./model-report-tasks.mjs";
+import { FIFTH, FIRST, PEOPLE, QUESTIONS, STORY, TALKS, WORLD } from "./model-report-tasks.mjs";
 import { standIn } from "./stand-in.mjs";
 
 const { values: options } = parseArgs({ options: { "stand-in": { type: "string" }, router: { type: "string", default: "" }, model: { type: "string", default: "" }, site: { type: "string", default: "http://localhost:4100/" }, part: { type: "string", default: "first,cards,talks,notes,questions,story,fifth" }, runs: { type: "string", default: "1" }, share: { type: "string", default: "1/1" }, verbose: { type: "boolean", default: false } } });
@@ -31,6 +32,7 @@ const talks = mine(TALKS.filter(({ mark: only }) => !only || !scripted));
 const canAsk = ([, , , only]) => !only || !scripted;
 const first = mine(FIRST.filter(canAsk));
 const questions = mine(QUESTIONS.filter(canAsk));
+const world = mine(WORLD);
 
 class Visit {
   static async open(browser, { withFifth = false } = {}) {
@@ -163,6 +165,8 @@ async function ask(browser, tasks, ready) {
 const PARTS = {
   first: (browser) => ask(browser, first, false),
 
+  world: (browser) => ask(browser, world, false),
+
   async cards(browser) {
     const sheet = { right: 0, wrong: 0, missing: 0, seconds: 0 };
     for (const [text, wanted] of people) {
@@ -234,13 +238,13 @@ const PARTS = {
 };
 
 const browser = await chromium.launch({ channel: "chrome", headless: true });
-const perfect = { first: (line) => line.startsWith(`${first.length} of`), cards: () => true, talks: (line) => / 0 wrong, 0 missed/.test(line), notes: () => true, questions: (line) => line.startsWith(`${questions.length} of`), story: (line) => line.startsWith(`${STORY.length} of`), fifth: (line) => line.startsWith(`${FIFTH.length} of`) };
+const perfect = { first: (line) => line.startsWith(`${first.length} of`), world: () => true, cards: () => true, talks: (line) => / 0 wrong, 0 missed/.test(line), notes: () => true, questions: (line) => line.startsWith(`${questions.length} of`), story: (line) => line.startsWith(`${STORY.length} of`), fifth: (line) => line.startsWith(`${FIFTH.length} of`) };
 for (let run = 1; run <= Number(options.runs); run += 1) {
   for (const part of options.part.split(",")) {
     const { line, seconds } = await PARTS[part](browser);
     // A script has to get everything right.
     if (scripted && !perfect[part](line)) process.exitCode = 1;
-    console.log(`${part.padEnd(10)} ${line}. ${seconds.toFixed(1)} s ${{ first: "a question", cards: "a message", talks: "a message", notes: "a note", questions: "a question", story: "in all", fifth: "in all" }[part]}`);
+    console.log(`${part.padEnd(10)} ${line}. ${seconds.toFixed(1)} s ${{ first: "a question", world: "a question", cards: "a message", talks: "a message", notes: "a note", questions: "a question", story: "in all", fifth: "in all" }[part]}`);
   }
 }
 await browser.close();

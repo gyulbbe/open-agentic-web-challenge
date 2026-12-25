@@ -162,7 +162,7 @@ class Page {
       this.drawing = null;
       const next = await notebook.next();
       this.drawTable(next);
-      this.drawNext(next);
+      this.drawNext(next, next.papers && await this.ringLink(notebook.papers.ring));
       this.steps.render();
       const { list: offers, states } = this.suggestions(next);
       this.chat.suggest(this.room.isBusy ? [] : offers, states);
@@ -181,12 +181,13 @@ class Page {
     } else this.table.showDesks({ card: notebook.card, desks: Object.values(desks), lists: notebook.lists, doors: this.doors });
   }
 
-  drawNext(next) {
+  /** The next step in a sentence, with its button. `papers` is the link to a signed ring that the visitor hands in themselves. */
+  drawNext(next, papers) {
     const busy = this.room.isBusy;
-    const again = next.do === "done" && notebook.receipt ? h("button", { type: "button", class: "button-quiet", onclick: () => { this.turning = true; this.draw(); } }, "Watch it turn") : null;
+    const again = next.do === "done" ? h("button", { type: "button", class: "button-quiet", onclick: () => { this.turning = true; this.draw(); } }, "Watch it turn") : null;
     this.nextHadFocus ||= at("#next").contains(document.activeElement);
     fill(at("#next"), h("p", { class: "text-lg leading-snug" }, inline(busy ? "The agents are at work. The chat shows what they are doing." : next.do === "card" && !notebook.facts.length ? "Start with your card: say it in the chat, or fill it in by hand below." : next.say)),
-      h("div", { class: "mt-3 flex flex-wrap gap-3 empty:hidden" }, busy || !next.button ? null : h("button", { type: "button", class: "button", onclick: () => this.chat.send(next.message, { own: false, states: Boolean(next.states) }) }, next.button), again));
+      h("div", { class: "mt-3 flex flex-wrap gap-3 empty:hidden" }, busy || !next.button ? null : h("button", { type: "button", class: "button", onclick: () => this.chat.send(next.message, { own: false, states: Boolean(next.states) }) }, next.button), papers && !busy ? h("a", { class: "button", href: papers, target: "_blank", rel: "noopener" }, "Open the papers") : null, again));
     if (busy) return;
     // The button for the next step takes the place of the one that was pressed.
     if (this.nextHadFocus && document.activeElement === document.body) at("#next button")?.focus({ preventScroll: true });
@@ -223,6 +224,7 @@ class Page {
 
   /** Keep what goes to another site in the list that everybody can check. */
   sent(visit) {
+    notebook.sent.push(visit.peerLabel);
     this.activity.sent(visit.peerLabel, visit.requestText, this.explainVisit(visit).along);
   }
 
@@ -234,14 +236,20 @@ class Page {
     const mine = notebook.card.id;
     const move = ring.moves.find((one) => one.from === mine);
     const others = ring.homes.filter((id) => id !== mine);
-    const kept = ring.kept ? ring.moves.filter((one) => notebook.papers?.yeses.some((yes) => yes.home === one.from) && one.from !== mine).length : 0;
+    const standing = notebook.standing(ring);
+    const kept = others.filter((id) => standing.includes(id));
+    const asked = others.filter((id) => !standing.includes(id));
+    // In a mended ring the visitor's own yes may still stand. Then only the others are asked.
+    const again = standing.includes(mine);
+    const from = mine === NO_NUMBER ? "your home" : mine;
     return {
-      title: `Say yes to ring ${args.ring}, and ask the others?`,
-      text: `You would leave ${mine === NO_NUMBER ? "your home" : mine} and get ${move.to}: ${homeWords(notebook.finder.card(move.to), areas)}.${notebook.warning(ring)}`,
+      title: again ? `Ask ${list.format(asked)} about ring ${args.ring}?` : `Say yes to ring ${args.ring}, and ask the others?`,
+      text: `${again ? `Your own yes still stands: you leave ${from} and get ${move.to}, on the same dates.` : `You would leave ${from} and get ${move.to}: ${homeWords(notebook.finder.card(move.to), areas)}.`}${kept.length ? ` The ${kept.length === 1 ? "yes" : "yeses"} of ${list.format(kept)} still ${kept.length === 1 ? "stands" : "stand"} too.` : ""}${notebook.warning(ring)}`,
       details: h("div", { class: "space-y-3" }, this.steps.moves(ring),
-        h("p", {}, inline(`Everybody moves between ${dayWords(ring.window.from)} and ${dayWords(ring.window.to)}. ${list.format(others)} ${others.length === 1 ? "gets" : "get"} this ring and your yes, signed in this browser, but not your name.${kept ? " Yeses that still fit are kept." : ""}`)),
+        h("p", {}, `Everybody moves between ${dayWords(ring.window.from)} and ${dayWords(ring.window.to)}.`),
+        h("p", {}, `In this demo the page answers for ${list.format(asked)}, so nothing leaves it. Real people would get this ring and your yes, signed in this browser, but not your name.`),
         h("p", { class: "text-sm text-soft" }, "A yes here is not a contract. Every landlord has to agree in writing before anybody moves.")),
-      yes: "Yes, ask everyone",
+      yes: again ? "Yes, ask them" : "Yes, ask everyone",
       no: "Not this one",
     };
   }
@@ -324,12 +332,12 @@ class Page {
 
   async showNumbers() {
     const { households, rows } = await load("town-numbers.json");
-    const words = { own: "A two-way swap inside their own landlord's list", pair: "A two-way swap with anybody in town", ring3: "A ring of up to three", ring4: "A ring of up to four", ring5: "A ring of up to five" };
+    const words = { own: "A two-way swap inside their own landlord's list", pair: "A two-way swap with anybody in town", ring3: "A ring of up to three", ring4: "A ring of up to four", ring5: "A ring of up to five", unread: "The same, if nobody reads the notes" };
     fill(at("#numbers"), h("table", { class: "w-full border-separate border-spacing-y-1.5 text-left" },
       h("caption", { class: "pb-2 text-left font-bold" }, `Of ${households} made-up households in Saltmere, how many can find a swap?`),
       h("tbody", {}, rows.map(({ key, count }) => h("tr", {}, h("th", { scope: "row", class: "w-[45%] pr-4 align-middle text-[0.97rem] leading-tight font-normal" }, words[key]),
         h("td", { class: "align-middle" }, h("div", { class: "flex items-center gap-2" }, h("div", { class: `h-7 rounded-r-sm ${/ring/.test(key) ? "bg-accent" : "bg-soft"}`, style: { width: `${(count / households) * 84}%` } }), h("strong", {}, count))))))),
-    h("p", { class: "mt-2 text-sm text-soft" }, "Counted by the same code that looks for your ring, after every note has been read, as if nobody else were moving. When all of them move at once, rings compete for the same homes. That is ", h("a", { class: "link", href: "swap-day.html" }, "Swap Day"), ". Two of the 154 cards are scams and are left out. A made-up town proves the arithmetic, not how a real town behaves."));
+    h("p", { class: "mt-2 text-sm text-soft" }, "Counted by the same code that looks for your ring, as if nobody else were moving. When all of them move at once, rings compete for the same homes. That is ", h("a", { class: "link", href: "swap-day.html" }, "Swap Day"), ". Two of the 154 cards are scams and are left out. A made-up town proves the arithmetic, not how a real town behaves."));
   }
 
   showLaw() {

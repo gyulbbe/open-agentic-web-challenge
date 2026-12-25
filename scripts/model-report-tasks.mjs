@@ -84,6 +84,23 @@ export const FIRST = [
   ["Skąd wiecie, że ci ludzie istnieją naprawdę?", "website_explain_page", /real/, "model only"],
 ];
 
+/** Forty more questions about the page, in nineteen languages, by the topics that answer them. Only a real model can read them. */
+export const WORLD = Object.entries({
+  "what|how": ["این صفحه چیست؟", "यह कैसे काम करता है?", "Mikä tämä on?", "Miten tämä toimii?", "Hvordan virker det?", "このページは何ですか？", "이거 어떻게 작동해요?", "Como funciona isto?", "Cái này hoạt động thế nào?"],
+  real: ["¿Es esto real?", "آیا این آدم‌ها واقعی هستند؟", "क्या ये लोग असली हैं?", "Ovatko nämä ihmiset oikeita?", "これは本物ですか？", "Чи це справжні люди?", "这是真的吗？"],
+  "different|agents": ["Wozu braucht man hier Agenten?", "Bunun diğer sitelerden farkı ne?", "چرا به عامل‌ها نیاز دارید؟", "왜 에이전트가 필요해요?"],
+  agents: ["Quali agenti lavorano qui?"],
+  privacy: ["Qui voit ce que j'écris ?", "Kto widzi, co tu piszę?", "من يمكنه رؤية ما أكتبه هنا؟", "谁能看到我写的内容？"],
+  cost: ["Quanto costa?", "Hvad koster det?", "Is dit gratis?", "इसमें कितना खर्च आता है?"],
+  scams: ["Was macht ihr gegen Betrüger?"],
+  mistakes: ["AI가 틀리면 어떻게 돼요?"],
+  limits: ["Quelles sont les limites ?"],
+  "problem|what": ["¿Qué problema resuelve esto?"],
+  "search|how": ["¿Cómo encontráis los anillos?", "Jak znajdujecie pierścienie?", "Як ви знаходите кільця?"],
+  join: ["Comment un bailleur peut-il participer ?"],
+  maker: ["Wer hat das gemacht?", "누가 만들었어요?", "Vem har gjort det här?"],
+}).flatMap(([topics, questions]) => questions.map((words) => [words, "website_explain_page", new RegExp(`"(?:${topics})"`)]));
+
 /**
  * One message each, the agent or tool that should answer, and what it should be given. The
  * last mark is for a message that only a real model can read.

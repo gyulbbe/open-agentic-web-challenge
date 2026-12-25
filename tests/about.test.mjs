@@ -2,6 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { ABOUT, ABOUT_TOPICS, pageQuestions } from "../src/site/js/about.js";
 import { aboutTopic, nearestTopic } from "../src/site/js/about-asks.js";
 import { QUESTIONS } from "../scripts/model-report-tasks.mjs";
@@ -23,6 +24,9 @@ for (const [says, topic] of [
   ["What if I change my mind?", "yes"], ["What happens when someone says no?", "yes"], ["What did you send?", "privacy"], ["Do I need an account?", "cost"], ["Why is it called Round the Houses?", "maker"],
   ["Do you know a letting agent?", ""], ["Ask your agent to knock.", ""], ["What is my home number?", ""], ["The numbers of the flats are on the doors.", ""], ["We want two bedrooms in the same area.", ""], ["We both want to stay in the same place.", ""], ["My landlord backed out.", ""],
   ["What does it cost?", "cost"], ["Is it free?", "cost"], ["Who made this?", "maker"], ["Is it open source?", "maker"],
+  ["Isn't this just an algorithm with a chatbot on top?", "different"], ["What does the LLM do here?", "different"], ["Do you even need an LLM for this?", "different"], ["Did the LLM read all 154 homes?", "search"], ["What is the complexity of the search?", "search"], ["Does it scale to a big city?", "search"],
+  ["What if a landlord's site is hostile?", "scams"], ["Who is liable if something goes wrong?", "limits"], ["How do sites find each other?", "tech"], ["Is there a registry of agents?", "tech"], ["How do you make money?", "cost"], ["Who funds this?", "cost"], ["Who pays for the removal van?", ""], ["Can I cancel?", "yes"], ["What if somebody dies before the move?", "yes"],
+  ["We have a housing system with 20,000 homes. How do we integrate?", "join"], ["Is this ring legally binding now?", "yes"],
   ["Hello, I live in a one bedroom flat.", ""], ["What's the flat MC-08 like?", ""], ["What comes next?", ""], ["Yes, please.", ""], ["Can you help me find a ring?", ""], ["Who has said yes so far?", ""],
   ["When do I get the key to the new flat?", ""], ["Does my landlord keep the key?", ""], ["Do I need the keys on the day?", ""],
 ]) test(`"${says}" is about ${topic || "something else"}`, () => assert.equal(aboutTopic(says), topic));
@@ -60,5 +64,13 @@ test("the page tells what is made up, and where the words and a key go", () => {
   assert.match(ABOUT.privacy, /said yes/);
   assert.match(ABOUT.key, /never comes to us/);
   assert.match(ABOUT.different, /some of them look for rings too/, "rings are not new, and we say so");
-  for (const text of Object.values(ABOUT)) assert.ok(text.length < 400, "short enough for a small model to repeat");
+  // Where a link leads is no reading matter.
+  for (const [topic, text] of Object.entries(ABOUT)) assert.ok(text.replace(/\]\([^)]*\)/g, "]").length <= 400, `${topic} is short enough for somebody who only asked`);
+});
+
+test("what the reading is worth is the same number everywhere", () => {
+  const { households, rows, others } = JSON.parse(readFileSync(new URL("../src/site/data/town-numbers.json", import.meta.url), "utf8"));
+  const [read, unread] = ["ring5", "unread"].map((key) => rows.find((row) => row.key === key).count);
+  assert.match(ABOUT.different, new RegExp(`code alone finds a ring for ${unread} of ${households} households, and with the notes read for ${read}\\.`));
+  assert.match(readFileSync(new URL("../src/site/index.html", import.meta.url), "utf8"), new RegExp(`the lists alone give ${unread} of ${households} households a ring\\. With the notes read it is ${read}, and ${others} of those ${read - unread} never wrote a note\\.`));
 });

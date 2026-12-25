@@ -16,8 +16,8 @@ ring to your landlord.
 
 ![Four brick houses on a ring road, each with a green tick, around a sign that reads VG6W-VC3B. Beside them the chat: Tomasz says no, Noor's landlord is asked one question, and the ring is complete.](docs/images/ring-complete.png)
 
-Saltmere, its three landlords, its tenants' union and its 154 households are made up. The agents, the arithmetic, the signatures and the law
-are real. In the picture a 4B open model on a home PC does the talking.
+Saltmere is made up: its three landlords, its tenants' union and its 154 cards, two of them scams. The agents, the arithmetic, the signatures
+and the law are real. In the picture a 4B open model on a home PC does the talking.
 
 ## One minute with Maya
 
@@ -40,7 +40,8 @@ real people sign.
 
 - **They ask four websites at once, on your side.** Each landlord has its own site, list and rules. No shared
   platform is needed, and a fifth landlord needs nobody's permission to join.
-- **They read what people write to people.** "Up to two flights of stairs is no trouble", in Portuguese, on a card on a board.
+- **They read what people write to people.** "Up to two flights of stairs is no trouble", in Portuguese, on a card on a board. In
+  Saltmere the lists alone give 100 of 152 households a ring. With the notes read it is 135, and 16 of those 35 never wrote a note.
 - **They ask what no list shows.** Noor's list entry says three flights at most. Her landlord knows she would take four. In the
   demo that answer lies in a file, because no landlord is there. A real one connects its own system, and no file shows it.
 - **They stay small.** Agents read, ask and explain. Whether a ring closes is decided by tested code. So a 4B open model on
@@ -128,6 +129,8 @@ npm test
 - Rings are not our idea. Some swap services look for them among their own members. We found none that looks across
   separate websites, in the tenant's own browser, with nobody in the middle.
 - A ring falls apart if one household or one landlord says no. That is why mending matters.
+- The page hands the signed ring in to your landlord only. The others get it from their own tenants, each of whom has the same ring and
+  the same link. A card on a noticeboard does not name its landlord, so that household takes the ring there itself.
 - Rings do not build homes. If a town has too few big homes, some families stay stuck.
 - A signature shows that a browser agreed, not who held it. The landlord still checks its own tenant.
 - In the demo the page plays the other households: their yes or no is written down, and each gets a signing key of its own. The landlords are made

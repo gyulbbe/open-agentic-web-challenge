@@ -103,11 +103,12 @@ pets" with the word "no", and our check found that word inside "Northgate". Now 
 whole number. A bare "no" counts only as an answer. In the middle of a story it could belong to anything.
 
 **What the page says about itself is not up to the model.** Asked "Are those real people?", the model once said yes. Everybody in
-Saltmere is made up. Now it only picks a topic, and code words the answer: what this is, how it works, what is real, where your words
-go, what it costs.
+Saltmere is made up. Now it only picks one of 22 topics, and code words the answer: what this is, what is real, why it needs agents,
+what it does about scams, where your words go, what it costs.
 
-**An answer that goes round in circles is cut off.** Once the model asked the same question in Italian more than a hundred times. The
-page stops listening when a model has said the same thing four times in a row, and keeps the first.
+**An answer that goes round in circles is cut off.** Once the model asked the same question in Italian more than a hundred times, and in a
+Hindi answer it wrote one word 443 times. The page stops listening when a model has said the same thing four times in a row, and keeps
+the first. When a server sends the whole answer in one piece, the page cuts it there afterwards.
 
 **Values are fitted, not refused.** Small models write `1` where a tool asks for `"1"`. The runtime refuses such a call as a
 whole, which is right. The page puts the type right first, and never the meaning

@@ -49,7 +49,7 @@ export async function readNotes(notebook) {
   }
 }
 
-/** Maya's story up to five points. Each gives a notebook of its own. */
+/** Maya's story up to seven points. Each gives a notebook of its own. */
 export const upTo = {
   start: async () => open(),
   async card() { const notebook = open(); notebook.begin("maya"); await tell(notebook, VISITORS.maya.says); return notebook; },
@@ -61,6 +61,13 @@ export const upTo = {
     const { sly_data: sent } = await landlords.saint_brigids.askHousehold({ home: "SB-19", beds: 1, stairs: 4, lift: false, area: "Harbour", rent: 428, pets: true });
     notebook.useAnswer(sent.desk_answer);
     await notebook.propose((await notebook.next()).ring);
+    return notebook;
+  },
+  async handed() {
+    const notebook = await upTo.signed();
+    const { harbour_row: desk } = landlords;
+    notebook.takeReceipt({ ...desk.receiptFor(await desk.checkRing(notebook.signedRing(), notebook.papers.code)), desk: desk.about.key, name: desk.about.name });
+    notebook.sent.push("Harbour Row Homes", "Millrace Housing Co-op", "Saint Brigid's Trust", "Canal Quarter Tenants' Union", "Saint Brigid's Trust", "Harbour Row Homes");
     return notebook;
   },
 };

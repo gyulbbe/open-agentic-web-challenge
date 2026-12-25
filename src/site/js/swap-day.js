@@ -25,6 +25,8 @@ class SwapDay {
     this.longest = 5;
     this.calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.houses = new Map();
+    // A finger leaves as soon as it is lifted. What it tapped stays lit until the next tap.
+    this.leave = ({ pointerType }) => { if (pointerType === "mouse") this.light(null); };
     this.drawTown();
     fill(at("#sizes"), [2, 3, 4, 5].map((n) => h("label", { class: "chip cursor-pointer has-checked:border-ink has-checked:bg-ink has-checked:text-panel" }, h("input", { type: "radio", name: "longest", value: n, checked: n === 5, class: "sr-only", onchange: () => { this.longest = n; this.plan(); } }), String(n))));
     at("#day").addEventListener("input", () => this.plan());
@@ -46,7 +48,7 @@ class SwapDay {
         const x = x0 + 12 + (i % BLOCK.columns) * BLOCK.step;
         const y = y0 + 54 + Math.floor(i / BLOCK.columns) * BLOCK.street;
         this.spots.set(card.id, { x: x + 13, y: y + 18 });
-        const house = h("g", { transform: `translate(${x} ${y})`, onpointerenter: () => this.light(this.ringOf.get(card.id)), onpointerleave: () => this.light(null) },
+        const house = h("g", { transform: `translate(${x} ${y})`, onpointerenter: () => this.light(this.ringOf.get(card.id)), onpointerleave: this.leave },
           h("title", {}, `${card.id}: ${bedWords(card.home.beds)}`),
           h("path", { d: "M0 11L4 2H22L26 11Z", fill: "var(--slate)", stroke: "var(--ink)", "stroke-width": 1.5 }),
           h("rect", { x: 2, y: 11, width: 22, height: 22, fill: paintOf(card), stroke: "var(--ink)", "stroke-width": 1.5 }),
@@ -110,8 +112,7 @@ class SwapDay {
   listRings(rings) {
     this.items = new Map(rings.map((ring) => {
       const on = () => this.light(ring);
-      const off = () => this.light(null);
-      return [ring, h("li", { class: "px-3 py-1.5 font-mono text-sm", tabindex: "0", onpointerenter: on, onpointerleave: off, onfocus: on, onblur: off }, [...ring.homes, ring.homes[0]].map((home) => this.cards[home].id).join(" → "))];
+      return [ring, h("li", { class: "px-3 py-1.5 font-mono text-sm", tabindex: "0", onpointerenter: on, onpointerleave: this.leave, onfocus: on, onblur: () => this.light(null) }, [...ring.homes, ring.homes[0]].map((home) => this.cards[home].id).join(" → "))];
     }));
     fill(at("#rings"), h("ul", { class: "divide-y divide-line border-y border-line bg-panel" }, [...this.items.values()]));
     let i = 0;

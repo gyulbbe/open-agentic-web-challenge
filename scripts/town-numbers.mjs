@@ -12,22 +12,30 @@ import { TOWN_RULES, townFinder } from "../src/lib/town-story.js";
 const file = (name) => new URL(`../src/${name}`, import.meta.url);
 const read = async (name) => JSON.parse(await readFile(file(name), "utf8"));
 
-/** The whole town, with every note read and the cards that ask for money or papers set aside. */
-export async function wholeTown() {
+/** The whole town, with every note read or none, and the cards that ask for money or papers set aside. */
+export async function wholeTown({ notes = true } = {}) {
   const board = await read("desks/canal-quarter/cards.json");
   const town = {};
   for (const name of ["harbour-row", "millrace", "saint-brigids"]) town[name] = { homes: await read(`desks/${name}/homes.json`) };
   const aside = new Set(board.filter((card) => card.warnings).map((card) => card.id));
-  return townFinder(town, board, new Set(board.map((card) => card.id)), aside);
+  return townFinder(town, board, new Set(notes ? board.map((card) => card.id) : []), aside);
 }
 
-/** @returns {Promise<{households:number, rows:{key:string, count:number}[]}>} */
+/**
+ * `unread` is `ring5` without the notes: what code finds when nobody has read anything.
+ * `others` counts those who find a ring through somebody else's note.
+ *
+ * @returns {Promise<{households:number, rows:{key:string, count:number}[], others:number}>}
+ */
 export async function townNumbers() {
   const { cards } = await wholeTown();
+  const { cards: listed } = await wholeTown({ notes: false });
   const { households, upTo } = countSwaps({ cards, rules: TOWN_RULES });
+  const unread = countSwaps({ cards: listed, rules: TOWN_RULES }).upTo[5];
+  const writers = [cards, listed].map((some) => countSwaps({ cards: some, rules: TOWN_RULES }, "canal_quarter").upTo[5]);
   const own = Object.keys(TOWN_RULES).reduce((sum, desk) => sum + countSwaps({ cards: cards.filter((card) => card.desk === desk), rules: TOWN_RULES }).upTo[2], 0);
-  const count = { own, pair: upTo[2], ring3: upTo[3], ring4: upTo[4], ring5: upTo[5] };
-  return { households, rows: Object.entries(count).map(([key, value]) => ({ key, count: value })) };
+  const count = { own, pair: upTo[2], ring3: upTo[3], ring4: upTo[4], ring5: upTo[5], unread };
+  return { households, rows: Object.entries(count).map(([key, value]) => ({ key, count: value })), others: upTo[5] - unread - (writers[0] - writers[1]) };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
