@@ -72,9 +72,12 @@ export class ChatPanel {
     this.log.focus({ preventScroll: true });
   }
 
+  /** Go to the end of the conversation, but not past the visitor's last message: a long answer is read from its beginning. */
   toEnd() {
-    this.log.scrollTop = this.log.scrollHeight;
-    this.placed = this.log.scrollTop;
+    const { log, question } = this;
+    const start = question ? log.scrollTop + question.getBoundingClientRect().top - log.getBoundingClientRect().top - 8 : Infinity;
+    log.scrollTop = Math.min(log.scrollHeight, start);
+    this.placed = log.scrollTop;
     this.reading = false;
   }
 
@@ -84,6 +87,7 @@ export class ChatPanel {
     if (typeof content === "string") bubble.append(...words(content, this.knows));
     else bubble.append(content);
     this.log.append(bubble);
+    if (who !== "them") this.question = who === "me" ? bubble : null;
     this.toEnd();
     return bubble;
   }

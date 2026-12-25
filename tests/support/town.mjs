@@ -70,11 +70,12 @@ const roles = demoRoles(answers, { desks, areas });
 /**
  * Say something to the demo voice, and let it use the page's own actions.
  *
+ * @param {string} [before] what it had said last, if not the page's own next line
  * @returns {Promise<{tools: string[], text: string}>} what it called, and what it said. When it
  *   sends for another agent, the text is what it asks that agent for.
  */
-export async function ask(notebook, words) {
-  const { say } = await notebook.next();
+export async function ask(notebook, words, before) {
+  const { say = before } = before ? {} : await notebook.next();
   notebook.hear(words);
   const messages = [{ role: "system", content: "You are the assistant of Round the Houses." }, { role: "user", content: "…" }, { role: "assistant", content: say }, { role: "user", content: withNote(words, await notebook.stepForAgents(words)) }];
   const tools = [];

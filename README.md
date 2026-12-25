@@ -76,6 +76,20 @@ two other landlords it is 44.
 Every desk has a link that opens Round the Houses with its door on the ring road. Signed rings reach the landlord by email or in
 a system of its own, and the desk checks every signature again. The format behind it is small and open: [the swap card](docs/SWAP_CARD.md).
 
+## Take a part
+
+Each of these can be used without the rest. The two libraries need nothing but the swap card's own file.
+
+| Part | What it does |
+| --- | --- |
+| [The swap desk kit](#for-landlords-councils-and-tenants-groups-the-swap-desk-kit) | Turns a spreadsheet of homes into an agentic website, in the browser or with one command |
+| [The swap card](docs/SWAP_CARD.md) | A small open format: one home, one household's needs, no names, and nothing assumed that nobody said |
+| [`ring-finder.js`](src/lib/ring-finder.js) | Finds rings of two to five homes, mends a broken one, and says which small change would open one |
+| [`quotes.js`](src/lib/quotes.js) | "Quote or drop": a fact that an agent files counts only if its words are in the text |
+| [`small-models.js`](src/lib/assistant/small-models.js) | Puts right the usual slips of a small model in the agentic-web runtime |
+| [The gate for visits](src/lib/assistant/visits.js) | Lets words and data out to another site only after the visitor has read them and said yes |
+| [The model report](docs/MODELS.md) | Plays a whole story in Chrome with any model, and checks what the agents did |
+
 ## Swap Day
 
 What if a whole town moved on one day? Rings compete for the same homes, so the question is which rings to pick.

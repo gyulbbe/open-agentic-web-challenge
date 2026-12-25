@@ -4,7 +4,7 @@
 
 /** How people begin when they agree, a line for each language. */
 const YES = `
-  yes, yeah, yep, yup, sure, ok, okay, alright, all right, go on, go ahead, do it, do that, please do, let's do it, let's do that, let's go, of course, sounds good, fine by me, fine with me, why not
+  yes, yeah, yep, yup, sure, ok, okay, alright, all right, go on, go ahead, do it, do that, please do, let's do it, let's do that, let's go, of course, sounds good, sounds great, looks good, looks great, that works, works for me, fine by me, fine with me, why not
   ja, jawohl, jo, gern, gerne, klar, einverstanden, mach das, mach es, nur zu, los geht's
   oui, ouais, d'accord, vas-y, allez-y, volontiers, bien sûr
   sí, si(?! ?\\p{L}), vale, claro, adelante, de acuerdo, por supuesto, hazlo, dale
@@ -25,7 +25,7 @@ const YES = `
 
 /** How they begin when they do not, or not yet. */
 const NO = `
-  no(?! (?:problem|worries)), nope, nah, not yet, not now, not today, later, maybe later, wait, stop, hold on, don't, rather not
+  no(?! (?:problem|worries)), nope, nah, skip, no need, another time, maybe tomorrow, let me think, not yet, not now, not today, later, maybe later, wait, stop, hold on, don't, rather not
   nein, nee, noch nicht, jetzt nicht, lieber nicht, später, warte, stopp, halt
   non, pas encore, pas maintenant, plus tard, attends, attendez
   todavía no, aún no, ahora no, más tarde, luego, espera, espere, não, ainda não, agora não, mais tarde, depois

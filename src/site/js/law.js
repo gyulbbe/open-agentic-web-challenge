@@ -47,25 +47,29 @@ const ASKS = {
   ],
   time: [
     /\bhow (?:long|much time|many (?:days|weeks|months))\b.*\b(?:landlord|council|answer|reply|decide|refuse)\b/i,
-    /\b(?:landlord|council)\b.*(?:n't|\bnot|\bnever)\b.*\b(?:answer|reply|answers|replies|answered|replied)\b/i,
+    /^(?!.*\b(?:web)?sites?\b).*\b(?:landlord|council)\b.*(?:n't|\bnot|\bnever)\b.*\b(?:answer|reply|answers|replies|answered|replied)\b/i,
     /(?:n't|\bnot|\bnever)\b.*\b(?:answered|replied)\b.*\blaw\b/i,
     /\btime limit\b/i,
+    /\bhow long\b.*\btakes?\b(?!.*\b(?:find|search|read)\b)/i,
   ],
   permission: [
-    /\b(?:landlord|council)\b.*\b(?:refuse|say no|says no|said no|agree|object|reject|stop)\b/i,
+    /\b(?:landlord|council)\b.*\b(?:refus(?:e[sd]?|al)|say no|says no|said no|agree[sd]?|object(?:s|ed)?|reject(?:s|ed)?|stops?|den(?:y|ies|ied)|blocks?|approves?)\b/i,
     /\b(?:ask|tell)\b.*\b(?:landlord|council) first\b/i,
-    /\bpermission\b|\b(?:my|our) rights\b|\bright to swap\b/i,
+    /^(?!.*\bagents?\b).*\bpermission\b|\b(?:my|our) rights\b|\bright to swap\b/i,
   ],
   ring: [
-    /\b(?:legal|legally|illegal|against the law)\b/i,
+    /\b(?:legal|legally|illegal|the law)\b/i,
     /\b(?:swaps?|swapping|rings?|this|that|it)\b.*\ballowed\b|\ballowed\b.*\b(?:swap|ring)\b/i,
   ],
 };
 const ABOUT_A_HOME = /\b[A-Z]{2}-\d{2}\b|\b(?:pets?|cats?|dogs?)\b/i;
 
+/** Many people leave the question mark out. "May is fine" is no question. */
+const QUESTION = /\?|^\W*(?:(?:so|and|but|ok(?:ay)?|hi|hello)\W+)*(?:how|what|why|when|who|which|where|is|are|can|could|do|does|did|will|would|should|must|may (?:i|we|my|our|they)|am i)\b/i;
+
 /** Which part of the law an English message is about, or "". */
 export function lawTopic(text) {
-  const asks = text.includes("?");
+  const asks = QUESTION.test(text);
   const isAbout = (topic) => ASKS[topic].some((pattern) => pattern.test(text));
   // Somebody who is asked for money needs this answer, with or without a question mark.
   if (DEMAND.test(text) || (asks && isAbout("money"))) return RENT.test(text) ? "" : "money";

@@ -89,7 +89,7 @@
 @utility bubble-them { @apply max-w-[94%] space-y-2 self-start; }
 @utility bubble-me { @apply max-w-[85%] self-end rounded-sm bg-ink px-3 py-2 text-panel; }
 @utility bubble-note { @apply self-stretch border-l-4 border-warn bg-sunk px-3 py-2 text-sm; }
-@utility voice-label { @apply flex cursor-pointer items-center gap-2 self-start text-left text-sm text-soft underline underline-offset-3 hover:text-ink; }
+@utility voice-label { @apply flex min-h-6 cursor-pointer items-center gap-2 self-start text-left text-sm text-soft underline underline-offset-3 hover:text-ink; }
 @utility working { @apply inline-block size-3 shrink-0 animate-spin rounded-full border-2 border-accent border-t-transparent; }
 @utility door-window { fill: var(--window); }
 @utility door-unknown { font: 700 18px var(--font-display); fill: var(--ink); }

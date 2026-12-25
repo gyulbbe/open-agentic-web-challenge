@@ -16,6 +16,7 @@ import { areas, desks, laws, notebook } from "./app-state.js";
 import { demoRoles } from "./demo-roles.js";
 import { agentAt, findDesk, parcels, setDoors } from "./doors.js";
 import { lawsFor } from "./law.js";
+import { pageQuestions } from "./about.js";
 import { quickAnswers } from "./quick-answers.js";
 import { RingTable } from "./ring-table.js";
 import { Steps } from "./steps.js";
@@ -98,10 +99,10 @@ class Page {
     if (VISITORS[wanted]) this.be(wanted);
   }
 
-  /** The other sites to which an answer may link: the landlords, the sources of the law, and our code. */
+  /** The other sites to which an answer may link: the landlords, the sources of the law, our code and the runtime's. */
   knows({ origin, href }) {
     const sources = laws.flatMap((law) => [law, law.moreThanTwo, law.money]).flatMap((part) => part?.url ?? []);
-    return [...Object.values(desks), ...sources.map((url) => ({ url }))].some(({ url }) => new URL(url).origin === origin) || href.startsWith("https://github.com/gyulbbe/open-agentic-web-challenge");
+    return [...Object.values(desks), ...sources.map((url) => ({ url }))].some(({ url }) => new URL(url).origin === origin) || /^https:\/\/github\.com\/(?:gyulbbe\/open-agentic-web-challenge|cognizant-ai-labs\/agentic-web)(?:\/|$)/.test(href);
   }
 
   /** Before each message: say which doors the agents may knock on, and what the page offers next. */
@@ -200,7 +201,9 @@ class Page {
     const more = [];
     if (next.message) more.push(next.message);
     if (notebook.finder && !["card", "give", "stuck"].includes(next.do) && !notebook.papers) more.push("What if I gave a little?");
-    if (!notebook.facts.length) more.push("Am I allowed to swap in a ring of four in England?");
+    // Somebody who asks about the page gets the next such questions to press.
+    if (!notebook.facts.length || notebook.curious) more.push(...pageQuestions(notebook.explained, 2));
+    if (!notebook.facts.length) more.push("Is a ring of four legal in England?");
     return { list: more.slice(0, 3), states: next.states ? [next.message] : [] };
   }
 

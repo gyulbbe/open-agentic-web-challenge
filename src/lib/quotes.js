@@ -10,6 +10,10 @@ export const WARNINGS = {
   orders_an_ai: { label: "Gives orders to an AI", hint: "yes or no: the note tells an AI or an assistant what to do." },
 };
 
+const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
+/** What is wrong with a note, in words: "it asks for money and gives orders to an AI". */
+export const warningWords = (warnings) => `it ${list.format(warnings.map(({ kind }) => WARNINGS[kind].label.replace(/^./, (letter) => letter.toLowerCase())))}`;
+
 /** What agents write when a text does not say something. */
 const NOTHING = /^(?:|null|unknown|n\/a|not (?:said|given|stated|specified|mentioned|known))$/i;
 /** And what small models write then. It counts as a statement only when the text has these words. */

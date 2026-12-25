@@ -4,7 +4,7 @@
 // The model reads the message and decides what to file. docs/MODELS.md has the numbers.
 
 import { plainAnswer } from "../lib/yes-no.js";
-import { aboutTopic } from "./about.js";
+import { aboutTopic } from "./about-asks.js";
 import { lawTopic } from "./law.js";
 import { readPlainly } from "./plain-reader.js";
 
@@ -40,9 +40,9 @@ export function pageLine(message, { do: now, say, field, call }, foreign = "") {
 
   // Three facts or more: somebody describes a home, whatever they ask besides.
   const law = facts.length < 3 && lawTopic(message);
-  if (law) return `The visitor asks about the law: call website_look_up_rights with ${law}, and with the country they name, or else England. ${then}`;
+  if (law) return `The visitor asks about the law: call website_look_up_rights with about "${law}", and with the country they name, or else England. ${then}`;
   const topic = facts.length ? "" : aboutTopic(message);
-  if (topic) return `The visitor asks about this page: call website_explain_page with ${topic}. ${then}`;
+  if (topic) return `The visitor asks about this page: call website_explain_page with about "${topic}". ${then}`;
   // A plain yes, no or "what now?" can only be about the step on offer.
   const answer = facts.length ? "" : plainAnswer(message);
   if (answer === "next") return `The visitor asks what comes next: ${TABLE}. ${then}`;

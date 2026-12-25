@@ -7,7 +7,7 @@
 import { count } from "./lib/numbers.js";
 import { languageName } from "./lib/language.js";
 import { FIELDS, isHomeNumber } from "./lib/swap-card.js";
-import { WARNINGS } from "./lib/quotes.js";
+import { WARNINGS, warningWords } from "./lib/quotes.js";
 import { ringCode } from "./lib/ring-terms.js";
 import { LAW_TOPICS, lookUpLaw, placeIn } from "./js/law.js";
 import { ABOUT, ABOUT_TOPICS, whoAnswers } from "./js/about.js";
@@ -44,16 +44,17 @@ const factsFrom = (args) => Object.entries(args).filter(([name]) => Object.hasOw
 
 /** Make the page's actions work on one notebook. Tests use a notebook of their own. */
 export function actionsFor(notebook, laws) {
-  /** What to tell the visitor: what happened, and what the page offers next. */
-  const say = async (happened = "") => `${happened}${happened.includes("\n") ? "\n\n" : happened && " "}${(await notebook.next()).say}`;
+  /** What to tell the visitor: what happened, and what the page offers next. After a long answer that gets a paragraph of its own. */
+  const say = async (happened = "") => `${happened}${happened.includes("\n") || happened.length > 200 ? "\n\n" : happened && " "}${(await notebook.next()).say}`;
   const refuse = async (reason) => ({ ok: false, say: await say(reason) });
 
   const doors = () => Object.values(notebook.desks).map((desk) => ({ landlord: desk.name, link: desk.url, homes: notebook.lists.get(desk.key)?.homes.length ?? "not asked yet" }));
 
-  /** What a search found, short enough for a small model. */
+  /** The rings on the table, short enough for a small model. Once everybody has signed one, that is the only one that counts. */
   const ringReport = async () => {
-    const ready = await Promise.all(notebook.rings.slice(0, 3).map(async (ring) => ({ ring: await ringCode(ring), homes: ring.homes.length, moves: notebook.ringWords(ring), dates: `${ring.window.from} to ${ring.window.to}` })));
-    return { possible_rings: notebook.rings.length, best_rings: ready };
+    const signed = notebook.papers?.sealed ? { said: "everybody in it has said yes" } : {};
+    const rings = await Promise.all(notebook.talkedOf.slice(0, 3).map(async (ring) => ({ ring: await ringCode(ring), homes: ring.homes.length, moves: notebook.ringWords(ring), dates: `${ring.window.from} to ${ring.window.to}`, ...signed })));
+    return { possible_rings: notebook.talkedOf.length, best_rings: rings };
   };
 
   /** The next note for the reader, or what the whole pile came to. */
@@ -64,7 +65,7 @@ export function actionsFor(notebook, laws) {
       const again = note.again ? " Last time its values were words. Write numbers as digits, dates like 2027-03-01, and otherwise yes or no." : "";
       return { note: { card: note.id, text: note.note }, left, now: `File card ${note.id} with website_file_note before you answer. Copy its words in ${language}.${again}`, fresh: true };
     }
-    const aside = done.filter((one) => one.state === "aside").map((one) => ` I set ${one.id} aside: it ${joined(one.warnings.map(({ kind }) => WARNINGS[kind].label[0].toLowerCase() + WARNINGS[kind].label.slice(1)))}.`);
+    const aside = done.filter((one) => one.state === "aside").map((one) => ` I set ${one.id} aside: ${warningWords(one.warnings)}.`);
     // Code words the report. Otherwise a note could slip its own words into it.
     return { left: 0, say: await say(`I read ${count(done.length, "note")}.${aside.join("")}`), final: true };
   };
@@ -234,15 +235,19 @@ export function actionsFor(notebook, laws) {
     },
     {
       name: "explain_page",
-      description: "Explain this page and its assistant. Call it for a greeting, and for every question about what this is, how it works, what is real or made up, who sees the visitor's words, whether it is AI, whether they can trust it, what a yes means, what happens to an API key, what it costs, who made it or how a landlord can join.",
+      description: "Explain this page and its assistant. Call it for a greeting, and for every question about what this is, whom it helps, how it works, what is real or made up, who sees the visitor's words, which AI or agents work here, how rings are found, how this differs from other services, what it does about scams, what a yes means, what happens to an API key, what it costs, who made it or how a landlord can join.",
       effect: "read",
       inputSchema: {
         type: "object",
         additionalProperties: false,
         required: ["about"],
-        properties: { about: { type: "string", enum: ABOUT_TOPICS, description: "what: what this page does and what you can do, also for a greeting. how: how it works, step by step. real: what is real and what is made up. ai: whether an AI, a script or a person answers, and in which languages. agents: which agents there are and what each does. trust: why they can trust it, and whether it is safe. yes: what a yes means, and what happens when somebody says no. join: how a landlord or a group gets a door here. privacy: where the visitor's words and card go. key: what happens to an API key, and whether one is needed. cost: what it costs. maker: who made it." } },
+        properties: { about: { type: "string", enum: ABOUT_TOPICS, description: "what: what this page does and what you can do, also for a greeting. problem: which problem it solves, and for whom. how: how it works, step by step. real: what is real and what is made up. ai: whether an AI, a script or a person answers, which models work, and in which languages. agents: which agents there are and what each does. different: what is new here, how it differs from other swap services, and why it needs agents. search: how rings are found, how long they can be, and Swap Day. rivals: what happens when two people want the same home. mistakes: what happens when a model is wrong, and which parts are code. limits: what a ring or this page cannot do. scams: what happens to dishonest notes, and to somebody who tries to trick the agents. tech: what it is built on, and how the sites talk to each other. numbers: where the statistics come from. trust: why they can trust it, and whether it is safe. yes: what a yes means, and what happens when somebody says no. join: how a landlord or a group gets a door here. privacy: where the visitor's words and card go. key: what happens to an API key, and whether one is needed. reuse: which parts other people can use for their own projects. cost: what it costs. maker: who made it, its code and its name." } },
       },
-      execute: async ({ about }) => ({ ok: true, say: await say(`${about === "ai" ? `${whoAnswers(notebook.model)} ` : ""}${ABOUT[about]}`) }),
+      execute: async ({ about }) => {
+        notebook.explained.add(about);
+        notebook.curious = true;
+        return { ok: true, say: await say(`${about === "ai" ? `${whoAnswers(notebook.model)} ` : ""}${ABOUT[about]}`) };
+      },
     },
   ].map((action) => ({ availability: "local-only", ...action }));
 }

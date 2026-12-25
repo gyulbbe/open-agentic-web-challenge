@@ -6,7 +6,7 @@ import { RingFinder } from "../lib/ring-finder.js";
 import { dayWords } from "../lib/dates.js";
 import { count, countWord } from "../lib/numbers.js";
 import { accessWords, bedWords, blankCard, cardProblems, copyCard, fromTable, homeLine, homeWords, isHomeNumber, leftOpen, NO_NUMBER, openQuestions, parseValue, readField, SOFT_TOPICS, wantsLine, writeField } from "../lib/swap-card.js";
-import { checkFacts, checkWarnings, NO_SENSE, plainWarnings, sameWords, WARNINGS } from "../lib/quotes.js";
+import { checkFacts, checkWarnings, NO_SENSE, plainWarnings, sameWords, warningWords } from "../lib/quotes.js";
 import { isLanguage, languageName, languageOf } from "../lib/language.js";
 import { nowOrNext } from "../lib/now-or-next.js";
 import { plainAnswer } from "../lib/yes-no.js";
@@ -37,6 +37,9 @@ export class Notebook extends EventTarget {
     this.reading = { areas, reread: readValue, correct: readBetter };
     this.cast = cast;
     this.pause = pause;
+    /** What the visitor has read about this page, and whether they have just asked about it. */
+    this.explained = new Set();
+    this.curious = false;
     this.begin();
   }
 
@@ -59,6 +62,8 @@ export class Notebook extends EventTarget {
     this.rings = [];
     this.nearly = [];
     this.toRead = [];
+    this.mended = null;
+    this.ideas = null;
     this.papers = null;
     this.receipt = null;
     this.signers = new Map();
@@ -79,6 +84,7 @@ export class Notebook extends EventTarget {
    */
   hear(text, typed = true) {
     this.said.push(text);
+    this.curious = false;
     if (typed) this.language = languageOf(text, this.language);
   }
 
@@ -328,6 +334,7 @@ export class Notebook extends EventTarget {
   /** Work out the rings again after anything changed. */
   refresh() {
     this.ideas = null;
+    this.mended = null;
     if (!this.homesSeen || cardProblems(this.card).length) { this.finder = null; this.rings = []; this.nearly = []; this.toRead = []; return; }
     const cards = this.cards();
     cards[0].mine = true;
@@ -341,7 +348,13 @@ export class Notebook extends EventTarget {
     this.nearly = this.finder.rings(id, { state: "nearly", max: 4, without: this.gone }).filter((ring) => !asked.has(`${ring.question.home} ${ring.question.topic}`));
     this.toRead = this.finder.notesToRead(id, { without: this.gone });
     if (this.papers && !this.papers.sealed && this.gone.size) this.mended = this.finder.mend(this.papers.ring, this.gone).filter((ring) => ring.state === "ready" || !asked.has(`${ring.question.home} ${ring.question.topic}`));
-    else this.mended = null;
+  }
+
+  /** The rings to talk about now, the most important first: the one that everybody has been asked about, or those that are possible. */
+  get talkedOf() {
+    if (this.papers && !this.papers.broken) return [this.papers.ring];
+    const mended = (this.mended ?? []).filter((ring) => ring.state === "ready");
+    return [...mended, ...this.rings.filter((ring) => !mended.some((one) => one.id === ring.id))].map((ring) => this.agreedWindow(ring));
   }
 
   /** The ring the page shows first: a mended one when somebody has dropped out. */
@@ -643,7 +656,7 @@ export class Notebook extends EventTarget {
     const note = this.notes.get(id);
     return {
       home: id, landlord: this.desks[card.desk]?.name || "a pasted advert", is: homeLine(card, this.areas), wants: wantsLine(card, this.areas),
-      ...(note ? { note_state: { unread: "not read yet", read: "read", aside: `set aside: ${list.format(note.warnings.map((one) => WARNINGS[one.kind].label.toLowerCase()))}` }[note.state] } : {}),
+      ...(note ? { note_state: { unread: "not read yet", read: "read", aside: `set aside: ${warningWords(note.warnings)}` }[note.state] } : {}),
     };
   }
 }

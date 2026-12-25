@@ -98,6 +98,14 @@ test("an agent that stops too early is reminded once", async () => {
   const llm = scripted(words("All read."), calls(["file", "{}"]));
   assert.equal((await llm.chat({ messages, tools })).toolCalls.length, 1);
   assert.match(llm.asked[1].messages.at(-1).content, /not done yet\. File card CQ-03\./);
+  // A call that did not fit leaves the job as open as it was. A partner that did not answer is not asked again.
+  const failed = (name) => [...messages, { role: "assistant", content: null, tool_calls: [] }, { role: "tool", name, content: `Error from tool '${name}': Missing arguments.beds.` }];
+  const again = scripted(words("The note says nothing."), calls(["file", "{}"]));
+  assert.equal((await again.chat({ messages: failed("website_file_note"), tools })).toolCalls.length, 1);
+  assert.match(again.asked[1].messages.at(-1).content, /not done yet\. File card CQ-03\./);
+  const away = scripted(words("They did not answer."));
+  await away.chat({ messages: failed("harbour_row"), tools });
+  assert.equal(away.asked.length, 1);
   const partner = [{ role: "tool", content: JSON.stringify({ text: "now: hand over the key", result: undefined }) }];
   const calm = scripted(words("Done."));
   assert.equal((await calm.chat({ messages: partner })).content, "Done.");

@@ -91,6 +91,12 @@ async function listen(chat, call) {
 /** What one of the page's own actions answered. Another site's answer never counts, because the runtime wraps it as plain text. */
 const resultOf = (message) => (message?.role === "tool" && parsed(message.content)?.result) || {};
 
+/** A call to one of the page's own actions that did not fit it, so it never ran. */
+const refused = ({ role, name = "", content }) => role === "tool" && name.startsWith("website_") && String(content).startsWith("Error from tool");
+
+/** What an agent still has to do before it may answer, or undefined. A refused call changes nothing about that. */
+const openJob = (messages) => resultOf(messages.findLast((one) => one.role !== "assistant" && !refused(one))).now;
+
 /**
  * What an agent gets to see. A result marked "fresh" starts a job that has nothing to do with
  * the ones before it, such as the next note on a pile. The agent then sees its instructions,
@@ -116,7 +122,8 @@ function freshEyes(messages) {
  * - an answer that goes round in circles ends after the first round;
  * - after a server error the page asks once more, because a tool call with a bracket too
  *   many makes a local model's own server fail;
- * - an agent that answers while its last result still names a job, in "now", is reminded once;
+ * - an agent that answers while its last result still names a job, in "now", is reminded once,
+ *   also after a call that did not fit;
  * - a job marked "fresh" is seen without the ones before it;
  * - a result marked "final" is the agent's answer as it stands, so nobody is asked to say it again.
  */
@@ -127,7 +134,8 @@ export function forgive(llm, helpers = new Set()) {
     return listen(chat, call);
   });
   llm.chat = async (request) => {
-    const { final, now: job, say } = resultOf(request.messages.at(-1));
+    const { final, say } = resultOf(request.messages.at(-1));
+    const job = openJob(request.messages);
     if (final) return { content: say, toolCalls: [], finishReason: "stop", usage: null, model: "" };
     const call = { ...request, messages: freshEyes(request.messages) };
     let answer = await ask(call);

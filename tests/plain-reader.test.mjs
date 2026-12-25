@@ -63,6 +63,23 @@ test("words that add something, in several languages", () => {
   for (const text of ["It is too expensive in Ropewalks, so Millrace", "Only Millrace.", "Nur Millrace"]) assert.ok(!saysAlso(text), text);
 });
 
+test("a household counts everybody it names, and nobody it leaves open", () => {
+  for (const [words, people] of [
+    ["just me and my daughter", 2], ["It's just me and my two kids", 3], ["me and my elderly mother", 2], ["We are a couple with two kids", 4], ["my partner, my son and me", 3], ["My wife and I have two kids", 4],
+    ["Me, my husband, two kids and a dog", 4], ["two adults and a baby", 3], ["me, my wife and our twins", 4], ["I live with my parents and my brother", 4], ["just me and the cat", 1], ["Just me.", 1], ["I live alone with my cat", 1],
+    ["my husband and I, and a baby on the way", 2], ["Me and my partner, and a baby is due in May", 2],
+    ["me and my kids", undefined], ["just me and my kids", undefined], ["I have two kids", undefined], ["a couple of weeks", undefined], ["my son and my daughter go to school here", undefined],
+  ]) assert.equal(values(words).people, people && String(people), words);
+});
+
+test("what somebody says of the next home counts, whatever the page has just asked", () => {
+  const beds = "How many bedrooms does your home have now?";
+  for (const [words, question, expected] of [
+    ["anywhere really", beds, { want_areas: "any" }], ["max 550", beds, { want_rent_max: "550" }], ["550 at most", "What is your rent a month?", { want_rent_max: "550" }],
+    ["550", "What is your rent a month?", { home_rent: "550" }], ["3", beds, { home_beds: "3" }],
+  ]) assert.deepEqual(values(words, question), expected, words);
+});
+
 test("code counts the floors that a small model miscounts", () => {
   for (const [words, floor] of [["en un segundo sin ascensor", 2], ["tercera planta", 3], ["drugie piętro bez windy", 2], ["trzecim piętrze", 3], ["im dritten Stock", 3], ["au deuxième étage", 2], ["terceiro andar", 3], ["quarto piano", 4], ["tweede verdieping", 2], ["2nd floor", 2]]) assert.equal(readBetter("home_stairs", words, 1), floor, words);
   // Not sure: two floors, flights that are counted, a lift, and languages where the first floor is the ground.

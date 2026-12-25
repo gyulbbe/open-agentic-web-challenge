@@ -33,6 +33,19 @@ const QUESTIONS = {
     ["Which landlords are there?", [TABLE], /Millrace Housing Co-op/],
     ["What are the rules at Harbour Row?", [TABLE], /assistant that answers:\n- \[Harbour Row Homes\]\(\S+\): not asked yet\n\n/],
     ["Show me 2 bed homes in Canalside", [SAVE], /Noted\. Your next home: 2 bedrooms, Canalside\./],
+    ["Why agents, and not a search box?", [PAGE], /your own browser asks them all/],
+    ["What if two people want the same home?", [PAGE], /each household moves only once/],
+    ["How do the agents talk to each other?", [PAGE], /publishes its agents in a file/],
+    ["Is this accessible?", [TABLE], /with a keyboard alone/],
+    ["show me a demo", [TABLE], /^Press “Maya” above the picture/],
+    ["what does the law say", [LAW], /England/],
+    ["What if my landlord refuses?", [LAW], /only on the grounds in the Act/],
+    ["dunno", [TABLE], /^A rough answer will do.*\n\nHow many bedrooms does your home have now\?$/],
+    ["start", [TABLE], /^How many bedrooms does your home have now\?$/],
+    ["qwertz", [TABLE], /did not understand that\. A number is enough\./],
+    ["max 550", [SAVE], /^Noted\. Your next home: up to £550 a month\./],
+    ["anywhere really", [SAVE], /^Noted\. Your next home: any area\./],
+    ["Can my daughter and I swap with somebody?", [TABLE], /No ring is possible yet/],
   ],
   card: [
     ["go ahead and ask the landlords", ["door_knocker"], /lists/],
@@ -53,10 +66,12 @@ const QUESTIONS = {
   lists: [
     ["ok read them", ["card_reader"], /notes/],
     ["why did nothing match?", [TABLE], /no ring closes/],
+    ["How many homes did you find?", [TABLE], /^154 homes are on the lists that came in: 58 from Harbour Row Homes/],
+    ["What's in the notes?", [TABLE], /in 15 languages/],
     ["We also like the Hill", [SAVE], /Noted\. Your next home: .*St Brigid's Hill\./],
   ],
   ring: [
-    ["why did you set CQ-11 aside?", [TABLE], /The note was set aside: asks for money/],
+    ["why did you set CQ-11 aside?", [TABLE], /The note was set aside: it asks for money/],
     ["when would I move?", [TABLE], /Between 1 February 2027 and 15 April 2027/],
     ["Which home do I get?", [TABLE], /You would get CQ-05/],
     ["Tell me about the ring", [TABLE], /joins 4 homes/],
@@ -67,6 +82,7 @@ const QUESTIONS = {
   ],
   no: [
     ["Why did Tomasz say no?", [TABLE], /Tomasz \(SB-07\) said no: “/],
+    ["why did he say no", [TABLE], /^Tomasz \(SB-07\) said no: “/],
     ["Who said yes?", [TABLE], /\*\*Walter\*\*: yes/],
     ["Who are Tomasz and Noor?", [TABLE], /^Noor \(SB-19\): .*\nTomasz \(SB-07\) said no: “/],
     ["Can we fix it?", [TABLE], /^One question could mend the ring/],
@@ -74,11 +90,22 @@ const QUESTIONS = {
   ],
   signed: [
     ["What did Noor say?", [TABLE], /Noor \(SB-19\) said yes: “/],
+    ["Which ring did we get?", [TABLE], /^This is the ring to which everybody has said yes:\n- \*\*VG6W-VC3B\*\*: You would get CQ-05/],
+    ["Tell me about the ring", [TABLE], /^\*\*VG6W-VC3B\*\* joins 4 homes/],
+    ["When do we move?", [TABLE], /2027, if every landlord agrees in writing/],
+    ["Has everybody agreed?", [TABLE], /\*\*Noor\*\*: yes/],
+    ["are we done?", [TABLE], /^Everybody has said yes\. Shall I hand the ring in/],
     ["How do I hand it in?", [TABLE], /opens their own window/],
     ["Can somebody still back out?", [PAGE], /A yes is no contract/],
     ["send it to my landlord", ["go_between"], /^Hand the ring in\.$/],
   ],
 };
+
+test("somebody who is not understood twice gets a short answer the second time", async () => {
+  const before = "I am the demo voice, a script, and I did not understand that.\n\nWhich areas would you move to?";
+  assert.match((await ask(await upTo.start(), "qwertz", before)).text, /^Sorry, I am only a script, and I did not get that either\. A number is enough\.\n\nHow many bedrooms/);
+  assert.match((await ask(await upTo.start(), "Is it far from the harbour?", before)).text, /^Sorry, .* Try “Why agents\?”/, "a question gets examples of questions");
+});
 
 for (const [point, questions] of Object.entries(QUESTIONS)) {
   for (const [words, tools, answer] of questions) {

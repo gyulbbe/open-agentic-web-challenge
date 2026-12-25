@@ -73,7 +73,8 @@ and repeats its question.
 
 **A job that is not finished has a name.** Results that expect another call say so in `now`: "File card CQ-05 before you
 answer." The note reader once stopped after five notes of six. An agent that answers while `now` is still open is
-reminded once.
+reminded once. That also holds after a call that did not fit the tool. Twice the reader filed a card with nothing but its number. The
+first time it tried again. The second time it gave up, and the rest of that pile stayed unread.
 
 **One note at a time.** The note reader used to see every note it had already read. Once, on the public site, it finished a
 Ukrainian note and then copied the next one, which was Spanish, in Cyrillic letters. None of those words were in the note, so

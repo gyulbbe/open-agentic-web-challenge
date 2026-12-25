@@ -53,14 +53,40 @@ export function namesOwnHome(text, number) {
   return clauses(text).some((part) => named.test(part) && !ASKS_FOR.test(part));
 }
 
+/** People whom somebody lives with. A baby on the way is not there yet. */
+const KIN = "(?:partner|wife|husband|girlfriend|boyfriend|fianc[ée]e?|spouse|sons?|daughters?|kids?|child(?:ren)?|bab(?:y|ies)|toddlers?|teen(?:ager)?s?|twins|mum|mom|mother|dad|father|parents?|sisters?|brothers?|grand(?:son|daughter|mother|father|child|children|parents|ma|pa)s?|nan|gran|nieces?|nephews?|aunt|uncle|cousins?|friends?|flatmates?|lodger|adults?)\\b(?!\\W+(?:is |are )?(?:on the way|due|coming))";
+const MEMBER = `(?:me|myself|i|(?:an? )?couple(?! of)|(?:(?:my|our|an?|the|other|grown-up|adult|teenage|little|young|older|elderly|${N.slice(1, -1).replace("\\d+", "[1-9]")}) ){0,4}${KIN})\\b`;
+const TOGETHER = "(?:,? (?:and|with|plus|have|have got|(?:live|living)(?: here| alone| together)? with) |, | & )";
+/** "Me and my two kids", "a couple with a baby", "two adults and one child". */
+const HOUSEHOLD = `\\b${MEMBER}(?:${TOGETHER}${MEMBER})+`;
+/** These words alone leave open how many there are. */
+const SEVERAL = /\b(?:sons|daughters|kids|children|babies|toddlers|teens|teenagers|sisters|brothers|grand\w+s|grandchildren|nieces|nephews|cousins|friends|flatmates|adults)\b/i;
+
+/** How many people such a list names, or undefined. "My kids and me" can be any number, and "I have two kids" leaves a partner open. */
+function headcount(list) {
+  if (/^i have\b/i.test(list)) return undefined;
+  const members = list.match(new RegExp(MEMBER, "gi"));
+  // Two brothers are not the writer's household unless the writer is in it.
+  if (!members.some((one) => /^(?:me|myself|i)$|couple|\badults?$/i.test(one))) return undefined;
+  const counts = members.map((one) => {
+    const named = new RegExp(`\\b${N}\\b`, "i").exec(one);
+    return named ? number(named[1]) : /couple|twins|parents$/i.test(one) ? 2 : SEVERAL.test(one) ? NaN : 1;
+  });
+  const sum = counts.reduce((all, one) => all + one, 0);
+  return Number.isNaN(sum) ? undefined : sum;
+}
+
 const PET = "(?:pets?|cats?|dogs?|animals?)";
 const LIFT = "(?:lift|elevator)\\b";
 const ALWAYS = [
+  rule("people", HOUSEHOLD, (m) => headcount(m[0])),
   rule("people", `${N} of us|${N} people|family of ${N}`, (m) => number(m[1] || m[2] || m[3])),
   rule("people", `${N} adults?(?:,? (?:and |with )?${N} (?:children|child|kids?))?`, (m) => number(m[1]) + (m[2] ? number(m[2]) : 0)),
-  rule("people", "\\b(?:it's |its )?just me\\b|on my own|\\blive alone", 1),
+  rule("people", `\\b(?:it's |its )?just me\\b(?!${TOGETHER}${MEMBER})|\\b(?:on my own|live alone)\\b(?! with (?!(?:\\w+ )?(?:cat|dog)))`, 1),
   rule("want_pets", "pets must be allowed|(?:the|my|our|a) (?:cat|dog) (?:comes|is coming)(?: too)?", "yes"),
   rule("want_pets", "(?:don't|do not) have (?:a |any )?pets?|no pets of (?:my|our) own", "no"),
+  rule("want_pets", "\\b(?:bring|take|add) (?:my|our) (?:cat|dog)s?\\b", "yes"),
+  rule("want_stairs_max", "\\b(?:i|we)(?:'m| am| are)? (?:use|in|need|have) a wheelchair\\b", 0),
   rule("want_pets", "(?:have|have got|'ve got) (?:an? |two |2 )(?:\\w+ )?(?:cat|dog)s?", "yes"),
   rule("move_from", `(?:from |between )?${DAY}${MONTH} ?(?:to|until|till|and|-|–) ?(?:the )?(?:end of )?(?:\\d{1,2} )?${MONTH}`, (m) => dayOf(m[1], m[2], false)),
   rule("move_to", `${MONTH} ?(?:to|until|till|and|-|–) ?(?:the )?(end of )?${DAY}${MONTH}`, (m) => dayOf(m[3], m[4], !m[3])),
@@ -98,7 +124,7 @@ const WANT = [
   rule("want_pets", "\\bno pets?\\b", "no"),
   rule("want_pets", `${PET} (?:are )?(?:allowed|ok|welcome|fine)`, "yes"),
   rule("want_outdoor", "\\bwithout (?:an? |any )?(?:balcony|garden|outside space)", "no"),
-  rule("want_outdoor", "somewhere to sit outside|outside space|with a (?:garden|balcony)", "yes"),
+  rule("want_outdoor", "somewhere to sit outside|outside space|(?:with|for|want|need|like|love) an? (?:garden|balcony)", "yes"),
 ];
 
 /**
@@ -150,6 +176,11 @@ const SHORT = [
   rule("want_areas", "\\b(?:any|anywhere)\\b", "any"),
   rule("want_pets", `\\b${PET}\\b`, "yes"),
   rule("move_from", `\\b${MONTH}`, (m) => dayOf("", m[1], false)),
+];
+/** What people say of their next home whatever the page has just asked. */
+const UNASKED = [
+  rule("want_areas", "^\\W*(?:(?:really|well|i don't mind,?|we don't mind,?) )?any ?(?:where|area)\\b|\\b(?:don't|do not) mind where\\b", "any"),
+  rule("want_rent_max", "\\b(?:max(?:imum)?|up to|at most|no more than|budget|limit)\\D{0,12}(\\d{3,4})\\b|\\b(\\d{3,4}) ?(?:pounds )?(?:max(?:imum)?|tops|at most)\\b", (m) => m[1] || m[2]),
 ];
 
 const TURN = new RegExp(`->|→|\\byours:|\\b(?:needs?|wants?|looking (?:for|to)|(?:find|show|get) (?:me|us)|search for|would like|would love|hoping for|prefer|interested in|moving to|in exchange for|in return for|(?:i|we)(?:'d| would| could| can)|and (?:could|can|would) (?:pay|live in|take)|for something|(?:(?<!\\bpay\\b.{0,12})for|after) (?:an? )?(?=${N}[ -]?bed))\\b`, "i");
@@ -203,7 +234,7 @@ function stretches(text, wanting) {
 export function readPlainly(text, question = "") {
   const facts = new Map();
   const file = (field, value, quote) => { if (!facts.has(field)) facts.set(field, { field, value: String(value), quote: quote.trim() }); };
-  const apply = (rules, part) => { for (const { field, pattern, value } of rules) { const match = pattern.exec(part); if (match) file(field, value(match), match[0]); } };
+  const apply = (rules, part) => { for (const { field, pattern, value } of rules) { const match = pattern.exec(part); const found = match && value(match); if (match && found !== undefined) file(field, found, match[0]); } };
   const asked = Object.keys(FIELDS).find((field) => FIELDS[field].ask && question.includes(FIELDS[field].ask)) || "";
   // What the page has just said that nobody told it: these are all about the next home.
   const open = openIn(question);
@@ -222,6 +253,7 @@ export function readPlainly(text, question = "") {
   }
   const short = text.length < 40 && !/\?|[A-Z]-\d/.test(text);
   // The words of one fact do not answer the question as well.
+  if (short && !facts.size && !asked.startsWith("want_")) apply(UNASKED, text);
   const rest = [...facts.values()].reduce((left, { quote }) => left.replace(quote, " "), text);
   if (short) for (const field of asked ? [asked] : open) if (!facts.has(field)) apply(SHORT.filter((one) => one.field.startsWith(field.replace(/_m(?:in|ax)$/, ""))), rest);
   // An area in a short text that comes unasked is a wish, in any language.

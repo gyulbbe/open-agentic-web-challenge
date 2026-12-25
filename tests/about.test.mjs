@@ -2,7 +2,8 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ABOUT, aboutTopic } from "../src/site/js/about.js";
+import { ABOUT, ABOUT_TOPICS, pageQuestions } from "../src/site/js/about.js";
+import { aboutTopic, nearestTopic } from "../src/site/js/about-asks.js";
 import { QUESTIONS } from "../scripts/model-report-tasks.mjs";
 
 for (const [says, topic] of [
@@ -12,10 +13,43 @@ for (const [says, topic] of [
   ["Who can see what I write here?", "privacy"], ["Is my data safe?", "privacy"],
   ["Where does my key go?", "key"], ["What happens to my API key?", "key"], ["Is my API key safe?", "key"], ["Do you store my key?", "key"], ["Do I need a key?", "key"],
   ["Is this AI?", "ai"], ["Are you a robot?", "ai"], ["Are you a real person?", "ai"], ["Am I talking to a human?", "ai"], ["Which model do you use?", "ai"],
+  ["hi there", "what"], ["what does this do", "what"], ["Tell me about this project", "what"], ["I don't understand", "how"], ["what should I type?", "how"],
+  ["How is this agentic?", "agents"], ["Show me the agents", "agents"], ["Can I use my own model?", "ai"], ["Does it work with GPT?", "ai"],
+  ["Why agents?", "different"], ["Why not just a search box?", "different"], ["How is this different from other swap sites?", "different"], ["Doesn't this exist already?", "different"],
+  ["How do you find the rings?", "search"], ["What is Swap Day?", "search"], ["How long can a ring be?", "search"], ["Do you use a genetic algorithm?", "search"],
+  ["What happens if two people want the same home?", "rivals"], ["What if somebody else gets there first?", "rivals"],
+  ["How do you stop scams?", "scams"], ["What about prompt injection?", "scams"], ["Can somebody trick the agents?", "scams"], ["Is this a scam?", "trust"], ["Is it safe?", "trust"],
+  ["How do the agents talk to each other?", "tech"], ["Do you have a backend?", "tech"], ["What is MCP?", "tech"], ["Where do the statistics come from?", "numbers"], ["Are the numbers right?", "numbers"],
+  ["What if I change my mind?", "yes"], ["What happens when someone says no?", "yes"], ["What did you send?", "privacy"], ["Do I need an account?", "cost"], ["Why is it called Round the Houses?", "maker"],
+  ["Do you know a letting agent?", ""], ["Ask your agent to knock.", ""], ["What is my home number?", ""], ["The numbers of the flats are on the doors.", ""], ["We want two bedrooms in the same area.", ""], ["We both want to stay in the same place.", ""], ["My landlord backed out.", ""],
   ["What does it cost?", "cost"], ["Is it free?", "cost"], ["Who made this?", "maker"], ["Is it open source?", "maker"],
   ["Hello, I live in a one bedroom flat.", ""], ["What's the flat MC-08 like?", ""], ["What comes next?", ""], ["Yes, please.", ""], ["Can you help me find a ring?", ""], ["Who has said yes so far?", ""],
   ["When do I get the key to the new flat?", ""], ["Does my landlord keep the key?", ""], ["Do I need the keys on the day?", ""],
 ]) test(`"${says}" is about ${topic || "something else"}`, () => assert.equal(aboutTopic(says), topic));
+
+test("what people say about homes, rings and landlords is not taken for a question about the page", () => {
+  for (const says of [
+    "What is the new flat like?", "What's the rent of the new home?", "Would others take my flat?", "Do others take pets?", "Does my landlord have to approve?", "I've been on the waiting list for six years.", "We're overcrowded.",
+    "Who pays for the removal van?", "Can I have a tour of the flat?", "Give me a summary of the ring.", "Is there a balcony?", "Is it near the port?", "Which floor is it on?", "Does the flat need work?", "My neighbours are noisy.",
+    "The kids share a room.", "We need more room.", "Is Walter still in?", "What did Noor's landlord say?", "Could somebody else in the ring wait until May?", "Show me the homes with a garden.", "What does the note from CQ-05 say?",
+    "I work at the port.", "I can't climb stairs.", "It's a nice area.", "My rent went up.", "Can we move in summer?", "When does the ring start?", "Is the lift reliable enough for a pram?",
+  ]) assert.equal(aboutTopic(says), "", says);
+});
+
+test("each question to press leads to a topic of its own, and leaves the list when it is answered", () => {
+  const read = new Set();
+  for (let [words] = pageQuestions(read, 1); words; [words] = pageQuestions(read, 1)) {
+    const topic = aboutTopic(words);
+    assert.ok(ABOUT_TOPICS.includes(topic) && !read.has(topic), words);
+    read.add(topic);
+  }
+  assert.ok(read.size > 9);
+  assert.equal(pageQuestions(new Set(["different"]), 2).length, 2);
+});
+
+test("words that no pattern fits still point to a topic, or to none", () => {
+  for (const [says, topic] of [["What part is just a simulation?", "real"], ["Is there some statistics behind this?", "numbers"], ["Is it fast?", "search"], ["What's the weather like in London today?", ""], ["Is it far from the harbour?", ""]]) assert.equal(nearestTopic(says), topic, says);
+});
 
 test("a question about homes or the law is not about the page", () => {
   for (const [says] of QUESTIONS) assert.equal(aboutTopic(says), "", says);
@@ -25,5 +59,6 @@ test("the page tells what is made up, and where the words and a key go", () => {
   assert.match(ABOUT.real, /made up/);
   assert.match(ABOUT.privacy, /said yes/);
   assert.match(ABOUT.key, /never comes to us/);
+  assert.match(ABOUT.different, /some of them look for rings too/, "rings are not new, and we say so");
   for (const text of Object.values(ABOUT)) assert.ok(text.length < 400, "short enough for a small model to repeat");
 });
