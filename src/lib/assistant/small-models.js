@@ -54,11 +54,16 @@ export function sideBySide(toolCalls, helpers) {
 
 const LONGEST_LOOP = 300;
 
-/** Where a text begins to say the same thing again and again, or -1. */
+/** Where a text has said something once and then only says it again and again, or -1. */
 export function loopAt(text) {
   for (let size = 12; size <= LONGEST_LOOP && size * 4 <= text.length; size += 1) {
     const end = text.slice(-size);
-    if (end.trim() && [2, 3, 4].every((times) => text.slice(-size * times, -size * (times - 1) || undefined) === end)) return text.length - size * 3;
+    if (end.trim() && [2, 3, 4].every((times) => text.slice(-size * times, -size * (times - 1) || undefined) === end)) {
+      // Some servers send an answer in one piece, so go back to the first round.
+      let start = text.length - size * 4;
+      while (start > 0 && text[start - 1] === text[start - 1 + size]) start -= 1;
+      return start + size;
+    }
   }
   return -1;
 }
@@ -79,13 +84,14 @@ async function listen(chat, call) {
     if (loop < 0) call.onContentDelta?.(more); else stop.abort();
   };
   try {
-    return await chat({ ...call, onContentDelta, signal: stop.signal });
+    const answer = await chat({ ...call, onContentDelta, signal: stop.signal });
+    if (loop < 0) return answer;
   } catch (error) {
     if (loop < 0) throw error;
-    return { content: text.slice(0, loop).trim(), toolCalls: [], finishReason: "stop", usage: null, model: "" };
   } finally {
     call.signal?.removeEventListener("abort", pass);
   }
+  return { content: text.slice(0, loop).trim(), toolCalls: [], finishReason: "stop", usage: null, model: "" };
 }
 
 /** What one of the page's own actions answered. Another site's answer never counts, because the runtime wraps it as plain text. */
@@ -120,6 +126,7 @@ function freshEyes(messages) {
  * - values of the wrong type in a tool call are put right;
  * - a call that needs the answer of another one in the same step waits for the next step;
  * - an answer that goes round in circles ends after the first round;
+ * - a line break that a model copies out of a tool's JSON, as \n, becomes one again;
  * - after a server error the page asks once more, because a tool call with a bracket too
  *   many makes a local model's own server fail;
  * - an agent that answers while its last result still names a job, in "now", is reminded once,
@@ -141,6 +148,6 @@ export function forgive(llm, helpers = new Set()) {
     let answer = await ask(call);
     if (job && !answer.toolCalls?.length) answer = await ask({ ...call, messages: [...call.messages, { role: "user", content: `You are not done yet. ${job}` }] });
     fitCalls(answer.toolCalls, call.tools);
-    return { ...answer, toolCalls: sideBySide(answer.toolCalls ?? [], helpers) };
+    return { ...answer, content: (answer.content ?? "").replaceAll("\\n", "\n"), toolCalls: sideBySide(answer.toolCalls ?? [], helpers) };
   };
 }

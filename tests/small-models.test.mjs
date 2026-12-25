@@ -132,8 +132,18 @@ test("an answer that goes round in circles is cut off after the first round", as
   const { content } = await llm.chat({ messages: [], onContentDelta: (more) => seen.push(more) });
   assert.equal(content, `${start}${round}`.trim());
   assert.ok(stopped && seen.join("").length < start.length + round.length * 5);
+  // Some servers send the whole answer at once.
+  const atOnce = { chat: async ({ onContentDelta }) => { onContentDelta(`${start}${round.repeat(200)}How`); return { content: "all of it", toolCalls: [] }; } };
+  forgive(atOnce);
+  assert.equal((await atOnce.chat({ messages: [] })).content, `${start}${round}`.trim());
   // When the visitor stops the answer, that stays a stop.
   const own = new AbortController();
   own.abort(new Error("The visitor stopped it."));
   await assert.rejects(llm.chat({ messages: [], signal: own.signal }), /visitor stopped/);
+});
+
+test("a line break copied out of a tool's JSON becomes one again", async () => {
+  const llm = { chat: async () => ({ content: "Hei.\\n\\nMontako makuuhuonetta?", toolCalls: [] }) };
+  forgive(llm);
+  assert.equal((await llm.chat({ messages: [] })).content, "Hei.\n\nMontako makuuhuonetta?");
 });
