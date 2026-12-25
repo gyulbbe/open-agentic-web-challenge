@@ -12,7 +12,7 @@ import { buildCss } from "./css.mjs";
 import { ROOT, copyFiles, deskFiles } from "./shared-files.mjs";
 import { ABOUT, SHEET } from "../src/desk-kit/example.js";
 import { FILLED, makeDesk } from "../src/desk-kit/make-desk.js";
-import { countSwaps, joinLists } from "../src/lib/count-swaps.js";
+import { countSwaps, gapWords, joinLists } from "../src/lib/count-swaps.js";
 import { cardsFromCsv } from "../src/lib/csv.js";
 import { AgentNetwork, parseHocon, validateNetwork } from "../vendor/agentic-web/runtime/index.js";
 
@@ -38,8 +38,10 @@ async function make(folder) {
   const flex = await exists(path.join(folder, "flex.json")) ? JSON.parse(await read(path.join(folder, "flex.json"))) : {};
   let homes;
   if (await exists(path.join(folder, "homes.csv"))) {
-    const { cards, flex: answers, problems } = cardsFromCsv(await read(path.join(folder, "homes.csv")), { areas: about.areas, desk: about.key });
+    const { cards, flex: answers, problems, left } = cardsFromCsv(await read(path.join(folder, "homes.csv")), { areas: about.areas, desk: about.key, prefix: about.prefix });
     if (problems.length) stop(problems.map(({ row, why }) => `homes.csv, row ${row}: ${why}`).join("\n"));
+    if (left.length) console.log(`Columns that stay out of the desk: ${left.join(", ")}.`);
+    if (gapWords(cards)) console.log(gapWords(cards));
     homes = cards;
     Object.assign(flex, answers);
   } else homes = JSON.parse(await read(path.join(folder, "homes.json")).catch(() => stop(`There is no homes.csv in ${folder}.`)));

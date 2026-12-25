@@ -39,7 +39,7 @@ test("there are words for every fact that the assistant may file, whatever its v
       const notebook = open();
       const [group, name = group] = FIELDS[field].at;
       if (name === group) notebook.card[group] = value; else notebook.card[group][name] = value;
-      const said = noted([field], notebook.card, areas);
+      const said = noted([{ field }], notebook.card, areas);
       assert.match(said, /^(?:Your home|Your next home|The move): [^.]+\.$/, `${field} ${value}: ${said}`);
       assert.doesNotMatch(said, /undefined|null|not stated/, `${field} ${value}: ${said}`);
     }

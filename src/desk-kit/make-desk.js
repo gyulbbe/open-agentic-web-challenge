@@ -16,8 +16,8 @@ const ACCENTS = { council: "#1c5d8f", coop: "#2f7048", trust: "#7a3c78", board: 
 /** What is wrong with a desk's own details, in plain words. */
 export function aboutProblems(about, ringCallers = []) {
   const problems = [];
-  if (!/^[a-z][a-z0-9_]{1,30}$/.test(about.key || "")) problems.push("The key needs 2 to 31 small letters, digits or underscores, starting with a letter.");
   if (!about.name?.trim()) problems.push("The desk needs a name.");
+  else if (!/^[a-z][a-z0-9_]{1,30}$/.test(about.key || "")) problems.push("The key needs 2 to 31 small letters, digits or underscores, starting with a letter.");
   if (!/^[A-Z]{1,4}$/.test(about.prefix || "")) problems.push("The prefix needs one to four capital letters.");
   if (RESERVED.includes(about.prefix)) problems.push(`The prefix ${about.prefix} means something else already. Take another one.`);
   if (!Object.keys(about.areas || {}).length) problems.push("Name at least one area.");
@@ -37,7 +37,7 @@ function commonest(values) {
 
 /** A search for the page to suggest. It finds something on every list, also on one that says little. */
 function searchQuestion(homes) {
-  const known = homes.filter(({ home }) => home.beds !== null);
+  const known = homes.filter(({ home }) => home.beds);
   const flat = known.filter(({ home }) => home.stairs === 0);
   const beds = (some) => (some.some(({ home }) => home.beds === 2) ? 2 : commonest(some.map(({ home }) => home.beds)));
   if (flat.length) return `Which ${countWord(beds(flat))}-bedroom homes have no steps?`;

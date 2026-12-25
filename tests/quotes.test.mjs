@@ -90,6 +90,20 @@ test("words filed for both homes belong to the half they stand in", () => {
   assert.ok(kept.some((one) => one.field === "want_lift_ok") && kept.some((one) => one.field === "home_pets"));
 });
 
+test("a number that belongs to the stairs does not count people", () => {
+  const people = (quote, text, ...others) => checkFacts([{ field: "people", value: "1", quote }, ...others.map(([field, words]) => ({ field, value: "1", quote: words }))], text).kept.find((one) => one.field === "people")?.value;
+  const finnish = "Asumme kolmestaan yhden makuuhuoneen asunnossa, portaita enintään yksi kerros.";
+  assert.equal(people("yksi", finnish, ["want_stairs_max", "enintään yksi kerros"]), undefined);
+  assert.equal(people("one", "Just one of us, and one floor at most.", ["want_stairs_max", "one floor at most"]), 1, "it stands there twice");
+  assert.equal(people("yksi", finnish), 1, "nobody else has these words");
+});
+
+test("the area that the words name is the area", () => {
+  const areas = { northgate: "Northgate", hill: "St Brigid's Hill" };
+  const { kept } = checkFacts([{ field: "home_area", value: "hill", quote: "Northgate" }], "Tenemos un dormitorio en Northgate.", { areas });
+  assert.equal(kept[0].value, "northgate");
+});
+
 test("a first day and a last day that were mixed up are put right", () => {
   const note = "Podemos mudar de fevereiro até ao fim de maio.";
   const days = (from, to) => Object.fromEntries(checkFacts([{ field: "move_from", value: from[0], quote: from[1] }, { field: "move_to", value: to[0], quote: to[1] }], note).kept.map((one) => [one.field, [one.value, one.quote]]));
@@ -137,6 +151,7 @@ test("a slightly wrong copy becomes the source's own words", () => {
   assert.equal(findWords("Millrace, Ropewalks", polish), "Millrace albo Ropewalks", "a list of words that stand together");
   assert.equal(findWords("Millrace, Northgate", polish), "", "one of them is not there");
   assert.equal(findWords("Millrace, Harbour", polish), "", "they stand too far apart");
+  assert.equal(findWords("Canalside, Hill", "Hledáme dvě ložnice v Canalside nebo na Hillu, nejvýš jedno patro."), "Canalside nebo na Hillu", "a name may bend");
   assert.equal(findWords("Mieszkamy z jedna sypialnia", "Mieszkamy z jedną sypialnią na Canalside"), "Mieszkamy z jedną sypialnią");
 });
 

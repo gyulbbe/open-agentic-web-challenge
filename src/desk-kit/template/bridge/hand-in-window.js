@@ -5,6 +5,7 @@
 import { Desk } from "../desk-data.js";
 import { dayWords } from "../lib/dates.js";
 import { h } from "../lib/dom.js";
+import { bedWords } from "../lib/swap-card.js";
 import { checkLink, letter, post, wayOf } from "./delivery.js";
 
 export class HandInWindow {
@@ -50,7 +51,7 @@ export class HandInWindow {
     const card = (id) => (papers.homes || []).find((one) => one.id === id);
     const line = (move) => {
       const home = card(move.to)?.home;
-      const facts = home ? `: ${home.beds} bedroom${home.beds === 1 ? "" : "s"}, ${about.areas[home.area] || home.area}, £${home.rent}` : "";
+      const facts = home ? `: ${bedWords(home.beds)}, ${about.areas[home.area] || home.area}, £${home.rent}` : "";
       return h("li", { class: "py-2 flex gap-3 items-baseline" },
         h("span", { class: "font-mono font-bold" }, move.from), h("span", { "aria-hidden": "true" }, "→"), h("span", { class: "sr-only" }, "moves to"),
         h("span", {}, h("span", { class: "font-mono font-bold" }, move.to), facts),

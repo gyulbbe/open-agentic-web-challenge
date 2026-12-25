@@ -2,10 +2,10 @@
 // tool, inside the visitor's browser.
 
 import { h, fill } from "../lib/dom.js";
-import { countSwaps, joinLists } from "../lib/count-swaps.js";
-import { cardsFromCsv } from "../lib/csv.js";
+import { countSwaps, gapWords, joinLists } from "../lib/count-swaps.js";
+import { ALSO, cardsFromCsv, sheetSays } from "../lib/csv.js";
 import { count } from "../lib/numbers.js";
-import { bedWords } from "../lib/swap-card.js";
+import { bedWords, FIELDS } from "../lib/swap-card.js";
 import { TOWN_AREAS, TOWN_RULES } from "../lib/town-story.js";
 import { zip } from "../lib/zip.js";
 import { ABOUT, SHEET } from "../kit/example.js";
@@ -32,15 +32,30 @@ function showExample() {
   field("madeUp").checked = true;
 }
 
+/** Put somebody's own sheet into the form. What the example says about its landlord goes, and the sheet's areas and letters come. */
+function useSheet(csv) {
+  const { areas, prefix } = sheetSays(csv);
+  const example = { name: ABOUT.name, prefix: ABOUT.prefix, kind: ABOUT.kind, place: ABOUT.place, tagline: ABOUT.tagline, areas: Object.values(ABOUT.areas).join(", ") };
+  const own = { prefix, areas: areas.join(", ") };
+  for (const [name, text] of Object.entries(example)) if (value(name) === text) field(name).value = own[name] ?? "";
+  field("csv").value = csv;
+  field("madeUp").checked = false;
+}
+
+/** The first two words of a name, unless they break off in the middle: "Quay & Co. Homes" stays whole. */
+const shortOf = (name) => { const two = name.split(" ").slice(0, 2).join(" "); return /(?:^|\W)(?:and|of|the|for|in|at|und|et|y|&|\+|-)$/i.test(two) ? name : two; };
+
 function about() {
   const name = value("name");
+  const slug = slugOf(name).replace(/^[^a-z]+/, "").slice(0, 30);
   const theme = value("theme");
   const spare = Number(value("spareRooms"));
   const perRoom = Number(value("perRoom"));
   return {
-    key: slugOf(name).replace(/^[^a-z]+/, "").slice(0, 30),
+    // A name in another alphabet leaves no such letters.
+    key: slug.length > 1 ? slug : `desk_${value("prefix").toLowerCase()}`,
     name,
-    short: name.split(" ").slice(0, 2).join(" "),
+    short: shortOf(name),
     prefix: value("prefix").toUpperCase(),
     kind: value("kind") || "Landlord",
     ...(value("place") ? { place: value("place") } : {}),
@@ -68,13 +83,14 @@ const text = async (path) => {
 /** Read the sheet and show what the kit makes of it. */
 function check() {
   const { key, areas, prefix } = about();
-  const { cards, flex, problems } = cardsFromCsv(value("csv"), { areas, desk: key });
-  const strange = cards.filter((card) => prefix && !card.id.startsWith(`${prefix}-`));
+  const { cards, flex, problems, left } = cardsFromCsv(value("csv"), { areas, desk: key, prefix });
   const answers = Object.keys(flex).length;
+  const gaps = gapWords(cards);
   fill(document.querySelector("#check"),
     h("p", { class: "font-bold" }, `${count(cards.length, "home")} ready.${problems.length ? ` ${count(problems.length, "thing")} to look at:` : ""}`),
     problems.length ? h("ul", { class: "list-disc pl-5 text-warn" }, problems.slice(0, 8).map(({ row, why }) => h("li", {}, `Row ${row}. ${why}`)), problems.length > 8 ? h("li", {}, `and ${problems.length - 8} more`) : null) : null,
-    strange.length ? h("p", { class: "text-sm" }, `Agents tell homes apart by their number. Yours should start with ${prefix}-, but ${strange[0].id} does not.`) : null,
+    gaps ? h("p", {}, gaps) : null,
+    left.length ? h("p", { class: "text-sm" }, `Columns that stay out of the desk, because no swap needs them: ${left.join(", ")}.`) : null,
     cards.length ? h("p", { class: "text-sm text-soft" }, `The first one: ${cards[0].id}, ${bedWords(cards[0].home.beds)}.${answers ? ` ${count(answers, "household says", "households say")} what they would also take.` : ""}`) : null);
   return { cards, flex };
 }
@@ -95,7 +111,7 @@ async function whoCouldSwap({ key, areas, rules, madeUp }, homes) {
   const some = (n) => (n === 0 ? "nobody" : n === homes.length ? "every household" : `${n} of ${count(homes.length, "household")}`);
   const { upTo: { 2: pairs, 5: rings } } = countSwaps(joinLists([mine]));
   const alone = `Inside this list alone, ${rings ? `${some(pairs)} could swap with one other home, and ${some(rings)} in a ring of up to five` : "nobody could find a swap"}.`;
-  const why = h("span", { class: "block text-sm text-soft" }, "Each household is counted as if no other ring were under way.");
+  const why = h("span", { class: "block text-sm text-soft" }, `${gapWords(homes)} Each household is counted as if no other ring were under way.`.trim());
   if (!madeUp) return h("p", {}, `${alone} Lists that join can only add to that.`, why);
   const town = JSON.parse(await text("data/town.json"));
   const others = Object.keys(TOWN_RULES).map((desk) => ({ key: desk, areas: TOWN_AREAS, rules: TOWN_RULES[desk], homes: town.filter((card) => card.desk === desk) }));
@@ -145,9 +161,11 @@ document.querySelector("#example").addEventListener("click", () => { showExample
 document.querySelector("#file").addEventListener("change", async (event) => {
   const [file] = event.target.files;
   if (!file) return;
-  field("csv").value = await file.text();
-  field("madeUp").checked = false;
+  useSheet(await file.text());
   event.target.value = "";
   check();
+  const empty = ["name", "prefix", "areas"].find((name) => !value(name));
+  if (empty) field(empty).focus();
 });
+fill(document.querySelector("#columns"), Object.entries(ALSO).map(([name, words]) => h("tr", {}, h("th", { scope: "row", class: "py-1 pr-4 text-left align-top font-normal" }, name === "ref" ? "Number of the home" : name === "note" ? "The household's own words" : `${name.startsWith("want_") ? "Next: " : ""}${FIELDS[name].label}`), h("td", { class: "py-1 font-mono text-sm wrap-anywhere" }, [name, ...words.split(" ")].join(", ").replaceAll("_", " ")))));
 check();

@@ -53,7 +53,9 @@ names one tool and nothing else. Now it is 204 of 204. "Yes, but is that legal?"
 take Millrace too", or they say something other than what they were asked. With one line for all of this, the model put 24 of 82 such
 remarks on the card as they were meant. Now code looks first: is this a question, a whole story, an answer to the page's own
 question, or a fact that comes unasked? Then it names the field. That brought it to 76 of 82. Code only points. It can read English
-numbers and phrases and the names of areas, and the model still has to read the words and file them.
+numbers and phrases and the names of areas, and the model still has to read the words and file them. And it has to point the right way.
+In two Italian stories the page took "scale", which are stairs, for a question about how the search scales. The model did as it was told, and
+nothing reached the card. Now a longer text in another language that asks nothing is a story.
 
 **Half a story stays half a story.** Small models like to fill in the whole form. From "one bedroom in Harbour, £428 a month" the
 model also filed wishes: one bedroom, in Harbour, for £428 at most. In 14 readings of such half stories it copied 54 facts like this.
@@ -110,7 +112,8 @@ what it does about scams, where your words go, what it costs.
 
 **The landlords' pages had the same weakness.** Each has one agent, which words its answers itself. Asked "Are you a real landlord?", the
 model said: "Yes, I am a real council landlord." The rules that it had just read call the desk made up, but only in their last line. Now a
-plain "No." stands first, and the desk's page also names the tool that knows.
+plain "No." stands first, and the desk's page also names the tool that knows. At first it did so in English only. Asked in Spanish how long an
+answer takes, the model made up five working days. Now the line comes with any question, and names the language too.
 
 **An answer that goes round in circles is cut off.** Once the model asked the same question in Italian more than a hundred times, and in a
 Hindi answer it wrote one word 443 times. The page stops listening when a model has said the same thing four times in a row, and keeps
@@ -118,7 +121,8 @@ the first. When a server sends the whole answer in one piece, the page cuts it t
 
 **Values are fitted, not refused.** Small models write `1` where a tool asks for `"1"`. The runtime refuses such a call as a
 whole, which is right. The page puts the type right first, and never the meaning
-([`small-models.js`](../src/lib/assistant/small-models.js)). Our own schema was too strict once: a made-up home number was one letter too
+([`small-models.js`](../src/lib/assistant/small-models.js)). It also leaves out what says nothing. Asked whether a household would climb three
+flights, the model filled in a rent of 0 as well, and then told the visitor that a rent is missing. Our own schema was too strict once: a made-up home number was one letter too
 long, and nine right facts were refused with it. Code checks that number anyway, so the limit is gone.
 
 **The law is not up to the model.** In an early run the model told a visitor in England that paying £300 for somebody's keys is
@@ -147,6 +151,13 @@ such words now as well. And when the model files "secondo piano" and leaves out 
 had written a 1, so 41 times out of 42 the fact was dropped. "Dwóch sypialni", two bedrooms, came back as "dwa sypialnie", in the dictionary
 form. Now the text's own words count when code reads the same value there by itself, and a number may come back in another form. We ran 351
 recorded cards through the old code and the new: 108 missing facts became 11, and none became wrong.
+
+**Copy, do not translate.** Once the model filed a Portuguese story with English quotes, "two rooms" and "second floor". Nobody had
+written that, so 10 of its facts were dropped. When most of a card comes back like this, the page now asks once more for the visitor's own words.
+
+**A living room is no bedroom.** A "2-Zimmer-Wohnung" in Berlin has one bedroom, and so has a "deux-pièces" in Paris and a "kaksio" in
+Helsinki. In five stories told like that, the model wrote the number of rooms for the bedrooms nine times out of ten. Now code knows such
+words in sixteen languages ([`rooms.js`](../src/lib/rooms.js)) and counts right. The card shows the words beside the number, as always.
 
 **Fewer agents.** We started with five. The one for legal questions had nothing left to decide, so it went.
 

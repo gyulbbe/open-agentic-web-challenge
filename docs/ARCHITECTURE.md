@@ -143,6 +143,9 @@ receipt, send a broken list, or never answer. [`visits.test.mjs`](../tests/visit
 The page asks before each of the first three, every time, also when a desk happens to share its web address. The runtime
 alone would not ask in that case, because it compares origins.
 
+The visitor's card stays in the tab. It outlasts a reload, and signing in at a model provider, because the page keeps it in the tab's session storage
+([`keep-card.js`](../src/site/js/keep-card.js)). The browser empties that when the tab closes. The lists, the rings and the signatures are not kept.
+
 The landlord's own window asks for the tenant's name and tenancy number. The page that opened it gets back a reference
 and a date, nothing else. Between two web addresses the browser enforces that. Our five sites share one address on
 GitHub Pages, so there it is only our code that keeps them apart.

@@ -2,7 +2,9 @@
 // gets: one tool per request, and only what the tool returned.
 
 import { dayWords } from "../dates.js";
+import { languageName, languageOf } from "../language.js";
 import { count } from "../numbers.js";
+import { homeNumbersIn } from "../swap-card.js";
 
 const COUNT = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
 const N = `(\\d+|${Object.keys(COUNT).join("|")})`;
@@ -22,6 +24,7 @@ function factsIn(text, areas) {
   const stairs = new RegExp(`\\b${N}(?: more)? flights?`, "i").exec(text);
   const rent = /£\s?(\d{2,4})/.exec(text);
   if (beds) facts.beds = number(beds[1]);
+  else if (/\b(?:studios?|bed-?sits?)\b/i.test(text)) facts.beds = 0;
   if (stairs) facts.stairs = number(stairs[1]);
   if (/\b(?:no|without) (?:any )?(?:steps|stairs)|step-free|ground floor/i.test(text)) facts.stairs = 0;
   if (/no lift|without a lift/i.test(text)) facts.lift = false;
@@ -50,18 +53,28 @@ const HAND_IN = /\b(?:hand|bring|take|send)(?:ing|s)?\b.*\brings?\b/i;
 const ANY_RULE = /\b(?:rules?|allowed to|refus\w+|reject\w*|say no|permission|conditions?|wait)\b/i;
 const ABOUT_RULES = [IS_REAL, HOW_LONG, REACH, HAND_IN, ANY_RULE, ...RULES.map(([asks]) => asks)];
 const asksRules = (text) => ABOUT_RULES.some((asks) => asks.test(text)) && !/£\s?\d/.test(text);
-const homeIn = (text) => /\b[A-Z]{1,4}-\d{1,3}\b/.exec(text)?.[0];
+/** "Who lives in SB-19?" A list carries homes, and nobody's name. */
+const NAMES = /\b(?:names?|surnames?)\b(?! of (?:the|your) (?:desk|landlord|council|co-?op|trust|area|street))|\bwho (?:lives?|lived|is|are|rents?)\b.*\b(?:in|at|there|tenants?|households?)\b/i;
+const homeIn = (text) => homeNumbersIn(text)[0];
 const WOULD_THEY = /would|could|can |take|accept|manage|mind/i;
 
+/** "Hello" and "Danke!" ask for nothing. */
+const GREETS = /^\W*(?:hi|hello|hey|good (?:morning|afternoon|evening)|thanks?|thank you|cheers|bye|hallo|guten (?:tag|morgen|abend)|danke|tschüss|bonjour|salut|merci|hola|buenos días|buenas tardes|gracias|ciao|buongiorno|grazie|olá|obrigad[oa]|cześć|dzień dobry|dziękuję|dag|dank je|bedankt|merhaba|teşekkürler|привіт|дякую|привет|спасибо)(?!\p{L})[^?]{0,24}$/iu;
+
 /**
- * The line that the desk's page adds under a visitor's message when code can tell which tool
- * fits. A small model now and then answers such questions from memory, and gets them wrong.
+ * The line that the desk's page adds under a visitor's message: which tool fits, as far as code
+ * can tell, and the language to answer in. Without it a small model now and then answers from
+ * memory. Asked in Spanish how long this desk takes to answer, it made up five days.
  */
 export function deskLine(text) {
+  const code = languageOf(text);
+  const then = code === "en" ? "" : ` Write your answer in ${languageName(code)}.`;
   const home = homeIn(text);
-  if (home && WOULD_THEY.test(text)) return `The visitor asks what ${home} would agree to: call website_ask_household with that number and the facts they give. Then repeat "says", all of it.`;
-  if (home) return `The visitor asks about ${home}: call website_find_homes with that number alone.`;
-  return asksRules(text) ? "The visitor asks about this desk or its rules: call website_read_house_rules. Then answer only what they asked, and add nothing." : "";
+  if (home && WOULD_THEY.test(text)) return `The visitor asks what ${home} would agree to: call website_ask_household with that number and only the facts they give. Then quote its "says" word for word.${then}`;
+  if (home) return `The visitor asks about ${home}: call website_find_homes with that number alone, or website_ask_household if they ask what it would accept.${then}`;
+  if (asksRules(text)) return `The visitor asks about this desk or its rules: call website_read_house_rules. Then answer only what they asked, and add nothing.${then}`;
+  if (GREETS.test(text)) return "";
+  return `Do not answer from memory. If they look for a home, call website_find_homes, and then name every home it found. For anything about this desk, such as its rules, money, how long it takes, how to reach it or whether it is real, call website_read_house_rules, and then answer only what they asked.${then}`;
 }
 
 /** The part of the rules that answers a question, or all of them. */
@@ -108,6 +121,7 @@ export const deskRole = (areas) => ({
     if (last) return { text: report(last, request) };
     const code = /\b[2-9A-Z]{4}-[2-9A-Z]{4}\b/.exec(request)?.[0];
     if (code && /ring|hand|take in/i.test(request)) return { calls: [["website_hand_in_ring", { code }]] };
+    if (NAMES.test(request)) return { text: "Our list carries no names, so I cannot tell you any. People give theirs themselves, with their answer to a ring." };
     const home = homeIn(request);
     if (home && WOULD_THEY.test(request)) return { calls: [["website_ask_household", { home, ...factsIn(request.replace(home, ""), areas) }]] };
     if (/swap list|knock|whole list|your list/i.test(request)) return { calls: [["website_read_swap_list", {}]] };
@@ -115,7 +129,7 @@ export const deskRole = (areas) => ({
     if (asksRules(request)) return { calls: [["website_read_house_rules", {}]] };
     const facts = factsIn(request, areas);
     const wishes = {};
-    if (facts.beds) wishes.beds = facts.beds;
+    if (facts.beds !== undefined) wishes.beds = facts.beds;
     if (facts.stairs === 0) wishes.no_steps = true;
     if (facts.area) wishes.area = facts.area;
     if (facts.rent) wishes.rent_max = facts.rent;

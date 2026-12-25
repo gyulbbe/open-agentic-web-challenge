@@ -67,8 +67,10 @@ const FITS = {
     if (home.beds === null) return null;
     // Some landlords keep homes with no steps for people who cannot manage steps.
     if (stepFreeForNeed && home.stairs === 0 && !home.lift && wants.stairsMax > 0) return false;
-    if (people !== null && people > home.beds * perRoom) return false;
-    if (rooms !== null && (rooms > home.beds || home.beds - rooms > spareRooms)) return false;
+    // A studio has no bedroom, but one room to sleep in.
+    const sleeping = Math.max(1, home.beds);
+    if (people !== null && people > sleeping * perRoom) return false;
+    if (rooms !== null && (rooms > sleeping || sleeping - rooms > spareRooms)) return false;
     return people === null && rooms === null ? null : true;
   },
 };

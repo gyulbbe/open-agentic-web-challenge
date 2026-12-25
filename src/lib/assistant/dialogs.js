@@ -8,8 +8,9 @@ export class Dialogs {
   /**
    * @param {{explainVisit?:(info:object)=>{goes:string, not:string}, describe?:(item:object)=>object}} options
    *   `explainVisit` says what a visited site gets and what it does not. `describe` turns
-   *   an action into {title, text, details, yes, no}, or {refusal} when it cannot run. It
-   *   may return a promise.
+   *   an action into {title, text, details, yes, no, onNo}, or {refusal} when it cannot
+   *   run. It may return a promise. `onNo` runs when somebody presses no, and not when they
+   *   close the question.
    */
   constructor({ explainVisit, describe } = {}) {
     this.explainVisit = explainVisit || (() => ({ goes: "These words, and nothing else.", not: "Anything else in this chat." }));
@@ -80,9 +81,10 @@ export class Dialogs {
       const answer = await Dialogs.ask({
         title: about.title,
         body: [h("p", {}, inline(about.text)), about.details || null, exact],
-        buttons: [{ value: "yes", label: about.yes }, { value: "", label: about.no, quiet: true }],
+        buttons: [{ value: "yes", label: about.yes }, { value: "no", label: about.no, quiet: true }],
         wide: Boolean(about.details),
       });
+      if (answer === "no") about.onNo?.();
       if (answer !== "yes") return false;
     }
     return true;

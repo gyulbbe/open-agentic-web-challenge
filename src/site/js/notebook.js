@@ -6,13 +6,13 @@ import { RingFinder } from "../lib/ring-finder.js";
 import { dayWords } from "../lib/dates.js";
 import { count, countWord } from "../lib/numbers.js";
 import { accessWords, bedWords, blankCard, cardProblems, copyCard, fromTable, homeLine, homeWords, isHomeNumber, leftOpen, NO_NUMBER, openQuestions, parseValue, readField, SOFT_TOPICS, wantsLine, writeField } from "../lib/swap-card.js";
-import { checkFacts, checkWarnings, NO_SENSE, plainWarnings, sameWords, warningWords } from "../lib/quotes.js";
+import { checkFacts, checkWarnings, NO_SENSE, NOT_THERE, plainWarnings, sameWords, warningWords } from "../lib/quotes.js";
 import { isLanguage, languageName, languageOf } from "../lib/language.js";
 import { nowOrNext } from "../lib/now-or-next.js";
-import { plainAnswer } from "../lib/yes-no.js";
+import { plainAnswer, wantsAnother } from "../lib/yes-no.js";
 import { makeSigner, moveTerms, ringCode, signYes, checkPapers } from "../lib/ring-terms.js";
 import { pageLine } from "./page-line.js";
-import { anywhere, learnDesk, liftBeside, namesOwnHome, readBetter, readValue, saysAlso, speaksOfNext, wordsFor } from "./plain-reader.js";
+import { anywhere, learnDesk, liftBeside, namesOwnHome, readBetter, readValue, sameAsNow, saysAlso, speaksOfNext, wordsFor } from "./plain-reader.js";
 
 /** The runtime lets one message reach this many other sites. */
 const DOORS_AT_ONCE = 4;
@@ -22,6 +22,8 @@ const TIME_FOR_ONE_MESSAGE = 85_000;
 const LONGEST_LIST = 2000;
 /** As many notes. Each of them could still fit any home, so every one makes the search longer. */
 const MOST_NOTES = 300;
+/** More facts than this without the visitor's words, and more than with them, are no slip. */
+const A_FEW = 3;
 /** Words of somebody who wants to know something. */
 const ASKS = /[?？؟]\s*$|^\W*(?:how|what|why|who|where|when|which|is|are|can|could|do|does|did|will|would|tell|show|explain)\b/i;
 /** With a lift to the door there are no stairs to climb, whatever floor it is. Some readers file the floor only. */
@@ -32,6 +34,12 @@ function withLift(facts, text) {
   if (stairs && all.some((one) => one.field === "home_lift" && one.value)) stairs.value = 0;
   return all;
 }
+/** What a wish is about in the home that somebody has now. "The same as now" fills one in from the other. */
+const AS_NOW = { want_beds_min: "home_beds", want_stairs_max: "home_stairs", want_areas: "home_area", want_rent_max: "home_rent" };
+/** The rooms to sleep in that a household needs, by its own wish. A studio has one. */
+const roomsFor = ({ bedsMin }) => (bedsMin === null ? null : Math.max(1, bedsMin));
+/** What tells one offer from another: a ring by its homes, a question by whom it asks about what. */
+const offerKey = ({ id, question }) => (question ? `${question.home} ${question.topic}` : id);
 const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
 const either = new Intl.ListFormat("en-GB", { type: "disjunction" });
 
@@ -72,7 +80,14 @@ export class Notebook extends EventTarget {
     this.adverts = [];
     this.answers = [];
     this.gone = new Set();
+    /** The fields that the visitor's last message filled in, and what they have turned down: rings with their codes, and questions to a landlord. */
+    this.lastNoted = [];
+    this.turnedDown = new Map();
+    this.justDown = "";
+    /** What a change to the card has done to the yeses that were already there, in a sentence. */
+    this.effect = "";
     this.rings = [];
+    this.aside = [];
     this.nearly = [];
     this.toRead = [];
     this.mended = null;
@@ -82,6 +97,20 @@ export class Notebook extends EventTarget {
     this.signers = new Map();
     this.finder = null;
     this.changed("begin");
+  }
+
+  /** What the visitor has said about themselves, for keep-card.js. */
+  remember() {
+    const { who, language, card, facts, said } = this;
+    return { who, language, card, facts, said };
+  }
+
+  /** Go on with a card that `remember` has given away before. */
+  recall({ who, language, card, facts, said }) {
+    this.begin(who);
+    Object.assign(this, { language, facts, said, card: { ...this.card, ...card } });
+    this.refresh();
+    this.changed("card");
   }
 
   changed(what, detail) {
@@ -98,6 +127,9 @@ export class Notebook extends EventTarget {
   hear(text, typed = true) {
     this.said.push(text);
     this.curious = false;
+    this.askedAgain = false;
+    this.justDown = "";
+    this.effect = "";
     if (typed) this.language = languageOf(text, this.language);
   }
 
@@ -122,16 +154,19 @@ export class Notebook extends EventTarget {
     // Nobody lives in two areas: "Millrace ginge auch" is about where they would go.
     const elsewhere = says !== "home" && this.card.home.area && saysAlso(latest) && !facts.some((one) => one.field === "want_areas");
     const meant = elsewhere ? facts.map((one) => (one.field === "home_area" ? { ...one, field: "want_areas" } : one)) : facts;
-    const { kept: found, dropped } = checkFacts(meant, source, { ...this.reading, about, sure: Boolean(says) });
+    const { kept: found, dropped: left } = checkFacts(meant, source, { ...this.reading, about, sure: Boolean(says) });
     // Earlier words that already tell about one home do not tell about the other one now,
     // unless the page has just asked: "The same as now" may well point back to them.
     const half = ({ field }) => /^(?:home|want)_/.exec(field)?.[0];
     const old = (fact) => fact.field !== asked && half(fact) && !latest.includes(fact.quote) && this.facts.some((one) => half(one) && half(one) !== half(fact) && sameWords(one, fact));
     const kept = withLift(found.filter((fact) => !old(fact)), source);
+    const instead = (field, value, quote) => { const at = kept.findIndex((one) => one.field === field); kept.splice(at < 0 ? kept.length : at, 1, { field, value, quote }); };
     const place = anywhere(latest);
-    const filed = kept.findIndex((one) => one.field === "want_areas");
     // "Anywhere but the Hill" is not a wish for the Hill, whatever the model made of it.
-    if (place && (filed < 0 || place.value !== "any")) kept.splice(filed < 0 ? kept.length : filed, 1, { field: "want_areas", value: parseValue("want_areas", place.value, this.areas), quote: place.quote });
+    if (place && (place.value !== "any" || !kept.some((one) => one.field === "want_areas"))) instead("want_areas", this.areasLeft(place), place.quote);
+    // "The same as now" is what the card says of the home.
+    const now = AS_NOW[asked] && sameAsNow(latest) ? readField(this.card, AS_NOW[asked]) : null;
+    if (now !== null) instead(asked, asked === "want_areas" ? [now] : now, latest.trim());
     if (number) {
       this.card.id = number;
       this.card.desk = Object.values(this.desks).find((desk) => number.startsWith(`${desk.prefix}-`))?.key || "";
@@ -139,25 +174,67 @@ export class Notebook extends EventTarget {
     const { areas } = this.card.wants;
     for (const { field, value, quote } of kept) {
       // "We'd take Millrace too" adds an area to the others. It does not replace them.
-      const more = field === "want_areas" && areas?.length && value.length && saysAlso(latest);
+      const more = field === "want_areas" && areas?.length && value?.length && !place?.out && saysAlso(latest);
       writeField(this.card, field, more ? [...new Set([...areas, ...value])] : value);
-      this.facts = [...this.facts.filter((one) => one.field !== field), { field, value, quote }];
+      this.facts = [...this.facts.filter((one) => one.field !== field), ...(value === null ? [] : [{ field, value, quote }])];
     }
     this.fillGaps();
-    if (kept.length || number) {
-      // A changed card makes old answers about it worthless.
-      this.papers = null;
-      this.refresh();
-      this.changed("card");
-    }
-    return { kept, dropped, number };
+    if (kept.length) this.lastNoted = kept.map((one) => one.field);
+    if (kept.length || number) this.cardChanged();
+    const dropped = left.filter((one) => !kept.some(({ field }) => field === one.field));
+    // A small model now and then translates the words that it should copy. It gets one more try.
+    const foreign = dropped.filter((one) => one.why === NOT_THERE);
+    const again = !this.askedAgain && foreign.length > Math.max(A_FEW, kept.length) ? foreign : [];
+    this.askedAgain ||= again.length > 0;
+    return { kept, dropped, number, again };
+  }
+
+  /**
+   * The areas that are left when the visitor turns some down: the others that they name in the
+   * same breath, or else the ones on their card. Null when none is left, so the page asks again.
+   */
+  areasLeft({ value, out, others }) {
+    if (!out) return parseValue("want_areas", value, this.areas);
+    const slugs = (names) => parseValue("want_areas", names.join(", "), this.areas) ?? [];
+    const { areas } = this.card.wants;
+    const left = (others.length ? slugs(others) : areas?.length ? areas : Object.keys(this.areas)).filter((slug) => !slugs(out).includes(slug));
+    return left.length ? left : null;
+  }
+
+  /** The visitor's home as the others see it. They say yes to exactly this. */
+  get myHome() {
+    const { id, home } = this.card;
+    return JSON.stringify({ id, home });
+  }
+
+  /**
+   * Work everything out again after the card has changed. The others have said yes to the
+   * visitor's home as it was, and to one exact move each. A change that touches neither, such
+   * as a higher limit for the rent, leaves every yes as it is.
+   */
+  cardChanged() {
+    const { papers, receipt } = this;
+    this.refresh();
+    const holds = papers && papers.mine === this.myHome && (papers.broken || this.stillFits(papers.ring));
+    if (papers && !holds) { this.papers = null; this.refresh(); }
+    if (papers && !holds) this.effect = receipt ? `The ring that ${receipt.name} has still says what your card said before, so tell them about it.` : "The others said yes to what your card said before, so they have to be asked again.";
+    else if (papers?.sealed) this.effect = "The ring still fits, so every yes still counts.";
+    this.changed("card");
+  }
+
+  /** Does the visitor's own move in this ring still suit them, on its dates? */
+  stillFits({ moves, window }) {
+    const { id, from, to } = this.card;
+    const move = moves.find((one) => one.from === id);
+    if (!move || !this.finder || (from && from > window.from) || (to && to < window.to)) return false;
+    return this.finder.movesOf(this.finder.index.get(id)).some((one) => one.kind === "ready" && this.finder.cards[one.to].id === move.to);
   }
 
   /** What follows from the card, when the visitor left it out. */
   fillGaps() {
     const { wants, household } = this.card;
     Notebook.complete(this.card);
-    if (household.rooms === null && wants.bedsMin !== null) household.rooms = wants.bedsMin;
+    if (household.rooms === null) household.rooms = roomsFor(wants);
   }
 
   /** What anybody may conclude from a card that leaves something out. */
@@ -176,9 +253,8 @@ export class Notebook extends EventTarget {
     writeField(this.card, field, value);
     this.facts = [...this.facts.filter((one) => one.field !== field), ...(value === null ? [] : [{ field, value, quote: "" }])];
     this.fillGaps();
-    this.papers = null;
-    this.refresh();
-    this.changed("card");
+    this.lastNoted = [field];
+    this.cardChanged();
     return true;
   }
 
@@ -327,7 +403,7 @@ export class Notebook extends EventTarget {
       for (const { field, value } of this.notes.get(card.id)?.facts || []) if (readField(card, field) === null) writeField(card, field, value);
       if (this.notes.get(card.id)?.state === "read") {
         Notebook.complete(card);
-        if (card.household.people === null && card.household.rooms === null) card.household.rooms = card.wants.bedsMin;
+        if (card.household.people === null && card.household.rooms === null) card.household.rooms = roomsFor(card.wants);
       }
       for (const answer of this.answers) if (answer.home === card.id && answer.answer === "yes") Notebook.bend(card, answer);
     }
@@ -349,7 +425,7 @@ export class Notebook extends EventTarget {
   refresh() {
     this.ideas = null;
     this.mended = null;
-    if (!this.homesSeen || cardProblems(this.card).length) { this.finder = null; this.rings = []; this.nearly = []; this.toRead = []; return; }
+    if (!this.homesSeen || cardProblems(this.card).length) { this.finder = null; this.rings = []; this.aside = []; this.nearly = []; this.toRead = []; return; }
     const cards = this.cards();
     cards[0].mine = true;
     const rules = Object.fromEntries([...this.lists.values()].map(({ desk, rules: own }) => [desk, own]));
@@ -357,11 +433,39 @@ export class Notebook extends EventTarget {
     const answerers = new Set([...this.lists.keys()]);
     this.finder = new RingFinder(cards, rules, { answerers, unread });
     const { id } = this.card;
-    const asked = new Set(this.answers.map((one) => `${one.home} ${one.topics?.join()}`));
-    this.rings = this.finder.rings(id, { without: this.gone });
-    this.nearly = this.finder.rings(id, { state: "nearly", max: 4, without: this.gone }).filter((ring) => !asked.has(`${ring.question.home} ${ring.question.topic}`));
+    // A question is over once it is answered, and nobody wants to hear again of what they have turned down.
+    const over = new Set([...this.answers.map((one) => `${one.home} ${one.topics?.join()}`), ...this.turnedDown.keys()]);
+    const open = (ring) => !over.has(offerKey(ring));
+    const all = this.finder.rings(id, { without: this.gone });
+    this.rings = all.filter(open);
+    this.aside = all.filter((ring) => !open(ring)).map((ring) => ({ ...ring, code: this.turnedDown.get(offerKey(ring)) }));
+    this.nearly = this.finder.rings(id, { state: "nearly", max: 4, without: this.gone }).filter(open);
     this.toRead = this.finder.notesToRead(id, { without: this.gone });
-    if (this.papers && !this.papers.sealed && this.gone.size) this.mended = this.finder.mend(this.papers.ring, this.gone).filter((ring) => ring.state === "ready" || !asked.has(`${ring.question.home} ${ring.question.topic}`));
+    if (this.papers && !this.papers.sealed && this.gone.size) this.mended = this.finder.mend(this.papers.ring, this.gone).filter(open);
+  }
+
+  /**
+   * Set aside what is on offer, a ring or a question to a landlord, because the visitor wants
+   * something else. Once for each message, however often its line is asked for.
+   */
+  turnDown({ do: offered, ring, code, desk, home }) {
+    if (this.justDown || !["propose", "ask"].includes(offered)) return;
+    this.justDown = offered === "ask" ? `All right, I do not ask ${desk.name} about ${home}.` : `All right, I set ring ${code} aside. If you change your mind, say “Put ring ${code} to everyone”.`;
+    this.setAside(ring, code);
+  }
+
+  /** Offer this ring, or this question to a landlord, no more. */
+  setAside(ring, code = "") {
+    this.turnedDown.set(offerKey(ring), code);
+    this.refresh();
+    this.changed("aside");
+  }
+
+  /** Offer it again. */
+  takeBack(ring) {
+    this.turnedDown.delete(offerKey(ring));
+    this.refresh();
+    this.changed("aside");
   }
 
   /** The rings to talk about now, the most important first: the one that everybody has been asked about, or those that are possible. */
@@ -416,7 +520,7 @@ export class Notebook extends EventTarget {
   /** The ready ring with this code, or null. */
   async ringByCode(code) {
     const wanted = String(code || "").trim().toUpperCase();
-    for (const ring of [...(this.mended || []), ...this.rings].filter((one) => one.state === "ready").slice(0, 60)) {
+    for (const ring of [...this.aside, ...(this.mended || []), ...this.rings].filter((one) => one.state === "ready").slice(0, 60)) {
       const agreed = this.agreedWindow(ring);
       if (await ringCode(agreed) === wanted) return agreed;
     }
@@ -465,8 +569,9 @@ export class Notebook extends EventTarget {
   async propose(ring) {
     const before = this.papers?.yeses || [];
     const code = await ringCode(ring);
-    const papers = { ring, code, yeses: [], answers: new Map(), sealed: false, broken: false };
+    const papers = { ring, code, yeses: [], answers: new Map(), sealed: false, broken: false, mine: this.myHome };
     this.papers = papers;
+    this.turnedDown.delete(offerKey(ring));
     const start = ring.homes.indexOf(this.card.id);
     const order = [...ring.homes.slice(start), ...ring.homes.slice(0, start)];
     for (const id of order) papers.answers.set(id, { state: "waiting", name: "", says: "" });
@@ -497,6 +602,8 @@ export class Notebook extends EventTarget {
       papers.answers.set(id, { state: "yes", name: actor.name, says: actor.yes });
       this.changed("said", { id });
     }
+    // Somebody may change their card by hand while the others are still answering.
+    if (this.papers !== papers) return { ...papers, dropped: true };
     const checked = await checkPapers({ ring, yeses: papers.yeses });
     papers.sealed = checked.closed;
     this.refresh();
@@ -529,6 +636,12 @@ export class Notebook extends EventTarget {
   get landlord() {
     const desk = this.desks[this.card.desk];
     return desk?.takesRings ? desk : null;
+  }
+
+  /** Why the visitor takes the ring to their landlord themselves, when this page cannot hand it in. */
+  get byYourself() {
+    const desk = this.desks[this.card.desk];
+    return `${desk ? `${desk.name} takes in no rings` : "I do not know your landlord"}, so you take this one to your landlord yourself. The others hand the same ring in to theirs.`;
   }
 
   /** Take a receipt for the ring that everybody has signed, from the landlord it was handed to. Nobody else's counts. */
@@ -566,7 +679,7 @@ export class Notebook extends EventTarget {
       const { landlord } = this;
       return landlord
         ? { do: "hand_in", call: ["go_between", "Hand the ring in."], button: `Hand it in to ${landlord.name}`, message: `Hand the ring in to ${landlord.name}.`, say: `Everybody has said yes. Shall I hand the ring in to ${landlord.name}?` }
-        : { do: "done", papers: true, say: "Everybody has said yes. Your home is on a noticeboard, so you take the ring to your landlord yourself, and so do the others. Open the papers to save, print or send them." };
+        : { do: "done", papers: true, say: `Everybody has said yes. ${this.byYourself} Open the papers to save, print or send them.` };
     }
     if (this.papers && !this.papers.broken) return { do: "wait", say: "The households are still answering." };
     const [gap] = this.gaps();
@@ -582,7 +695,7 @@ export class Notebook extends EventTarget {
       const kept = standing.length === others.length ? theirs && ` ${theirs}.` : theirs ? ` ${theirs}, and so does yours.` : " Your yes still stands.";
       return { do: "propose", short: `Shall I put ring ${code} to everyone?`, ring, code, call: ["go_between", `Put ring ${code} to everyone.`], button: "Put this ring to everyone", message: `Put ring ${code} to everyone.`, say: `Ring ${code} is possible. ${this.ringWords(ring)}.${this.warning(ring)}${kept} Shall I put it to everyone?` };
     }
-    const waiting = this.mended ? [] : this.notesToRead();
+    const waiting = this.mended?.length ? [] : this.notesToRead();
     if (waiting.length) {
       const more = [...this.notes.values()].some((note) => note.state !== "unread") ? " more" : "";
       const [button, notes, them] = waiting.length === 1
@@ -592,13 +705,14 @@ export class Notebook extends EventTarget {
     }
     const { question } = this;
     if (question) return { do: "ask", ...question, call: ["go_between", `${question.desk.name}: ${question.text}`], button: `Ask ${question.desk.name}`, message: `Ask ${question.desk.name}: ${question.text}`, say: `One question could ${this.mended ? "mend the ring" : "open a ring for you"}. Shall I ask ${question.desk.name}: “${question.text}”` };
+    const another = this.aside.length ? "other " : "";
     if (this.ideas) {
       const [idea] = this.ideas;
       return idea
         ? { do: "give", states: true, button: `Accept ${idea.words}`, message: idea.says, say: `Accepting ${idea.words} ${idea.more ? `would open ${count(idea.more, "ring")}` : `might open a ring, with ${count(idea.notes, "handwritten note")} to read`}. Could you live with that?` }
-        : { do: "stuck", say: "No single small change opens a ring. You can change two wishes at once, paste adverts from anywhere, or add another landlord's door below." };
+        : { do: "stuck", say: `No single small change opens ${another ? "another" : "a"} ring. You can change two wishes at once, paste adverts from anywhere, or add another landlord's door below.` };
     }
-    return { do: "give", call: ["website_what_if"], button: "What if I gave a little?", message: "What if I gave a little? Which small change would open rings?", say: "No ring is possible with these wishes. Shall I work out which small change would open one?" };
+    return { do: "give", call: ["website_what_if"], button: "What if I gave a little?", message: "What if I gave a little? Which small change would open rings?", say: `No ${another}ring is possible with these wishes. Shall I work out which small change would open one?` };
   }
 
   /**
@@ -631,18 +745,20 @@ export class Notebook extends EventTarget {
   /** The line that the page adds under a visitor's message for the front agent. */
   async stepForAgents(message = "") {
     this.messageFrom = Date.now();
-    return pageLine(message, await this.next(), this.foreign);
+    if (wantsAnother(message)) this.turnDown(await this.next());
+    return pageLine(message, await this.next(), { foreign: this.foreign, last: this.lastNoted, turnedDown: Boolean(this.justDown) });
   }
 
   /** What to say when the last message was a plain "what now?" or turned the offer down, or "". */
   async shortAnswer() {
-    const { button, say, states, message } = await this.next();
+    const { do: offered, button, say, states, message } = await this.next();
+    if (this.justDown) return `${this.justDown} ${say}`;
     const answer = plainAnswer(this.said.at(-1) ?? "");
     if (answer === "next") return say;
     // A card holds what the visitor has said, and a yes alone says too little.
     if (answer === "yes" && states) return `Then press “${button}”, or say it in your own words, such as “${message}”`;
     if (answer !== "no" || !button) return "";
-    return `All right, I leave that for now. The button “${button}” is there when you want it. You can also change a wish, or ask me about a home, a landlord or the law.`;
+    return `All right, I leave that for now. The button “${button}” is there when you want it.${offered === "propose" ? " Say “another one” to see a different ring." : ""} You can also change a wish, or ask me about a home, a landlord or the law.`;
   }
 
   /** What the page says itself when a model has twice said something without doing anything. */
@@ -661,7 +777,7 @@ export class Notebook extends EventTarget {
       stairs: (value) => (value === "lift" ? ["a home with a lift", "I would take a home with a lift."] : [count(value, "flight of stairs", "flights of stairs"), `I could manage ${count(value, "flight of stairs", "flights of stairs")}.`]),
       area: (value) => [this.areas[value], `I would take ${this.areas[value]} too.`],
       rent: (value) => [`£${value} a month`, `I could pay up to £${value} a month.`],
-      beds: (value) => [bedWords(value), `I would take ${this.card.wants.bedsMin} to ${value} bedrooms.`],
+      beds: (value) => [bedWords(value), `I would take ${bedWords(this.card.wants.bedsMin, value)}.`],
       dates: (value) => [`moving as late as ${day(value)}`, `I could move until ${day(value)}.`],
       outdoor: () => ["a home without outside space", "I could do without a balcony or a garden."],
     };

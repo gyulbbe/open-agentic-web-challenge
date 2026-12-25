@@ -31,7 +31,7 @@ export const SOFT_TOPICS = ["beds", "stairs", "area", "rent", "pets", "outdoor"]
  * `ask` is what to ask somebody whose card leaves a field open that a search needs.
  */
 export const FIELDS = {
-  home_beds: { at: ["home", "beds"], kind: "count", min: 1, max: 8, label: "Bedrooms now", hint: "Bedrooms in the home they have now, as a number.", ask: "How many bedrooms does your home have now?" },
+  home_beds: { at: ["home", "beds"], kind: "count", min: 0, max: 8, label: "Bedrooms now", hint: "Bedrooms in the home they have now, as a number. A studio has 0.", ask: "How many bedrooms does your home have now?" },
   home_stairs: { at: ["home", "stairs"], kind: "count", min: 0, max: 30, label: "Flights of stairs to the door", hint: "Flights of stairs up to their door now, as a number: ground floor 0, first floor 1, second floor 2, third floor 3.", ask: "How do you get to your front door: how many flights of stairs, or a lift?" },
   home_lift: { at: ["home", "lift"], kind: "yesno", label: "Reached by lift", hint: "yes or no: a lift goes up to their door now." },
   home_area: { at: ["home", "area"], kind: "area", label: "Area now", hint: "The area of the home they have now.", ask: "Which area is your home in?" },
@@ -40,8 +40,8 @@ export const FIELDS = {
   home_outdoor: { at: ["home", "outdoor"], kind: "outdoor", label: "Outside space now", hint: "What the home has now: none, balcony or garden." },
   people: { at: ["household", "people"], kind: "count", min: 1, max: 12, label: "People moving", hint: "How many people will move, as a number: the writer, the other adults and every child. Pets do not count." },
   rooms_needed: { at: ["household", "rooms"], kind: "count", min: 1, max: 8, label: "Bedrooms the household needs", hint: "Bedrooms the household says it needs, as a number." },
-  want_beds_min: { at: ["wants", "bedsMin"], kind: "count", min: 1, max: 8, label: "Fewest bedrooms", hint: "Fewest bedrooms they want next, as a number.", ask: "How many bedrooms do you need next?" },
-  want_beds_max: { at: ["wants", "bedsMax"], kind: "count", min: 1, max: 8, label: "Most bedrooms", hint: "Most bedrooms they want next, as a number." },
+  want_beds_min: { at: ["wants", "bedsMin"], kind: "count", min: 0, max: 8, label: "Fewest bedrooms", hint: "Fewest bedrooms they want next, as a number.", ask: "How many bedrooms do you need next?" },
+  want_beds_max: { at: ["wants", "bedsMax"], kind: "count", min: 0, max: 8, label: "Most bedrooms", hint: "Most bedrooms they want next, as a number." },
   want_stairs_max: { at: ["wants", "stairsMax"], kind: "count", min: 0, max: 30, label: "Most flights of stairs", hint: "Most flights of stairs they accept next, as a number: no stairs 0, any floor 9.", ask: "How many flights of stairs could you manage?" },
   want_lift_ok: { at: ["wants", "liftOk"], kind: "yesno", label: "Happy to rely on a lift", hint: "yes or no: a home reached by a lift would do." },
   want_areas: { at: ["wants", "areas"], kind: "areas", label: "Areas", hint: "Areas they want next, joined by commas, or any when they do not mind.", ask: "Which areas would you move to?" },
@@ -146,6 +146,9 @@ function toCount(text, { min, max }) {
   return number >= min && number <= max ? number : undefined;
 }
 
+/** A home with one room for everything has no bedroom. */
+const STUDIO = /^(?:an? )?(?:studio(?: flat| apartment)?|bed-?sit(?:ter)?)$/;
+
 /** The words for outside space that agents leave in the writer's own language. */
 const OUTSIDE = { garden: /g[aä]rd|garten|giardin|jard|tuin|ogr[oó]d|gr[aă]din|bah[cç]e|сад|градин|정원|마당|庭|花园|बगी|বাগান|باغ|حديقة/i, balcony: /bal[ck]|varanda|терас|балкон|발코니|베란다|ベランダ|バルコニー|阳台|बालकनी|বারান্দা|ব্যালকনি|بالكون|شرفة/i };
 
@@ -182,7 +185,7 @@ export function parseValue(name, raw, areas = {}) {
     known.set(String(label).toLowerCase(), slug);
   }
   switch (field.kind) {
-    case "count": return toCount(text, field);
+    case "count": return /_beds/.test(name) && STUDIO.test(lower) ? 0 : toCount(text, field);
     case "yesno": return YES.has(lower) ? true : NO.has(lower) ? false : undefined;
     case "outdoor": return OUTDOOR.includes(lower) ? lower : toOutdoor(lower);
     // "2027-03-01 to 2027-07-31" tells both days. Each field takes its own.
@@ -202,8 +205,10 @@ export function parseValue(name, raw, areas = {}) {
   }
 }
 
-/** True for a home's number in a list, such as "HR-12". */
-export const isHomeNumber = (text) => /^[A-Z]{1,4}-\d{1,3}$/.test(text);
+/** True for a home's number in a list, such as "HR-12": the letters of its desk, and up to five digits. */
+export const isHomeNumber = (text) => /^[A-Z]{1,4}-\d{1,5}$/.test(text);
+/** The home numbers in a text. "HR-2026-VG6WV" is a receipt and "ABCD-2345" a ring's code, so neither names a home. */
+export const homeNumbersIn = (text) => [...text.matchAll(/\b(?![A-Z]{4}-[2-9]{4}\b)[A-Z]{1,4}-\d{1,5}\b(?!-)/g)].map(([one]) => one);
 
 /** What a search still needs to know, field by field, each with the question that asks for it. */
 export const openQuestions = (card) => Object.entries(FIELDS).filter(([field, { ask }]) => ask && readField(card, field) === null).map(([field, { ask }]) => ({ field, ask }));
@@ -249,13 +254,14 @@ export function reachWords(wants) {
   return `${flights} at most${wants.liftOk === false ? ", no lift" : ""}`;
 }
 
-/** Say how many bedrooms, such as "2 bedrooms" or "2 to 3 bedrooms". */
+/** Say how many bedrooms, such as "2 bedrooms", "2 to 3 bedrooms" or "a studio". */
 export function bedWords(min, max = min) {
   if (min === null && max === null) return "bedrooms not stated";
   const low = min ?? max;
   const high = max ?? min;
-  if (low === high) return low === 1 ? "1 bedroom" : `${low} bedrooms`;
-  return `${low} to ${high} bedrooms`;
+  const most = high === 1 ? "1 bedroom" : `${high} bedrooms`;
+  if (low === 0) return high === 0 ? "a studio" : `a studio or ${high === 1 ? "" : "up to "}${most}`;
+  return low === high ? most : `${low} to ${most}`;
 }
 
 /** One line about a home, for lists and for the agents. */

@@ -154,12 +154,13 @@ export class Desk {
   }
 
   houseRules() {
-    const { name, kind, ruleWords, replyDays, contact, madeUp, ringCallers = [] } = this.about;
+    const { name, kind, ruleWords, replyDays, contact, madeUp, layout, ringCallers = [] } = this.about;
     const canReach = Object.keys(contact || {}).length > 0;
     return {
       ok: true,
       // This stands first, with the plain word. Further down, a small model once read past it and said yes.
-      ...(madeUp ? { are_you_real: `No. This desk, its homes and its tenants are made up for a demo.${canReach ? " The phone number and the address do not work." : ""}` } : {}),
+      // And it does not say "desk", which comes out of a translation as a piece of furniture.
+      ...(madeUp ? { are_you_real: `No. This ${layout === "board" ? "noticeboard" : "landlord"}, its homes and its tenants are made up for a demo.${canReach ? " The phone number and the address do not work." : ""}` } : {}),
       landlord: name,
       kind,
       rules: ruleWords,

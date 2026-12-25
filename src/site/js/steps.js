@@ -5,6 +5,7 @@ import { dayWords } from "../lib/dates.js";
 import { h, fill } from "../lib/dom.js";
 import { doorPicture } from "../lib/door.js";
 import { countWord } from "../lib/numbers.js";
+import { bedroomsIn } from "../lib/rooms.js";
 import { FIELDS, homeWords, NO_NUMBER, readField } from "../lib/swap-card.js";
 import { WARNINGS } from "../lib/quotes.js";
 
@@ -21,6 +22,7 @@ function valueWords(field, value, areas) {
   if (/rent/.test(field)) return `£${value}`;
   if (/^move/.test(field)) return dayWords(value);
   if (field === "want_stairs_max" && value >= 9) return "any number";
+  if (/_beds/.test(field) && value === 0) return "studio";
   return String(value);
 }
 
@@ -66,7 +68,8 @@ export class Steps {
     const { card, facts } = this.notebook;
     const { line, body } = this.parts[0];
     // Where each value comes from: the visitor's words, their hand, or what code made of the rest.
-    const sources = new Map(facts.map(({ field, quote }) => [field, quote ? `“${quote}”` : "filled in by hand"]));
+    const rooms = ({ field, quote }) => (/_beds/.test(field) && bedroomsIn(quote).at(-1) ? ", without the living room" : "");
+    const sources = new Map(facts.map((one) => [one.field, one.quote ? `“${one.quote}”${rooms(one)}` : "filled in by hand"]));
     const count = `${facts.length} ${facts.length === 1 ? "fact" : "facts"}${facts.every((one) => one.quote) ? " from your own words" : ""}`;
     line.textContent = facts.length ? `${card.id === NO_NUMBER ? "" : `${card.id}, `}${count}` : "empty";
     if (this.editing && body.contains(document.activeElement)) return;
@@ -144,9 +147,10 @@ export class Steps {
     const notes = [...notebook.notes.values()].filter((note) => note.state !== "unread" || notebook.adverts.some((card) => card.id === note.id));
     const best = notebook.best;
     const read = notes.filter((note) => note.state !== "unread").length;
-    line.textContent = notebook.homesSeen ? `${notebook.rings.length} ${notebook.rings.length === 1 ? "ring" : "rings"} possible, ${read} ${read === 1 ? "note" : "notes"} read` : "";
+    line.textContent = notebook.homesSeen ? `${notebook.rings.length} ${notebook.rings.length === 1 ? "ring" : "rings"} possible${notebook.aside.length ? `, ${notebook.aside.length} set aside` : ""}, ${read} ${read === 1 ? "note" : "notes"} read` : "";
     fill(body,
-      best && notebook.finder ? [h("h3", { class: "font-bold" }, best.state === "nearly" ? "One question away" : "The best ring"), this.moves(best)] : h("p", {}, notebook.homesSeen ? "No ring is possible yet." : "Nothing to look through yet."),
+      best && notebook.finder ? [h("h3", { class: "font-bold" }, best.state === "nearly" ? "One question away" : "The best ring"), this.moves(best)] : h("p", {}, notebook.homesSeen ? `No ${notebook.aside.length ? "other " : ""}ring is possible yet.` : "Nothing to look through yet."),
+      notebook.aside.length ? h("div", { class: "flex flex-wrap items-center gap-3" }, `You set ${notebook.aside.length === 1 ? "a ring" : `${notebook.aside.length} rings`} aside.`, notebook.aside.map((ring) => h("button", { type: "button", class: "button-quiet", onclick: () => notebook.takeBack(ring) }, `Offer ${ring.code} again`))) : null,
       notes.length ? [h("h3", { class: "pt-2 font-bold" }, "What the notes say"),
         this.isDemo() && notebook.lists.size ? h("p", { class: "text-sm" }, "The demo voice is a script and cannot understand what people write. For the noticeboard's cards it files facts that we wrote down beforehand. A real model reads each card itself.") : null,
         h("ul", { class: "grid gap-5 sm:grid-cols-2" }, notes.map((note) => this.note(note)))] : null);
@@ -228,13 +232,13 @@ export class Steps {
   // --- 5 ------------------------------------------------------------------------------
 
   handIn() {
-    const { papers, receipt, landlord } = this.notebook;
+    const { papers, receipt, landlord, byYourself } = this.notebook;
     const { line, body } = this.parts[4];
     line.textContent = receipt ? receipt.reference : papers?.sealed ? "ready" : "";
     if (!papers?.sealed) { fill(body, h("p", {}, "Nothing to hand in yet. Every household has to say yes first.")); return; }
     fill(body,
       receipt ? h("div", { class: "border-l-4 border-good bg-sunk p-4" }, h("p", { class: "font-display text-2xl" }, receipt.reference), h("p", {}, `${receipt.by === "email" ? `Your email brings the ring to ${receipt.name}` : `${receipt.name} took your ring in on ${dayWords(receipt.received)}`}.${receipt.reply_by ? ` It answers by ${dayWords(receipt.reply_by)}.` : ""}`))
-        : h("p", {}, landlord ? `${landlord.name} opens its own window for this. You type your name and tenancy number there, not here.` : "Your home is on a noticeboard, not on a landlord's list. So you take the ring to your landlord yourself, as a link or on paper."),
+        : h("p", {}, landlord ? `${landlord.name} opens its own window for this. You type your name and tenancy number there, not here.` : `${byYourself} It travels as a link or on paper.`),
       h("p", {}, `What goes along: ring ${papers.code}, its ${papers.ring.homes.length} home numbers, what each home is like, the dates and ${papers.yeses.length} signatures. No names.`),
       h("p", {}, "Each of the other households hands the same ring in to its own landlord. Send them the link: it brings every signature along."),
       this.linkButtons(papers.ring),

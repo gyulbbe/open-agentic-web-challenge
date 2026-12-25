@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { cardsFromCsv } from "../src/lib/csv.js";
 import { boardCard } from "../src/lib/town-story.js";
 import { DemoVoice } from "../src/lib/assistant/demo-voice.js";
-import { deskRole } from "../src/lib/assistant/desk-role.js";
+import { deskLine, deskRole } from "../src/lib/assistant/desk-role.js";
 import { ABOUT, SHEET } from "../src/desk-kit/example.js";
 import { FILLED, makeDesk } from "../src/desk-kit/make-desk.js";
 import { Desk } from "../src/desk-kit/template/desk-data.js";
@@ -72,7 +72,7 @@ test("a desk knows its homes by number, and says what it is", async () => {
     ["Tell me about HR-12", "website_find_homes", /^\*\*HR-12\*\*: 1 bedroom, Harbour, 4 flights of stairs, £428 a month.* Looking for: 2 bedrooms/],
     ["What is the rent of HR-20?", "website_find_homes", /^\*\*HR-20\*\*: .*£489 a month/],
     ["Tell me about MC-08", "website_find_homes", /^We have no home with the number MC-08\.$/],
-    ["Are you a real landlord?", "website_read_house_rules", /^No\. This desk, its homes and its tenants are made up for a demo\./],
+    ["Are you a real landlord?", "website_read_house_rules", /^No\. This landlord, its homes and its tenants are made up for a demo\./],
     ["Can I hand in a ring here?", "website_read_house_rules", /when every household in it has signed/],
     ["Can you refuse a swap for rent arrears?", "website_read_house_rules", /^Rent must be up to date before anybody moves\.$/],
     ["How long do you take to answer?", "website_read_house_rules", /^We answer a swap within 42 days\.$/],
@@ -113,6 +113,19 @@ test("a question that says nothing about the other home gets no yes", async () =
   const { name, text } = await landlord("harbour-row").ask("I live in HR-12, can I swap?");
   assert.equal(name, "website_ask_household");
   assert.match(text, /^What is the home on offer to HR-12 like\?/);
+});
+
+test("the page's line names the tool, and the language when it is not English", () => {
+  for (const [words, line] of [
+    ["Would HR-45 take a home up 3 flights of stairs?", /website_ask_household with that number and only the facts they give\. Then quote its "says" word for word\.$/],
+    ["Tell me about HR-12", /^The visitor asks about HR-12: call website_find_homes with that number alone/],
+    ["Wie hoch ist die Miete von HR-20?", /HR-20: call website_find_homes .* Write your answer in German\.$/],
+    ["How long do you take to answer?", /call website_read_house_rules\. .*add nothing\.$/],
+    ["¿Cuánto tardáis en contestar?", /^Do not answer from memory\. .* Write your answer in Spanish\.$/],
+    ["Seid ihr ein echter Vermieter?", /whether it is real, call website_read_house_rules, .* in German\.$/],
+    ["Which two-bedroom homes have no steps?", /^Do not answer from memory\. If they look for a home, call website_find_homes, and then name every home it found\. .*only what they asked\.$/],
+  ]) assert.match(deskLine(words), line, words);
+  for (const words of ["Hello!", "Danke dir", "Buenos días", "thanks, that helps"]) assert.equal(deskLine(words), "", words);
 });
 
 test("words of the landlord are not put into a household's mouth", async () => {

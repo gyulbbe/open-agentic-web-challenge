@@ -2,6 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { keepCard } from "../src/site/js/keep-card.js";
 import { VISITORS } from "../src/site/js/visitors.js";
 import { checkDesk } from "../src/site/js/doors.js";
 import { asArguments, asWholeNote, readPlainly } from "../src/site/js/plain-reader.js";
@@ -209,16 +210,51 @@ test("facts that the visitor did not say are dropped", () => {
   assert.equal(notebook.card.id, NO_NUMBER);
 });
 
-test("when a no leaves no ring, the page's own suggestion opens one with a single press", async () => {
+test("a search that opens nothing says so once", async () => {
+  const lists = { slyData: Object.fromEntries(Object.entries(landlords).map(([key, desk]) => [`swap_list_${key}`, desk.publicList()])) };
+  const found = async (says) => { const notebook = open(); await tell(notebook, says); return (await use(notebook, "find_rings", {}, lists)).say; };
+  assert.equal(await found("I live in a studio in Harbour, second floor, no lift, £380 a month. I'd like a one bedroom flat in Canalside or Northgate, up to £470, any floor."),
+    "154 homes came in from 4 desks. Nobody in town can swap with you one to one. No ring is possible with these wishes. Shall I work out which small change would open one?");
+  assert.match(await found(VISITORS.maya.says), /one to one, and no ring is possible on what the lists say\. \d handwritten notes could open a ring for you\./);
+});
+
+test("a model that translates the words it should copy gets one more try", async () => {
+  const notebook = open();
+  const story = "Somos quatro num apartamento de dois quartos em Northgate, segundo andar sem elevador, 500 libras por mês. Procuramos três quartos.";
+  notebook.hear(story);
+  const filed = (...facts) => Object.fromEntries(facts.map(([field, value, words]) => [field, { words, value }]));
+  const english = filed(["people", "4", "four people"], ["home_beds", "2", "two rooms"], ["home_stairs", "2", "second floor"], ["home_rent", "500", "500 pounds"], ["home_area", "northgate", "Northgate"]);
+  const first = await use(notebook, "save_card", english);
+  assert.deepEqual([first.ok, notebook.card.home.area, notebook.card.home.beds], [false, "northgate", null]);
+  assert.match(first.now, /did not write “four people”, “two rooms” and “second floor”\. Call website_save_card once more .*in Portuguese\. Translate nothing\.$/);
+  assert.equal((await use(notebook, "save_card", english)).ok, true, "the same again is counted, not sent back a second time");
+  const own = await use(notebook, "save_card", filed(["people", "4", "Somos quatro"], ["home_beds", "2", "dois quartos"], ["home_stairs", "2", "segundo andar"], ["home_rent", "500", "500 libras"]));
+  assert.deepEqual([own.ok, notebook.card.home.beds, notebook.card.home.stairs, notebook.card.home.rent], [true, 2, 2, 500]);
+});
+
+test("when a no leaves no ring, the notes that nobody has read yet can open another", async () => {
   const notebook = open();
   await tell(notebook, "My partner and I live in a 1 bed flat in Harbour, 2nd floor, no lift, 445 a month. We need two bedrooms in Canalside, Millrace or Ropewalks, one flight at most or a lift, max 580.");
   knock(notebook);
   const { do: step, ring } = await notebook.next();
   assert.equal(step, "propose");
   assert.equal((await notebook.propose(ring)).broken, true, "Tomasz says no to every ring");
+  assert.equal((await notebook.next()).do, "read");
+  await readNotes(notebook);
+  const again = await notebook.next();
+  assert.equal(again.do, "propose");
+  assert.ok(!notebook.rings.some((one) => one.homes.includes("SB-07")), "nobody asks Tomasz again");
+  assert.equal((await notebook.propose(again.ring)).sealed, true);
+});
+
+test("the page's own suggestion opens a ring with a single press", async () => {
+  const notebook = open();
+  await tell(notebook, "We live in a 2 bed flat in Northgate, 3rd floor, no lift, £510. We need two bedrooms in Millrace, one flight at most, max 520.");
+  knock(notebook);
+  await readNotes(notebook);
   assert.deepEqual([(await notebook.next()).do, (await notebook.next()).message], ["give", "What if I gave a little? Which small change would open rings?"]);
 
-  // On what is known no small change opens a ring, now that Tomasz is out. But notes may help.
+  // On what is known no small change opens a ring. But notes may help.
   const { say } = await use(notebook, "what_if");
   const offer = await notebook.next();
   const [, words, notes] = /^Accepting (.+) might open a ring, with (\d+) handwritten notes to read\. Could you live with that\?$/.exec(offer.say);
@@ -233,7 +269,6 @@ test("when a no leaves no ring, the page's own suggestion opens one with a singl
   assert.equal(notebook.finder.notesToRead(NO_NUMBER, { most: Infinity, without: notebook.gone }).length, Number(notes), "as many notes as it said");
   await readNotes(notebook);
   assert.equal((await notebook.next()).do, "propose");
-  assert.ok(!notebook.rings.some((one) => one.homes.includes("SB-07")), "nobody asks Tomasz again");
 });
 
 test("a small change opens as many rings as the page says", async () => {
@@ -266,6 +301,35 @@ test("the script reads every sentence with which the page lets somebody give a l
   Object.assign(notebook, { rings: [], nearly: [], toRead: [] });
   assert.match((await use(notebook, "what_if")).say, /^No single small change opens a ring\. You can change two wishes at once/);
   assert.equal((await notebook.next()).button, undefined);
+});
+
+test("a reload brings back the visitor's card, and nothing that others have said", async () => {
+  const kept = new Map();
+  const store = { getItem: (key) => kept.get(key) ?? null, setItem: (key, text) => kept.set(key, text), removeItem: (key) => kept.delete(key) };
+  const before = open();
+  assert.equal(keepCard(before, store), false, "there is nothing yet");
+  before.begin("maya");
+  await tell(before, VISITORS.maya.says);
+  knock(before);
+  await readNotes(before);
+  assert.doesNotMatch([...kept.values()].join(), /CQ-|MC-|SB-/, "no home of anybody else");
+
+  const after = open();
+  assert.equal(keepCard(after, store), true);
+  assert.deepEqual([after.who, after.card, after.facts, after.said], [before.who, before.card, before.facts, before.said]);
+  assert.equal((await after.next()).do, "knock");
+  await tell(after, "Actually my rent is £431.");
+  assert.equal(JSON.parse([...kept.values()][0]).card.home.rent, 431);
+  after.begin("own");
+  assert.equal(kept.size, 0, "to start anew empties the store");
+
+  for (const text of ["", "{", "[]", "{\"facts\":[1]}"]) {
+    store.setItem("round-the-houses-card", text);
+    const other = open();
+    assert.equal(keepCard(other, store), false, text);
+    assert.equal((await other.next()).do, "card", text);
+  }
+  assert.equal(keepCard(open(), undefined), false, "a browser without storage");
 });
 
 test("a ring link carries the ring and nothing about people", async () => {
@@ -377,6 +441,11 @@ test("the page's line names the tool and the language", async () => {
   assert.match(await line(says), /^The visitor describes their home.*website_save_card.*repeat all its sentences\.$/);
   assert.match(await line("Can you tell me what this page is for, and whether it costs anything?"), /^Do not answer from memory\. Call the one tool that knows\. Then/);
   assert.match(await line(`Hello! ${says} Can you help us?`), /^The visitor describes their home/, "a question at the end of a story is no question");
+  for (const story of ["Siamo in cinque in un appartamento a Ropewalks, primo piano. Cerchiamo tre camere, al massimo due piani di scale.", "Nous sommes quatre dans un deux-chambres à Harbour, au troisième étage, et la signature du bail date de 2019."]) {
+    const other = open();
+    other.hear(story);
+    assert.match(await other.stepForAgents(story), /^The visitor describes their home.* into (?:Italian|French)/, "stairs are no question about how this scales, and a lease is none about signing a ring");
+  }
   assert.match(await line("One."), /^The visitor answers the question “How many bedrooms does your home have now\?” here: call website_save_card with home_beds\. Then/);
   assert.match(await line("jedna"), /call website_save_card with home_beds\. If it is no answer, call website_read_table\. Then/, "code cannot read this word, so the model has to judge");
   assert.match(await line("Actually my rent is £451."), /^The visitor states a fact here: “£451”\. So call website_save_card with home_rent\./, "an answer to another question");

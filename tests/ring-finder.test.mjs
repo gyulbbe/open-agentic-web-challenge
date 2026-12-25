@@ -86,6 +86,18 @@ test("a landlord's house rules can refuse a move that the household would like",
   assert.equal(rule({ spareRooms: 2, stepFreeForNeed: true }), false, "a step-free home is kept for somebody who needs it");
 });
 
+test("one person or a couple can live in a studio, and nobody who needs a bedroom", () => {
+  const [mover, target] = randomTown(5, 2);
+  Object.assign(target.home, { beds: 0, stairs: 1, lift: false });
+  const says = (people, bedsMin) => {
+    Object.assign(mover, { household: { people, rooms: null } });
+    Object.assign(mover.wants, { bedsMin, bedsMax: 1 });
+    const checks = checkMove(mover, target, { perRoom: 2, spareRooms: 1 });
+    return ["beds", "rules"].map((topic) => checks.find((check) => check.topic === topic).ok);
+  };
+  assert.deepEqual([says(1, 0), says(2, 0), says(3, 0), says(1, 1)], [[true, true], [true, true], [true, false], [false, true]]);
+});
+
 test("the window in which a ring can move is one that everybody shares", () => {
   const cards = randomTown(11, 30);
   const finder = new RingFinder(cards, {});

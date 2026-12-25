@@ -13,6 +13,8 @@ import { SettingsDialog } from "./lib/assistant/settings-dialog.js";
 import { deskLine, deskRole } from "./lib/assistant/desk-role.js";
 
 const day = (date) => dayWords(date, { month: "short" });
+/** "2 bed", as on a card in a shop window. */
+const bigWords = (min, max = min) => (min === null && max === null ? "?" : bedWords(min, max).replace(/bedrooms?/, "bed"));
 
 class DeskPage {
   constructor(desk) {
@@ -21,7 +23,7 @@ class DeskPage {
     this.only = null;
     this.list = h("div", { id: "homes", tabindex: "-1" });
     this.count = h("p", { role: "status", class: "font-bold" });
-    this.beds = h("select", { class: "field" }, h("option", { value: "" }, "Any number"), [1, 2, 3, 4].map((n) => h("option", { value: n }, bedWords(n))));
+    this.beds = h("select", { class: "field" }, h("option", { value: "" }, "Any number"), desk.homes.some(({ home }) => home.beds === 0) ? h("option", { value: 0 }, "Studio") : null, [1, 2, 3, 4].map((n) => h("option", { value: n }, bedWords(n))));
     this.area = h("select", { class: "field" }, h("option", { value: "" }, "All areas"), Object.entries(this.about.areas).map(([slug, label]) => h("option", { value: slug }, label)));
     this.flat = h("input", { type: "checkbox", class: "size-5 accent-accent" });
     for (const control of [this.beds, this.area, this.flat]) control.addEventListener("change", () => { this.only = null; this.showHomes(); });
@@ -100,7 +102,7 @@ class DeskPage {
       h("thead", { class: "max-md:hidden" }, h("tr", {}, head.map((text) => h("th", { scope: "col", class: "border-b-2 border-ink py-2 pr-4 first:pl-3" }, text)))),
       h("tbody", { class: "max-md:block" }, cards.map((card) => h("tr", { class: "max-md:block max-md:border-b-2 max-md:border-ink max-md:p-3 md:hover:bg-sunk" },
         h("th", { scope: "row", class: "border-b border-line py-2.5 pr-4 pl-3 align-top font-mono whitespace-nowrap max-md:block max-md:border-0 max-md:p-0 max-md:text-lg" }, card.id),
-        cell("Bedrooms", card.home.beds), cell("Getting in", accessWords(card.home)), cell("Area", areas[card.home.area]), cell("Rent", `£${card.home.rent}`),
+        cell("Bedrooms", card.home.beds === 0 ? "studio" : card.home.beds), cell("Getting in", accessWords(card.home)), cell("Area", areas[card.home.area]), cell("Rent", `£${card.home.rent}`),
         cell("Looking for", wantsLine(card, areas)), cell("Could move", this.dates(card))))));
   }
 
@@ -123,7 +125,7 @@ class DeskPage {
     return h("ul", { class: "grid gap-x-6 gap-y-8 pt-3 sm:grid-cols-2 xl:grid-cols-3" }, cards.map((card, i) => h("li", { class: `relative bg-panel p-4 pt-5 shadow-lg ${tilt[i % tilt.length]}` },
       DeskPage.pin(),
       h("p", { class: "flex justify-between font-mono text-sm" }, h("span", {}, card.id), h("span", {}, areas[card.home.area])),
-      h("p", { class: "mt-1 font-display text-2xl leading-tight uppercase" }, `Have ${card.home.beds} bed`, h("br"), `Want ${card.wants.bedsMin === card.wants.bedsMax ? card.wants.bedsMin : `${card.wants.bedsMin} to ${card.wants.bedsMax}`} bed`),
+      h("p", { class: "mt-1 font-display text-2xl leading-tight uppercase" }, `Have ${bigWords(card.home.beds)}`, h("br"), `Want ${bigWords(card.wants.bedsMin, card.wants.bedsMax)}`),
       h("p", { class: "mt-3 border-t border-dashed border-soft pt-3 font-hand text-xl leading-snug", lang: card.lang, dir: "auto" }, card.note))));
   }
 

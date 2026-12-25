@@ -55,6 +55,14 @@ test("words that no pattern fits still point to a topic, or to none", () => {
   for (const [says, topic] of [["What part is just a simulation?", "real"], ["Is there some statistics behind this?", "numbers"], ["Is it fast?", "search"], ["What's the weather like in London today?", ""], ["Is it far from the harbour?", ""]]) assert.equal(nearestTopic(says), topic, says);
 });
 
+test("whatever the answers point to stands on the page under that name", () => {
+  const file = (name) => readFileSync(new URL(`../src/${name}`, import.meta.url), "utf8");
+  const shown = ["site/index.html", "site/js/steps.js", "site/js/activity.js", "site/js/visitors.js", "lib/assistant/settings-dialog.js"].map(file).join("\n") + file("site/js/main.js").replace(/`[^`]*“[^`]*`/g, "");
+  const named = ["site/js/about.js", "site/js/demo-roles.js", "site/js/table-talk.js"].map(file).flatMap((text) => [...text.matchAll(/\b(?:under|at|press|open|find|tick) “([^”$]+)”/gi)].map((one) => one[1]));
+  assert.ok(named.length > 9, named.join());
+  for (const label of named) assert.ok(shown.includes(label), label);
+});
+
 test("a question about homes or the law is not about the page", () => {
   for (const [says] of QUESTIONS) assert.equal(aboutTopic(says), "", says);
 });

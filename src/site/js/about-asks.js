@@ -58,7 +58,7 @@ const ASKS = [
     /\b(?:somebody|someone|anybody|anyone) else\b.*\b(?:first|before (?:me|us))\b|\bfirst come\b|\bcompet(?:e|es|ing|ition)\b/,
   )],
   ["search", any(
-    /\balgorithms?\b|\bgenetic\b|\bevol(?:ution|v)\w*\b|\boptimi[sz]\w*\b|\boptimal\b|\bswap day\b|\bcomplexity\b|\bnp-?(?:hard|complete)\b|\bbig-?o\b|\bexponential(?:ly)?\b|\bscal(?:es?|ing|able|ability)\b/,
+    /\balgorithms?\b|\bgenetic\b|\bevol(?:ution|v)\w*\b|\boptimi[sz]\w*\b|\boptimal\b|\bswap day\b|\bcomplexity\b|\bnp-?(?:hard|complete)\b|\bbig-?o\b|\bexponential(?:ly)?\b|\bscal(?:ing|able|ability)\b|\b(?:it|this|that|you|does|do|can|will|would|to|at) scales?\b/,
     /^(?!.*\bnotes?\b).*\b(?:ai|llms?|models?|agents?|you)\b.*\b(?:reads?|sees?|saw|seen|(?:go|goes|went|going) through|look(?:s|ed)? (?:at|through))\b.*\b(?:all|every|entire|whole|each|\d{2,}|the lists?)\b/,
     /\bhow\b.*\b(?:matching|search)\b.*\bworks?\b/,
     /\bhow (?:do|does|did|can|will) (?:you|it|this|they|the \w+)\b.*\b(?:find|search|look for|match|work out|calculate|choose|pick)\b.*\brings?\b/,
@@ -115,6 +115,7 @@ const ASKS = [
     /^(?!.*\b(?:landlord|council)\b).*(?:\b(?:binding|contract|commit(?:ted|s|ment)?|obliged|cryptograph\w*|encrypt\w*)\b|\b(?:change|changed|changes) (?:my|their|his|her|your) minds?\b(?!.*\b(?:rent|bedrooms?|area|stairs|dates?)\b)|(?<!\bcheck\w* .*)\bsignatures?\b|\bhow\b.*\bsign(?:ed|ing)?\b|\b(?:back|pull|drop) out\b|\b(?:certain|for sure|guaranteed?|guarantees?)\b)/,
     /^(?!.*\b(?:landlord|council)\b).*\b(?:if|when)\b.*\b(?:says? no|drops? out|refuses|pulls? out|backs? out|changes? (?:their|his|her) mind|dies?|passes away|(?:falls?|gets?|is) (?:ill|sick)|disappears?|vanish(?:es)?|stops? answering)\b/,
     /^(?!.*\b(?:landlord|council)\b).*\b(?:can|could|may|how|what if|want to|like to)\b.*\b(?:cancel|withdraw|undo|revoke|step back|take (?:it|that|(?:my|a|the) yes) back)\b/,
+    /^(?!.*\b(?:landlord|council)\b).*\b(?:can|could|may|do|must|am|are)\b.*\b(?:i|we|they|people|anybody|anyone|somebody|someone)\b.*\b(?:say(?:ing)? no|refuse|decline|opt out|turn (?:it|this|that|a ring) down)\b/,
     /\b(?:my|their|his|her|your|a|the|that) yes(?:es)?\b.*\b(?:count|stand|mean|valid|hold|good)s?\b/,
   )],
   ["join", any(

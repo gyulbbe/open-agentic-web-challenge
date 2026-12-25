@@ -1,0 +1,38 @@
+// How many bedrooms a home has when people count its rooms. In much of Europe the living
+// room counts too: a "2-Zimmer-Wohnung" in Berlin, a "deux-pièces" in Paris and a "kaksio" in
+// Helsinki have one bedroom each. A language model, and not only a small one, often writes 2.
+
+/** One room for everything. */
+const STUDIO = "studio(?! space)|bed-?sit(?:ter)?|estudio|est[úu]dio|monoambiente|kitnete?|quitinete|gar[sz]on\\p{L}*|stüdyo|kawaler\\p{L}+|hybel|студи[яюией]\\p{L}*|στούντιο|γκαρσονιέρα|원룸|스튜디오|ワンルーム|استوديو|ستوديو|स्टूडियो|স্টুডিও";
+
+/** Words that name bedrooms themselves. Then the number beside them is right as it stands. */
+const BEDROOM = /bed(?!-?sit)|schlaf|slaapk|chambre|dormitor|habitaci|recámara|quarto|camer[ae]? da letto|sypial|ložni|spál|спал|makuu|sovrum|soverom|soveværelse|háló|yatak|υπνοδωμ|침실|寝室|卧室|臥室|غرف\p{L}* نوم|خواب|बेडरूम|বেডরুম|phòng ngủ/iu;
+
+/** Arabic has a form for two of a thing, and it needs no number. */
+const TWO_BEDROOMS = /غرفت(?:ا|ي|ان|ين) نوم/;
+
+/** One to five as the first part of a word for a kind of home: "Zweizimmerwohnung", "dwupokojowe", "двухкомнатная". */
+const FIRST_PART = ["ein|een|jedno|одно|ett?|egy|едно", "zwei|twee|dwu|dvou|dvoj|двух|дво|to|två|két|дву|deux", "drei|drie|trzy|tř[ií]|troj|тр[её]х|три|tre|három|trois", "vier|cztero|čtyř|štvor|четыр[её]х|чотири|fire|fyra|négy|четири|quatre", "fünf|vijf|pięcio|pěti|päť|пяти|п['’]яти|fem|öt|пет|cinq"];
+/** Its second part. "Zwei Zimmer" in two words can be anything, so there the word for a home has to follow. */
+const JOINED = "-?(?:zimmer|raum|kamer)";
+const SECOND_PART = "(?:zimmer|raum|zi\\.?)[- ]?(?:wohnung|whg|ap+art)|kamer[- ]?(?:woning|ap+art|flat)|pokoj(?:ow|ov)|izb|комнатн|кімнатн|værelses|roms|rums|rummar|szobás|стае?н|pi[eè]ces?";
+/** Names of their own, from one room on. */
+const NAMES = ["monolocale|yksiö|en etta|однушк", "bilocale|kaksio|en tvåa|двушк|δυάρι", "trilocale|kolmio|en trea|тр[её]шк|τριάρι", "quadrilocale|en fyra|τεσσάρι"];
+
+const start = "(?<![\\p{L}\\d])";
+const KINDS = FIRST_PART.map((first, i) => new RegExp(`${start}(?:(?:${first})(?:${JOINED}|[- ]?(?:${SECOND_PART}))${NAMES[i] ? `|${NAMES[i]}` : ""})`, "iu"));
+/** "2-Zimmer-Wohnung", "2 bis 3 Zimmer Wohnung", "3,5-Zimmer-Whg", "2-комнатная", "2h+k", "2+kk", "un T2", "2 rum och kök". */
+const FIGURES = new RegExp(`${start}([1-6])(?:[.,]5)?-?(?: ?(?:-|–|bis|oder|à|ou|tot|of|до|или|або|eller) ?([1-6])(?:[.,]5)?)?(?:-(?:zimmer|raum|kamer)|[- ]?(?:х[- ]?)?(?:${SECOND_PART}|rum och kök|rok(?!\\p{L})|h ?\\+ ?k|\\+ ?kk))|(?<=(?<!\\p{L})(?:un|en|du|le|appartement|logement) )[tf]([1-6])(?!\\d)`, "giu");
+const ONE_ROOM = new RegExp(`${start}(?:${STUDIO})`, "iu");
+
+/**
+ * The numbers of bedrooms that such words stand for, smallest first: [1] for "Zweizimmerwohnung",
+ * [1, 2] for "2-3 pièces", [0] for a studio. Empty when the words count bedrooms or say nothing.
+ */
+export function bedroomsIn(words) {
+  const text = words.normalize("NFC");
+  if (BEDROOM.test(text)) return TWO_BEDROOMS.test(text) ? [2] : [];
+  const rooms = [...KINDS.flatMap((kind, i) => (kind.test(text) ? [i + 1] : [])), ...[...text.matchAll(FIGURES)].flatMap(([, one, two, french]) => [one, two, french].filter(Boolean).map(Number))];
+  if (!rooms.length) return ONE_ROOM.test(text) ? [0] : [];
+  return [...new Set(rooms)].sort((a, b) => a - b).map((n) => n - 1);
+}

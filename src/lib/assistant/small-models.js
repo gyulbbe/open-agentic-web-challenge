@@ -7,19 +7,23 @@ function parsed(text) {
   try { return JSON.parse(text); } catch { return text; }
 }
 
+/** What a small model writes into a field that it has nothing for: "none", "", or a rent of 0. */
+const isFiller = ({ type, enum: words, minimum }, value) => (["number", "integer"].includes(type) ? value === 0 && minimum > 0 : type === "string" && !words && /^[^\p{L}\p{N}]*(?:none|null|unknown|n\/a|not (?:stated|given|specified))?[^\p{L}\p{N}]*$/iu.test(value));
+
 /**
  * Fit a value to a tool's schema. Small models write 1 where a tool asks for "1", or fill in
- * a field that the tool does not have, and the runtime is right to refuse such a call as a
- * whole. This changes how a value is written, never what it says. Whatever still does not
- * fit is left for the runtime to refuse.
+ * a field that the tool does not have or that nobody asked for, and the runtime is right to
+ * refuse such a call as a whole. This changes how a value is written, never what it says.
+ * Whatever still does not fit is left for the runtime to refuse.
  */
 export function fit(schema, value) {
   if (["object", "array"].includes(schema.type) && typeof value === "string") value = parsed(value);
   switch (schema.type) {
     case "object": {
       if (!value || typeof value !== "object" || Array.isArray(value)) return value;
-      const known = Object.entries(schema.properties || {}).filter(([name]) => Object.hasOwn(value, name) && (value[name] !== null || schema.required?.includes(name)));
-      return Object.fromEntries(known.map(([name, part]) => [name, fit(part, value[name])]));
+      const needs = (name) => schema.required?.includes(name);
+      const known = Object.entries(schema.properties || {}).filter(([name]) => Object.hasOwn(value, name) && (value[name] !== null || needs(name)));
+      return Object.fromEntries(known.map(([name, part]) => [name, fit(part, value[name])]).filter(([name, given]) => needs(name) || !isFiller(schema.properties[name], given)));
     }
     case "array": return Array.isArray(value) ? value.map((one) => fit(schema.items, one)) : typeof value === "string" ? [value] : value;
     case "string": return value === null ? "" : scalar(value) ? String(value) : typeof value?.value === "string" ? value.value : value;

@@ -22,7 +22,7 @@ async function answer(field, words) {
 }
 
 const MEANT = {
-  home_beds: [1, 2, 3], home_stairs: [0, 1, 2, 0], home_area: Object.keys(areas), want_beds_min: [1, 2, 3], want_stairs_max: [0, 1, 2, 9],
+  home_beds: [0, 1, 2, 3], home_stairs: [0, 1, 2, 0], home_area: Object.keys(areas), want_beds_min: [1, 2, 3], want_stairs_max: [0, 1, 2, 9],
   want_areas: [[], ...Object.keys(areas).map((slug) => [slug])],
 };
 

@@ -57,7 +57,8 @@ export function actionsFor(notebook, laws) {
   const ringReport = async () => {
     const signed = notebook.papers?.sealed ? { said: "everybody in it has said yes" } : {};
     const rings = await Promise.all(notebook.talkedOf.slice(0, 3).map(async (ring) => ({ ring: await ringCode(ring), homes: ring.homes.length, moves: notebook.ringWords(ring), dates: `${ring.window.from} to ${ring.window.to}`, ...signed })));
-    return { possible_rings: notebook.talkedOf.length, best_rings: rings };
+    const aside = notebook.aside.map(({ code }) => code);
+    return { possible_rings: notebook.talkedOf.length, best_rings: rings, ...(aside.length ? { set_aside_by_the_visitor: aside } : {}) };
   };
 
   /** What the visitor's landlord has, once a ring is handed in. */
@@ -92,11 +93,13 @@ export function actionsFor(notebook, laws) {
       effect: "write",
       inputSchema: { type: "object", additionalProperties: false, properties: { home_number: text("The number of their own home, only if they wrote one."), ...factProperties(notebook.areas, { without: ["rooms_needed"] }) } },
       execute: async ({ home_number: number = "", ...facts }) => {
-        const { kept, dropped, number: known } = notebook.saveCard(factsFrom(facts), number);
+        const { kept, dropped, number: known, again } = notebook.saveCard(factsFrom(facts), number);
+        if (again.length) return { ok: false, now: `The visitor did not write ${joined(again.slice(0, 3).map(({ quote }) => `“${quote}”`))}. Call website_save_card once more with every fact, and copy each of the words from their message letter for letter, ${notebook.foreign ? `in ${notebook.foreign}` : "as they wrote it"}. Translate nothing.` };
         if (!kept.length && !known) return refuse(dropped[0] ? `Nothing was saved. ${dropped[0].why}` : "I found nothing to write on your card there.");
         const left = dropped.length ? ` I left out ${count(dropped.length, "thing")} that I could not find in those words.` : "";
-        const saved = kept.length > A_FEW ? `Saved ${count(kept.length, "fact")} from your own words.` : `Noted. ${noted(kept.map((one) => one.field), notebook.card, notebook.areas)}`;
-        return { ok: true, say: await say(kept.length ? `${saved}${left}` : `Your home is ${known}.`), left_out: dropped.map(({ field, why }) => `${field}: ${why}`) };
+        const saved = kept.length > A_FEW ? `Saved ${count(kept.length, "fact")} from your own words.` : `Noted. ${noted(kept, notebook.card, notebook.areas)}`;
+        const effect = notebook.effect && ` ${notebook.effect}`;
+        return { ok: true, say: await say(kept.length ? `${saved}${left}${effect}` : `Your home is ${known}.${effect}`), left_out: dropped.map(({ field, why }) => `${field}: ${why}`) };
       },
     },
     {
@@ -137,7 +140,7 @@ export function actionsFor(notebook, laws) {
         if (!notebook.finder || notebook.gaps().length) return refuse("I can work that out when your card and the lists are here.");
         const ideas = notebook.whatIf();
         const { length } = notebook.rings;
-        const now = length ? `Now ${count(length, "ring is possible", "rings are possible")}.` : "No ring is possible yet.";
+        const now = length ? `Now ${count(length, "ring is possible", "rings are possible")}.` : `No ${notebook.aside.length ? "other " : ""}ring is possible yet.`;
         if (!ideas.length) return { ok: true, say: await say(length ? `${now} No single small change opens another.` : "") };
         const [first, gives] = ideas[0].more ? [`Any one of these would open ${length ? "more" : "some"}`, ({ more }) => count(more, length ? "more ring" : "ring")] : ["No small change closes one on what is known. But any one of these makes notes worth reading", ({ notes }) => count(notes, "note")];
         return { ok: true, say: `${now} ${first}:\n${ideas.map((one) => `- Accept ${one.words}: ${gives(one)}`).join("\n")}\n\nCould you live with one of these? Then say so in your own words.` };
@@ -157,8 +160,9 @@ export function actionsFor(notebook, laws) {
         const silent = notebook.round.filter((desk) => !came.includes(desk)).map((desk) => desk.name);
         const { rings } = notebook;
         const pairs = rings.filter((ring) => ring.homes.length === 2).length;
-        // With a question still open on the card, "no ring" would only mean "not known yet".
-        const found = notebook.gaps().length ? "" : rings.length ? ` ${count(rings.length, "ring is possible", "rings are possible")}${pairs ? "" : ", but no plain two-way swap"}.` : " Nobody in town can swap with you one to one, and no ring is possible on what the lists say.";
+        // With a question still open on the card, "no ring" would only mean "not known yet". And when no note or question could open one, the next step says so itself.
+        const none = (await notebook.next()).do === "give" ? "" : ", and no ring is possible on what the lists say";
+        const found = notebook.gaps().length ? "" : rings.length ? ` ${count(rings.length, "ring is possible", "rings are possible")}${pairs ? "" : ", but no plain two-way swap"}.` : ` Nobody in town can swap with you one to one${none}.`;
         return { ok: true, say: await say(`${homes} came in from ${came.length === 1 ? came[0].name : count(came.length, "desk")}.${silent.length ? ` No list came from ${joined(silent)}.` : ""}${found}`), final: true };
       },
     },
@@ -216,6 +220,7 @@ export function actionsFor(notebook, laws) {
         const ring = await notebook.ringByCode(code);
         if (!ring) return refuse(`Ring ${code} is not possible now.`);
         const papers = await notebook.propose(ring);
+        if (papers.dropped) return refuse("Your card changed while the others were answering, so this ring no longer counts.");
         const no = [...papers.answers].filter(([, one]) => one.state === "no").map(([home, one]) => `${one.name} (${home}) says no: “${one.says}”`);
         return { ok: true, say: await say(papers.sealed ? `Ring ${papers.code} is complete.` : `${no.join(" ")} That breaks this ring. The others have said yes.`), everybody_said_yes: papers.sealed, final: true };
       },
@@ -230,7 +235,8 @@ export function actionsFor(notebook, laws) {
         const ring = notebook.signedRing();
         if (!ring) return refuse("There is no ring that everybody has signed.");
         const { landlord } = notebook;
-        if (!landlord) return refuse("The visitor's home is not on a landlord's list here, so the visitor takes the ring to their landlord themselves.");
+        // The page's next step says why, and what to do instead.
+        if (!landlord) return refuse("");
         const request = `Please take in ring ${notebook.papers.code}.`;
         return { ok: true, tool: landlord.tool, request, now: `Call ${landlord.tool} with exactly this request: ${request}`, sly_data: { signed_ring: ring } };
       },

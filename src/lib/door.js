@@ -35,7 +35,8 @@ export function doorWords(card, areas = {}) {
 export function doorShape(card, { dark = false, open = false } = {}) {
   const { home } = card;
   const paint = paintOf(card);
-  const beds = Math.min(4, home.beds || 0);
+  // A studio has one room, so it gets one window.
+  const beds = home.beds === 0 ? 1 : Math.min(4, home.beds || 0);
   const group = h("g", { class: `door ${dark ? "door-dark" : ""}` });
   // A slate roof with a chimney, then the wall with a course of bricks along the top.
   group.append(h("path", { d: "M68 -4V-15H80V2", fill: "var(--wall)", stroke: "var(--ink)", "stroke-width": 2.5 }), h("path", { d: "M66 -15H82", stroke: "var(--ink)", "stroke-width": 4, "stroke-linecap": "round" }));

@@ -34,7 +34,7 @@ const landlordsIn = (request, lists) => {
 };
 /** The lists that have come in. */
 const cameIn = ({ lists }) => lists.filter(({ homes }) => Number.isInteger(homes));
-const noRing = (facts) => (cameIn(facts).length ? "No ring is possible yet." : "I have not looked yet, because no list has come in.");
+const noRing = (facts) => (!cameIn(facts).length ? "I have not looked yet, because no list has come in." : facts.set_aside_by_the_visitor ? `No other ring is possible yet. You set ${facts.set_aside_by_the_visitor.join(" and ")} aside.` : "No ring is possible yet.");
 /** The desks as a list of links. */
 const doorLines = (lists) => lists.map(({ landlord, link, homes }) => `- [${landlord}](${link}): ${homes === "not asked yet" ? homes : `${homes} homes on its list`}`).join("\n");
 
@@ -45,6 +45,19 @@ const RINGS = new RegExp([
   "\\b(?:can|could|would|does|will|is there) (?:any|some)(?:body|one)\\b.*\\b(?:swap|wants?|takes?)\\b", "\\b(?:can|could|may)\\b.*\\b(?:i|we)\\b.*\\b(?:swap|move|exchange)\\b",
 ].join("|"), "i");
 
+/** What the visitor's card says now. */
+const cardLine = ({ visitor: { home, is, wants, dates: days } }) => {
+  if (![is, wants, days].some((words) => /\d|[A-Z]|studio|no steps|pets/.test(words))) return "Your card is still empty. Tell me about your home in your own words, and I fill it in.";
+  const open = days === "not stated to not stated" ? "The dates are open." : `Dates: ${days.replace(/\d{4}-\d\d-\d\d/g, (day) => dayWords(day)).replace(/^not stated to /, "until ").replace(/^(.+) to not stated$/, "from $1")}.`;
+  return `Your card${home === NO_NUMBER ? "" : `, ${home},`} says: ${is}. You are looking for: ${wants}. ${open} If something is wrong, just say it again, or change it by hand under “Your card”.`;
+};
+const FACT = "(?:bedrooms?|rooms|beds|stairs|flights?|rent|areas?|pets?|people)";
+/** "What does my card say?" and "How many bedrooms do I have?" */
+const MY_CARD = new RegExp([
+  "\\bwhat\\b.*\\b(?:you|have you|did you) (?:saved?|wr[io]te|written|note[d]?|know|got|understand|understood|remember)\\b", "\\b(?:show|read|what(?:'s| is)|see|check)\\b.*\\bmy card\\b", "\\bmy card\\b.*\\b(?:say|right|correct|complete)\\b", "\\babout (?:me|us)\\b",
+  "\\bwhat (?:did|have) (?:i|we) (?:say|said|tell|told|write|written)\\b", `\\b(?:how many|how much|which|what)\\b.*\\b${FACT}\\b.*\\b(?:do|did) (?:i|we) (?:have|need|want|pay|say|said)\\b`, "\\bwhat(?:'s| is| are) my (?:rent|area|wish(?:es)?|home|dates?)\\b", "\\bhow much (?:do|can) (?:i|we) pay\\b",
+].join("|"), "i");
+
 /** Each question with the answer that the table's facts give, or "" when they give none. */
 const TALK = [
   // "Who is Noor?"
@@ -52,7 +65,8 @@ const TALK = [
   // "Why did Tomasz say no?" Somebody who has not been asked yet has only said what they need.
   [/./, (facts, request) => theirAnswers(facts, request).join(" ") || theirLines(request).join("\n")],
   [/\b(?:who|what)\b.*\b(?:said|answered|signed|say yes|say no)\b|\banswers\b|\b(?:has|have|did) (?:everybody|everyone|they all|all of them)\b/i, ({ answers }) => (Array.isArray(answers) ? answers.map(({ home, name, said }) => `- **${name === "not known yet" ? home : name}**: ${said === "waiting" ? "no answer yet" : said}`).join("\n") : answers)],
-  [/\bwhat\b.*\b(?:you|have you|did you) (?:saved?|wr[io]te|written|note[d]?|know|got|understand|understood|remember)\b|\b(?:show|read|what(?:'s| is) on|see|check) (?:me )?my card\b|\babout (?:me|us)\b/i, ({ visitor: { home, is, wants, dates: days } }) => `Your card${home === NO_NUMBER ? "" : `, ${home},`} says: ${is}. You are looking for: ${wants}. Dates: ${days.replace(/\d{4}-\d\d-\d\d/g, (day) => dayWords(day))}. If something is wrong, just say it again, or change it by hand under “Your card”.`],
+  [MY_CARD, cardLine],
+  [/\bwhy\b.*\b(?:this|that|the first) (?:one|ring|choice|order)\b|\bwhy (?:me|us|them|these)\b/i, ({ best_rings: [best] = [] }) => (best ? "Because every home in it suits the household that moves in, on all of the facts that people gave. When several rings are possible, I put first the one in which the least lucky household still does best, and then the shorter one." : "")],
   [/\bwhen\b.*\b(?:move|start|happen|keys?)\b|\b(?:what|which) (?:date|day|month)s?\b|\bhow soon\b/i, ({ best_rings: [best] = [] }) => (best ? `Between ${dates(best.dates)}, if ${best.said ? "" : "everybody says yes and "}every landlord agrees in writing. Those are the days that suit all ${best.homes} households in the ring.` : "There is no ring yet, so there is no date. The days that suit every household in a ring come from their cards.")],
   [/\bnotes?\b|\badverts?\b|\bwho wrote\b|\bwhy\b.*\bread them\b/i, ({ lists }) => { const board = lists.find(({ landlord }) => /Canal Quarter/.test(landlord)); return `People pinned up notes in their own words, in 15 languages, on [the board of ${board.landlord}](${board.link}). I read those that could close a ring for you, if they say the right thing. Every note that I have read stands under “Notes and rings”, with the words I used marked.`; }],
   [/\bcheck\w*\b.*\bsignatures?\b|\bsignatures?\b.*\bcheck/i, ({ handed_in: to }) => (to ? `Yes. ${to.to} checked every signature again, in its own window, before it gave you the reference ${to.reference}.` : "This page checks every signature as soon as it is there. Your landlord checks them all again when you hand the ring in.")],

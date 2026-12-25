@@ -36,7 +36,7 @@ dependencies.
 | --- | --- | --- |
 | `id` | The number the landlord gave this home for swapping. It is not an address. | text, such as `HR-12` |
 | `desk` | The key of the swap desk that publishes the card | text |
-| `home.beds` | Bedrooms | 1 to 8 |
+| `home.beds` | Bedrooms, 0 for a studio. The living room does not count: a "2-Zimmer-Wohnung" in Berlin has one bedroom | 0 to 8 |
 | `home.stairs` | Flights of stairs to the front door. 0 when there are none, or when a lift goes there | 0 to 30 |
 | `home.lift` | You need a lift to get there | true, false |
 | `home.area` | One of the desk's areas | slug, such as `harbour` |
@@ -45,7 +45,7 @@ dependencies.
 | `home.outdoor` | Outside space | `none`, `balcony`, `garden` |
 | `household.people` | How many people move | 1 to 12 |
 | `household.rooms` | How many bedrooms they need, by the landlord's count | 1 to 8 |
-| `wants.bedsMin`, `wants.bedsMax` | Fewest and most bedrooms | 1 to 8 |
+| `wants.bedsMin`, `wants.bedsMax` | Fewest and most bedrooms. 0 means that a studio would do | 0 to 8 |
 | `wants.stairsMax` | Most flights of stairs. 9 or more means that stairs do not matter | 0 to 30 |
 | `wants.liftOk` | Happy to rely on a lift | true, false |
 | `wants.areas` | Areas, best first. An empty list means anywhere | list of slugs |
@@ -83,12 +83,18 @@ and so is a home whose number does not start with the desk's own prefix.
 
 `rules` are the landlord's own limits: how many spare bedrooms a swap may leave (`spareRooms`), how many
 people to a bedroom (`perRoom`), and whether homes without steps are kept for people who cannot manage
-steps (`stepFreeForNeed`).
+steps (`stepFreeForNeed`). For these rules the one room of a studio counts as a bedroom.
 
 ## From a spreadsheet
 
 The desk kit reads a CSV file with one row for each household. `ref` is the home's number, `note` the household's own words, and the other columns are
 named like those of the table above. An empty cell means "not stated". A cell that does not fit its column is reported, and nothing is guessed.
+
+A sheet that a landlord has already will do as well. The kit knows the usual names for each column, such as `Property Ref`, `Bedrooms`,
+`Floor`, `Weekly rent` or `Areas wanted`. The [Make a desk](https://gyulbbe.github.io/open-agentic-web-challenge/make-a-desk.html) page
+lists them all, and they stand in [`src/lib/csv.js`](../src/lib/csv.js). A rent by the week becomes one by the month. Every other
+column stays out of the desk, and the kit says which ones do. So does a row whose `ref` is an address instead of a number.
+`Comments` stays out on purpose, because nobody writes those for the public.
 
 Many people would take a little more than they write down, if somebody asks. That is what these columns are for:
 

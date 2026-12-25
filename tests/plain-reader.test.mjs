@@ -82,9 +82,9 @@ test("what somebody says of the next home counts, whatever the page has just ask
 });
 
 test("code counts the floors that a small model miscounts", () => {
-  for (const [words, floor] of [["en un segundo sin ascensor", 2], ["tercera planta", 3], ["drugie piętro bez windy", 2], ["trzecim piętrze", 3], ["im dritten Stock", 3], ["au deuxième étage", 2], ["terceiro andar", 3], ["quarto piano", 4], ["tweede verdieping", 2], ["2nd floor", 2]]) assert.equal(readBetter("home_stairs", words, 1), floor, words);
+  for (const [words, floor] of [["en un segundo sin ascensor", 2], ["tercera planta", 3], ["drugie piętro bez windy", 2], ["trzecim piętrze", 3], ["im dritten Stock", 3], ["au deuxième étage", 2], ["terceiro andar", 3], ["quarto piano", 4], ["tweede verdieping", 2], ["2nd floor", 2], ["harmadik emelet", 3], ["třetí patro bez výtahu", 3], ["ikinci kat", 2]]) assert.equal(readBetter("home_stairs", words, 1), floor, words);
   // Not sure: two floors, flights that are counted, a lift, and languages where the first floor is the ground.
-  for (const [words, value] of [["second or third floor", 2], ["third floor, two flights", 2], ["zweiter Stock, drei Treppen", 3], ["segundo con ascensor", 0], ["третій поверх", 2], ["najwyżej jedno piętro", 1], ["dos cuartos", 1]]) assert.equal(readBetter("home_stairs", words, value), undefined, words);
+  for (const [words, value] of [["second or third floor", 2], ["third floor, two flights", 2], ["zweiter Stock, drei Treppen", 3], ["toinen kerros", 1], ["segundo con ascensor", 0], ["третій поверх", 2], ["najwyżej jedno piętro", 1], ["dos cuartos", 1]]) assert.equal(readBetter("home_stairs", words, value), undefined, words);
   assert.equal(readBetter("home_beds", "second bedroom", 1), undefined);
   assert.equal(readBetter("move_to", "any time before October", "2027-10-31"), "2027-09-30");
   assert.equal(readBetter("move_to", "until the end of October", "2027-10-31"), undefined);
@@ -93,9 +93,20 @@ test("code counts the floors that a small model miscounts", () => {
 });
 
 test("code counts the flights that somebody could climb, also when a small model says none", () => {
-  for (const [words, most] of [["najwyżej jedno piętro", 1], ["un piso de escaleras como mucho", 1], ["höchstens ein Stockwerk Treppen", 1], ["one flight at most", 1], ["até dois lances de escadas", 2], ["zwei Treppen gehen noch", 2], ["al massimo tre piani di scale", 3], ["sin escaleras o con ascensor", 0], ["bez schodów", 0], ["no stairs please", 0], ["one or two flights", 2]]) assert.equal(readBetter("want_stairs_max", words, 0), most, words);
+  for (const [words, most] of [["najwyżej jedno piętro", 1], ["un piso de escaleras como mucho", 1], ["höchstens ein Stockwerk Treppen", 1], ["one flight at most", 1], ["até dois lances de escadas", 2], ["zwei Treppen gehen noch", 2], ["al massimo tre piani di scale", 3], ["sin escaleras o con ascensor", 0], ["bez schodów", 0], ["no stairs please", 0], ["one or two flights", 2], ["enintään yksi kerros", 1], ["legfeljebb egy emelet lépcső", 1], ["nejvýš jedno patro", 1], ["en fazla iki kat", 2]]) assert.equal(readBetter("want_stairs_max", words, 0), most, words);
   for (const words of ["any floor", "any floor is fine", "don't mind the stairs", "stairs are no problem"]) assert.equal(readBetter("want_stairs_max", words, 0), 9, words);
   for (const words of ["any floor if there's a lift", "one floor or a lift", "pot urca oricâte etaje", "계단은 세 층까지"]) assert.equal(readBetter("want_stairs_max", words, 9), undefined, words);
+});
+
+test("code knows a studio, and that a living room is no bedroom", () => {
+  const beds = "How many bedrooms does your home have now?";
+  for (const answer of ["a studio", "It's a bedsit", "none", "0", "none, it's a studio flat"]) assert.equal(values(answer, beds).home_beds, "0", answer);
+  assert.deepEqual([values("a studio would do", "How many bedrooms do you need next?").want_beds_max, values("no", beds).home_beds], ["0", undefined]);
+  for (const [field, words, value, right] of [
+    ["home_beds", "studio flat", 1, 0], ["home_beds", "2-Zimmer-Wohnung", 2, 1], ["home_beds", "2-3-Zimmer-Wohnung", 2, undefined], ["want_beds_min", "2-3-Zimmer-Wohnung", 2, 1], ["want_beds_max", "2-3-Zimmer-Wohnung", 3, 2],
+    ["want_beds_min", "drei Schlafzimmer", 3, undefined], ["want_beds_max", "a studio or one bed", 1, undefined],
+    ["home_beds", "غرفة نوم", 0, null], ["home_beds", "no bedroom of our own", 0, undefined], ["home_beds", "0", 0, undefined],
+  ]) assert.equal(readBetter(field, words, value), right, words);
 });
 
 test("words that name more people than the model counted decide", () => {
@@ -118,7 +129,8 @@ test("a right value whose words are not in the text gets the words that say it",
 test("not minding where is a wish for any area", () => {
   assert.equal(values("I'm in a 2 bed in Harbour, second floor, no lift, £505 a month. Need a 3 bed, don't mind where.").want_areas, "any");
   for (const text of ["dont mind where", "We don't really mind where."]) assert.equal(anywhere(text)?.value, "any", text);
-  for (const text of ["I don't mind where, but not the Hill", "I don't mind where he lives", "Where can I go?"]) assert.equal(anywhere(text), null, text);
+  for (const text of ["I don't mind where he lives", "Where can I go?"]) assert.equal(anywhere(text), null, text);
+  for (const text of ["I don't mind where, but not the Hill", "anywhere but the Hill"]) assert.equal(anywhere(text)?.value.split(", ").includes("hill"), false, text);
 });
 
 test("a lift beside the floor is read too, and a missing one is not", () => {

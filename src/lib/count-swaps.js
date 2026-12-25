@@ -1,8 +1,9 @@
 // How many households could find a swap? A landlord can ask this about a spreadsheet before
 // anything is published. The numbers about Saltmere come from the same count.
 
+import { count } from "./numbers.js";
 import { MAX_RING, RingFinder } from "./ring-finder.js";
-import { copyCard } from "./swap-card.js";
+import { copyCard, FIELDS, openQuestions } from "./swap-card.js";
 
 /**
  * Put the lists of several desks together. Each desk has short words of its own for its
@@ -24,6 +25,18 @@ export function joinLists(desks) {
     });
   });
   return { cards, rules: Object.fromEntries(desks.map(({ key, rules }) => [key, rules])) };
+}
+
+/**
+ * Which homes can join no ring yet, because their cards leave open what every match needs, and
+ * what that is. The most frequent gap comes first. "" when there is none.
+ */
+export function gapWords(homes) {
+  const open = homes.map((card) => openQuestions(card)).filter(({ length }) => length);
+  const times = new Map();
+  for (const { field } of open.flat()) times.set(field, (times.get(field) ?? 0) + 1);
+  const names = [...times].sort(([, a], [, b]) => b - a).map(([field]) => `${FIELDS[field].label.toLowerCase()} (${field})`);
+  return open.length ? `${count(open.length, "home")} can join no ring yet, because ${open.length === 1 ? "its card does" : "their cards do"} not say: ${names.join("; ")}.` : "";
 }
 
 /**

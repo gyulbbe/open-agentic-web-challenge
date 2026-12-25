@@ -1,7 +1,46 @@
-// Swap cards from a spreadsheet, for the desk kit. The columns are "ref" for the home's
-// number, the fields of the swap card, "note" for the household's own words, and these:
+// Swap cards from a spreadsheet, for the desk kit. The columns are "ref" for the home's number,
+// the fields of the swap card and "note" for the household's own words. A sheet that somebody
+// has already may call them what it likes, as long as the name is one of those below.
 
-import { FIELDS, blankCard, parseValue, writeField, cardProblems } from "./swap-card.js";
+import { byMonth, isWeekly } from "./rents.js";
+import { FIELDS, bedWords, blankCard, parseValue, writeField, cardProblems } from "./swap-card.js";
+
+/**
+ * What landlords call these columns in sheets of their own. "Comments" and "location" are not
+ * among them: the first may hold what nobody should read, and the second an address.
+ */
+export const ALSO = {
+  ref: "reference id no number code home home_no home_number home_ref home_id property property_no property_number property_ref property_reference property_id unit unit_no unit_number unit_ref unit_id uprn",
+  home_beds: "beds bedrooms no_of_beds no_of_bedrooms number_of_bedrooms bedrooms_now current_bedrooms",
+  home_stairs: "stairs flights flights_of_stairs floor floor_no floor_level level storey",
+  home_lift: "lift lift_access has_lift elevator",
+  home_area: "area neighbourhood neighborhood district estate scheme ward",
+  home_rent: "rent monthly_rent rent_monthly rent_pcm rent_per_month rent_a_month rent_month current_rent rent_now weekly_rent rent_weekly rent_pw rent_per_week",
+  home_pets: "pets pets_allowed pets_ok",
+  home_outdoor: "outdoor outdoors outdoor_space outside outside_space private_outdoor_space",
+  people: "persons occupants household_size number_of_people people_in_household",
+  rooms_needed: "bedroom_need bedroom_entitlement entitled_to",
+  want_beds_min: "want_beds wants_beds beds_wanted beds_needed want_bedrooms wants_bedrooms wanted_bedrooms bedrooms_wanted bedrooms_needed needs_bedrooms min_beds min_bedrooms",
+  want_beds_max: "max_beds max_bedrooms",
+  want_stairs_max: "max_stairs max_flights max_floor highest_floor",
+  want_lift_ok: "lift_ok",
+  want_areas: "want_area wants_area wants_areas wanted_area wanted_areas area_wanted areas_wanted preferred_area preferred_areas",
+  want_rent_max: "max_rent maximum_rent rent_max highest_rent rent_limit budget max_weekly_rent",
+  want_pets: "has_pet has_pets pet bringing_pets",
+  want_outdoor: "wants_garden needs_garden wants_outside_space needs_outside_space",
+  move_from: "from available_from earliest_move move_after",
+  move_to: "to until available_until latest_move move_by move_before",
+  note: "own_words",
+};
+const NAMES = new Map(Object.entries(ALSO).flatMap(([name, words]) => [name, ...words.split(" ")].map((word) => [word, name])));
+/** The floor of a home in words. Each floor above the ground is a flight of stairs. */
+const FLOORS = { g: 0, gf: 0, ground: 0, first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6 };
+const floorIn = (text) => String(FLOORS[text.toLowerCase().replace(/ ?floor\b/, "").trim()] ?? text);
+/** A rent by the week as one by the month. */
+const fromWeeks = (text) => { const [week] = /\d+(?:[.,]\d+)?/.exec(text) ?? []; return week ? String(byMonth(Number(week.replace(",", ".")))) : text; };
+
+/** The columns without which no home can be matched, and what to call them. */
+const NEEDED = [["ref", "the number of each home", "ref"], ["home_beds", "how many bedrooms each home has", "bedrooms"], ["want_beds_min", "how many bedrooms each household needs next", "bedrooms needed"]];
 
 /**
  * What a household would also take if somebody asks. Each column belongs to a topic, reads its
@@ -10,7 +49,7 @@ import { FIELDS, blankCard, parseValue, writeField, cardProblems } from "./swap-
 const WOULD = {
   would_stairs_max: { topic: "stairs", like: "want_stairs_max", fact: "stairsMax", says: (n) => `Yes, up to ${n} ${n === 1 ? "flight" : "flights"} of stairs.` },
   would_rent_max: { topic: "rent", like: "want_rent_max", fact: "rentMax", says: (n) => `Yes, up to £${n} a month.` },
-  would_beds_max: { topic: "beds", like: "want_beds_max", fact: "bedsMax", says: (n) => `Yes, up to ${n} bedrooms.` },
+  would_beds_max: { topic: "beds", like: "want_beds_max", fact: "bedsMax", says: (n) => `Yes, up to ${bedWords(n)}.` },
   would_areas: { topic: "area", like: "want_areas", fact: "areas", says: (slugs, areas) => `Yes, ${slugs.map((slug) => areas[slug]).join(" or ")} would do as well.` },
 };
 
@@ -41,40 +80,79 @@ export function readCsv(text) {
   return rows;
 }
 
+/** What each column of the first row means, or "" for one that the kit does not know. The first of two that mean the same counts. */
+function columnsIn(head) {
+  const names = head.map((cell) => cell.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_+|_+$/g, ""));
+  const known = names.map((name) => NAMES.get(name) ?? (Object.hasOwn(WOULD, name) || name === "would_say" ? name : ""));
+  return known.map((name, i) => (known.indexOf(name) === i ? name : ""));
+}
+
+/** "QH001", "qh 1" and "1" are home QH-001 or QH-1 of the desk with the letters QH. Anything else stays as it is. */
+function numberOf(text, prefix) {
+  const digits = prefix && new RegExp(`^(?:${prefix}[ /_.-]?)?(\\d{1,5})$`, "i").exec(text)?.[1];
+  return digits ? `${prefix}-${digits}` : text;
+}
+
+/** What a sheet says about its desk before anybody has filled in a form: its areas, and the letters in front of its home numbers. */
+export function sheetSays(text) {
+  const [head = [], ...rows] = readCsv(text);
+  const columns = columnsIn(head);
+  const cells = (name) => rows.map((row) => (row[columns.indexOf(name)] ?? "").trim()).filter(Boolean);
+  const letters = new Set(cells("ref").map((ref) => /^([A-Z]{1,4})[ /_.-]?\d{1,5}$/i.exec(ref)?.[1].toUpperCase()));
+  const areas = [...new Set(cells("home_area"))];
+  // A column with a digit in it, or with as many names as a street directory, holds addresses.
+  return { areas: areas.length < 25 && !areas.some((name) => /\d/.test(name)) ? areas : [], prefix: letters.size === 1 ? [...letters][0] ?? "" : "" };
+}
+
 /**
  * Turn a spreadsheet into swap cards.
  *
- * @returns {{cards: object[], flex: object, problems: {row:number, why:string}[]}} the cards
- *   that can be used, the answers their households would give, by home number, and what is
- *   wrong with the rest, by spreadsheet row number
+ * @param {string} text the sheet as CSV
+ * @param {{areas?:Record<string,string>, desk?:string, prefix?:string}} desk the desk that the
+ *   homes belong to. With its letters, a home that is only called 12 gets the number HR-12, and
+ *   a ref that is no number, such as an address, is refused
+ * @returns {{cards: object[], flex: object, problems: {row:number, why:string}[], left: string[]}}
+ *   the cards that can be used, the answers their households would give, by home number, what
+ *   is wrong with the rest, by spreadsheet row number, and the columns that nobody reads
  */
-export function cardsFromCsv(text, { areas = {}, desk = "" } = {}) {
+export function cardsFromCsv(text, { areas = {}, desk = "", prefix = "" } = {}) {
   const rows = readCsv(text);
   const problems = [];
   const flex = {};
-  if (!rows.length) return { cards: [], flex, problems: [{ row: 1, why: "The sheet is empty." }] };
-  const head = rows[0].map((cell) => cell.trim().toLowerCase().replace(/[\s-]+/g, "_"));
-  if (!head.includes("ref")) return { cards: [], flex, problems: [{ row: 1, why: "The first row needs a \"ref\" column." }] };
+  if (!rows.length) return { cards: [], flex, problems: [{ row: 1, why: "The sheet is empty." }], left: [] };
+  const head = columnsIn(rows[0]);
+  const left = rows[0].map((cell) => cell.trim()).filter((cell, i) => cell && !head[i]);
+  const missing = NEEDED.filter(([name]) => !head.includes(name) && !(name === "want_beds_min" && head.includes("want_beds_max")));
+  if (missing.length) return { cards: [], flex, problems: missing.map(([, what, word]) => ({ row: 1, why: `No column says ${what}. Call it "${word}".` })), left };
+  const title = (name) => rows[0][head.indexOf(name)]?.trim() ?? "";
+  const isFloor = !head.includes("home_stairs") || /floor|level|storey/i.test(title("home_stairs"));
   const cards = [];
   const seen = new Set();
   rows.slice(1).forEach((cells, i) => {
     const row = i + 2;
-    const at = (name) => (cells[head.indexOf(name)] ?? "").trim();
-    const id = at("ref");
+    const at = (name) => {
+      const cell = (cells[head.indexOf(name)] ?? "").trim();
+      if (name === "home_stairs") return floorIn(cell);
+      return /rent/.test(name) && (/week|[ _]pw\b/i.test(title(name)) || isWeekly(cell)) ? fromWeeks(cell) : cell;
+    };
+    const id = numberOf(at("ref"), prefix);
     if (!id) { problems.push({ row, why: "This row has no ref." }); return; }
+    if (prefix && !new RegExp(`^${prefix}-\\d{1,5}$`).test(id)) { problems.push({ row, why: `The ref "${id.slice(0, 40)}" is no home number. Write one such as ${prefix}-12, or only 12. An address has no place on a public list.` }); return; }
     if (seen.has(id)) { problems.push({ row, why: `The ref ${id} is used twice.` }); return; }
     seen.add(id);
     const card = blankCard(id, desk);
     const read = (name, like = name) => {
       if (!head.includes(name) || !at(name)) return undefined;
       const value = parseValue(like, at(name), areas);
-      if (value === undefined) problems.push({ row, why: `${id}: "${at(name)}" does not fit the column ${name}.` });
+      if (value === undefined) problems.push({ row, why: `${id}: "${at(name)}" does not fit the column "${title(name)}".` });
       return value;
     };
     for (const name of Object.keys(FIELDS)) {
       const value = read(name);
       if (value !== undefined) writeField(card, name, value);
     }
+    // The sheet names the floor, and a lift goes there. A card counts the stairs that somebody has to climb.
+    if (card.home.lift && isFloor) card.home.stairs = 0;
     if (head.includes("note")) card.note = at("note").slice(0, 600);
     const answers = Object.entries(WOULD).flatMap(([name, { topic, like, fact, says }]) => {
       const value = read(name, like);
@@ -86,5 +164,5 @@ export function cardsFromCsv(text, { areas = {}, desk = "" } = {}) {
     card.ask = answers.map((one) => one.topic);
     cards.push(card);
   });
-  return { cards, flex, problems };
+  return { cards, flex, problems, left };
 }

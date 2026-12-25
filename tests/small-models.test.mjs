@@ -23,6 +23,13 @@ test("empty values stay empty", () => {
   assert.deepEqual(fit(schema, { card: "CQ-05", beds: { words: null, value: null }, stairs: null }), { card: "CQ-05", beds: { words: "", value: "" } });
 });
 
+test("a value that says nothing is left out where nobody needs it", () => {
+  const offer = { type: "object", required: ["home"], properties: { home: text, area: text, rent: { type: "integer", minimum: 1 }, stairs: { type: "integer", minimum: 0 }, pets: { type: "boolean" }, outdoor: { type: "string", enum: ["none", "garden"] } } };
+  assert.deepEqual(fit(offer, { home: "HR-45", area: "none", rent: "0", stairs: 0, pets: false, outdoor: "none" }), { home: "HR-45", stairs: 0, pets: false, outdoor: "none" });
+  assert.deepEqual(fit(offer, { home: "none", area: "", rent: 428 }), { home: "none", rent: 428 });
+  for (const area of ["Канал", "نزدیک بندر", "Nonesuch Road"]) assert.equal(fit(offer, { home: "HR-45", area }).area, area);
+});
+
 test("a plain value may come wrapped like the others", () => {
   assert.equal(fit(schema, { card: { words: "MC-08", value: "MC-08" } }).card, "MC-08");
 });

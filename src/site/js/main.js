@@ -14,6 +14,7 @@ import { homeWords, NO_NUMBER, toTable } from "../lib/swap-card.js";
 import { Activity } from "./activity.js";
 import { areas, desks, laws, notebook } from "./app-state.js";
 import { demoRoles } from "./demo-roles.js";
+import { keepCard } from "./keep-card.js";
 import { agentAt, findDesk, parcels, setDoors } from "./doors.js";
 import { lawsFor } from "./law.js";
 import { pageQuestions } from "./about.js";
@@ -79,6 +80,7 @@ class Page {
     });
     this.room.addEventListener("idle", () => this.draw());
     this.room.addEventListener("busy", () => { at("#side").scrollTo({ top: 0 }); this.draw(); });
+    const isBack = keepCard(notebook);
     notebook.addEventListener("change", ({ detail }) => this.onChange(detail));
     this.showPeople();
     this.showExample();
@@ -97,6 +99,7 @@ class Page {
     if (door) await this.offerDoor(door);
     const wanted = location.hash.slice(1);
     if (VISITORS[wanted]) this.be(wanted);
+    else if (isBack) this.chat.add("note", "Your card is still here. Only the lists have to come in again. To start anew, press “myself” above the picture.");
   }
 
   /** The other sites to which an answer may link: the landlords, the sources of the law, our code and the runtime's. */
@@ -201,6 +204,7 @@ class Page {
     if (answers.length) return { list: answers, states: answers };
     const more = [];
     if (next.message) more.push(next.message);
+    if (next.do === "propose") more.push("Show me another ring.");
     if (notebook.finder && !["card", "give", "stuck"].includes(next.do) && !notebook.papers) more.push("What if I gave a little?");
     // Somebody who asks about the page gets the next such questions to press.
     if (!notebook.facts.length || notebook.curious) more.push(...pageQuestions(notebook.explained, 2));
@@ -251,6 +255,7 @@ class Page {
         h("p", { class: "text-sm text-soft" }, "A yes here is not a contract. Every landlord has to agree in writing before anybody moves.")),
       yes: again ? "Yes, ask them" : "Yes, ask everyone",
       no: "Not this one",
+      onNo: () => notebook.setAside(ring, args.ring),
     };
   }
 

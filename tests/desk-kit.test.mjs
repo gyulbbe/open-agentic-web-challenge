@@ -4,7 +4,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { inflateRawSync } from "node:zlib";
-import { cardsFromCsv } from "../src/lib/csv.js";
+import { gapWords } from "../src/lib/count-swaps.js";
+import { ALSO, cardsFromCsv, sheetSays } from "../src/lib/csv.js";
 import { FIELDS, readField } from "../src/lib/swap-card.js";
 import { zip } from "../src/lib/zip.js";
 import { ABOUT, SHEET } from "../src/desk-kit/example.js";
@@ -42,7 +43,41 @@ test("sheets from other programs and people are read, and mistakes are named by 
   assert.equal(cards[0].note, "Sea; and \"sun\"");
   assert.equal(cards[0].home.area, "harbour");
   assert.deepEqual([...new Set(problems.map((one) => one.row))], [3, 4, 5]);
-  assert.match(cardsFromCsv("home;beds\n1;2").problems[0].why, /"ref" column/);
+  assert.deepEqual(cardsFromCsv("flat;size\n1;2").problems.map(({ why }) => why), ["No column says the number of each home. Call it \"ref\".", "No column says how many bedrooms each home has. Call it \"bedrooms\".", "No column says how many bedrooms each household needs next. Call it \"bedrooms needed\"."]);
+});
+
+test("a sheet that a landlord has already is read with the names it uses, and the rest stays out", () => {
+  const own = `Property Ref;Tenant;Address;Bedrooms;Area;Floor;Lift;Monthly rent;Pets;Household size;Beds wanted;Areas wanted;Max stairs;Max rent;Comments
+QH001;A. Smith;12 Quay Street;Studio;Harbour;3rd floor;No;£1,250.00;yes;1;1;Canalside;1;1,400;in arrears
+QH 2;B. Jones;13 Quay Street;2;Canalside;Second;yes;498,50;;3;3;any;;600;
+3;C. Brown;14 Quay Street;1;Harbour;Ground;no;400;no;1;2;Harbour or Canalside;0;500;`;
+  assert.deepEqual(sheetSays(own), { areas: ["Harbour", "Canalside"], prefix: "" }, "one of the three numbers has no letters");
+  const { cards, problems, left } = cardsFromCsv(own, { areas: { harbour: "Harbour", canalside: "Canalside" }, desk: "quay", prefix: "QH" });
+  assert.deepEqual(problems, []);
+  assert.deepEqual(left, ["Tenant", "Address", "Comments"]);
+  assert.doesNotMatch(JSON.stringify(cards), /Smith|Street|arrears/);
+  assert.deepEqual(cards.map(({ id, home, household, wants }) => [id, home.beds, home.stairs, home.lift, home.rent, household.people, wants.bedsMin, wants.areas, wants.stairsMax, wants.rentMax]), [
+    ["QH-001", 0, 3, false, 1250, 1, 1, ["canalside"], 1, 1400],
+    ["QH-2", 2, 0, true, 499, 3, 3, [], null, 600],
+    ["QH-3", 1, 0, false, 400, 1, 2, ["harbour", "canalside"], 0, 500],
+  ]);
+  assert.equal(gapWords(cards), "1 home can join no ring yet, because its card does not say: most flights of stairs (want_stairs_max).");
+  assert.equal(gapWords(homes), "");
+});
+
+test("an address in the place of a home number never gets onto a public list, and a rent by the week becomes one by the month", () => {
+  const { cards, problems } = cardsFromCsv("Property,Weekly rent,Bedrooms,Bedrooms needed\n12 Quay Street,100,1,2\nHR-7,\"£99.50\",1,2", { prefix: "HR" });
+  assert.deepEqual([cards.map(({ id, home }) => [id, home.rent]), problems.length], [[["HR-7", 431]], 1]);
+  assert.deepEqual(cardsFromCsv("Ref;Rent;Bedrooms;Bedrooms needed\nHR-7;£98 pw;1;2\nHR-8;£428 pcm;1;2").cards.map(({ home }) => home.rent), [425, 428]);
+  assert.match(problems[0].why, /^The ref "12 Quay Street" is no home number\. Write one such as HR-12, or only 12\. An address has no place on a public list\.$/);
+  assert.deepEqual(sheetSays("Ref,Area\nqh1,12 Quay Street\nQH2,Harbour"), { areas: [], prefix: "QH" });
+});
+
+test("no name means two things", () => {
+  const names = Object.entries(ALSO).flatMap(([name, words]) => [name, ...words.split(" ")]);
+  assert.equal(new Set(names).size, names.length);
+  for (const name of Object.keys(ALSO)) assert.ok(name === "ref" || name === "note" || FIELDS[name], name);
+  assert.deepEqual(Object.keys(FIELDS).filter((name) => !ALSO[name]), []);
 });
 
 test("a sheet can say what a household would also take, and the desk answers with it", async () => {

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { boardCard } from "../src/lib/town-story.js";
-import { COLUMNS, fromTable, toTable, parseValue } from "../src/lib/swap-card.js";
+import { bedWords, COLUMNS, fromTable, homeNumbersIn, isHomeNumber, toTable, parseValue } from "../src/lib/swap-card.js";
 
 const read = (file) => JSON.parse(readFileSync(new URL(`../src/desks/${file}`, import.meta.url), "utf8"));
 const lists = { harbour_row: read("harbour-row/homes.json"), millrace: read("millrace/homes.json"), saint_brigids: read("saint-brigids/homes.json"), canal_quarter: read("canal-quarter/cards.json").map((entry) => boardCard(entry)) };
@@ -30,6 +30,20 @@ test("values of the wrong kind count as not stated", () => {
   assert.deepEqual(card.ask, ["stairs"]);
   assert.equal({}.polluted, undefined);
   assert.equal("surprise" in card, false);
+});
+
+test("a studio is a home without a bedroom, and not one that nobody described", () => {
+  for (const words of ["0", "studio", "Studio flat", "a bedsit", "bed-sit"]) assert.equal(parseValue("home_beds", words), 0, words);
+  assert.equal(parseValue("home_rent", "studio"), undefined);
+  assert.equal(parseValue("people", "0"), undefined);
+  const [card] = fromTable({ columns: ["id", "home_beds", "want_beds_min"], rows: [["HR-01", 0, 1]] }, "harbour_row");
+  assert.deepEqual([card.home.beds, card.wants.bedsMin], [0, 1]);
+  assert.deepEqual([bedWords(0), bedWords(0, 1), bedWords(0, 2), bedWords(1), bedWords(1, 2), bedWords(null)], ["a studio", "a studio or 1 bedroom", "a studio or up to 2 bedrooms", "1 bedroom", "1 to 2 bedrooms", "bedrooms not stated"]);
+});
+
+test("a home has up to five digits, and neither a receipt nor a ring's code is a home", () => {
+  assert.deepEqual(homeNumbersIn("Would SB-19 take QH-10012? HR-2026-VG6WV has ring FNJV-K7XJ or ABCD-2345."), ["SB-19", "QH-10012"]);
+  assert.deepEqual(["HR-12", "QH-10012", "HR-123456", "hr-12", "ABCDE-1"].map(isHomeNumber), [true, true, false, false, false]);
 });
 
 test("what is no table is refused", () => {

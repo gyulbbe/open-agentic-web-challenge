@@ -1,6 +1,7 @@
 // Quote or drop: a fact an agent files must carry the words it came from, and code looks
 // those words up in the text. This is what keeps a made-up fact off a card.
 
+import { rentAMonth } from "./rents.js";
 import { FIELDS, parseValue } from "./swap-card.js";
 
 /** Warnings a reader may raise about a stranger's note. Nothing else is accepted. */
@@ -59,6 +60,8 @@ function nearest(wanted, text, most) {
   return row[end].wrong <= most ? [row[end].start, end] : null;
 }
 
+/** Why a fact is dropped whose words nobody wrote. */
+export const NOT_THERE = "These words are not in the text.";
 /** Why a fact with the right words can still be dropped: "secondo piano" is no number. */
 export const NO_SENSE = "The value does not make sense for this field.";
 
@@ -117,6 +120,9 @@ export function findWords(quote, source) {
   return findOnePiece(quote, source) || findOnePiece(respelled(quote), source) || findPieces(quote, source);
 }
 
+/** A word that has an ending in the text: "Hill" in "na Hillu". */
+const withEnding = (word, source) => (/^\p{L}+$/u.test(word) && new RegExp(`(?<!\\p{L})${word}\\p{L}{1,4}(?!\\p{L})`, "iu").exec(source)?.[0]) || "";
+
 /**
  * Several words that stand close together: a reader may write "Millrace, Ropewalks" where
  * the text says "Millrace or Ropewalks". Every piece has to be there.
@@ -125,7 +131,7 @@ function findPieces(quote, source) {
   const pieces = String(quote ?? "").split(/[,;/&+]/).map((piece) => piece.trim()).filter(Boolean);
   if (pieces.length < 2 || pieces.some((piece) => piece.length < 4)) return "";
   const text = String(source ?? "").normalize("NFC");
-  const spots = pieces.map((piece) => findOnePiece(piece, source)).map((words) => (words ? [text.indexOf(words), text.indexOf(words) + words.length] : null));
+  const spots = pieces.map((piece) => findOnePiece(piece, source) || withEnding(piece, text)).map((words) => (words ? [text.indexOf(words), text.indexOf(words) + words.length] : null));
   if (!spots.every(Boolean)) return "";
   const words = text.slice(Math.min(...spots.map(([start]) => start)), Math.max(...spots.map(([, end]) => end)));
   return words.length <= quote.length + 24 ? words : "";
@@ -174,9 +180,6 @@ function otherForms(quote, source) {
 const NOW_AND_NEXT = [["home_pets", "want_pets"], ["home_lift", "want_lift_ok"], ["home_outdoor", "want_outdoor"], ["home_area", "want_areas"]];
 const NUMBERS = [["home_rent", "want_rent_max"], ["home_stairs", "want_stairs_max"]];
 
-/** Numbers in a text that are long enough for a rent, such as 428 in "£428 a month". */
-const longNumbers = (text) => [...text.replace(/(\d)[ ,.](?=\d{3}\b)/g, "$1").matchAll(/\d{2,}/g)].map((one) => one[0]);
-
 /**
  * Sort an agent's facts into the ones that hold and the ones that do not. The words are the
  * evidence, so they also correct the value: a rent must be a number that stands in them.
@@ -185,8 +188,9 @@ const longNumbers = (text) => [...text.replace(/(\d)[ ,.](?=\d{3}\b)/g, "$1").ma
  * @param {string} source the text it read
  * @param {{areas?:object, fields?:string[], reread?:(field:string, words:string)=>unknown, correct?:(field:string, words:string, value:unknown)=>unknown, witness?:(field:string, value:unknown, source:string)=>string, about?:""|"home"|"want", sure?:boolean}} options
  *   the area names, the fields allowed, `reread` for values that came as plain words,
- *   `correct` for what code reads better in the words, and `witness` for a right value with
- *   words of the agent's own: it returns the words in the text that say the same, or "".
+ *   `correct` for what code reads better in the words, or null when the value cannot be right,
+ *   and `witness` for a right value with words of the agent's own: it returns the words in the
+ *   text that say the same, or "".
  *   `about` is for the visitor's own words, who may tell one thing at a time: is it about the
  *   home now, or the home next? `sure` when the text has the words of only one of them. A note
  *   on a noticeboard tells both, so it needs neither
@@ -205,28 +209,39 @@ export function checkFacts(facts, source, { areas = {}, fields = Object.keys(FIE
     const drop = (why) => dropped.push({ field, value: fact?.value ?? null, quote, why });
     if (!fields.includes(field)) { drop("There is no such field."); continue; }
     if (seen.has(field)) { drop("This field was already filed once."); continue; }
-    const words = (COUNTED.test(field) && otherForms(quote, source)) || findWords(quote, source) || witness(field, fact.value, source);
+    let words = (COUNTED.test(field) && otherForms(quote, source)) || findWords(quote, source) || witness(field, fact.value, source);
     if (!words && DENIAL.test(quote)) continue;
-    if (!words) { drop("These words are not in the text."); continue; }
-    const readings = [fact.value, reread(field, words), reread(field, String(fact.value ?? ""))];
+    if (!words) { drop(NOT_THERE); continue; }
+    // An area that the words name is the area, whatever the agent wrote beside them.
+    const readings = [field === "home_area" ? words : undefined, fact.value, reread(field, words), reread(field, String(fact.value ?? ""))];
     let value = readings.map((one) => parseValue(field, one, areas)).find((one) => one !== undefined);
-    if (/rent/.test(field)) {
-      const numbers = longNumbers(words);
-      if (numbers.length && !numbers.includes(String(value))) value = numbers.length === 1 ? parseValue(field, numbers[0], areas) : undefined;
-    }
-    value = correct(field, words, value) ?? value;
+    const rent = /rent/.test(field) ? rentAMonth(value, words, String(source ?? "").normalize("NFC")) : undefined;
+    if (rent !== undefined) value = parseValue(field, rent?.value, areas);
+    words = rent?.quote ?? words;
+    const better = correct(field, words, value);
+    value = better === null ? undefined : better ?? value;
     if (value === undefined) { drop(NO_SENSE); continue; }
     seen.add(field);
     kept.push({ field, value, quote: words });
   }
   const doubled = [];
-  for (const find of about ? [neverTold, toldForBoth, mixedUpDays] : [toldForBoth, mixedUpDays]) for (const fact of find(kept, source, about, sure)) doubled.push(...kept.splice(kept.indexOf(fact), 1));
+  for (const find of about ? [borrowedNumber, neverTold, toldForBoth, mixedUpDays] : [borrowedNumber, toldForBoth, mixedUpDays]) for (const fact of find(kept, source, about, sure)) doubled.push(...kept.splice(kept.indexOf(fact), 1));
   return { kept, dropped, doubled };
 }
 
 const wordsOf = ({ quote }) => comparable(quote).text.trim();
 /** True when the words of one fact stand in the words of the other. */
 export const sameWords = (one, two) => placeOf(wordsOf(one), wordsOf(two)) >= 0 || placeOf(wordsOf(two), wordsOf(one)) >= 0;
+
+/** The "one" of "one floor at most" is not how many people live there. Returns such a count of people. */
+function borrowedNumber(facts, source) {
+  const { text } = comparable(String(source ?? "").normalize("NFC"));
+  return facts.filter((one) => {
+    const words = wordsOf(one);
+    if (one.field !== "people" || /\s/.test(words) || !facts.some((other) => other !== one && COUNTED.test(other.field) && placeOf(words, wordsOf(other)) >= 0)) return false;
+    return placeOf(words, text, placeOf(words, text) + 1) < 0;
+  });
+}
 
 /**
  * Small models like to fill in the whole form. When a text tells only about the home now,

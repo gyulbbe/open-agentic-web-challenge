@@ -4,6 +4,8 @@
 //   npm run report -- --part notes --verbose …      one part only, with every mistake
 //   npm run report -- --part world …                forty questions in nineteen languages
 //   npm run report -- --share 1/3 …                 the first third of every part
+//   npm run report -- --tasks messages.json …       messages of somebody else's, in place of ours. The
+//                                                   format is that of docs/evidence/fresh-messages.json
 //   npm run report -- --stand-in 12                 a script with the habits of a large model,
 //                                                   which thinks for 12 seconds before each answer
 //
@@ -19,19 +21,22 @@ import { NO_NUMBER } from "../src/lib/swap-card.js";
 import { DOOR, FIFTH, FIRST, PEOPLE, QUESTIONS, STORY, TALKS, WORLD } from "./model-report-tasks.mjs";
 import { standIn } from "./stand-in.mjs";
 
-const { values: options } = parseArgs({ options: { "stand-in": { type: "string" }, router: { type: "string", default: "" }, model: { type: "string", default: "" }, site: { type: "string", default: "http://localhost:4100/" }, part: { type: "string", default: "first,cards,talks,notes,questions,story,fifth,door" }, runs: { type: "string", default: "1" }, share: { type: "string", default: "1/1" }, verbose: { type: "boolean", default: false } } });
+const { values: options } = parseArgs({ options: { "stand-in": { type: "string" }, router: { type: "string", default: "" }, model: { type: "string", default: "" }, site: { type: "string", default: "http://localhost:4100/" }, part: { type: "string", default: "first,cards,talks,notes,questions,story,fifth,door" }, runs: { type: "string", default: "1" }, share: { type: "string", default: "1/1" }, tasks: { type: "string", default: "" }, verbose: { type: "boolean", default: false } } });
+if (!options.site.endsWith("/")) options.site += "/";
 const read = async (file) => JSON.parse(await readFile(new URL(`../${file}`, import.meta.url), "utf8"));
 const [share, shares] = options.share.split("/").map(Number);
 const mine = (tasks) => tasks.filter((_, index) => index % shares === share - 1);
 const board = mine(await read("src/desks/canal-quarter/cards.json"));
-const people = mine(PEOPLE);
+const theirs = options.tasks ? JSON.parse(await readFile(options.tasks, "utf8")) : {};
+const asked = (list) => list?.map(({ asks, tool, given }) => [asks, tool, given && new RegExp(given, "i")]);
+const people = mine(theirs.people?.map(({ says, facts }) => [says, facts]) ?? PEOPLE);
 const scripted = !options.model;
 const helper = options["stand-in"] === undefined ? null : await standIn({ think: Number(options["stand-in"]), site: options.site });
 if (helper) Object.assign(options, { router: helper.router, model: helper.model });
-const talks = mine(TALKS.filter(({ mark: only }) => !only || !scripted));
+const talks = mine(theirs.talks ?? TALKS.filter(({ mark: only }) => !only || !scripted));
 const canAsk = ([, , , only]) => !only || !scripted;
-const first = mine(FIRST.filter(canAsk));
-const questions = mine(QUESTIONS.filter(canAsk));
+const first = mine(asked(theirs.first) ?? FIRST.filter(canAsk));
+const questions = mine(asked(theirs.questions) ?? QUESTIONS.filter(canAsk));
 const world = mine(WORLD);
 const door = mine(DOOR.filter(canAsk));
 
@@ -177,7 +182,8 @@ async function ask(browser, tasks, ready) {
     if (ready) await visit.prepare();
     const { calls, seconds: took } = await visit.say(text);
     seconds += took;
-    const good = tool ? calls.some((one) => (one.tool === tool || one.tool.endsWith(`_${tool}`)) && (!given || given.test(JSON.stringify(one.args)))) : calls.every((one) => one.tool === "website_read_table");
+    const fits = (one) => tool.split("|").some((name) => one.tool === name || one.tool.endsWith(`_${name}`));
+    const good = tool ? calls.some((one) => fits(one) && (!given || given.test(JSON.stringify(one.args)))) : calls.every((one) => one.tool === "website_read_table");
     right += good ? 1 : 0;
     if (!good) console.log(`  missed: ${text} -> ${calls.map((one) => `${one.tool} ${JSON.stringify(one.args).slice(0, 80)}`).join(", ") || "no tool"}`);
     await visit.page.context().close();

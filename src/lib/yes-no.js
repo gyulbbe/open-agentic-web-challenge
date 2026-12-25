@@ -25,7 +25,7 @@ const YES = `
 
 /** How they begin when they do not, or not yet. */
 const NO = `
-  no(?! (?:problem|worries)), nope, nah, skip, no need, another time, maybe tomorrow, let me think, not yet, not now, not today, later, maybe later, wait, stop, hold on, don't, rather not
+  no(?! (?:problem|worries)), nope, nah, skip, no need, another time, maybe tomorrow, let me think, not yet, not now, not today, later, maybe later, wait, stop, hold on, don't, rather not, never mind, nevermind, forget it, leave it, cancel
   nein, nee, noch nicht, jetzt nicht, lieber nicht, später, warte, stopp, halt
   non, pas encore, pas maintenant, plus tard, attends, attendez
   todavía no, aún no, ahora no, más tarde, luego, espera, espere, não, ainda não, agora não, mais tarde, depois
@@ -40,10 +40,37 @@ const NO = `
   아니, 아니요, 아니오, 아뇨, 아직, 아직요, 아직은, 나중에, 잠깐, 잠깐만, 잠깐만요, 잠시만, 잠시만요
   không, chưa, dạ không, dạ chưa, khoan, để sau`;
 
-/** Words that turn a yes into something else, and words right after it that add something. */
-const BUT = /(?<!\p{L})(?:but|except|unless|if|first|instead|aber|außer|wenn|zuerst|lieber|mais|sauf|d'abord|pero|salvo|primero|mas|primeiro|ma|però|prima di|maar(?= )|als|eerst|ale|jeśli|najpierw|dar|însă|dacă|ama|fakat|önce|men|först|først|mutta|ensin|ali|ako|prvo|pokud|але|якщо|спочатку|но|если|сначала|αλλά|όμως|אבל|لكن|لیکن|اما|ولی|लेकिन|কিন্তু|nhưng|먼저)(?!\p{L})|지만|그런데|けど|でも|但|不过|先/iu;
+/** Words that turn a yes into something else, such as "OK, show me another", and words right after it that add something. */
+const BUT = /(?<!\p{L})(?:but|except|unless|if|first|instead|(?:an)?other|different|else|(?:show|tell|give) (?:me|us)|more|why|what|how|who|which|where|when|explain|aber|außer|wenn|zuerst|lieber|mais|sauf|d'abord|pero|salvo|primero|mas|primeiro|ma|però|prima di|maar(?= )|als|eerst|ale|jeśli|najpierw|dar|însă|dacă|ama|fakat|önce|men|först|først|mutta|ensin|ali|ako|prvo|pokud|але|якщо|спочатку|но|если|сначала|αλλά|όμως|אבל|لكن|لیکن|اما|ولی|लेकिन|কিন্তু|nhưng|먼저)(?!\p{L})|지만|그런데|けど|でも|但|不过|先/iu;
 
+/** The "i" is a Polish "and", and it also catches the English "I": "No, I need two bedrooms" is more than a no. */
 const AND = /^[^\p{L}]*(?:and|also|und|et|y|e|en|i|oraz|și|ve|och|og|és|та|і|и|그리고|それと|还有|और|এবং|আর)(?!\p{L})/iu;
+
+/** A refusal in a whole sentence, which adds nothing to the no in front of it. */
+const RATHER_NOT = /^[^\p{L}]*(?:(?:no|nope|nah|sorry|thanks|thank you)[^\p{L}]+)*(?:i|we)(?:'d| would)? (?:rather not|(?:do not|don't|did not|didn't) (?:think so|want (?:to|that|this|it)|feel like it))[\s\p{P}]*$/iu;
+
+/**
+ * What somebody says who turns down the one thing on offer and wants to see something else, in
+ * the larger languages. A question whether there is another one is only a question.
+ */
+const ONE = "(?:ones?|rings?|options?|homes?|flats?|houses?|place|offer|choice|swap|solution|idea)";
+const ANOTHER = new RegExp(`(?<!\\p{L})(?:${[
+  `(?:an)?other ${ONE}`, `(?:a )?different ${ONE}`, "next (?:one|ring|option)", "(?:something|somewhere|someone|somebody) (?:else|different)",
+  `(?:not|don't (?:really )?(?:like|want|fancy|love)|do not (?:like|want)|dislike|hate|reject|decline) (?:this|that|the)(?: ${ONE}|(?=[\\s\\p{P}]*$|,))`, "(?:don't|do not) (?:really )?like it",
+  "(?:ein|eine|einen|einem|einer|was|etwas) andere[nrsm]?", "nicht (?:diese[nrsm]?|die|den|das)", "gefällt mir nicht",
+  "(?:un|une|d') ?autre", "autre chose", "pas (?:celui|celle)-(?:ci|là)", "ne me plaît pas",
+  "otr[oa]", "no me gusta", "est[ea] no", "es[ea] no", "un altro", "un'altra", "qualcos'altro", "non mi piace", "non quest[oa]", "outr[oa]", "não gosto", "ess[ea] não",
+  "een ander(?:e)?", "iets anders", "niet (?:deze|die)", "inn(?:y|ą|ego|e)", "nie (?:ten|ta|to|tę)", "nie podoba", "en annan", "ett annat", "inte den", "en annen", "et annet", "ikke den", "en anden",
+  "друг(?:ое|ой|ую|ая)", "не нравится", "інш(?:ий|у|а|е)", "не подобається", "başka", "دیگری", "آخر", "أخرى", "दूसर[ाी]", "पसंद नहीं",
+].join("|")})(?!\\p{L})|다른|마음에 안 들|마음에 들지 않|別の|他の|ほかの|気に入ら|别的|別的|另一|换一|換一|不喜欢|不喜歡`, "iu");
+const ALONE = /^[^\p{L}]*(?:(?:no|ok|okay|yes|hmm|maybe|please|thanks|and|show me|try)[^\p{L}]+)*(?:an)?other(?: please)?[\s\p{P}]*$/iu;
+const ONLY_ASKS = /^[^\p{L}]*(?:(?:and|so|ok|okay)[^\p{L}]+)*(?:is there|are there|do you have|have you|what|which|how|why|who)(?!\p{L})/iu;
+
+/** True when somebody turns down what is on offer and asks for something else: "I don't like this one, show me another." */
+export function wantsAnother(text) {
+  const said = String(text).normalize("NFC").replaceAll("’", "'").trim();
+  return said.length < 100 && !ONLY_ASKS.test(said) && (ANOTHER.test(said) || ALONE.test(said));
+}
 
 /** The one question that agrees. */
 const WHY_NOT = `
@@ -76,6 +103,7 @@ export function plainAnswer(text) {
   const said = String(text).normalize("NFC").replaceAll("’", "'").trim();
   if (ASKS_WHY_NOT.test(said)) return "yes";
   if (ASKS_NEXT.test(said)) return "next";
+  if (RATHER_NOT.test(said)) return "no";
   const [answer, words] = REFUSES.test(said) ? ["no", REFUSES] : ["yes", AGREES];
   const rest = said.replace(words, "");
   return rest === said || said.length > 60 || /[\d?？؟]/.test(said) || BUT.test(said) || AND.test(rest) ? "" : answer;

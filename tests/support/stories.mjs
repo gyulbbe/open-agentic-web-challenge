@@ -1,5 +1,5 @@
-// Homes and wishes told in 121 different ways, each with the facts that a careful reader files.
-// The demo voice's rules have seen all of them by now, so the 98 of 100 facts that they find here
+// Homes and wishes told in 124 different ways, each with the facts that a careful reader files.
+// The demo voice's rules have seen all of them by now, so the 99 of 100 facts that they find here
 // say little about the next story. On six sets that they did not know yet they first found 70, 83,
 // 89, 83, 82 and 91 of 100. What they miss, the page asks for or says that it is open.
 export const STORIES = [
@@ -245,4 +245,10 @@ export const STORIES = [
  {}],
 ["What if I have a two bedroom flat and only want one bedroom?",
  {home_beds:2,want_beds_min:1}],
+["I live in a studio in Harbour, second floor, no lift, £380 a month. I'd like a one bedroom flat in Canalside or Northgate, up to £450, any floor.",
+ {home_beds:0,home_area:"harbour",home_stairs:2,home_lift:"no",home_rent:380,want_beds_min:1,want_beds_max:1,want_areas:"canalside, northgate",want_rent_max:450,want_stairs_max:9}],
+["Bedsit on the Hill, ground floor, £350. Need a 1 or 2 bed, Harbour or Ropewalks, £480 tops, one flight max.",
+ {home_beds:0,home_area:"hill",home_stairs:0,home_rent:350,want_beds_min:1,want_beds_max:2,want_areas:"harbour, ropewalks",want_rent_max:480,want_stairs_max:1}],
+["I'm on my own in a two bed in Millrace, £500, first floor. A studio or a one bed would be plenty, anywhere, £400 max, ground floor only.",
+ {people:1,home_beds:2,home_area:"millrace",home_rent:500,home_stairs:1,want_beds_min:0,want_beds_max:1,want_areas:"any",want_rent_max:400,want_stairs_max:0}],
 ];

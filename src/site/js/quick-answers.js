@@ -4,7 +4,7 @@
 
 /** The usual answers to the question for one field, or []. `areas` are the printed names. */
 export const quickAnswers = (field, areas) => ({
-  home_beds: ["1 bedroom", "2 bedrooms", "3 bedrooms"],
+  home_beds: ["A studio", "1 bedroom", "2 bedrooms", "3 bedrooms"],
   home_stairs: ["No stairs", "1 flight", "2 flights", "There is a lift"],
   home_area: areas,
   want_beds_min: ["1 bedroom", "2 bedrooms", "3 bedrooms"],
