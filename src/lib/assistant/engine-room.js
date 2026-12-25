@@ -36,8 +36,14 @@ export class EngineRoom extends EventTarget {
     this.isBusy = false;
   }
 
-  /** Load the network. Finishes a provider sign-in first, when this tab started one. */
-  async open() {
+  /** Load the network. `opening` lets others wait for it. */
+  open() {
+    this.opening = this.load();
+    return this.opening;
+  }
+
+  /** Finishes a provider sign-in first, when this tab started one. */
+  async load() {
     this.voice.install();
     const signedIn = (await OpenRouterConnect.finish()) || (await OtariConnect.finish());
     if (signedIn?.status === "connected") KeyStore.settle();
@@ -157,7 +163,7 @@ export class EngineRoom extends EventTarget {
   }
 
   forget() {
-    this.engine.resetHistory();
+    this.engine?.resetHistory();
   }
 
   /** The arguments and results of one tool call, for the activity view. */

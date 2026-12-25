@@ -89,7 +89,7 @@ class Page {
     this.showNumbers();
     this.showLaw();
     this.showWebring();
-    for (const button of document.querySelectorAll("[data-be]")) button.addEventListener("click", () => this.be(button.dataset.be));
+    for (const link of document.querySelectorAll("[data-be]")) link.addEventListener("click", (event) => { event.preventDefault(); this.be(link.dataset.be); });
     this.draw();
     try {
       const connect = await this.room.open();
@@ -122,15 +122,18 @@ class Page {
 
   // --- Whose move is it ------------------------------------------------------------------
 
+  /** The agents work, or somebody waits for them to load. */
+  get isBusy() { return this.room.isBusy || this.chat.isEarly; }
+
   /** Begin as somebody from Saltmere, or as yourself. */
   async be(who) {
-    if (this.room.isBusy) return;
+    at("#table").scrollIntoView();
+    if (this.isBusy) return;
     notebook.begin(who);
     this.room.forget();
     this.activity.clear();
-    at("#table").scrollIntoView();
     this.showPeople();
-    if (VISITORS[who]) { this.chat.focus(); await this.chat.send(VISITORS[who].says); return; }
+    if (VISITORS[who]) { this.chat.focus(); await this.chat.send(VISITORS[who].says); this.draw(); return; }
     this.chat.add("them", `Tell me where you live now: bedrooms, stairs or a lift, the area, the rent. Then what you need next, and when you could move. You can also fill in the card by hand.\n\n${list.format(Object.values(areas))} are the areas here.`);
     this.chat.input.focus();
   }
@@ -180,7 +183,7 @@ class Page {
       this.drawNext(next, next.papers && await this.ringLink(notebook.papers.ring));
       this.steps.render();
       const { list: offers, states } = this.suggestions(next);
-      this.chat.suggest(this.room.isBusy ? [] : offers, states);
+      this.chat.suggest(this.isBusy ? [] : offers, states);
     });
     return this.drawing;
   }
@@ -198,12 +201,12 @@ class Page {
 
   /** The next step in a sentence, with its button. `papers` is the link to a signed ring that the visitor hands in themselves. */
   drawNext(next, papers) {
-    const busy = this.room.isBusy;
+    const busy = this.isBusy;
     // Nobody can begin as somebody else while the agents work for the one before.
-    for (const button of document.querySelectorAll("#people button, [data-be]")) button.disabled = busy;
+    for (const button of document.querySelectorAll("#people button")) button.disabled = busy;
     const { refusals } = notebook;
     const no = refusals.length ? `${list.format(refusals)} said no. ` : "";
-    const work = this.reading.isOn ? "An agent reads the notes, one at a time. It cannot send anything, whatever a note says." : "The agents are at work. The chat shows what they are doing.";
+    const work = this.chat.isEarly ? "One moment. The agents are still loading." : this.reading.isOn ? "An agent reads the notes, one at a time. It cannot send anything, whatever a note says." : "The agents are at work. The chat shows what they are doing.";
     const says = busy ? work : next.do === "card" && !notebook.facts.length ? "Start with your card: say it in the chat, or fill it in by hand below." : no + next.say;
     this.nextHadFocus ||= at("#next").contains(document.activeElement);
     // A screen reader reads this aloud whenever it changes, so the same words are not written twice.

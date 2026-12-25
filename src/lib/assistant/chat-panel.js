@@ -52,6 +52,15 @@ export class ChatPanel {
     );
   }
 
+  /** Somebody can be faster than a slow connection. What they send waits for the agents. */
+  async early() {
+    this.isEarly = true;
+    this.setStatus("One moment. The agents are still loading.");
+    await this.room.opening?.catch(() => {});
+    this.isEarly = false;
+    this.setStatus("");
+  }
+
   setBusy(busy) {
     this.log.setAttribute("aria-busy", String(busy));
     if (!busy) this.setStatus("");
@@ -102,7 +111,9 @@ export class ChatPanel {
    */
   async send(raw, { own = true, states = false } = {}) {
     const text = String(raw).trim();
-    if (!text || !this.room.engine) return null;
+    if (!text || this.isEarly) return null;
+    if (!this.room.engine) await this.early();
+    if (!this.room.engine) return null;
     this.input.value = "";
     const question = this.add("me", text);
     if (own || states) this.onSaid?.(text, own);

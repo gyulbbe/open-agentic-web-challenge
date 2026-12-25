@@ -27,6 +27,8 @@ async function tell(message) {
 /** The worker of this version, once it is at work. An older one does not know what to store. */
 async function newest() {
   const registration = await navigator.serviceWorker.register(`${SITE}sw.js`);
+  // Without this a browser may keep the worker of an earlier visit for a day.
+  await registration.update().catch(() => {});
   const next = registration.installing ?? registration.waiting;
   if (next) await new Promise((resolve) => { next.addEventListener("statechange", () => { if (/^(?:activated|redundant)$/.test(next.state)) resolve(); }); });
 }
