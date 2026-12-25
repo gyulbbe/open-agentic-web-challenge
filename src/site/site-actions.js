@@ -5,6 +5,7 @@
 // result is "final": its "say" goes to the front agent as it stands.
 
 import { count } from "./lib/numbers.js";
+import { languageName } from "./lib/language.js";
 import { FIELDS, isHomeNumber } from "./lib/swap-card.js";
 import { WARNINGS } from "./lib/quotes.js";
 import { ringCode } from "./lib/ring-terms.js";
@@ -12,7 +13,6 @@ import { LAW_TOPICS, lookUpLaw, placeIn } from "./js/law.js";
 import { ABOUT, ABOUT_TOPICS } from "./js/about.js";
 
 const YEAR = 2027;
-const LANGUAGES = new Intl.DisplayNames("en", { type: "language" });
 const text = (description, maxLength = 200) => ({ type: "string", maxLength, description });
 const nothing = { type: "object", properties: {}, additionalProperties: false };
 const joined = (parts) => parts.join(", ").replace(/, ([^,]*)$/, " and $1");
@@ -55,7 +55,7 @@ export function actionsFor(notebook, laws) {
   const nextNote = async () => {
     const { note, left, done } = notebook.takeNote();
     if (note) {
-      const language = note.lang ? LANGUAGES.of(note.lang) : "its own language";
+      const language = note.lang && note.lang !== "und" ? languageName(note.lang) : "its own language";
       const again = note.again ? " Last time its values were words. Write numbers as digits, dates like 2027-03-01, and otherwise yes or no." : "";
       return { note: { card: note.id, text: note.note }, left, now: `File card ${note.id} with website_file_note before you answer. Copy its words in ${language}.${again}`, fresh: true };
     }
@@ -119,14 +119,14 @@ export function actionsFor(notebook, laws) {
       slyData: { reads: Object.keys(notebook.desks).map((key) => `swap_list_${key}`), writes: [] },
       execute: async (_, { slyData = {} } = {}) => {
         const came = notebook.round.filter(({ key }) => notebook.takeList(key, slyData[`swap_list_${key}`]));
-        if (!came.length) return refuse("No list came in. The visitor may have said no, or no desk answered.");
+        if (!came.length) return refuse("No list came in.");
         const homes = count(came.reduce((sum, { key }) => sum + notebook.lists.get(key).homes.length, 0), "home");
         if (!notebook.finder) return refuse(`The lists are here, ${homes}, but the visitor's card is not ready.`);
         const silent = notebook.round.filter((desk) => !came.includes(desk)).map((desk) => desk.name);
         const { rings } = notebook;
         const pairs = rings.filter((ring) => ring.homes.length === 2).length;
         const found = rings.length ? `${count(rings.length, "ring is possible", "rings are possible")}${pairs ? "" : ", and none of them is a plain two-way swap"}.` : "Nobody in town can swap with you one to one, and no ring is possible on what the lists say.";
-        return { ok: true, say: await say(`${homes} came in from ${came.length === 1 ? came[0].name : count(came.length, "desk")}.${silent.length ? ` ${joined(silent)} did not answer.` : ""} ${found}`), ...await ringReport(), final: true };
+        return { ok: true, say: await say(`${homes} came in from ${came.length === 1 ? came[0].name : count(came.length, "desk")}.${silent.length ? ` No list came from ${joined(silent)}.` : ""} ${found}`), ...await ringReport(), final: true };
       },
     },
     {

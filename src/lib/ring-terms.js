@@ -74,11 +74,18 @@ export async function signYes(signer, terms, at = new Date().toISOString()) {
   return { home: terms.leave, at, key: signer.key, sig: toBase64Url(signature) };
 }
 
+/** The bytes of a public key. There is one spelling for each key, so the same one cannot pass for two. */
+function keyBytes(text) {
+  const bytes = fromBase64Url(text);
+  if (bytes.length !== 65 || bytes[0] !== 4 || toBase64Url(bytes) !== text) throw new Error("This is not the usual spelling of a key.");
+  return bytes;
+}
+
 /** Check a yes against the exact terms. False for anything that does not fit. */
 export async function yesHolds(yes, terms) {
   try {
     if (!yes || yes.home !== terms.leave) return false;
-    const key = await crypto.subtle.importKey("raw", fromBase64Url(yes.key), SIGNING, false, ["verify"]);
+    const key = await crypto.subtle.importKey("raw", keyBytes(yes.key), SIGNING, false, ["verify"]);
     const signed = { ...terms, answer: "yes", at: yes.at };
     return await crypto.subtle.verify(HASHING, key, fromBase64Url(yes.sig), encoder.encode(canonical(signed)));
   } catch {

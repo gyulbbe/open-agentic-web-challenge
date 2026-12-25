@@ -5,9 +5,9 @@
 import { RingFinder } from "../lib/ring-finder.js";
 import { dayWords } from "../lib/dates.js";
 import { count, countWord } from "../lib/numbers.js";
-import { accessWords, bedWords, blankCard, cardProblems, copyCard, fromTable, homeLine, isHomeNumber, leftOpen, NO_NUMBER, openQuestions, parseValue, readField, wantsLine, writeField } from "../lib/swap-card.js";
+import { accessWords, bedWords, blankCard, cardProblems, copyCard, fromTable, homeLine, isHomeNumber, leftOpen, NO_NUMBER, openQuestions, parseValue, readField, SOFT_TOPICS, wantsLine, writeField } from "../lib/swap-card.js";
 import { checkFacts, checkWarnings, NO_SENSE, plainWarnings, sameWords, WARNINGS } from "../lib/quotes.js";
-import { languageName, languageOf } from "../lib/language.js";
+import { isLanguage, languageName, languageOf } from "../lib/language.js";
 import { nowOrNext } from "../lib/now-or-next.js";
 import { plainAnswer } from "../lib/yes-no.js";
 import { makeSigner, moveTerms, ringCode, signYes, checkPapers } from "../lib/ring-terms.js";
@@ -18,6 +18,8 @@ import { learnDesk, namesOwnHome, readBetter, readValue, saysAlso, speaksOfNext 
 const DOORS_AT_ONCE = 4;
 /** It stops a message after 90 seconds. The last ones are for saying what came out. */
 const TIME_FOR_ONE_MESSAGE = 85_000;
+/** A list of this many homes is long enough for a whole town. A longer one would only stop the page. */
+const LONGEST_LIST = 2000;
 const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
 const either = new Intl.ListFormat("en-GB", { type: "disjunction" });
 
@@ -191,17 +193,26 @@ export class Notebook extends EventTarget {
     const cards = data?.desk === key && fromTable(data.table, key);
     if (!desk || !cards) return false;
     // A desk speaks for its own homes only, so a number that belongs to somebody else is left out.
-    const homes = cards.filter(({ id }) => new RegExp(`^${desk.prefix}-\\d{1,5}$`).test(id));
+    const homes = cards.filter((card) => this.speaksFor(desk, card.id)).slice(0, LONGEST_LIST);
     const place = (slug) => desk.slugs?.[slug] ?? slug;
-    for (const { home, wants } of homes) { home.area = place(home.area); wants.areas = wants.areas?.map(place) ?? null; }
+    for (const card of homes) {
+      card.home.area = place(card.home.area);
+      card.wants.areas = card.wants.areas?.map(place) ?? null;
+      if (card.lang && !isLanguage(card.lang)) card.lang = "und";
+    }
     this.asked.add(key);
-    this.lists.set(key, { ...data, homes });
+    this.lists.set(key, { desk: key, rules: data.rules, homes });
     if (homes.some((card) => card.lang)) {
       for (const card of homes) if (!this.notes.has(card.id)) this.notes.set(card.id, { id: card.id, lang: card.lang, note: String(card.note), state: "unread", facts: [], dropped: [], warnings: [] });
     }
     this.refresh();
     this.changed("list", { key });
     return true;
+  }
+
+  /** Is this the number of one of the desk's homes? */
+  speaksFor(desk, id) {
+    return new RegExp(`^${desk?.prefix}-\\d{1,5}$`).test(id);
   }
 
   /** Adverts the visitor pasted from anywhere. Each is a card about which nothing is known yet. */
@@ -345,14 +356,23 @@ export class Notebook extends EventTarget {
     return { ring, home: question.home, topic: question.topic, desk: this.desks[question.desk], text: `Would ${question.home} take ${question.about === NO_NUMBER ? "this home" : question.about}: ${reach}, ${facts.join(", ")}?` };
   }
 
-  /** Take in a desk's answer about one of its households. */
-  useAnswer(answer) {
-    if (!answer?.home || !["yes", "no", "no_answer"].includes(answer.answer)) return null;
-    const { area } = answer.offered ?? {};
-    this.answers.push({ ...answer, offered: { ...answer.offered, area: this.desks[answer.desk]?.slugs?.[area] ?? area } });
+  /** Take in a desk's answer about one of its own households. */
+  useAnswer(given) {
+    const { desk: key, home, answer, says } = given ?? {};
+    const desk = this.desks[key];
+    if (!desk || !this.speaksFor(desk, home) || !["yes", "no", "no_answer"].includes(answer)) return null;
+    const { stairs, lift, area, rent, beds } = given.offered ?? {};
+    const number = (value) => (Number.isInteger(value) && value >= 0 ? value : undefined);
+    const taken = {
+      desk: key, home, answer,
+      says: String(says ?? "").replace(/\s+/g, " ").trim().slice(0, 300) || "They did not say why.",
+      topics: SOFT_TOPICS.filter((topic) => Array.isArray(given.topics) && given.topics.includes(topic)),
+      offered: { stairs: number(stairs), lift: lift === true, area: typeof area === "string" ? desk.slugs?.[area] ?? area : undefined, rent: number(rent), beds: number(beds) },
+    };
+    this.answers.push(taken);
     this.refresh();
-    this.changed("answer", { home: answer.home });
-    return answer;
+    this.changed("answer", { home });
+    return taken;
   }
 
   // --- Everybody's yes --------------------------------------------------------------------
@@ -468,9 +488,13 @@ export class Notebook extends EventTarget {
     return desk?.takesRings ? desk : null;
   }
 
+  /** Take a receipt for the ring that everybody has signed, from the landlord it was handed to. Nobody else's counts. */
   takeReceipt(receipt) {
-    if (!receipt?.reference || this.receipt?.reference === receipt.reference) return;
-    this.receipt = receipt;
+    const { papers, landlord } = this;
+    const { reference, code, received, reply_by, by } = receipt ?? {};
+    if (!papers?.sealed || !landlord || receipt?.desk !== landlord.key || code !== papers.code || !/^[\w-]{3,40}$/.test(reference) || this.receipt?.reference === reference) return;
+    const day = (date) => (parseValue("move_to", String(date ?? ""), {}) === date ? date : null);
+    this.receipt = { name: landlord.name, reference, code, received: day(received) ?? new Date().toISOString().slice(0, 10), reply_by: day(reply_by), by: by === "email" ? by : undefined };
     this.changed("receipt");
   }
 

@@ -1,32 +1,32 @@
 // Runs the page's agent network with the agentic-web runtime, and keeps two promises the
-// page makes: nobody contacts another site before the visitor has said so, and a visitor's
-// key goes from this browser straight to the provider they chose.
+// page makes: nobody contacts another site before the visitor has said so (visits.js), and a
+// visitor's key goes from this browser straight to the provider they chose (key-store.js).
 
 import { Engine, TraceBus } from "../../runtime/index.js";
-import { getSelectedByokProfile, loadTabByokSetup, saveTabByokSetup, upsertByokProfile, selectByokProfile } from "../../runtime/byok.js";
 import { OtariConnect } from "../../runtime/otari-connect.js";
 import { OpenRouterConnect } from "../../runtime/openrouter-connect.js";
 import { setActionWindowPrompt } from "../../runtime/action-transport.js";
 import { DemoVoice } from "./demo-voice.js";
+import { KeyStore } from "./key-store.js";
 import { withNote } from "./page-note.js";
 import { forgive } from "./small-models.js";
-
-/** Requests that arrive this close together are shown to the visitor on one sheet. */
-const GATHER_MS = 90;
+import { Visits } from "./visits.js";
 
 export class EngineRoom extends EventTarget {
   /**
-   * @param {{base:string, dialogs:object, roles:object[], note?:(text:string)=>Promise<string>, ownWords?:()=>Promise<string>, memory?:number}} options
+   * @param {{base:string, dialogs:object, roles:object[], note?:(text:string)=>Promise<string>, ownWords?:()=>Promise<string>, memory?:number, goesAlong?:Function, comesBack?:Function}} options
    *   `base` is the folder with agent-manifest.json, `dialogs` asks the visitor (see
    *   dialogs.js), `roles` are the demo voice's scripts, `note` makes the line that the page
    *   adds under each message (see page-note.js), `ownWords` is what the page says itself
    *   when a model used no tool twice, and `memory` is how many of the latest messages the
-   *   front agent gets to see again
+   *   front agent gets to see again. `goesAlong` and `comesBack` say what may pass on a visit
+   *   to another site besides words (see visits.js).
    */
-  constructor({ base, dialogs, roles = [], note = async () => "", ownWords, memory = Infinity }) {
+  constructor({ base, dialogs, roles = [], note = async () => "", ownWords, memory = Infinity, goesAlong, comesBack }) {
     super();
     this.base = base.replace(/\/$/, "");
     this.dialogs = dialogs;
+    this.visits = new Visits({ dialogs, goesAlong, comesBack, onSent: (visit) => this.emit("sent", visit) });
     this.note = note;
     this.ownWords = ownWords;
     this.memory = memory;
@@ -34,16 +34,17 @@ export class EngineRoom extends EventTarget {
     this.engine = null;
     this.stream = null;
     this.isBusy = false;
-    this.pending = [];
-    this.decided = new Map();
   }
 
   /** Load the network. Finishes a provider sign-in first, when this tab started one. */
   async open() {
     this.voice.install();
     const signedIn = (await OpenRouterConnect.finish()) || (await OtariConnect.finish());
-    await this.start(loadTabByokSetup(getSelectedByokProfile()));
-    return signedIn;
+    if (signedIn?.status === "connected") KeyStore.settle();
+    await this.start(KeyStore.load());
+    if (signedIn?.status !== "connected") return signedIn;
+    const { router, model } = this.setup;
+    return { ...signedIn, message: `Connected. Your messages now go to ${new URL(router).host}, to the model ${model}. The key ${KeyStore.isKept ? "stays in this browser until you forget it" : "is gone when you close this tab"}. You can change that under AI model settings.` };
   }
 
   async start({ key = "", router = "", model = "" } = {}) {
@@ -55,11 +56,12 @@ export class EngineRoom extends EventTarget {
       routerOverride: router,
       modelOverride: model,
     });
-    engine.onConsent = (info) => this.decide(info);
     engine.onActionConfirm = (items) => this.dialogs.confirm(items);
-    setActionWindowPrompt((request) => this.dialogs.openWindow(request));
-    this.askBeforeEveryVisit(engine);
+    setActionWindowPrompt((request) => this.visits.openWindow(request));
+    this.visits.guard(engine);
     await engine.loadTop();
+    // Without a provider's address the runtime would send a key to one of its own choice.
+    if (key && engine.userRouter.baseUrl !== router.replace(/\/$/, "")) throw new Error("That address does not belong to a provider of models. Your key was not sent anywhere.");
     forgive(engine.top.llm, new Set(engine.top.network.config.tools.map((one) => one.name)));
     this.setup = { key, router, model };
     this.engine = engine;
@@ -81,58 +83,13 @@ export class EngineRoom extends EventTarget {
   /** Use the visitor's own model. `keep` stores the key in this browser after the tab closes. */
   async useOwnModel({ key, router, model, keep = false }) {
     await this.start({ key, router, model });
-    saveTabByokSetup({ key, router, model });
-    if (keep) upsertByokProfile({ name: "My model", key, router, model });
+    KeyStore.save({ key, router, model }, keep);
   }
 
-  /** Go back to the script and forget the key in this tab. */
+  /** Go back to the script and forget the key, in this tab and in this browser. */
   async useDemo() {
-    saveTabByokSetup({ key: "", router: "", model: "" });
-    selectByokProfile("");
-    await this.start({});
-  }
-
-  /**
-   * The runtime asks before it contacts another origin. Sites that share one origin, such
-   * as two folders on the same GitHub Pages account, would be contacted without a word, so
-   * the page asks about those as well, with the same sheet.
-   */
-  askBeforeEveryVisit(engine) {
-    const { requestConsent, _makeCtx: makeContext } = engine;
-    engine.requestConsent = (info, composition) => {
-      this.pending.push(info);
-      return requestConsent.call(engine, info, composition);
-    };
-    engine._makeCtx = (parts) => {
-      const context = makeContext.call(engine, parts);
-      const { resolveRemote } = context;
-      context.resolveRemote = async (ref, chain, span) => {
-        if (new URL(ref, `${this.base}/`).origin === new URL(this.base).origin) {
-          const label = parts.network.linkLabels?.[ref] || ref;
-          const args = engine.trace.spans.get(span)?.args || {};
-          const info = { kind: "network", peerLabel: label, peerOrigin: ref.replace(/^https?:\/\//, "").replace(/\/[^/]*$/, ""), requestText: String(args.request ?? JSON.stringify(args)) };
-          if (await engine.requestConsent(info, parts.composition) === "decline") throw new Error(`The visitor declined to contact ${label}. Continue without it.`);
-        }
-        return resolveRemote(ref, chain, span);
-      };
-      return context;
-    };
-  }
-
-  /**
-   * Ask the visitor about one visit. Visits the agents want at the same moment go on one
-   * sheet, each with its exact words. An answer counts for this message only.
-   */
-  async decide(info) {
-    const name = (one) => `${one.peerLabel}\n${one.requestText}`;
-    if (!this.decided.has(name(info))) {
-      await new Promise((resolve) => { setTimeout(resolve, GATHER_MS); });
-      const asked = new Map([info, ...this.pending].filter((one) => !this.decided.has(name(one))).map((one) => [name(one), one]));
-      const allowed = await this.dialogs.askVisits([...asked.values()]);
-      for (const [key, one] of asked) this.decided.set(key, allowed.includes(one) ? "allow" : "decline");
-      this.pending = [];
-    }
-    return this.decided.get(name(info));
+    KeyStore.forget();
+    await this.start();
   }
 
   /**
@@ -143,8 +100,7 @@ export class EngineRoom extends EventTarget {
    * one uses no tool either, the page speaks for itself.
    */
   async ask(text, onEvent = () => {}) {
-    this.pending = [];
-    this.decided.clear();
+    this.visits.forget();
     this.isBusy = true;
     this.steered = false;
     this.emit("busy");

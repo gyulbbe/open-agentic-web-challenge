@@ -7,15 +7,17 @@ import { words } from "./words.js";
 export class ChatPanel {
   /**
    * @param {HTMLElement} root where the chat goes
-   * @param {{room:object, name:string, greeting:(isDemo:boolean)=>string, placeholder?:string, say?:(event:object)=>string, language?:()=>string, onSettings?:Function}} options
+   * @param {{room:object, name:string, greeting:(isDemo:boolean)=>string, placeholder?:string, say?:(event:object)=>string, language?:()=>string, knows?:(url:URL)=>boolean, onSettings?:Function}} options
    *   `greeting` may promise only what a script or a model can keep. `say` puts an event
    *   into words, or returns "" to stay quiet. `language` is the code of the language that
-   *   the visitor writes, so a screen reader can pronounce the answers.
+   *   the visitor writes, so a screen reader can pronounce the answers. `knows` tells to which
+   *   other sites a message may link (see words.js).
    */
-  constructor(root, { room, name, greeting, placeholder = "Write a message", say = () => "", language = () => "en", onSettings }) {
+  constructor(root, { room, name, greeting, placeholder = "Write a message", say = () => "", language = () => "en", knows, onSettings }) {
     this.room = room;
     this.say = say;
     this.language = language;
+    this.knows = knows;
     this.name = name;
     this.log = h("div", { class: "chat-log", role: "log", "aria-live": "polite", "aria-label": `Conversation with ${name}`, tabindex: "0" });
     this.status = h("p", { class: "min-h-6 text-sm text-soft flex items-center gap-2", role: "status" });
@@ -38,7 +40,7 @@ export class ChatPanel {
     });
     new ResizeObserver(() => { if (!this.reading && this.log.childElementCount > 1) this.toEnd(); }).observe(this.log);
     const hello = this.add("them", greeting(true));
-    room.addEventListener("ready", () => { this.showVoice(); if (this.log.childElementCount === 1) hello.replaceChildren(...words(greeting(room.isDemo))); });
+    room.addEventListener("ready", () => { this.showVoice(); if (this.log.childElementCount === 1) hello.replaceChildren(...words(greeting(room.isDemo), knows)); });
     room.addEventListener("busy", () => this.setBusy(true));
     room.addEventListener("idle", () => this.setBusy(false));
   }
@@ -79,7 +81,7 @@ export class ChatPanel {
   /** Add one message and scroll to it. */
   add(who, content) {
     const bubble = h("div", { class: who === "me" ? "bubble-me" : who === "note" ? "bubble-note" : "bubble-them" });
-    if (typeof content === "string") bubble.append(...words(content));
+    if (typeof content === "string") bubble.append(...words(content, this.knows));
     else bubble.append(content);
     this.log.append(bubble);
     this.toEnd();
@@ -119,7 +121,7 @@ export class ChatPanel {
         if (event.type === "agent.output.delta" && event.visibility === "user") {
           written += event.delta;
           bubble.hidden = !written.trim();
-          bubble.replaceChildren(...words(written));
+          bubble.replaceChildren(...words(written, this.knows));
           if (!this.reading) this.toEnd();
         } else {
           // What the front agent said before it used a tool was only a thought on the way.
@@ -129,7 +131,7 @@ export class ChatPanel {
         }
       });
       bubble.hidden = false;
-      bubble.replaceChildren(...words(result.text || "Done."));
+      bubble.replaceChildren(...words(result.text || "Done.", this.knows));
       // Models sometimes write that something is done when they have done nothing. Code knows.
       if (!result.tools) bubble.append(h("p", { class: "mt-2 text-sm text-soft", lang: "en" }, "These are words only: no tool was used, so nothing was asked, sent or changed."));
       this.onAnswer?.(result);

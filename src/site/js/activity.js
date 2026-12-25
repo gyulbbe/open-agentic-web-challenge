@@ -22,8 +22,13 @@ export class Activity {
     this.leftCount = h("span", { class: "text-sm font-normal text-soft" }, "nothing yet");
     this.steps = h("ol", { class: "max-h-80 space-y-1 overflow-y-auto text-sm" });
     this.count = 0;
-    // An opened list may lie below the edge of its column. Bring it into sight.
-    const show = ({ target }) => { if (target.open) target.scrollIntoView({ block: "nearest" }); };
+    // An opened list may lie below the edge of its column. Bring it into sight, with what is new.
+    const show = ({ target }) => {
+      if (!target.open) return;
+      const lines = target.querySelector("ol");
+      lines.scrollTop = lines.scrollHeight;
+      target.scrollIntoView({ block: "nearest" });
+    };
     const box = (title, note, body) => h("details", { class: "panel", ontoggle: show }, h("summary", { class: "flex cursor-pointer flex-wrap items-baseline gap-x-3 px-4 py-2.5 font-display text-lg" }, title, note), h("div", { class: "px-4 pb-4" }, body));
     fill(root, h("div", { class: "space-y-3" }, box("What has left this page", this.leftCount, this.left), box("Behind the doors", null, this.steps)));
   }
@@ -71,6 +76,7 @@ export class Activity {
     this.count += 1;
     this.leftCount.textContent = `${this.count} ${this.count === 1 ? "message" : "messages"}`;
     this.left.append(h("li", { class: "border-l-4 border-line pl-3" }, h("strong", {}, to), h("span", { class: "block" }, `“${words}”`), along ? h("span", { class: "block text-sm text-soft" }, `Along with it: ${along}`) : null));
+    this.left.scrollTop = this.left.scrollHeight;
   }
 
   clear() {

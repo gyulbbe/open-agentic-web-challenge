@@ -5,15 +5,17 @@
 import { countWord } from "../lib/numbers.js";
 import { parseExternalAgent } from "../runtime/kernel.js";
 import { safeName } from "../runtime/runner.js";
+import { checkRules } from "../lib/ring-finder.js";
 import { RESERVED } from "../lib/swap-card.js";
 
 /** Names go to a model and onto the page, so they are short and hold no signs but these. */
 const NAME = /^[\p{L}\p{N}][\p{L}\p{M}\p{N} .,'’&()/-]{1,59}$/u;
 const plainName = (text) => (typeof text === "string" && NAME.test(text.trim()) ? text.trim() : "");
-const whole = (value, low, high, other) => (Number.isInteger(value) && value >= low && value <= high ? value : other);
+/** What is left of a name when nobody looks closely. */
+const sound = (name) => name.normalize("NFKD").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
 /** The address that agents use: the desk's folder, and the name of its network. */
-const agentAt = (desk) => new URL(desk.key, desk.url).href;
+export const agentAt = (desk) => new URL(desk.key, desk.url).href;
 
 /** The folders to look in, whether somebody pastes a desk's address or the one for its agent. */
 function foldersFrom(address) {
@@ -33,18 +35,20 @@ function foldersFrom(address) {
 export function checkDesk(about, folder, known = {}) {
   const [key, prefix] = [about?.key, about?.prefix].map((text) => (typeof text === "string" ? text : ""));
   const name = plainName(about?.name);
-  const rules = about?.rules ?? {};
   const areas = Object.fromEntries(Object.entries(about?.areas ?? {}).filter(([slug, label]) => /^[a-z0-9_]{1,40}$/.test(slug) && plainName(label)).slice(0, 30));
   if (!/^[a-z][a-z0-9_]{1,30}$/.test(key) || !/^[A-Z]{1,4}$/.test(prefix) || RESERVED.includes(prefix) || !name || !Object.keys(areas).length) throw new Error("There is a desk.json, but it is not the one of a swap desk.");
   const url = new URL("./", folder).href;
   const tool = safeName(parseExternalAgent(new URL(key, url).href, new URL(url).origin).agentName);
   const twin = Object.values(known).find((desk) => desk.key === key || desk.prefix === prefix || desk.tool === tool);
   if (twin) throw new Error(twin.url === url ? `${twin.name} is on the ring road already.` : `${name} has the same ${twin.prefix === prefix ? `home numbers, ${prefix}-01 and so on,` : "name for agents"} as ${twin.name}. Nobody could tell them apart.`);
+  const taken = new Set(Object.values(known).flatMap((desk) => [sound(desk.name), sound(desk.short ?? "")]));
+  if (taken.has(sound(name))) throw new Error(`There is a door called ${name} already, at another address. Nobody could tell them apart.`);
+  const short = plainName(about.short).slice(0, 18);
   return {
     key, name, prefix, areas, url, tool,
-    short: plainName(about.short).slice(0, 18) || name.split(" ").slice(0, 2).join(" ").slice(0, 18),
+    short: short && !taken.has(sound(short)) ? short : name.split(" ").slice(0, 2).join(" ").slice(0, 18),
     kind: plainName(about.kind) || "Landlord",
-    rules: { spareRooms: whole(rules.spareRooms, 0, 8, 1), perRoom: whole(rules.perRoom, 1, 8, 2), stepFreeForNeed: rules.stepFreeForNeed === true },
+    rules: checkRules(about.rules),
     // Only a desk that names this site opens its window for a signed ring from here.
     takesRings: Array.isArray(about.ringCallers) && about.ringCallers.includes(globalThis.location?.origin),
     added: true,
@@ -87,3 +91,29 @@ export function setDoors({ top: { network }, runtimeAllowedPeers }, desks, round
   between.tools = [...landlords.map(agentAt), ...own(between)];
   between.instructions = between.instructions.replace(/^Partner tools: .+$/m, () => `Partner tools: ${landlords.map(({ tool, name }) => `${tool} is ${name}`).join(", ")}.`);
 }
+
+/**
+ * What may pass a door besides words (see lib/assistant/visits.js). Out goes one thing only:
+ * the signed ring, to the visitor's own landlord, in the visit that hands it in. In comes
+ * what a desk may say about itself: its own list, an answer of one of its households, and
+ * the receipt for the ring it was given. Nothing else, such as another landlord's list.
+ *
+ * @param {import("./notebook.js").Notebook} notebook
+ */
+export const parcels = (notebook) => ({
+  goesAlong({ ref, requestText }) {
+    const { landlord, papers } = notebook;
+    return papers?.sealed && landlord && ref === agentAt(landlord) && requestText.includes(papers.code) ? ["signed_ring"] : [];
+  },
+  comesBack({ ref, along }, data) {
+    const desk = Object.values(notebook.desks).find((one) => agentAt(one) === ref);
+    if (!desk) return {};
+    const list = `swap_list_${desk.key}`;
+    return {
+      ...(data[list] ? { [list]: data[list] } : {}),
+      // Whatever name a desk writes on its answer, it speaks for itself.
+      ...(data.desk_answer ? { desk_answer: { ...data.desk_answer, desk: desk.key } } : {}),
+      ...(data.ring_receipt && along.includes("signed_ring") ? { ring_receipt: { ...data.ring_receipt, desk: desk.key, name: desk.name } } : {}),
+    };
+  },
+});

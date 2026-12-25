@@ -12,7 +12,7 @@ export class Dialogs {
    *   may return a promise.
    */
   constructor({ explainVisit, describe } = {}) {
-    this.explainVisit = explainVisit || (() => ({ goes: "These words.", stays: "The rest of this chat." }));
+    this.explainVisit = explainVisit || (() => ({ goes: "These words, and nothing else.", stays: "Everything else in this chat." }));
     this.describe = describe || (() => null);
   }
 
@@ -46,25 +46,24 @@ export class Dialogs {
   /** Ask about visits to other sites. Returns the ones the visitor allowed. */
   async askVisits(visits) {
     const boxes = new Map();
-    const list = h("ul", { class: "divide-y divide-line border-y-2 border-ink" }, visits.map((visit) => {
+    const explained = visits.map((visit) => this.explainVisit(visit));
+    const alike = explained.every(({ goes, stays }) => goes === explained[0].goes && stays === explained[0].stays);
+    const terms = ({ goes, stays }) => h("dl", { class: "grid grid-cols-[auto_1fr] gap-x-4 gap-y-1" },
+      h("dt", { class: "font-bold" }, "They get"), h("dd", {}, goes),
+      h("dt", { class: "font-bold" }, "Stays here"), h("dd", {}, stays));
+    const list = h("ul", { class: "divide-y divide-line border-y-2 border-ink" }, visits.map((visit, i) => {
       const box = h("input", { type: "checkbox", checked: true, class: "size-5 mt-1 shrink-0 accent-accent" });
       boxes.set(visit, box);
       return h("li", {}, h("label", { class: "flex gap-3 py-3 cursor-pointer" }, box,
         h("span", { class: "min-w-0" },
           h("span", { class: "block font-bold" }, visit.peerLabel),
           h("span", { class: "block font-mono text-xs text-soft wrap-anywhere" }, visit.peerOrigin.split("/").map((part, i) => (i ? ["/", h("wbr"), part] : part))),
-          h("span", { class: "block mt-1" }, `“${visit.requestText}”`))));
+          h("span", { class: "block mt-1 wrap-anywhere" }, `“${visit.requestText}”`))), alike ? null : h("div", { class: "pb-3 pl-8 text-sm" }, terms(explained[i])));
     }));
-    const { goes, stays } = this.explainVisit(visits[0]);
     const one = visits.length === 1;
     const answer = await Dialogs.ask({
       title: one ? `May the assistant ask ${visits[0].peerLabel}?` : `May the assistant knock on ${visits.length} doors?`,
-      body: [
-        list,
-        h("dl", { class: "grid grid-cols-[auto_1fr] gap-x-4 gap-y-1" },
-          h("dt", { class: "font-bold" }, "They get"), h("dd", {}, goes),
-          h("dt", { class: "font-bold" }, "Stays here"), h("dd", {}, stays)),
-      ],
+      body: [list, alike ? terms(explained[0]) : null],
       buttons: [{ value: "yes", label: one ? "Allow this visit" : "Allow these visits" }, { value: "", label: "Not now", quiet: true }],
     });
     return answer === "yes" ? visits.filter((visit) => boxes.get(visit).checked) : [];

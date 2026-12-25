@@ -94,13 +94,18 @@ export function checkMove(mover, target, rules = {}) {
   return checks;
 }
 
+/** What a landlord's rules for a swap usually are, in numbers. */
+const USUAL = { spareRooms: 1, perRoom: 2, stepFreeForNeed: false };
+const whole = (value, low, high, usual) => (Number.isInteger(value) && value >= low && value <= high ? value : usual);
+
+/** A stranger's rules. Whatever does not have the right shape gets the usual value. */
+export const checkRules = (rules) => ({ spareRooms: whole(rules?.spareRooms, 0, 8, USUAL.spareRooms), perRoom: whole(rules?.perRoom, 1, 8, USUAL.perRoom), stepFreeForNeed: rules?.stepFreeForNeed === true });
+
 /** Would the landlord of this home accept this household? Null when nobody stated enough. */
 function houseRules(mover, home, rules) {
   const { people, rooms } = mover.household;
-  const spareRooms = rules.spareRooms ?? 1;
-  const perRoom = rules.perRoom ?? 2;
-  const stepFreeForNeed = Boolean(rules.stepFreeForNeed);
-  const limits = { spareRooms, perRoom, stepFreeForNeed };
+  const limits = { ...USUAL, ...rules };
+  const { spareRooms, perRoom, stepFreeForNeed } = limits;
   if (home.beds === null) return [null, { people, rooms }, limits];
   // Some landlords keep homes with no steps for people who cannot manage steps.
   if (stepFreeForNeed && home.stairs === 0 && !home.lift && mover.wants.stairsMax > 0) return [false, { people, rooms }, limits];
@@ -162,7 +167,7 @@ export class RingFinder {
    */
   constructor(cards, rules = {}, { answerers = new Set(), unread = new Set() } = {}) {
     this.cards = cards;
-    this.rules = rules;
+    this.rules = Object.fromEntries(Object.entries(rules).map(([desk, own]) => [desk, checkRules(own)]));
     this.answerers = answerers;
     this.unread = unread;
     this.index = new Map(cards.map((card, i) => [card.id, i]));

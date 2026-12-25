@@ -60,5 +60,8 @@ export function languageOf(text, before = "en") {
 
 const NAMES = new Intl.DisplayNames("en", { type: "language" });
 
+/** Is this the code of a language, such as "pt" or "zh-Hant"? */
+export const isLanguage = (code) => { try { return Boolean(NAMES.of(code)); } catch { return false; } };
+
 /** What to call a language in an instruction, such as "German". */
 export const languageName = (code) => (code === "und" ? "the visitor's own language" : NAMES.of(code));

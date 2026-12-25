@@ -28,7 +28,7 @@ function said({ data, text }) {
   return data?.text || (data && typeof data === "object" ? data.message || "" : text);
 }
 
-const refused = (one) => /^(The user declined|The visitor declined|Skipped|Error from)|visitor declined/i.test(said(one));
+const declined = (one) => /^The visitor declined/.test(said(one));
 const failure = ({ data, status, text }) => (status === "cancelled" ? "All right, nothing was sent." : data?.ok === false ? data.say || data.reason : /^Error from/.test(text) ? text.replace(/^Error from tool '[^']*':\s*/, "") : "");
 
 const NOT_ENGLISH = "I am the demo voice, a script, and I read simple English only. A real model reads any language: open AI model settings to use one.";
@@ -98,7 +98,8 @@ const doorKnocker = role("You fetch swap lists", ({ tools, results }) => {
   const partners = tools.filter((name) => !name.startsWith("website_"));
   if (!results.length) return { calls: partners.map((name) => [name, { request: "Please share your swap list." }]) };
   const last = results.at(-1);
-  if (last.tool !== "website_find_rings") return results.every(refused) ? { text: "All right, I knocked on no door. Nothing left this page." } : { calls: [["website_find_rings", {}]] };
+  if (results.every(declined)) return { text: "All right, I knocked on no door. Nothing left this page." };
+  if (last.tool !== "website_find_rings") return results.every((one) => declined(one) || failure(one)) ? { text: results.map(failure).filter(Boolean).join("\n") } : { calls: [["website_find_rings", {}]] };
   return { text: failure(last) || last.data.say };
 });
 
@@ -135,7 +136,7 @@ const goBetween = (desks) => role("You do one job per request.", ({ request, res
   const { data, tool } = last;
   if (tool === "website_ready_papers") return { calls: [[data.tool, { request: data.request }]] };
   if (tool === "website_propose_ring" || tool === "website_use_answer") return { text: last.data.say };
-  if (refused(last)) return { text: "All right, I asked nobody." };
+  if (declined(last)) return { text: "All right, I asked nobody." };
   if (/^hand/i.test(request)) return { text: said(last) };
   return { calls: [["website_use_answer", {}]] };
 });

@@ -10,7 +10,7 @@ import { NO_NUMBER, parseValue } from "../src/lib/swap-card.js";
 import { packLink, ringCode, unpackLink, checkPapers } from "../src/lib/ring-terms.js";
 import { ABOUT, SHEET } from "../src/desk-kit/example.js";
 import { Desk } from "../src/desk-kit/template/desk-data.js";
-import { answers, desks, knock, landlords, open, readNotes, tell, use } from "./support/town.mjs";
+import { answers, desks, knock, landlords, open, readNotes, tell, upTo, use } from "./support/town.mjs";
 
 test("Maya's whole story, step by step", async () => {
   const notebook = open();
@@ -53,9 +53,41 @@ test("Maya's whole story, step by step", async () => {
   assert.equal((await landlords.harbour_row.checkRing(papers, sealed.code)).ok, true);
   assert.doesNotMatch(JSON.stringify(papers), /Maya|Duarte|Walter|Noor/, "no names leave the page");
   assert.equal((await notebook.next()).do, "hand_in");
-  notebook.takeReceipt({ reference: "HR-2027-ABCDE", name: "Harbour Row Homes", received: "2027-01-05" });
+  const back = landlords.harbour_row.receiptFor({ code: sealed.code });
+  // Only the landlord who was given this ring can say that it has it.
+  for (const wrong of [null, {}, { ...back, desk: "millrace" }, { ...back, code: "AAAA-BBBB" }, { ...back, reference: "<b>paid</b>" }, { ...back, reference: 7 }]) notebook.takeReceipt(wrong);
+  assert.equal((await notebook.next()).do, "hand_in");
+  notebook.takeReceipt({ ...back, name: "Somebody Else", received: "yesterday" });
   assert.equal((await notebook.next()).do, "done");
   assert.equal(notebook.step, 5);
+  assert.deepEqual([notebook.receipt.name, notebook.receipt.received], ["Harbour Row Homes", new Date().toISOString().slice(0, 10)]);
+});
+
+test("a landlord answers for its own households only, and a strange answer does no harm", async () => {
+  const notebook = await upTo.no();
+  const { home, topic } = notebook.question;
+  const given = { desk: "saint_brigids", home, answer: "yes", says: "Yes, I would.", topics: [topic], offered: { stairs: 4, lift: false } };
+  for (const wrong of [null, "yes", { ...given, desk: "millrace" }, { ...given, desk: "nobody" }, { ...given, home: "HR-30" }, { ...given, answer: "of course" }]) assert.equal(notebook.useAnswer(wrong), null);
+  assert.equal(notebook.answers.length, 0);
+  const odd = notebook.useAnswer({ ...given, answer: "no", topics: 5, offered: { rent: "all of it", area: ["hill"] }, says: null });
+  assert.deepEqual([odd.topics, odd.offered.rent, odd.offered.area, odd.says], [[], undefined, undefined, "They did not say why."]);
+  assert.match(notebook.useAnswer({ ...given, says: `line one\n\n${"x".repeat(900)}` }).says, /^line one x{291}$/);
+  assert.equal((await notebook.next()).do, "propose", "the good answer still counts");
+});
+
+test("a list with odd rules, an unknown language or far too many homes is no trouble", async () => {
+  const notebook = await upTo.card();
+  const list = landlords.canal_quarter.publicList();
+  const at = Object.fromEntries(list.table.columns.map((name, i) => [name, i]));
+  const rows = list.table.rows.map((row, i) => (i ? row : row.with(at.lang, "not a language")));
+  assert.ok(notebook.takeList("canal_quarter", { ...list, rules: null, table: { ...list.table, rows } }));
+  const [{ id }] = notebook.lists.get("canal_quarter").homes;
+  notebook.toRead = [{ id }];
+  assert.match((await use(notebook, "take_note")).now, /Copy its words in its own language\./);
+  for (const rules of ["none", { spareRooms: "many" }, 7]) assert.ok(notebook.takeList("harbour_row", { ...landlords.harbour_row.publicList(), rules }));
+  const many = { columns: ["id"], rows: Array.from({ length: 30_000 }, (_, i) => [`MC-${i}`]) };
+  assert.ok(notebook.takeList("millrace", { ...landlords.millrace.publicList(), table: many }));
+  assert.equal(notebook.lists.get("millrace").homes.length, 2000);
 });
 
 test("one more landlord closes a ring for Maya that the four lists do not have", async () => {

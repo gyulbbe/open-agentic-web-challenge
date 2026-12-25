@@ -1,11 +1,15 @@
-// "AI model settings": who answers, a script or the visitor's own model. The key is kept
-// for this tab, or in this browser when the visitor asks for that, and is never sent to
-// this site: the runtime posts it straight to the provider named here.
+// "AI model settings": who answers, a script or the visitor's own model. The key goes from
+// the browser straight to the provider whose address stands here, and never to this site.
+// Where it stays is decided in key-store.js.
 
 import { h } from "../dom.js";
 import { API_KEY_PROVIDERS, providerForApiKey } from "../../runtime/ui.js";
 import { OtariConnect } from "../../runtime/otari-connect.js";
 import { OpenRouterConnect } from "../../runtime/openrouter-connect.js";
+import { KeyStore } from "./key-store.js";
+
+/** What somebody typed, as an address, or null. */
+const parse = (text) => { try { return new URL(text); } catch { return null; } };
 
 export class SettingsDialog {
   constructor(room, { siteName }) {
@@ -22,19 +26,37 @@ export class SettingsDialog {
     const keyField = field({ type: "password", value: key, placeholder: "Paste a key from your provider", "data-agent-check": "key" });
     const routerField = field({ type: "url", value: router, placeholder: "https://…/v1" });
     const modelField = field({ type: "text", value: model, placeholder: "The name your provider uses" });
-    const keep = h("input", { type: "checkbox", class: "size-5 accent-accent" });
-    const fill = (provider) => { routerField.value = provider.router; modelField.value = provider.model; };
+    const keep = h("input", { type: "checkbox", checked: KeyStore.isKept, class: "size-5 accent-accent" });
+    const receiver = h("strong", { class: "wrap-anywhere" });
+    const fill = (one) => { routerField.value = one.router; modelField.value = one.model; showReceiver(); };
+    const showReceiver = () => { receiver.textContent = parse(routerField.value)?.host || "the provider you choose"; };
+    routerField.addEventListener("input", showReceiver);
+    // An address was filled in for one provider's key. The key of another must not go there.
+    let known = providerForApiKey(key);
     keyField.addEventListener("input", () => {
       const provider = providerForApiKey(keyField.value);
-      if (provider && !API_KEY_PROVIDERS.some((one) => one.router === routerField.value && one.name === provider.name)) { fill(provider); tell(`This looks like a key from ${provider.name}.`); }
+      if (provider === known) return;
+      known = provider;
+      fill(provider || { router: "", model: "" });
+      tell(provider ? `This looks like a key from ${provider.name}.` : "");
     });
     const label = (text, input) => h("label", { class: "block" }, h("span", { class: "block font-bold mb-1" }, text), input);
     const connect = (name, note, start) => h("button", { type: "button", class: "button-quiet text-left", onclick: start }, h("span", { class: "block font-bold" }, `Connect with ${name}`), h("span", { class: "block text-sm font-normal" }, note));
+    const place = h("details", { class: "space-y-3", open: Boolean(router) },
+      h("summary", { class: "cursor-pointer font-bold" }, "Provider address and model"),
+      h("div", { class: "space-y-3 pt-3" },
+        label("Provider address (OpenAI-compatible)", routerField),
+        label("Model", modelField),
+        h("button", { type: "button", class: "link text-left", onclick: () => { fill({ router: "http://localhost:11434/v1", model: "" }); modelField.focus(); tell("Ollama also has to allow this page: set OLLAMA_ORIGINS to this site's address."); } }, "Use a model on this computer (Ollama)")));
     const save = async () => {
       const wanted = { key: keyField.value.trim(), router: routerField.value.trim().replace(/\/$/, ""), model: modelField.value.trim(), keep: keep.checked };
-      const local = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(wanted.router);
-      if (!wanted.key && !local) { tell("Paste a key first, or keep the demo voice.", "warn"); return; }
-      if (local && !wanted.model) { tell("Type the name of the model that runs on your computer.", "warn"); return; }
+      const address = parse(wanted.router);
+      const local = ["localhost", "127.0.0.1", "[::1]"].includes(address?.hostname);
+      const missing = (input, text) => { place.open ||= input !== keyField; input.focus(); tell(text, "warn"); };
+      if (!wanted.key && !local) { missing(keyField, "Paste a key first, or keep the demo voice."); return; }
+      if (!wanted.router) { missing(routerField, "I cannot tell which provider this key is from. Type the provider's address, so that the key goes there and nowhere else."); return; }
+      if (!local && address?.protocol !== "https:") { missing(routerField, "A provider's address starts with https://."); return; }
+      if (!wanted.model) { missing(modelField, "Type the name of the model, the way your provider writes it."); return; }
       tell("Starting…");
       try {
         // Local servers want some key in the header, although they do not check it.
@@ -51,22 +73,18 @@ export class SettingsDialog {
           ? "The demo voice answers now. It is a script that uses the real tools, so you can try everything for free. For free conversation, bring a model."
           : "Your own model answers now."),
         h("div", { class: "grid sm:grid-cols-2 gap-3" },
-          connect("OpenRouter", "Has free models. No key to paste.", () => OpenRouterConnect.connect(this.siteName, tell)),
-          connect("Otari", "By Mozilla.ai. No key to paste.", () => OtariConnect.connect(tell))),
+          connect("OpenRouter", "Has free models. No key to paste.", () => { KeyStore.choose(keep.checked); OpenRouterConnect.connect(this.siteName, tell); }),
+          connect("Otari", "By Mozilla.ai. No key to paste.", () => { KeyStore.choose(keep.checked); OtariConnect.connect(tell); })),
         label("Or paste a key", keyField),
         h("p", { class: "text-sm" }, "Get a key: ", API_KEY_PROVIDERS.filter((one) => one.button !== false).flatMap((one, i) => [i ? ", " : "", h("a", { class: "link", href: one.keyUrl, target: "_blank", rel: "noopener noreferrer" }, one.name)]), "."),
-        h("details", { class: "space-y-3", open: Boolean(router) },
-          h("summary", { class: "cursor-pointer font-bold" }, "Provider address and model"),
-          h("div", { class: "space-y-3 pt-3" },
-            label("Provider address (OpenAI-compatible)", routerField),
-            label("Model", modelField),
-            h("button", { type: "button", class: "link text-left", onclick: () => { routerField.value = "http://localhost:11434/v1"; modelField.focus(); tell("Ollama also has to allow this page: set OLLAMA_ORIGINS to this site's address."); } }, "Use a model on this computer (Ollama)"))),
-        h("label", { class: "flex gap-3 items-center" }, keep, "Keep this key in this browser after I close the tab"),
-        h("p", { class: "text-sm" }, "Your key and your messages go from this browser straight to that provider. This site never receives them."),
+        place,
+        h("label", { class: "flex gap-3 items-center" }, keep, "Keep the key in this browser after I close the tab"),
+        h("p", { class: "text-sm" }, "Your key and your messages go from this browser straight to ", receiver, ". This site never receives them."),
         report,
         h("div", { class: "flex flex-wrap gap-3" },
           h("button", { type: "button", class: "button", "data-agent-check": "key-save", onclick: save }, "Save and use this model"),
-          this.room.isDemo ? null : h("button", { type: "button", class: "button-quiet", onclick: async () => { await this.room.useDemo(); this.dialog.close(); } }, "Go back to the demo voice"))));
+          this.room.isDemo && !KeyStore.isKept ? null : h("button", { type: "button", class: "button-quiet", onclick: async () => { await this.room.useDemo(); this.dialog.close(); } }, "Forget the key, and use the demo voice"))));
+    showReceiver();
     this.dialog.addEventListener("close", () => this.dialog.remove());
     document.body.append(this.dialog);
     this.dialog.showModal();

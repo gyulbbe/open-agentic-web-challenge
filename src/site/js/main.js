@@ -14,7 +14,7 @@ import { NO_NUMBER, toTable } from "../lib/swap-card.js";
 import { Activity } from "./activity.js";
 import { areas, desks, laws, notebook } from "./app-state.js";
 import { demoRoles } from "./demo-roles.js";
-import { findDesk, setDoors } from "./doors.js";
+import { agentAt, findDesk, parcels, setDoors } from "./doors.js";
 import { lawsFor } from "./law.js";
 import { RingTable, homeWords } from "./ring-table.js";
 import { Steps } from "./steps.js";
@@ -42,13 +42,12 @@ class Page {
     this.dialogs.askVisits = async (visits) => {
       const allowed = await askVisits(visits);
       // A no counts as an answer too, so the page does not offer the same new door for ever.
-      for (const { key, name } of Object.values(desks)) if (visits.some((visit) => visit.peerLabel === name)) notebook.asked.add(key);
-      for (const visit of allowed) this.activity.sent(visit.peerLabel, visit.requestText, this.explainVisit(visit).along);
+      for (const desk of Object.values(desks)) if (visits.some((visit) => visit.ref === agentAt(desk))) notebook.asked.add(desk.key);
       this.busy = allowed.length ? "knocking" : "";
       this.draw();
       return allowed;
     };
-    this.room = new EngineRoom({ base: new URL("./", document.baseURI).href, dialogs: this.dialogs, roles: demoRoles(await load("board-answers.json"), { desks, areas }), note: (text) => this.prepare(text), ownWords: () => notebook.ownWords(), memory: LAST_EXCHANGE });
+    this.room = new EngineRoom({ base: new URL("./", document.baseURI).href, dialogs: this.dialogs, roles: demoRoles(await load("board-answers.json"), { desks, areas }), note: (text) => this.prepare(text), ownWords: () => notebook.ownWords(), memory: LAST_EXCHANGE, ...parcels(notebook) });
     const settings = new SettingsDialog(this.room, { siteName: "Round the Houses" });
     at("#settings").addEventListener("click", () => settings.open());
     this.chat = new ChatPanel(at("#chat"), {
@@ -58,11 +57,13 @@ class Page {
       placeholder: "I live in a one bedroom flat, four flights up…",
       say: (event) => this.activity.words(event, this.room.span(event.id)),
       language: () => notebook.language,
+      knows: (url) => this.knows(url),
       onSettings: () => settings.open(),
     });
     this.chat.onSaid = (text, typed) => notebook.hear(text, typed);
     this.chat.onAnswer = () => { notebook.takeReceipt(this.room.engine.slyData.ring_receipt); this.busy = ""; this.draw(); };
     this.chat.onError = () => { this.busy = ""; this.offerByHand(); this.draw(); };
+    this.room.addEventListener("sent", ({ detail: visit }) => this.sent(visit));
     this.room.addEventListener("ready", () => { this.activity.follow(this.room); this.draw(); });
     this.room.addEventListener("idle", () => this.draw());
     this.room.addEventListener("busy", () => { at("#side").scrollTo({ top: 0 }); this.draw(); });
@@ -84,6 +85,12 @@ class Page {
     if (door) await this.offerDoor(door);
     const wanted = location.hash.slice(1);
     if (VISITORS[wanted]) this.be(wanted);
+  }
+
+  /** The other sites to which an answer may link: the landlords, the sources of the law, and our code. */
+  knows({ origin, href }) {
+    const sources = laws.flatMap((law) => [law, law.moreThanTwo, law.money]).flatMap((part) => part?.url ?? []);
+    return [...Object.values(desks), ...sources.map((url) => ({ url }))].some(({ url }) => new URL(url).origin === origin) || href.startsWith("https://github.com/gyulbbe/open-agentic-web-challenge");
   }
 
   /** Before each message: say which doors the agents may knock on, and what the page offers next. */
@@ -168,15 +175,21 @@ class Page {
 
   // --- What the visitor is asked ---------------------------------------------------------------
 
-  explainVisit({ requestText }) {
-    const ring = /\bring [2-9A-Z]{4}-[2-9A-Z]{4}/.test(requestText) && notebook.papers?.sealed;
-    if (ring) {
+  /** What one visit gives away. What goes along is settled in one place, for this sheet and for the visit itself (doors.js). */
+  explainVisit({ along, requestText }) {
+    if (along.includes("signed_ring")) {
       const papers = `${countWord(notebook.papers.ring.homes.length)} home numbers, what each home is like, the dates and the signatures`;
       return { goes: `These words, and the signed ring: ${papers}.`, stays: "Every name, this chat, and the rest of your card.", along: `the signed ring, with ${papers}` };
     }
+    if (/\b(?:list|homes\.json)\b/.test(requestText) && !/\d/.test(requestText)) return { goes: "These words, and nothing else.", stays: "Your card, your name and this chat.", along: "" };
     // Asking whether a household would take the visitor's home means describing that home.
-    if (new RegExp(`\\b${notebook.card.id}\\b`).test(requestText)) return { goes: "These words. They describe your home, not you.", stays: "Your name, the rest of your card, and this chat.", along: "" };
-    return { goes: "These words, and nothing else.", stays: "Your card, your name and this chat.", along: "" };
+    const mine = notebook.card.id === NO_NUMBER ? "this home" : notebook.card.id;
+    return { goes: requestText.includes(mine) ? "These words. They describe your home, not you." : "These words, and nothing else.", stays: "Everything else that you have told this page.", along: "" };
+  }
+
+  /** Keep what goes to another site in the list that everybody can check. */
+  sent(visit) {
+    this.activity.sent(visit.peerLabel, visit.requestText, this.explainVisit(visit).along);
   }
 
   /** Put an action that cannot be undone into the visitor's words. */
@@ -239,10 +252,12 @@ class Page {
       if (await this.dialogs.confirm([{ action: "propose_ring", origin: location.origin, arguments: { ring: next.code } }])) await notebook.propose(next.ring);
       return;
     }
-    const visits = notebook.doors.map((desk) => ({ peerLabel: desk.name, peerOrigin: desk.url.replace(/^https?:\/\//, ""), requestText: "GET homes.json", desk }));
-    for (const { desk } of await this.dialogs.askVisits(visits)) {
+    const visits = notebook.doors.map((desk) => ({ ref: agentAt(desk), peerLabel: desk.name, peerOrigin: desk.url.replace(/^https?:\/\/|\/$/g, ""), requestText: "GET homes.json", along: [], desk }));
+    for (const visit of await this.dialogs.askVisits(visits)) {
+      const { desk } = visit;
       try {
-        const homes = await (await fetch(`${desk.url}homes.json`)).json();
+        this.sent(visit);
+        const homes = await (await fetch(`${desk.url}homes.json`, { credentials: "omit", signal: AbortSignal.timeout(10_000) })).json();
         notebook.takeList(desk.key, { desk: desk.key, table: toTable(homes), rules: desk.rules });
       } catch { this.chat.add("note", `${desk.name} did not answer.`); }
     }

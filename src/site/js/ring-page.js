@@ -8,7 +8,7 @@ import { doorPicture } from "../lib/door.js";
 import { checkPapers, makeSigner, moveTerms, packLink, ringCode, signYes, unpackLink } from "../lib/ring-terms.js";
 import { RingTable, homeWords } from "./ring-table.js";
 
-const HOME = /^[A-Z]{1,4}-\d{1,3}$/;
+const HOME = /^[A-Z]{1,4}-\d{1,5}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const page = document.querySelector("#page");
@@ -17,15 +17,17 @@ const page = document.querySelector("#page");
 function readRing(data) {
   const { ring, yeses, homes, areas, landlords } = data || {};
   if (!Array.isArray(ring?.homes) || !Array.isArray(ring.moves) || !Array.isArray(homes) || ring.homes.length < 2 || ring.homes.length > 12) return null;
-  if (ring.moves.length !== ring.homes.length || !ring.homes.every((id) => HOME.test(id)) || !ring.moves.every((move) => HOME.test(move?.from) && HOME.test(move?.to))) return null;
+  // The picture follows the homes and the signatures follow the moves. Both have to tell the same story.
+  if (ring.moves.length !== ring.homes.length || !ring.homes.every((id, i) => HOME.test(id) && ring.moves[i]?.from === id && ring.moves[i].to === ring.homes[(i + 1) % ring.homes.length])) return null;
   const window = { from: DATE.test(ring.window?.from) ? ring.window.from : null, to: DATE.test(ring.window?.to) ? ring.window.to : null };
   const number = (value, most) => (Number.isInteger(value) && value >= 0 && value <= most ? value : null);
   const cards = new Map(ring.homes.map((id) => {
     const { desk = "", home = {} } = homes.find((one) => one?.id === id) || {};
-    return [id, { id, desk: String(desk), home: { beds: number(home.beds, 9), stairs: number(home.stairs, 40), lift: home.lift === true, area: String(home.area ?? ""), rent: number(home.rent, 9999), pets: home.pets === true, outdoor: ["balcony", "garden"].includes(home.outdoor) ? home.outdoor : "none" } }];
+    return [id, { id, desk: String(desk), home: { beds: number(home.beds, 9), stairs: number(home.stairs, 40), lift: home.lift === true, area: typeof home.area === "string" ? home.area.slice(0, 40) : "", rent: number(home.rent, 9999), pets: home.pets === true, outdoor: ["balcony", "garden"].includes(home.outdoor) ? home.outdoor : "none" } }];
   }));
-  const names = (value) => Object.fromEntries(Object.entries(value && typeof value === "object" ? value : {}).slice(0, 20).map(([key, name]) => [key, String(name).slice(0, 60)]));
-  return { ring: { homes: ring.homes, moves: ring.moves.map(({ from, to }) => ({ from, to })), window }, yeses: Array.isArray(yeses) ? yeses.slice(0, 12) : [], cards, areas: names(areas), landlords: names(landlords) };
+  // Without the names that every object has, so an area called "constructor" is an area like any other.
+  const names = (value) => Object.assign(Object.create(null), Object.fromEntries(Object.entries(value && typeof value === "object" ? value : {}).slice(0, 20).map(([key, name]) => [key, String(name).slice(0, 60)])));
+  return { ring: { homes: ring.homes, moves: ring.moves.map(({ from, to }) => ({ from, to })), window }, yeses: Array.isArray(yeses) ? yeses.filter((one) => HOME.test(one?.home)).slice(0, 12) : [], cards, areas: names(areas), landlords: names(landlords) };
 }
 
 class RingPage {
@@ -80,7 +82,8 @@ class RingPage {
   finished(code) {
     const save = h("a", { class: "button", href: URL.createObjectURL(new Blob([`${JSON.stringify({ ...this.raw, yeses: this.yeses }, null, 2)}\n`], { type: "application/json" })), download: `ring-${code}.json` }, "Save the papers");
     return h("div", { class: "space-y-4" }, h("h1", { "data-first": true, tabindex: "-1", class: "font-display text-4xl leading-tight" }, "Everybody has said yes."),
-      h("p", { class: "text-lg" }, `Ring ${code} is signed by all ${this.ring.homes.length} households. Every signature was checked just now, in your browser.`),
+      h("p", { class: "text-lg" }, `Ring ${code} has a yes for all ${this.ring.homes.length} homes. Every signature was checked just now, in your browser, and no two came from the same key.`),
+      h("p", {}, "A signature shows that a browser agreed, not who held it. So ring the others before you go on, and read out the code to each other."),
       h("p", {}, "Each of you now takes it to your own landlord and asks for permission in writing. Nobody packs a box before every landlord has agreed."),
       h("div", { class: "flex flex-wrap gap-3 print:hidden" }, this.copyButton(), save, h("button", { type: "button", class: "button-quiet", onclick: () => window.print() }, "Print")));
   }
