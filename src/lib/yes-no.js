@@ -4,6 +4,7 @@
 
 /** How people begin when they agree, a line for each language. */
 const YES = `
+  no problem, no worries, no objections?, not a problem, (?:i|we) don't mind, (?:i )?can't wait, (?:i )?don't see why not, i wouldn't say no
   yes, yeah, yep, yup, sure, ok, okay, alright, all right, go on, go ahead, do it, do that, please do, let's do it, let's do that, let's go, of course, sounds good, sounds great, looks good, looks great, that works, works for me, fine by me, fine with me, why not
   ja, jawohl, jo, gern, gerne, klar, einverstanden, mach das, mach es, nur zu, los geht's
   oui, ouais, d'accord, vas-y, allez-y, volontiers, bien sûr
@@ -25,7 +26,7 @@ const YES = `
 
 /** How they begin when they do not, or not yet. */
 const NO = `
-  no(?! (?:problem|worries)), nope, nah, skip, no need, another time, maybe tomorrow, let me think, not yet, not now, not today, later, maybe later, wait, stop, hold on, don't, rather not, never mind, nevermind, forget it, leave it, cancel
+  no(?! (?:problem|worries|objections?)), nope, nah, skip, no need, another time, maybe tomorrow, let me think, not yet, not now, not today, later, maybe later, wait, stop, hold on, don't, rather not, never mind, nevermind, forget it, leave it, cancel
   nein, nee, noch nicht, jetzt nicht, lieber nicht, später, warte, stopp, halt
   non, pas encore, pas maintenant, plus tard, attends, attendez
   todavía no, aún no, ahora no, más tarde, luego, espera, espere, não, ainda não, agora não, mais tarde, depois
@@ -97,6 +98,26 @@ const [ASKS_WHY_NOT, ASKS_NEXT] = [only(WHY_NOT), only(NEXT)];
 const starts = (phrases, unspaced) => new RegExp(`^[^\\p{L}]*(?:(?:${phrases.trim().split(/\s*[,\n]\s*/).join("|")})(?![\\p{L}\\p{M}])|${unspaced})`, "iu");
 const AGREES = starts(YES, "はい|ええ|うん|お願い|いいです|いいよ|どうぞ|もちろん|好|是的|可以|行|对|没问题|当然|ใช่|ได้|ตกลง|โอเค");
 const REFUSES = starts(NO, "いいえ|いや|まだ|後で|あとで|待って|結構です|不|还没|還沒|稍后|稍等|等|ไม่|ยัง");
+
+/** Han, Thai and the like stand without spaces, so two of their letters count for a word. */
+const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
+
+/** How many words stand beside the yes or the no that a text begins with, or -1 when it begins with neither. */
+function beside(text) {
+  const said = String(text).normalize("NFC").replaceAll("’", "'").trim();
+  const words = [REFUSES, AGREES].find((one) => one.test(said));
+  if (!words) return -1;
+  return (said.replace(words, "").match(/[\p{L}\p{M}'-]+/gu) ?? []).reduce((sum, word) => sum + (UNSPACED.test(word) ? [...word].length / 2 : 1), 0);
+}
+
+/**
+ * True when more than one word stands beside a yes or a no. "Ja, gerne" is a plain yes, but in
+ * "Ja, wir haben einen Hund" and "No tenemos mascotas" may be a fact. Somebody has to read them.
+ */
+export const saysMore = (text) => beside(text) > 1;
+
+/** True for a yes or a no and nothing else. It answers a question, and it tells nothing by itself. */
+export const bareAnswer = (text) => beside(text) === 0;
 
 /**
  * "yes", "no" or "next" when a short text is nothing more than that, otherwise "". Numbers,

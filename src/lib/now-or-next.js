@@ -17,21 +17,27 @@ const NOW = `
 
 const NEXT = `
   looking for, need, i want, we want, would like, i'd like, we'd like, hoping for, up to, at most, no more than
-  suche, suchen, brauche, brauchen, möchte, möchten, höchstens
-  cherche, cherchons, besoin, voudrais, voudrions, aimerais, aimerions, au plus
-  busco, buscamos, necesito, necesitamos, quiero, queremos, quisiera, gustaría, hasta, como mucho
-  procuro, procuramos, preciso, precisamos, quero, gostaria, gostávamos, no máximo
-  cerco, cerchiamo, bisogno, vorrei, vorremmo, voglio, vogliamo, al massimo
-  zoek, zoeken, nodig, wil, willen, hoogstens, szukam, szukamy, potrzebuję, potrzebujemy, chcę, chcemy, najwyżej
-  caut, căutăm, nevoie, vreau, vrem, cel mult, arıyorum, arıyoruz, istiyorum, istiyoruz, lazım, en fazla
-  söker, behöver, högst, leter, trenger, søger, har brug for, højst, etsin, etsimme, tarvitsen, tarvitsemme, haluan, tražim, tražimo, trebam, trebamo, hledám, hledáme, potřebuji, potřebujeme, chci, keresek, keresünk, szeretnék, szeretnénk, ieškau, ieškome, reikia
+  suche, suchen, brauche, brauchen, möchte, möchten, höchstens, ich will, wir wollen, kann, können, könnte, könnten, würde, würden, hätte gern, hätten gern
+  cherche, cherchons, besoin, voudrais, voudrions, aimerais, aimerions, au plus, je veux, voulons, veut pas, veux pas, me faut, nous faut, me faudrait, nous faudrait
+  busco, buscamos, necesito, necesitamos, quiero, queremos, quisiera, gustaría, hasta, como mucho, preferimos, preferiría, preferiríamos, nos hace falta
+  procuro, procuramos, preciso, precisamos, quero, gostaria, gostaríamos, gostávamos, preferimos, preferíamos, no máximo
+  cerco, cerchiamo, bisogno, vorrei, vorremmo, voglio, vogliamo, al massimo, mi serve, ci serve, mi servirebbe, ci servirebbe, preferiremmo
+  zoek, zoeken, nodig, wil, willen, kan, kunnen, zou, zouden, hoogstens
+  szukam, szukamy, potrzebuję, potrzebujemy, chcę, chcemy, chciałbym, chciałabym, chcielibyśmy, wolelibyśmy, najwyżej
+  caut, căutăm, nevoie, vreau, vrem, dorim, ne trebuie, îmi trebuie, am vrea, aș vrea, cel mult
+  arıyorum, arıyoruz, istiyorum, istiyoruz, istemiyorum, istemiyoruz, isterim, isteriz, ihtiyacım, ihtiyacımız, lazım, en fazla
+  söker, behöver, högst, vill, leter, trenger, vil, ønsker, søger, har brug for, højst
+  etsin, etsimme, tarvitsen, tarvitsemme, haluan, haluamme, halua, haluaisin, haluaisimme
+  tražim, tražimo, trebam, trebamo, želim, želimo, hledám, hledáme, potřebuji, potřebujeme, chci, chceme, nechci, nechceme, chtěli bychom
+  keresek, keresünk, szeretnék, szeretnénk, akarok, akarunk, szükségünk, ieškau, ieškome, reikia, norime, noriu, norėtume
   шукаю, шукаємо, потрібна, потрібно, потрібні, хочу, хочемо, ищу, ищем, нужна, нужно, нужны, хотим, търся, търсим, искам, искаме, ψάχνω, ψάχνουμε, χρειάζομαι, χρειαζόμαστε, θέλω, θέλουμε
   מחפש, מחפשת, מחפשים, צריך, צריכה, צריכים, רוצה, רוצים, أبحث, نبحث, أحتاج, نحتاج, أريد, نريد, دنبال, نیاز, چاہیے, چاہئے, चाहिए, तलाश, খুঁজছি, দরকার, চাই, ਚਾਹੀਦਾ, ਲੱਭ
+  نود, أود, می‌خواهیم, می‌خواهم, می خواهیم, می خواهم, نمی‌خواهیم, نمی‌خواهم, نمی خواهیم, نمی خواهم, لازم داریم, لازم دارم, چاہتے, چاہتا, چاہتی, चाहते, चाहता, चाहती, ਚਾਹੁੰਦੇ, ਚਾਹੁੰਦਾ, ਚਾਹੁੰਦੀ
   tìm, cần, muốn`;
 
 /** Scripts that write without spaces, or add endings to a word. */
 const JOINED_NOW = "살아|살고|삽니다|사는|거주|住んで|住んでい|住在|我住|我们住|อาศัย|พักอยู่";
-const JOINED_NEXT = "찾고|찾습니다|찾아요|구해|구합니다|필요|원해|원합니다|探して|希望|欲しい|寻找|想要|需要|在找|ต้องการ|อยากได้|มองหา|กำลังหา";
+const JOINED_NEXT = "찾고|찾습니다|찾아요|구해|구합니다|필요|원해|원합니다|원하지|싶어|싶습니다|싶지|探して|希望|欲しい|みたい|みたくない|寻找|想要|想住|想搬|需要|在找|ต้องการ|อยากได้|มองหา|กำลังหา";
 
 const any = (phrases, joined) => new RegExp(`(?<![\\p{L}\\p{M}])(?:${phrases.trim().split(/\s*[,\n]\s*/).join("|")})(?![\\p{L}\\p{M}])|${joined}`, "iu");
 const [SAYS_NOW, SAYS_NEXT] = [any(NOW, JOINED_NOW), any(NEXT, JOINED_NEXT)];

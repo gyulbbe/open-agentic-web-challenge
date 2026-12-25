@@ -7,7 +7,7 @@
 import { count } from "./lib/numbers.js";
 import { languageName } from "./lib/language.js";
 import { FIELDS, isHomeNumber } from "./lib/swap-card.js";
-import { WARNINGS, warningWords } from "./lib/quotes.js";
+import { NO_SENSE, WARNINGS, warningWords } from "./lib/quotes.js";
 import { ringCode } from "./lib/ring-terms.js";
 import { LAW_TOPICS, lookUpLaw, namesNoCountry, placeIn } from "./js/law.js";
 import { ABOUT, ABOUT_TOPICS, whoAnswers } from "./js/about.js";
@@ -33,11 +33,17 @@ const stated = (description) => ({
   properties: { words: text("The few words that state it, copied letter for letter in their own language, never translated."), value: text("What those words mean, in the form asked for.", 80) },
 });
 
-/** The properties for all facts that an agent may file, or for all but some. */
-function factProperties(areas, { without = [] } = {}) {
+/** The properties for all facts that an agent may file, or for all but some, and for more that go `after` one of them. */
+function factProperties(areas, { without = [], after = {} } = {}) {
   const more = { area: ` Areas: ${Object.keys(areas).join(", ")}.`, areas: ` Areas: ${Object.keys(areas).join(", ")}.`, date: ` The year is ${YEAR}: March starts on ${YEAR}-03-01, and May ends on ${YEAR}-05-31.` };
-  return Object.fromEntries(Object.entries(FIELDS).filter(([name]) => !without.includes(name)).map(([name, { hint, kind }]) => [name, stated(hint + (more[kind] || ""))]));
+  return Object.fromEntries(Object.entries(FIELDS).filter(([name]) => !without.includes(name))
+    .flatMap(([name, { hint, kind }]) => [[name, stated(hint + (more[kind] || ""))], ...Object.entries(after[name] ?? {})]));
 }
+/** A small model cannot work out which areas are left when somebody turns one down. It can say which one that is. */
+const NOT_AREAS = { want_areas: { not_areas: stated("Areas they do not want to live in, joined by commas.") } };
+
+/** What a line of the card needs, for somebody who wrote "we are expecting a baby". */
+const NEEDS = { count: "a number", yesno: "a yes or a no", date: "a date", area: "the name of an area", areas: "the name of an area", outdoor: "none, a balcony or a garden" };
 
 /** The filled-in properties as a list of facts. */
 const factsFrom = (args) => Object.entries(args).filter(([name]) => Object.hasOwn(FIELDS, name)).map(([field, { words, value }]) => ({ field, value, quote: words }));
@@ -96,11 +102,19 @@ export function actionsFor(notebook, laws) {
       name: "save_card",
       description: "Save what the visitor says about their own home, household and wishes. Call it when they tell or correct something. Fill in every fact they stated, and leave out what they did not say.",
       effect: "write",
-      inputSchema: { type: "object", additionalProperties: false, properties: { home_number: text("The number of their own home, only if they wrote one."), ...factProperties(notebook.areas, { without: ["rooms_needed"] }) } },
-      execute: async ({ home_number: number = "", ...facts }) => {
-        const { kept, dropped, number: known, again } = notebook.saveCard(factsFrom(facts), number);
+      inputSchema: { type: "object", additionalProperties: false, properties: { home_number: text("The number of their own home, only if they wrote one."), ...factProperties(notebook.areas, { without: ["rooms_needed"], after: NOT_AREAS }) } },
+      execute: async ({ home_number: number = "", not_areas: notAreas, ...facts }) => {
+        const { kept, dropped, number: known, again } = notebook.saveCard(factsFrom(facts), number, notAreas);
         if (again.length) return { ok: false, now: `The visitor did not write ${joined(again.slice(0, 3).map(({ quote }) => `“${quote}”`))}. Call website_save_card once more with every fact, and copy each of the words from their message letter for letter, ${notebook.foreign ? `in ${notebook.foreign}` : "as they wrote it"}. Translate nothing.` };
-        if (!kept.length && !known) return refuse(dropped[0] ? `Nothing was saved. ${dropped[0].why}` : "I found nothing to write on your card there.");
+        if (!kept.length && !known) {
+          const { label, kind } = FIELDS[dropped.find(({ why }) => why === NO_SENSE)?.field] ?? {};
+          if (kind) return refuse(`I wrote nothing down. “${label}” on your card needs ${NEEDS[kind]}.`);
+          // "Nein, das möchte ich noch nicht" tells no fact, and it is an answer.
+          const short = await notebook.shortAnswer();
+          if (short) return { ok: true, say: short };
+          const now = await notebook.withoutFact();
+          return now ? { ok: false, now } : refuse("I found nothing to write on your card there.");
+        }
         const left = dropped.length ? ` I left out ${count(dropped.length, "thing")} that I could not find in those words.` : "";
         const saved = kept.length > A_FEW ? `Saved ${count(kept.length, "fact")} from your own words.` : `Noted. ${noted(kept, notebook.card, notebook.areas)}`;
         const effect = [notebook.effect, notebook.justDown].filter(Boolean).map((one) => ` ${one}`).join("");

@@ -3,11 +3,13 @@
 
 const CODE = "https://github.com/gyulbbe/open-agentic-web-challenge";
 /** What England's regulator asks of councils and housing associations. We read it on 25 December 2026. */
-export const STANDARD = "https://www.gov.uk/government/publications/tenancy-standard";
+const STANDARD = "https://www.gov.uk/government/publications/tenancy-standard";
+/** What residents of big landlords told the government in September 2026, on pages 8 and 15. */
+const RESIDENTS = "https://g15.london/wp-content/uploads/2026/10/ALLOCATIONS-G15RG-MHCLG-Allocations-Call-for-Evidence-Oct-25-003-1.pdf";
 
 export const ABOUT = {
   what: "Hello. I help tenants swap homes in a ring. You move into the next home, that household moves into the one after it, and the last one moves into yours. So you do not need somebody who wants exactly your home.",
-  problem: "Many households live in a home of the wrong size. In England 365,000 of those who rent from a council or a housing association have too few bedrooms, and 389,000 have two or more to spare. They may swap, but the person who wants your home rarely has the one you want. A ring needs no such luck. This page is for those tenants, for their unions and for their landlords.",
+  problem: `In England 365,000 households in social housing have too few bedrooms, and 389,000 have two or more to spare. They may swap, but the person who wants your home rarely has the one you want. [Residents of big landlords](${RESIDENTS}) say that it often takes a chain of three or more. This page looks for such chains across landlords. It is for tenants, for their unions and for their landlords.`,
   how: "First you tell me about your home and what you need. Then I ask the landlords' sites for their lists and read the handwritten notes that could help. When a ring closes, every household in it has to say yes. At the end you hand it in to your landlord, in the landlord's own window.",
   real: "The town and everybody in it are made up. The page plays the other households, so their answers were written beforehand. Without a model of your own, a script speaks for the agents. The sites, the calls between them, the search, the signatures and the law are real. Real homes work the same way: paste adverts, and send a ring round as a link that real people sign. No real tenant has used it yet.",
   ai: "You choose that under AI model settings. The demo voice is a script, no AI. It reads simple English only, and for the notes it repeats what a small open model once filed. A model of your own talks with you in any language and reads the notes itself. It can run at a provider or on your computer. A small one on a home PC plays the story in about a minute. Code always works out which rings close.",
@@ -32,6 +34,9 @@ export const ABOUT = {
   numbers: `The numbers about England and Berlin come from public statistics and studies, and each has its source beside it. [This file](${CODE}/blob/main/docs/evidence/evidence_facts.md) lists what we checked, and what we do not claim. The numbers about Saltmere are counted in a made-up town.`,
   maker: `Round the Houses is an entry for the Open Agentic Web Challenge. It is open source under the Apache License 2.0: [the code and how it works](${CODE}). Home pages used to join webrings, each of them leading to the next, and here homes do. “Round the houses” is also what people in Britain call the long way.`,
 };
+
+/** The pages outside this project that these answers lead to. */
+export const SOURCES = [STANDARD, RESIDENTS];
 
 export const ABOUT_TOPICS = Object.keys(ABOUT);
 

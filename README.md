@@ -50,6 +50,9 @@ real people sign.
 
 ## For landlords, councils and tenants' groups: the swap desk kit
 
+In 2026 the residents' group of landlords with some 880,000 homes in England [wrote to the government](https://g15.london/wp-content/uploads/2026/10/ALLOCATIONS-G15RG-MHCLG-Allocations-Call-for-Evidence-Oct-25-003-1.pdf)
+that a swap often takes a chain of three or more households. It asked for better "matching systems across housing providers and local authority boundaries".
+
 A swap desk is a small website with your list, your rules and one agent that any other site can ask. All four desks in the
 demo come out of this kit. What comes out is a complete agentic site: it passes the
 [conformance check](https://github.com/cognizant-ai-labs/agentic-web/tree/main/conformance) of the Open Agentic Web Challenge as it is.
@@ -78,6 +81,8 @@ two other landlords it is 44.
 
 Every desk has a link that opens Round the Houses with its door on the ring road. Signed rings reach the landlord by email or in
 a system of its own, and the desk checks every signature again. The format behind it is small and open: [the swap card](docs/SWAP_CARD.md).
+
+Nobody has tried it with real homes yet. [How a first trial would go](docs/PILOT.md), what we would count, and when we would stop.
 
 ## Take a part
 
@@ -125,6 +130,7 @@ npm test
 - [How small can the model be?](docs/MODELS.md) What a 4B open model on a home PC does here, what helped it, and what it
   still gets wrong
 - [The swap card](docs/SWAP_CARD.md): the format, and what a signature does and does not show
+- [A first trial](docs/PILOT.md) with real homes: five steps, and what would make us stop
 - [The evidence](docs/evidence/evidence_facts.md): every number about real housing, with its source, and claims we checked and do not make
 
 ## Limits, plainly

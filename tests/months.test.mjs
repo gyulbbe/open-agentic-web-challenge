@@ -1,0 +1,23 @@
+// Months in many languages, for the dates that a small model quotes and cannot write down.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { monthDay } from "../src/lib/months.js";
+
+test("the month from which somebody can move", () => {
+  for (const [text, day] of [
+    ["możemy się przeprowadzić dopiero od marca", "2027-03-01"], ["ab März", "2027-03-01"], ["à partir de mars", "2027-03-01"], ["desde marzo", "2027-03-01"], ["a partir de março", "2027-03-01"], ["da aprile", "2027-04-01"], ["vanaf februari", "2027-02-01"],
+    ["mart ayından itibaren", "2027-03-01"], ["maaliskuusta alkaen", "2027-03-01"], ["з березня", "2027-03-01"], ["с марта", "2027-03-01"], ["від 15 березня", "2027-03-15"], ["ab dem 15. März", "2027-03-15"], ["a partir del 10 de abril", "2027-04-10"],
+    ["3월부터", "2027-03-01"], ["3月から", "2027-03-01"], ["三月以后", "2027-03-01"], ["3月15日から", "2027-03-15"], ["از مارس", "2027-03-01"], ["मार्च से", "2027-03-01"], ["من مارس", "2027-03-01"], ["από τον Μάρτιο", "2027-03-01"], ["from March", "2027-03-01"], ["từ tháng 3", "2027-03-01"], ["从三月开始", "2027-03-01"], ["从十一月起", "2027-11-01"], ["μέχρι τον Απρίλιο", "2027-04-01"],
+  ]) assert.equal(monthDay(text), day, text);
+});
+
+test("the last day on which they can", () => {
+  for (const [text, day] of [["bis Ende Mai", "2027-05-31"], ["do końca kwietnia", "2027-04-30"], ["od marca do maja", "2027-05-31"], ["hasta febrero", "2027-02-28"], ["until 12 June", "2027-06-12"], ["до кінця травня", "2027-05-31"], ["5월까지", "2027-05-31"]]) assert.equal(monthDay(text, true), day, text);
+});
+
+test("a text without a month has no day", () => {
+  for (const text of ["", "ab sofort", "Maisonette", "640 Pfund", "listopad", "wir können jederzeit", "13月"]) assert.equal(monthDay(text), undefined, text);
+  // Before May is not until May. Code leaves that to the model.
+  for (const text of ["vor Mai", "przed majem", "avant mai", "mayıstan önce", "5월 전에"]) assert.equal(monthDay(text, true), undefined, text);
+});

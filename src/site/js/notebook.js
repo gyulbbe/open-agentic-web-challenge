@@ -7,13 +7,13 @@ import { RingFinder } from "../lib/ring-finder.js";
 import { dayWords, today, toDate } from "../lib/dates.js";
 import { count, countWord } from "../lib/numbers.js";
 import { accessWords, bedWords, blankCard, cardProblems, copyCard, fromTable, homeLine, homeWords, isHomeNumber, leftOpen, NO_NUMBER, openQuestions, parseValue, readField, SOFT_TOPICS, wantsLine, writeField } from "../lib/swap-card.js";
-import { checkFacts, checkWarnings, NO_SENSE, NOT_THERE, plainWarnings, sameWords, warningWords } from "../lib/quotes.js";
+import { checkFacts, checkWarnings, NO_SENSE, plainWarnings, warningWords } from "../lib/quotes.js";
 import { isLanguage, languageName, languageOf } from "../lib/language.js";
-import { nowOrNext } from "../lib/now-or-next.js";
 import { plainAnswer, wantsAnother } from "../lib/yes-no.js";
 import { makeSigner, moveTerms, ringCode, signYes, checkPapers } from "../lib/ring-terms.js";
-import { pageLine } from "./page-line.js";
-import { anywhere, learnDesk, liftBeside, livesIn, namesOwnHome, readBetter, readPlainly, readValue, sameAsNow, saysAlso, speaksOfNext, wordsFor } from "./plain-reader.js";
+import { Filing, withLift } from "./filing.js";
+import { pageLine, stepWords } from "./page-line.js";
+import { learnDesk, livesIn, namesOwnHome, readBetter, readValue, wordsFor } from "./plain-reader.js";
 
 /** The runtime lets one message reach this many other sites. */
 const DOORS_AT_ONCE = 4;
@@ -23,22 +23,10 @@ const TIME_FOR_ONE_MESSAGE = 85_000;
 const LONGEST_LIST = 2000;
 /** As many notes. Each of them could still fit any home, so every one makes the search longer. */
 const MOST_NOTES = 300;
-/** More facts than this without the visitor's words, and more than with them, are no slip. */
-const A_FEW = 3;
 /** Why a fact from a note is left out: the landlord or the union has said something else about the same home. */
 export const LISTED = "The desk's list says something else.";
 /** Words of somebody who wants to know something. */
 const ASKS = /[?？؟]\s*$|^\W*(?:how|what|why|who|where|when|which|is|are|can|could|do|does|did|will|would|tell|show|explain)\b/i;
-/** With a lift to the door there are no stairs to climb, whatever floor it is. Some readers file the floor only. */
-function withLift(facts, text) {
-  const stairs = facts.find((one) => one.field === "home_stairs");
-  const quote = stairs && !facts.some((one) => one.field === "home_lift") ? liftBeside(stairs.quote, text) : "";
-  const all = quote ? [...facts, { field: "home_lift", value: true, quote }] : facts;
-  if (stairs && all.some((one) => one.field === "home_lift" && one.value)) stairs.value = 0;
-  return all;
-}
-/** What a wish is about in the home that somebody has now. "The same as now" fills one in from the other. */
-const AS_NOW = { want_beds_min: "home_beds", want_stairs_max: "home_stairs", want_areas: "home_area", want_rent_max: "home_rent" };
 /** The rooms to sleep in that a household needs, by its own wish. A studio has one. */
 const roomsFor = ({ bedsMin }) => (bedsMin === null ? null : Math.max(1, bedsMin));
 /** What tells one offer from another: a ring by its homes, a question by whom it asks about what. */
@@ -74,7 +62,9 @@ export class Notebook extends EventTarget {
     this.card = blankCard(NO_NUMBER);
     this.card.mine = true;
     this.facts = [];
+    /** All that the visitor has written, and the field that the page had asked them for when the last message came. */
     this.said = [];
+    this.asks = undefined;
     this.lists = new Map();
     this.asked = new Set();
     this.round = Object.values(this.desks);
@@ -132,8 +122,10 @@ export class Notebook extends EventTarget {
    */
   hear(text, typed = true) {
     this.said.push(text);
+    this.asks = this.gaps()[0]?.field;
     this.curious = false;
     this.askedAgain = false;
+    this.sentOn = false;
     this.justDown = "";
     this.effect = "";
     if (typed) this.language = languageOf(text, this.language);
@@ -145,72 +137,29 @@ export class Notebook extends EventTarget {
   }
 
   /**
-   * File facts on the visitor's card. A fact without the visitor's own words is dropped, and
-   * so is a home number that they never wrote, or only asked about.
+   * File facts on the visitor's card, and the areas that they turn down. A fact without the
+   * visitor's own words is dropped, and so is a home number that they never wrote, or only
+   * asked about.
    */
-  saveCard(facts = [], homeNumber = "") {
-    const source = this.said.join("\n");
-    const latest = this.said.at(-1) ?? "";
+  saveCard(facts = [], homeNumber = "", notAreas = undefined) {
     const written = String(homeNumber).trim().toUpperCase();
     const number = isHomeNumber(written) && this.said.some((text) => namesOwnHome(text, written)) ? written : "";
-    // The words tell which home is meant. If they do not, the question they answer does.
-    const says = nowOrNext(latest);
-    const asked = this.gaps()[0]?.field ?? "";
-    const about = says || (speaksOfNext(latest) || asked.startsWith("want_") ? "want" : "home");
-    // Nobody lives in two areas: "Millrace ginge auch" is about where they would go.
-    const elsewhere = says !== "home" && this.card.home.area && saysAlso(latest) && !facts.some((one) => one.field === "want_areas");
-    const meant = elsewhere ? facts.map((one) => (one.field === "home_area" ? { ...one, field: "want_areas" } : one)) : facts;
-    const { kept: found, dropped: left, reworded } = checkFacts(meant, source, { ...this.reading, about, sure: Boolean(says) });
-    // Earlier words that already tell about one home do not tell about the other one now,
-    // unless the page has just asked: "The same as now" may well point back to them.
-    const half = ({ field }) => /^(?:home|want)_/.exec(field)?.[0];
-    const old = (fact) => fact.field !== asked && half(fact) && !latest.includes(fact.quote) && this.facts.some((one) => half(one) && half(one) !== half(fact) && sameWords(one, fact));
-    const kept = withLift(found.filter((fact) => !old(fact)), source);
-    const instead = (field, value, quote) => { const at = kept.findIndex((one) => one.field === field); kept.splice(at < 0 ? kept.length : at, 1, { field, value, quote }); };
-    const place = anywhere(latest);
-    // "Anywhere but the Hill" is not a wish for the Hill, whatever the model made of it.
-    const filed = kept.find((one) => one.field === "want_areas")?.value;
-    if (place && (place.value !== "any" || filed === undefined)) instead("want_areas", this.areasLeft(place, filed, latest), place.quote);
-    // "The same as now" is what the card says of the home.
-    const now = AS_NOW[asked] && sameAsNow(latest) ? readField(this.card, AS_NOW[asked]) : null;
-    if (now !== null) instead(asked, asked === "want_areas" ? [now] : now, latest.trim());
+    const { kept, dropped, adds, translated } = new Filing(this, this.asks).sort(facts, notAreas);
     if (number) this.nameHome(number);
     const { areas } = this.card.wants;
     for (const { field, value, quote } of kept) {
       // "We'd take Millrace too" adds an area to the others. It does not replace them.
-      const more = field === "want_areas" && areas?.length && value?.length && !place?.out && saysAlso(latest);
+      const more = adds && field === "want_areas" && areas?.length && value?.length;
       writeField(this.card, field, more ? [...new Set([...areas, ...value])] : value);
       this.facts = [...this.facts.filter((one) => one.field !== field), ...(value === null ? [] : [{ field, value, quote }])];
     }
     this.fillGaps();
     if (kept.length) this.lastNoted = kept.map((one) => one.field);
     if (kept.length || number) this.cardChanged();
-    const dropped = left.filter((one) => !kept.some(({ field }) => field === one.field));
-    // A small model now and then translates the words that it should copy. It gets one more try.
-    const foreign = dropped.filter((one) => one.why === NOT_THERE);
-    const again = !this.askedAgain && foreign.length + reworded > Math.max(A_FEW, kept.length - reworded) ? foreign : [];
+    // A reader that translates what it should copy gets one more try.
+    const again = this.askedAgain ? [] : translated;
     this.askedAgain ||= again.length > 0;
     return { kept, dropped, number, again };
-  }
-
-  /**
-   * The areas that are left when the visitor turns some down: the others that they name in the
-   * same breath, or else the ones on their card, or a few that the reader has `filed` and that
-   * are not where they live now. Null when none is left, so the page asks again.
-   */
-  areasLeft({ value, out, others }, filed, latest) {
-    if (!out) return parseValue("want_areas", value, this.areas);
-    const slugs = (names) => parseValue("want_areas", names.join(", "), this.areas) ?? [];
-    const left = (areas) => (areas ?? []).filter((slug) => !slugs(out).includes(slug));
-    const { areas } = this.card.wants;
-    const [read, all] = [left(filed), left(Object.keys(this.areas))];
-    const home = parseValue("home_area", readPlainly(latest).find((one) => one.field === "home_area")?.value, this.areas) ?? this.card.home.area;
-    return [
-      slugs(others),                                                     // "not Harbour, Canalside would be nice"
-      left(areas),                                                       // what the card says already
-      read.length < all.length && read.join() !== home ? read : [],      // a reader that files all the rest has made no choice
-      areas?.length ? [] : all,                                          // nobody has named any yet
-    ].find((some) => some.length) ?? null;
   }
 
   /** Give the visitor's home its number, and see whose home that is. */
@@ -827,6 +776,17 @@ export class Notebook extends EventTarget {
     if (answer === "yes" && states) return `Then press “${button}”, or say it in your own words, such as “${message}”`;
     if (answer !== "no" || !button) return "";
     return `All right, I leave that for now. The button “${button}” is there when you want it.${offered === "propose" ? " Say “another one” to see a different ring." : ""} You can also change a wish, or ask me about a home, a landlord or the law.`;
+  }
+
+  /**
+   * Where an agent goes on that has found no fact in the last message: with the step on offer
+   * after a yes, or else at the table. Once for each message, or "".
+   */
+  async withoutFact() {
+    const { call } = await this.next();
+    if (!call || this.sentOn) return "";
+    this.sentOn = true;
+    return plainAnswer(this.said.at(-1) ?? "") === "yes" ? `The visitor says yes to the last question: call ${stepWords(call)}` : "The visitor stated no fact for the card. Call website_read_table, and answer what they said.";
   }
 
   /** What the page says itself when a model has twice said something without doing anything. */

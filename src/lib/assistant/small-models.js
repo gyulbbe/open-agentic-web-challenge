@@ -20,6 +20,8 @@ export function fit(schema, value) {
   if (["object", "array"].includes(schema.type) && typeof value === "string") value = parsed(value);
   switch (schema.type) {
     case "object": {
+      // "Hill" alone is both the words and the value. A number or a yes needs its words, and the runtime asks for them.
+      if (typeof value === "string" && schema.required?.join() === "words,value" && /\p{L}{4}/u.test(value)) return { words: value, value };
       if (!value || typeof value !== "object" || Array.isArray(value)) return value;
       const needs = (name) => schema.required?.includes(name);
       const known = Object.entries(schema.properties || {}).filter(([name]) => Object.hasOwn(value, name) && (value[name] !== null || needs(name)));

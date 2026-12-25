@@ -167,6 +167,16 @@ names both. Who has said it once may leave it out the next time: "we could go up
 turns an offer down, in the languages in which it knows a plain no, and the line under the message says so. The ring is set aside, the next step is
 offered, and a button takes the ring back.
 
+**A fact can hide behind a no.** "Nie mamy psa", we have no dog, begins with a no, and our line called it one. The offer went away, and
+nothing reached the card. In languages other than English, code mostly cannot tell such a fact from an answer. So now the line leaves that
+to the model, and says in plain words what a fact can be about: "a person, a baby, a pet, a room, stairs". With "every fact" instead, the
+model found fewer.
+
+**A field for what they do not want.** From "Emme halua asua Harbourissa", we do not want to live in Harbour, the model had to work out
+which areas are left. In 48 tries it never left Harbour out. Now the tool also takes the areas that somebody turns down, which is what
+the model has just read, and code strikes them off the list. Code hears the "not" and the "too loud" in such a short sentence as well
+([`not.js`](../src/lib/not.js)), and points at it.
+
 **Fewer agents.** We started with five. The one for legal questions had nothing left to decide, so it went.
 
 ## Large models have habits too
@@ -210,8 +220,8 @@ a tiresome thing to hear nine times. Now the assistant says what it understood: 
 
 ## What still goes wrong
 
-- **Counting people.** "We are four and soon five", in German, becomes four. Where the count is missing, the search goes by the number of bedrooms that
-  somebody asks for.
+- **Counting people.** "We are four and soon five", in German, becomes four. From "We are expecting a baby" the model gets no number at all, so the
+  page says that the card needs one. Where the count is missing, the search goes by the number of bedrooms that somebody asks for.
 - **Grumbling.** Somebody with a dog writes: "No pets here, which is daft." The model leaves the wish for pets out, or files the opposite.
 - **Answering in the visitor's language.** The model reads fifteen languages well and still tends to answer in English, even when
   the page tells it to write German only. The page's own buttons are in English too.

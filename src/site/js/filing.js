@@ -1,0 +1,183 @@
+// How one message becomes facts on the visitor's card. A reader, which may be a small model,
+// files what it has read. Code keeps what the visitor's own words bear out, and puts right what
+// small models are known to get wrong. It never makes up a fact: every one has words of theirs.
+
+import { anyWillDo } from "../lib/any-will-do.js";
+import { isOnlyNot, turnsDown } from "../lib/not.js";
+import { nowOrNext } from "../lib/now-or-next.js";
+import { petsIn } from "../lib/pets.js";
+import { checkFacts, findWords, NOT_THERE, sameWords } from "../lib/quotes.js";
+import { parseValue, readField } from "../lib/swap-card.js";
+import { bareAnswer } from "../lib/yes-no.js";
+import { aboutPermission, anywhere, areasNamed, liftBeside, readPlainly, readValue, sameAsNow, saysAlso, speaksOfNext } from "./plain-reader.js";
+
+/** More facts than this without the visitor's words, and more than with them, are no slip. */
+const A_FEW = 3;
+/** A message with fewer letters is one short sentence. It tells a few things at most. */
+const ONE_SENTENCE = 80;
+/** True for a short message without a comma or a second sentence. A word in it is about all the others. */
+const isOneClause = (text) => text.length < ONE_SENTENCE && !/[,;:.!?]\s|\n/.test(text.trim());
+
+/** What a fact about the home now is when it is about the next one, with its value there. */
+const AS_WISH = {
+  home_beds: (beds) => ["want_beds_min", beds], home_stairs: (flights) => ["want_stairs_max", flights], home_rent: (rent) => ["want_rent_max", rent], home_lift: (lift) => ["want_lift_ok", lift],
+  home_pets: (pets) => ["want_pets", pets], home_area: (area) => ["want_areas", [area]], home_outdoor: (kind) => ["want_outdoor", kind !== "none"],
+};
+/** What a wish is about in the home that somebody has now. "The same as now" fills one in from the other. */
+const AS_NOW = { want_beds_min: "home_beds", want_stairs_max: "home_stairs", want_areas: "home_area", want_rent_max: "home_rent" };
+
+/** What a card says of somebody who does not mind. */
+export const ANY = { want_areas: "any", want_stairs_max: "9" };
+
+/** What a field is about, whichever home and end of a range it stands for. */
+const topicOf = ({ field }) => field.replace(/^(?:home|want)_|_(?:min|max|ok)$/g, "").replace("areas", "area");
+const halfOf = ({ field }) => /^(?:home|want)_/.exec(field)?.[0];
+
+/** With a lift to the door there are no stairs to climb, whatever floor it is. Some readers file the floor only. */
+export function withLift(facts, text) {
+  const stairs = facts.find((one) => one.field === "home_stairs");
+  const quote = stairs && !facts.some((one) => one.field === "home_lift") ? liftBeside(stairs.quote, text) : "";
+  const all = quote ? [...facts, { field: "home_lift", value: true, quote }] : facts;
+  if (stairs && all.some((one) => one.field === "home_lift" && one.value)) stairs.value = 0;
+  return all;
+}
+
+/** What the visitor has just written, beside what the page knows of them. */
+export class Filing {
+  /**
+   * @param {object} notebook with what they have `said`, their `card`, the `facts` on it, the `areas`, and how to do the `reading`
+   * @param {string} asked the field that the page has asked them for, or ""
+   */
+  constructor({ said, card, facts, areas, reading, foreign }, asked = "") {
+    Object.assign(this, { card, known: facts, areas, reading, foreign, asked });
+    this.latest = said.at(-1) ?? "";
+    // The last message goes first, so that its words count before the same words in an earlier one.
+    this.source = [...said].reverse().join("\n");
+    this.short = this.latest.length < ONE_SENTENCE;
+    /** The home that the words speak of. If they do not say, the question that they answer does. */
+    this.says = nowOrNext(this.latest);
+    this.about = this.says || (speaksOfNext(this.latest) || asked.startsWith("want_") ? "want" : "home");
+  }
+
+  /**
+   * Sort what a reader has filed for the last message.
+   *
+   * @param {{field:string, value:*, quote:string}[]} filed
+   * @param {{words:string, value:string}} notAreas the areas that they turn down, if the reader names any
+   * @returns {{kept:object[], dropped:object[], adds:boolean, translated:object[]}} what goes on the card, and what
+   *   does not. `adds` says that the areas come on top of the others, and `translated` holds the quotes that nobody
+   *   wrote when there are too many of them for a slip.
+   */
+  sort(filed, notAreas) {
+    const { latest, asked } = this;
+    const place = anywhere(latest) ?? this.unwanted(notAreas, filed);
+    const reread = (field, words) => readValue(field, words) ?? (field.endsWith("_pets") ? petsIn(words) : undefined);
+    const checked = checkFacts(this.placed(filed, place), this.source, { ...this.reading, reread, about: this.about, sure: Boolean(this.says) });
+    const kept = withLift(this.asWish(checked.kept.filter((fact) => !this.isOld(fact) && !this.isBare(fact) && !this.isEverywhere(fact, filed))), this.source);
+    const instead = (field, value, quote) => { const at = kept.findIndex((one) => one.field === field); kept.splice(at < 0 ? kept.length : at, 1, { field, value, quote }); };
+    // "Anywhere but the Hill" is not a wish for the Hill, whatever the model made of it.
+    const wish = kept.find((one) => one.field === "want_areas")?.value;
+    if (place && (place.value !== "any" || wish === undefined)) instead("want_areas", this.areasLeft(place, wish), place.quote);
+    // "The same as now" is what the card says of the home.
+    const now = AS_NOW[asked] && sameAsNow(latest) ? readField(this.card, AS_NOW[asked]) : null;
+    if (now !== null) instead(asked, asked === "want_areas" ? [now] : now, latest.trim());
+    if (ANY[asked] && anyWillDo(latest)) instead(asked, parseValue(asked, ANY[asked], this.areas), latest.trim());
+    const dropped = checked.dropped.filter((one) => !kept.some(({ field }) => field === one.field));
+    // A small model now and then translates the words that it should copy.
+    const translated = dropped.filter((one) => one.why === NOT_THERE);
+    const many = (asked || !this.short) && translated.length + checked.reworded > Math.max(A_FEW, kept.length - checked.reworded);
+    return { kept, dropped, adds: !place?.out && saysAlso(latest), translated: many ? translated : [] };
+  }
+
+  /** Nobody lives in two areas: "Millrace ginge auch" is about where they would go, and so is "no queremos vivir en Harbour". */
+  placed(filed, place) {
+    if (this.says === "home" || !this.card.home.area) return filed;
+    const aside = this.short && place?.out ? this.areasFrom(place.out) : [];
+    const another = saysAlso(this.latest) && !filed.some((one) => one.field === "want_areas");
+    return filed.filter(({ field, value }) => field !== "home_area" || !aside.includes(parseValue(field, value, this.areas)))
+      .map((one) => (another && one.field === "home_area" ? { ...one, field: "want_areas" } : one));
+  }
+
+  /**
+   * Earlier words tell nothing new about a line of the card that is filled in, nor about one
+   * home when they already tell about the other. When the page has just asked, "the same as
+   * now" may well point back to them.
+   */
+  isOld(fact) {
+    if (fact.field === this.asked || this.latest.includes(fact.quote)) return false;
+    const other = (one) => halfOf(one) && halfOf(one) !== halfOf(fact) && sameWords(one, fact);
+    return readField(this.card, fact.field) !== null || Boolean(halfOf(fact) && this.known.some(other));
+  }
+
+  /** A yes or a no alone answers what the page has asked. It tells nothing else. */
+  isBare({ field, quote }) {
+    return field !== this.asked && (bareAnswer(quote) || isOnlyNot(quote));
+  }
+
+  /** A small model now and then files one short sentence under every heading. Then only the one that code hears in it counts. */
+  isEverywhere({ field, quote }, filed) {
+    const words = filed.find((one) => one.field === field)?.quote;
+    const topics = new Set(filed.filter((one) => one.quote === words).map(topicOf));
+    if (this.asked || !this.short || topics.size <= A_FEW) return false;
+    if (field.endsWith("_pets")) return !petsIn(quote);
+    if (field.includes("area")) return !areasNamed(quote).length;
+    return !readPlainly(quote).some((one) => topicOf(one) === topicOf({ field }));
+  }
+
+  /**
+   * One short sentence with one fact in it is about the next home when its verb says so, and a
+   * small model does not always hear that: "Il nous faut un jardin" is no garden that they have.
+   */
+  asWish(facts) {
+    const [one] = facts;
+    if (facts.length !== 1 || !AS_WISH[one.field] || !isOneClause(this.latest)) return facts;
+    // "Wir haben keine Haustiere" is about those who move. What a landlord allows has other words.
+    if (this.says !== "want" && !(one.field === "home_pets" && this.foreign && !aboutPermission(this.latest))) return facts;
+    const [field, value] = AS_WISH[one.field](one.value);
+    return [{ field, value, quote: one.quote }];
+  }
+
+  /** The areas that some names mean, or a line of them. */
+  areasFrom(names) {
+    const said = [names].flat().join(", ");
+    return parseValue("want_areas", said, this.areas) ?? parseValue("want_areas", areasNamed(said).join(", "), this.areas) ?? [];
+  }
+
+  /**
+   * The areas that a reader says the visitor turns down, as `anywhere` tells them. The last
+   * message has to name them. One that the reader files as a wish too stays a wish, unless the
+   * message can only turn it down: small models hear the name in "Emme halua asua Harbourissa"
+   * and miss the "not".
+   */
+  unwanted(notAreas, filed) {
+    const { latest } = this;
+    const [wish, home] = ["want_areas", "home_area"].map((field) => filed.find((one) => one.field === field));
+    const clear = Boolean(this.foreign) && isOneClause(latest) && turnsDown(latest);
+    const denied = clear || /\b(?:not|no|never|without|except)\b/i.test(wish?.value);
+    const said = notAreas ?? (denied ? wish ?? home : undefined);
+    const named = this.areasFrom(areasNamed(latest));
+    const [wished, down] = [notAreas && wish, said].map((one) => (one ? this.areasFrom(one.value).filter((slug) => named.includes(slug)) : []));
+    const out = down.filter((slug) => clear || !wished.includes(slug));
+    return out.length ? { quote: findWords(said.words ?? said.quote, latest) || areasNamed(latest)[0], out, others: wished.filter((slug) => !out.includes(slug)) } : null;
+  }
+
+  /**
+   * The areas that are left when the visitor turns some down: the others that they name in the
+   * same breath, or else the ones on their card, or a few that the reader has filed as a `wish`
+   * and that are not where they live now. Null when none is left, so the page asks again.
+   */
+  areasLeft({ value, out, others }, wish) {
+    if (!out) return parseValue("want_areas", value, this.areas);
+    const slugs = (names) => parseValue("want_areas", names.join(", "), this.areas) ?? [];
+    const left = (areas) => (areas ?? []).filter((slug) => !slugs(out).includes(slug));
+    const { areas } = this.card.wants;
+    const [read, all] = [left(wish), left(Object.keys(this.areas))];
+    const home = parseValue("home_area", readPlainly(this.latest).find((one) => one.field === "home_area")?.value, this.areas) ?? this.card.home.area;
+    return [
+      slugs(others),                                                     // "not Harbour, Canalside would be nice"
+      left(areas),                                                       // what the card says already
+      read.length < all.length && read.join() !== home ? read : [],      // a reader that files all the rest has made no choice
+      areas?.length ? [] : all,                                          // nobody has named any yet
+    ].find((some) => some.length) ?? null;
+  }
+}

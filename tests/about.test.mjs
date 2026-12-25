@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { ABOUT, ABOUT_TOPICS, pageQuestions } from "../src/site/js/about.js";
+import { ABOUT, ABOUT_TOPICS, pageQuestions, SOURCES } from "../src/site/js/about.js";
 import { aboutTopic, nearestTopic } from "../src/site/js/about-asks.js";
 import { QUESTIONS } from "../scripts/model-report-tasks.mjs";
 
@@ -87,6 +87,12 @@ test("the page tells what is made up, and where the words and a key go", () => {
   assert.match(ABOUT.different, /some of them look for rings too/, "rings are not new, and we say so");
   // Where a link leads is no reading matter.
   for (const [topic, text] of Object.entries(ABOUT)) assert.ok(text.replace(/\]\([^)]*\)/g, "]").length <= 400, `${topic} is short enough for somebody who only asked`);
+});
+
+test("every link in these answers leads somewhere that the page lets people press", () => {
+  const links = Object.values(ABOUT).flatMap((text) => [...text.matchAll(/\]\((https:[^)]*)\)/g)].map(([, url]) => url));
+  assert.ok(links.length > 6);
+  for (const url of links) assert.ok(SOURCES.includes(url) || /^https:\/\/github\.com\/(?:gyulbbe\/open-agentic-web-challenge|cognizant-ai-labs\/agentic-web)/.test(url), url);
 });
 
 test("what a landlord gains by joining is what the kit counts, wherever we say it", async () => {

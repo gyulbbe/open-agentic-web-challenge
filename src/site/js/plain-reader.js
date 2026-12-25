@@ -4,6 +4,8 @@
 
 import { areaPattern } from "../lib/areas.js";
 import { householdOf } from "../lib/household.js";
+import { monthDay } from "../lib/months.js";
+import { nowOrNext } from "../lib/now-or-next.js";
 import { joinThousands, plainDigits } from "../lib/numbers.js";
 import { bedroomsIn } from "../lib/rooms.js";
 import { FIELDS, homeNumbersIn, openIn } from "../lib/swap-card.js";
@@ -368,8 +370,12 @@ const BACK = /\b(?:mine|have|now):|\bmine (?:is|has|costs)\b|\b(?:my|our) (?:\S+
 /** True when an English text speaks of the next home. */
 export const speaksOfNext = (text) => TURN.test(text) || LIMIT.test(text);
 
-/** True when a text adds to what was said before: "We'd take Millrace too." */
-export const saysAlso = (text) => /(?<!\p{L})(?:too(?!\s+\p{L})|also|as well|auch|también|aussi|également|też|także|również|anche|também|också|også|ook|de asemenea|dahi|ayrıca|тоже|также|також|теж)(?!\p{L})/iu.test(text);
+const ALSO = [
+  "too(?!\\s+\\p{L})|also|as well|auch|ebenfalls|también|tambien|aussi|également|też|także|również|anche|pure|também|også|också|ook|de asemenea|dahi|ayrıca|myös|také|taky|tiež|također|takođe|szintén|taip pat",
+  "тоже|также|також|теж|също|επίσης|גם|أيضا|أيضًا|كذلك|هم|نیز|همچنین|بھی|भी|ਵੀ|cũng",
+].join("|");
+/** True when a text adds to what was said before: "We'd take Millrace too", "Millrace도 좋아요". */
+export const saysAlso = (text) => new RegExp(`(?<![\\p{L}\\p{M}])(?:${ALSO})(?![\\p{L}\\p{M}])|(?<=\\p{Script=Latin})(?:도|も|ও)|也|ด้วย|ก็ได้`, "iu").test(text);
 
 /** The areas that a text names, and the stretch of words they stand in, or null. */
 function areasIn(text) {
@@ -466,7 +472,7 @@ export function readPlainly(written, question = "", last = []) {
   // While the page fills in the card, a few words may also tell something else than it asked for.
   if (short && asked && !facts.size) { apply(STORY.always, text); apply(STORY[wanting ? "want" : "home"], text); }
   // An area in a short text that comes unasked is a wish, in any language, unless there is a "not" in it.
-  const areas = !asked && !facts.size && text.length < 60 && !new RegExp(NOT, "i").test(text) && !WITHOUT.test(text) && areasIn(text);
+  const areas = !asked && !facts.size && text.length < 60 && !new RegExp(NOT, "i").test(text) && !WITHOUT.test(text) && nowOrNext(text) !== "home" && areasIn(text);
   if (areas) file("want_areas", ...areas);
   return [...facts.values()];
 }
@@ -560,8 +566,24 @@ export function liftBeside(words, text) {
  */
 export function wordsFor(field, value, text) {
   const [, people] = field === "people" ? /^\D*([1-6])\D*$/.exec(plainDigits(String(value))) || [] : [];
+  // "Hill" for "Hillille": many languages add an ending to a name.
+  const [area, ...more] = /_areas?$/.test(field) ? areasNamed(String(value)) : [];
+  if (area && !more.length) return new RegExp(`(?<!\\p{Script=Latin})${areaPattern(area)}\\p{L}*`, "iu").exec(text)?.[0] ?? "";
   return (people && householdOf(people, text)) || (readPlainly(text).find((one) => one.field === field && one.value === String(value).trim().toLowerCase())?.quote ?? "");
 }
+
+/** The areas that a text in any language names, in its own words: the "Harbour" of "Harbourissa". */
+export const areasNamed = (text) => [...new Set(areaNames.map((name) => new RegExp(`(?<!\\p{Script=Latin})${areaPattern(name)}`, "iu").exec(text)?.[0]).filter(Boolean))];
+
+/**
+ * The areas in a short message that is not about the home now. Whether they are wanted for the
+ * next one, code can tell in English only: "Harbour ist uns zu laut", "Emme halua asua Harbourissa".
+ */
+export const placesIn = (text) => (text.length > 100 || /[?？؟]\s*$/.test(text) || nowOrNext(text) === "home" ? [] : areasNamed(text));
+
+/** Words about what a landlord allows, in the larger languages. "No pets" without one of them is about the household. */
+const PERMITS = /(?<!\p{L})(?:allow|permit|welcome|ok|problem|erlaub|gestatt|dürf|darf|verbot|permis|admit|acept|accept|prohib|autoris|interdi|ammess|consent|vietat|proib|aceit|dozwol|wolno|zakaz|toegest|mogen|verbod|izin|yasak|sallit|kiellet|tillåt|tillat|förbj|forbud|дозвол|заборон|разреш|запрещ|مسموح|ممنوع|مجاز|اجازه|अनुमति)|허용|금지|允许|禁止/iu;
+export const aboutPermission = (text) => PERMITS.test(text);
 
 /**
  * "Don't mind where", "anywhere but the Hill" and "not Harbour", which small models leave out or
@@ -596,5 +618,5 @@ export function readValue(field, words) {
   }
   if (field === "want_areas") return areasIn(words)?.[0];
   if (/_(?:lift|pets|lift_ok)$/.test(field) && /\b(?:pets?|cats?|dogs?|lift)\b/i.test(words)) return /\b(?:no|not|without|never)\b|n't\b/i.test(words) ? "no" : "yes";
-  return undefined;
+  return field.startsWith("move_") ? monthDay(words, field === "move_to") : undefined;
 }

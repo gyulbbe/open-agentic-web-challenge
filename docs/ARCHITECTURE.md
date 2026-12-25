@@ -37,7 +37,7 @@ job, and no stranger's text gets near an agent that can act.
 words up in the note or in the visitor's message. If they are not there, the fact is dropped and the page says so. The
 words also correct the value: *"£428 a month"* cannot become a rent of 482. Answers about the law work the same way: the
 agent picks the country and the topic, and code writes the answer from [records with quotes and links](evidence/). So do
-answers about the page itself. There are 22 of them, from "what is real here?" to "why agents?" ([`about.js`](../src/site/js/about.js)).
+answers about the page itself. There are 25 of them, from "what is real here?" to "why agents?" ([`about.js`](../src/site/js/about.js)).
 
 **5. A yes covers one exact move.** Every household signs its own move and dates in its own browser
 ([`ring-terms.js`](../src/lib/ring-terms.js)). When somebody drops out and the ring is mended, the yeses for moves that
@@ -123,8 +123,8 @@ gate, [`visits.js`](../src/lib/assistant/visits.js):
 - A partner's network may think with its own agents and use its own site's actions. One that wants to call a third site
   is not run, because nobody has asked the visitor about that one.
 - A site that does not answer within 20 seconds is left alone. It may open a window only while something is handed to it.
-- In an answer, an address becomes a link only when it leads to this site, to a desk on the ring road, to a source of the law, to
-  our code or to the runtime's. Any other one stays plain text.
+- In an answer, an address becomes a link only when it leads to this site, to a desk on the ring road, to a source that the page
+  itself quotes, to our code or to the runtime's. Any other one stays plain text.
 
 When the page knocks, the browser's console warns that a frame with `allow-scripts` and `allow-same-origin` can leave its sandbox. The runtime
 sets both, and we use it unchanged. On GitHub Pages our five sites also share one origin, so there the frame is no wall anyway. The gate is.

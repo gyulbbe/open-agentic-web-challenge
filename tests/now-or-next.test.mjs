@@ -17,11 +17,12 @@ test("words about the home somebody has now", () => {
 test("words about the home they look for", () => {
   all("want", [
     "I'm looking for a three bed in Ropewalks.", "We need two bedrooms.", "Up to £600.", "Wir suchen drei Schlafzimmer.", "Je cherche un deux pièces.", "Busco un piso en Harbour.", "Procuramos três quartos.", "Cerco due camere.", "Ik zoek twee slaapkamers.", "Szukam dwóch sypialni.", "Caut două camere.", "İki yatak odası arıyorum.", "Vi söker tre rum.",
+    "Il nous faut un jardin.", "Wir können keine Treppen steigen.", "We kunnen 600 pond opbrengen.", "Chcielibyśmy ogród.", "No queremos vivir en Ropewalks.", "Emme halua muuttaa Hillille.", "پیر هستیم و آسانسور می‌خواهیم", "Vi vill ha en balkong.", "Wir hätten gern einen Balkon.",
     "Etsimme kolmiota.", "Шукаю дві кімнати.", "Ищем три комнаты.", "Ψάχνω δύο υπνοδωμάτια.", "מחפשים שלושה חדרים", "أبحث عن غرفتين", "दो कमरे चाहिए", "방 두 개를 찾고 있어요.", "2部屋を探しています", "想要两间卧室", "ต้องการสองห้องนอน", "Tôi cần hai phòng ngủ.",
   ]);
 });
 
 test("a text with both, or with neither, leaves it open", () => {
-  all("", ["I live in Harbour and need two bedrooms.", "Vivo en Millrace y busco algo en Harbour.", "Wir möchten in Harbour wohnen.", "Two.", "zwei", "£428", "Millrace ginge auch.", "Zimmer 2, bitte", "hello"]);
+  all("", ["Wir wollen nicht in Harbour wohnen.", "Wir würden auch in Millrace wohnen.", "نمی‌خواهیم در Harbour زندگی کنیم.", "Harbour에는 살고 싶지 않아요.", "I live in Harbour and need two bedrooms.", "Vivo en Millrace y busco algo en Harbour.", "Wir möchten in Harbour wohnen.", "Two.", "zwei", "£428", "Millrace ginge auch.", "Zimmer 2, bitte", "hello"]);
   for (const { says } of Object.values(VISITORS)) if (says) assert.notEqual(nowOrNext(says), "home", says);
 });

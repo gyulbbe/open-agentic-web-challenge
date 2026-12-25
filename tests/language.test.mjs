@@ -34,6 +34,13 @@ test("two or three words are enough, in any language that the site knows", () =>
   ]) for (const says of questions) assert.equal(languageOf(says), lang, says);
 });
 
+test("one short wish is enough, too", () => {
+  for (const [lang, ...wishes] of [
+    ["es", "Canalside mejor no.", "No entiendo.", "Preferiríamos Millrace.", "No me interesa."], ["it", "No, preferisco aspettare ancora."], ["lt", "Nenorime gyventi Harbour."], ["fi", "Harbourissa on liikaa melua."],
+    ["de", "Am liebsten Canalside."], ["pl", "Wolimy Canalside."], ["fr", "On adorerait Canalside."], ["en", "Rather not Harbour.", "Canalside, ideally.", "Oh snap", "Pure luck", "Fire away.", "AI?", "G'day"],
+  ]) for (const says of wishes) assert.equal(languageOf(says), lang, says);
+});
+
 test("a language that is not on the list is not taken for another one", () => {
   for (const says of ["Saya tinggal di lantai empat tanpa lift dan mencari dua kamar tidur.", "Laugarren solairuan bizi naiz igogailurik gabe eta bi logela nahi ditut.", "Živim v četrtem nadstropju brez dvigala in iščem dve spalnici."]) assert.equal(languageOf(says), "und", says);
   assert.equal(languageOf("ဒါဘာလဲ"), "und", "nor is it English when its letters are not");

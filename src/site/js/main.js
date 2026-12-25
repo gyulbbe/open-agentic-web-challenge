@@ -17,7 +17,7 @@ import { demoRoles } from "./demo-roles.js";
 import { keepCard } from "./keep-card.js";
 import { agentAt, findDesk, parcels, setDoors } from "./doors.js";
 import { lawsFor } from "./law.js";
-import { STANDARD, pageQuestions } from "./about.js";
+import { SOURCES, pageQuestions } from "./about.js";
 import { quickAnswers } from "./quick-answers.js";
 import { Reading } from "./reading.js";
 import { RingTable } from "./ring-table.js";
@@ -106,10 +106,10 @@ class Page {
     else if (isBack) this.chat.add("note", "Your card is still here. Only the lists have to come in again. To start anew, press “myself” above the picture.");
   }
 
-  /** The other sites to which an answer may link: the landlords, the sources of the law and of the landlords' duties, our code and the runtime's. */
+  /** The other sites to which an answer may link: the landlords, the sources of the law and of what the page says about itself, our code and the runtime's. */
   knows({ origin, href }) {
     const sources = laws.flatMap((law) => [law, law.moreThanTwo, law.money]).flatMap((part) => part?.url ?? []);
-    return [...Object.values(desks), ...[...sources, STANDARD].map((url) => ({ url }))].some(({ url }) => new URL(url).origin === origin) || /^https:\/\/github\.com\/(?:gyulbbe\/open-agentic-web-challenge|cognizant-ai-labs\/agentic-web)(?:\/|$)/.test(href);
+    return [...Object.values(desks), ...[...sources, ...SOURCES].map((url) => ({ url }))].some(({ url }) => new URL(url).origin === origin) || /^https:\/\/github\.com\/(?:gyulbbe\/open-agentic-web-challenge|cognizant-ai-labs\/agentic-web)(?:\/|$)/.test(href);
   }
 
   /** Before each message: say which doors the agents may knock on, and what the page offers next. */

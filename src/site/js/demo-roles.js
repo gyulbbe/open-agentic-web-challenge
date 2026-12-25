@@ -142,8 +142,8 @@ const frontDoor = role("You are the assistant of Round the Houses.", ({ request,
   if (code && /\b(?:put|ask|send|propose|try|take|yes|ok|go)\b/i.test(request)) return { calls: [["go_between", { request: `Put ring ${code} to everyone.` }]] };
   if (/\bhand\b.*\b(in|over)\b|\b(?:submit|send|give)\b.*\bto (?:my|the) (?:landlord|council)\b/i.test(request) && !asks) return { calls: [["go_between", { request: "Hand the ring in." }]] };
   // A plain yes agrees to the step that the page has just offered. "Go ahead and ask the landlords" says more, but nothing else.
-  const offer = /to the last question[:,] call (\w+)\.?(?: with this request: (.+?))? (?:Then|Otherwise) /.exec(`${note} Then `);
-  if (offer && !homeNumbersIn(request).length && (plainAnswer(request) === "yes" || (!/\?\s*$/.test(request) && agrees(request)))) return { calls: [[offer[1], offer[2] ? { request: offer[2] } : {}]] };
+  const offer = /to the last question[:,] call (\w+)\.?(?: with this request: (.+?))? (?:Then|Otherwise|If) /.exec(`${note} Then `);
+  if (offer && !homeNumbersIn(request).length && (plainAnswer(request) === "yes" || (!/\?\s*$/.test(request) && agrees(request)))) return { calls: [[offer[1], offer[1].startsWith("website_") ? {} : { request: offer[2] ?? request }]] };
   // The visitor's own question goes to the landlord they name, in their words.
   const question = /^(?:(?:please|can you|could you),? )*ask (.+?)(: *|,? (?:whether|if|for|about|to) )(.+)$/is.exec(request);
   if (question) return { calls: [["go_between", { request: `${question[1].trim()}: ${LEADS[question[2].trim().replace(/^,\s*/, "").toLowerCase()] ?? ""}${question[3].trim()}` }]] };
