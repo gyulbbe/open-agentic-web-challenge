@@ -30,7 +30,7 @@ jobs:
           npm run build
           npm run serve &
           sleep 2
-          npm run report -- --part first,talks,questions,story
+          npm run report -- --part first,talks,questions,story,fifth
       - run: npm run build:github
       - uses: actions/upload-pages-artifact@v5
         with:

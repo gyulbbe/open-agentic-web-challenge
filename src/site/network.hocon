@@ -2,7 +2,7 @@
 #
 # Ordinary code does everything that can be counted: which rings close, whose rules fit,
 # whose signature holds. The agents do what code cannot: listen to the visitor, read
-# strangers' handwriting in any language, put one clear question to another site's agent,
+# strangers' notes in any language, put one clear question to another site's agent,
 # and explain. A tool result brings what to tell the visitor ("say") and what is still to do
 # before that ("now"). Code writes those lines, so a small model does not have to plan.
 #
@@ -15,7 +15,7 @@
 #                 never sees a stranger's note
 {
     "metadata": {
-        "description": "Swap homes in a ring. The assistant asks every landlord's site for its list, reads the handwritten notices, and finds the ring in which everybody moves once.",
+        "description": "Swap homes in a ring. The assistant asks every landlord's site for its list, reads the notes that people pinned up, and finds the ring in which everybody moves once.",
         "tags": ["agentified-website", "housing", "home-swap", "civic", "privacy"],
         "sample_queries": [
             "Knock on the doors and look for a ring.",

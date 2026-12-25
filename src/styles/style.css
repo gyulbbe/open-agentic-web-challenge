@@ -33,7 +33,7 @@
 
 @layer base {
   :root {
-    --hr: #1c5d8f; --mc: #2f7048; --sb: #7a3c78; --cq: #a85f00;
+    --hr: #1c5d8f; --mc: #2f7048; --sb: #7a3c78; --cq: #a85f00; --new: #e0a80c;
     --mine: #c3141b; --brass: #e2b13c; --leaf: #4f8a3c; --stone: #c9c5bb;
     --paper: #dce8ef; --panel: #fff; --sunk: #edf3f6; --ink: #12212b; --soft: #465a66; --line: #b4c6d1;
     --accent: #c3141b; --on-accent: #fff; --warn: #a3120f; --good: #1a6741; --glow: #ffcf5c; --mark: #ffe9a8;
@@ -47,6 +47,8 @@
     --wall: #6b3f31; --mortar: #87584a; --slate: #2c3f50; --frame: #cfd9df; --window: #ffcf5c; --stone: #6c7780; --tar: #22384a;
     color-scheme: dark;
   }
+  /* On a desk's own page, its doors have the desk's colour. */
+  [data-theme="council"], [data-theme="coop"], [data-theme="trust"], [data-theme="board"] { --new: var(--accent); }
   [data-theme="council"] { --paper: #eef2f5; --accent: #1c5d8f; --line: #bccbd6; }
   [data-theme="coop"] { --paper: #e6eedd; --sunk: #f1f6ea; --accent: #2f7048; --ink: #18271b; --soft: #465745; --line: #b9cbae; }
   [data-theme="trust"] { --paper: #f1e8f1; --sunk: #f8f2f8; --accent: #7a3c78; --ink: #2a1a2a; --soft: #604a5f; --line: #d3bdd2; }

@@ -17,8 +17,7 @@ const PAST_THE_MODEL = {
 
 export class Activity {
   constructor(root, { desks }) {
-    this.byTool = new Map(Object.values(desks).map((desk) => [desk.tool, desk.name]));
-    this.byAgent = new Map(Object.values(desks).map((desk) => [`${desk.key}_desk`, desk.name]));
+    this.desks = desks;
     this.left = h("ol", { class: "max-h-80 space-y-2 overflow-y-auto" });
     this.leftCount = h("span", { class: "text-sm font-normal text-soft" }, "nothing yet");
     this.steps = h("ol", { class: "max-h-80 space-y-1 overflow-y-auto text-sm" });
@@ -31,7 +30,7 @@ export class Activity {
 
   /** Who an agent is, in the page's words. */
   who(agent) {
-    return PEOPLE[agent] || this.byAgent.get(agent) || agent;
+    return PEOPLE[agent] || this.desks[agent?.replace(/_desk$/, "")]?.name || agent;
   }
 
   /** Put one runtime event into a line for the chat's status, or "" to stay quiet. */
@@ -39,8 +38,8 @@ export class Activity {
     if (event.type === "turn.started") return "Thinking";
     if (event.type !== "tool.started") return "";
     const { name } = event.tool;
-    const desk = this.byTool.get(name);
-    if (desk) return `Knocking at ${desk}`;
+    const desk = Object.values(this.desks).find((one) => one.tool === name);
+    if (desk) return `Knocking at ${desk.name}`;
     if (PEOPLE[name]) return `${PEOPLE[name]} takes over`;
     const deed = DEEDS[name.replace(/^website_/, "")];
     if (!deed) return "";

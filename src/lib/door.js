@@ -10,11 +10,11 @@
 import { h } from "./dom.js";
 import { accessWords, bedWords } from "./swap-card.js";
 
-const PAINT = { harbour_row: "var(--hr)", millrace: "var(--mc)", saint_brigids: "var(--sb)", canal_quarter: "var(--cq)" };
+const PAINT = { harbour_row: "var(--hr)", millrace: "var(--mc)", saint_brigids: "var(--sb)", canal_quarter: "var(--cq)", pasted: "var(--soft)" };
 
 /** The colour a landlord paints its doors. */
 export function paintOf(card) {
-  return card?.mine ? "var(--mine)" : PAINT[card?.desk] || "var(--soft)";
+  return card?.mine ? "var(--mine)" : PAINT[card?.desk || "pasted"] || "var(--new)";
 }
 
 /** Say in words what the drawing shows, for people who do not see it. */

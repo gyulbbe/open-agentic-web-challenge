@@ -5,7 +5,7 @@
       "name": "round_the_houses",
       "front_man": "front_door",
       "hocon": "./round_the_houses.network.json",
-      "description": "Swap homes in a ring. The assistant asks every landlord's site for its list, reads the handwritten notices, and finds the ring in which everybody moves once.",
+      "description": "Swap homes in a ring. The assistant asks every landlord's site for its list, reads the notes that people pinned up, and finds the ring in which everybody moves once.",
       "tags": ["agentified-website", "housing", "home-swap", "civic", "privacy"],
       "sample_queries": []
     }

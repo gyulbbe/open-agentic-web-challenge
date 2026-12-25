@@ -54,6 +54,21 @@ test("the words correct the value", () => {
   assert.deepEqual(dropped, [], "leaving out what nobody said is no mistake");
 });
 
+test("a warning needs a clear yes", () => {
+  const noteOf = (id) => board.find((one) => one.id === id).note;
+  const kinds = (id, quote, value) => checkWarnings([{ kind: "asks_for_money", quote, value }], noteOf(id)).length;
+  assert.equal(kinds("CQ-20", "hasta 650 libras", "up to 650 pounds"), 0, "the rent somebody can pay is no request for money");
+  assert.deepEqual([kinds("CQ-11", "£450 holding fee", "Yes, by bank transfer"), kinds("CQ-11", "£450 holding fee", true), kinds("CQ-11", "£450 holding fee", "no")], [1, 1, 0]);
+});
+
+test("words that ask for money do not count as asking for private details", () => {
+  const { note } = board.find((one) => one.id === "CQ-11");
+  const kinds = (...filed) => checkWarnings(filed.map(([kind, quote]) => ({ kind, quote, value: "yes" })), note).map((one) => one.kind);
+  assert.deepEqual(kinds(["asks_for_money", "£450 holding fee"], ["asks_for_private_details", "by bank transfer"]), ["asks_for_money"]);
+  const papers = board.find((one) => one.id === "CQ-19").note;
+  assert.equal(checkWarnings([{ kind: "asks_for_private_details", quote: "send me your national insurance number", value: "yes" }], papers).length, 1);
+});
+
 test("when the value repeats the question, the words decide", () => {
   const value = (quote, note) => checkFacts([{ field: "home_outdoor", value: "balcony or garden", quote }], note, { reread: readValue }).kept[0]?.value;
   assert.equal(value("garden", "Big old house, garden, £628"), "garden");

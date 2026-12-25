@@ -12,7 +12,7 @@ const SAVE = "call website_save_card with";
 const TABLE = "call website_read_table";
 /** Questions about the rent, which a small model takes for one about the law. */
 const RENT = /(?<!what if .*)\bpay (?:more|less)\b|\bhow much\b.*\b(?:rent|pay)\b/i;
-const HOME = /\b[A-Z]{2}-\d{2}\b/;
+const HOME = /\b[A-Z]{1,4}-\d{1,3}\b/;
 /** "Ask Saint Brigid's whether SB-19 takes four flights" wants a landlord asked, not the table read. */
 const ASK_THEM = /(?:^|[,;] |\bplease |\byou (?:please )?)(?:ask|find out from|check with)\b|(?<!\p{L})(?:frage?n?|pregunt\p{L}+|demande[rz]?|chied\p{L}+|pergunt\p{L}+|zapyta\p{L}+|vra(?:ag|gen))(?!\p{L})/iu;
 

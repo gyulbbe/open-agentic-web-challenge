@@ -81,7 +81,7 @@ class Build {
     });
     const desks = Object.fromEntries(DESKS.map((name) => {
       const { key, name: label, short, prefix, kind, theme, areas, rules } = this.abouts[name];
-      return [key, { key, name: label, short, prefix, kind, theme, areas, rules, url: `${this.places.desks[name]}/`, tool: words[`${key}_tool`] }];
+      return [key, { key, name: label, short, prefix, kind, theme, areas, rules, url: `${this.places.desks[name]}/`, tool: words[`${key}_tool`], takesRings: name !== "canal-quarter" }];
     }));
     files.set("data/desks.json", `${JSON.stringify(desks, null, 2)}\n`);
     files.set("data/board-answers.json", `${JSON.stringify(Object.fromEntries((await readJson("src/desks/canal-quarter/cards.json")).map(({ id, facts, warnings }) => [id, { facts, warnings }])))}\n`);

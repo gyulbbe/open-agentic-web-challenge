@@ -5,10 +5,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Notebook } from "../src/site/js/notebook.js";
 import { VISITORS } from "../src/site/js/visitors.js";
+import { checkDesk } from "../src/site/js/doors.js";
 import { asArguments, asWholeNote, readPlainly } from "../src/site/js/plain-reader.js";
 import { actionsFor } from "../src/site/site-actions.js";
+import { cardsFromCsv } from "../src/lib/csv.js";
 import { boardCard } from "../src/lib/town-story.js";
 import { packLink, ringCode, unpackLink, checkPapers } from "../src/lib/ring-terms.js";
+import { ABOUT, SHEET } from "../src/desk-kit/example.js";
 import { Desk } from "../src/desk-kit/template/desk-data.js";
 import { checkSchema, validateData } from "../vendor/agentic-web/runtime/actions.js";
 
@@ -20,7 +23,7 @@ const landlords = Object.fromEntries(["harbour-row", "millrace", "saint-brigids"
   const homes = folder === "canal-quarter" ? board.map(boardCard) : read(`desks/${folder}/homes.json`);
   return [about.key, new Desk(about, homes, folder === "canal-quarter" ? {} : read(`desks/${folder}/flex.json`))];
 }));
-const desks = Object.fromEntries(Object.entries(landlords).map(([key, { about }]) => [key, { ...about, url: `https://${key.replaceAll("_", "-")}.example/`, tool: key }]));
+const desks = Object.fromEntries(Object.entries(landlords).map(([key, { about }]) => [key, { ...about, url: `https://${key.replaceAll("_", "-")}.example/`, tool: key, takesRings: key !== "canal_quarter" }]));
 const areas = Object.assign({}, ...Object.values(landlords).map(({ about }) => about.areas));
 
 const open = () => new Notebook({ desks, areas, cast: read("site/data/cast.json"), pause: async () => {} });
@@ -88,6 +91,46 @@ test("Maya's whole story, step by step", async () => {
   notebook.takeReceipt({ reference: "HR-2027-ABCDE", name: "Harbour Row Homes", received: "2027-01-05" });
   assert.equal((await notebook.next()).do, "done");
   assert.equal(notebook.step, 5);
+});
+
+test("one more landlord closes a ring for Maya that the four lists do not have", async () => {
+  const notebook = new Notebook({ desks: { ...desks }, areas: { ...areas }, cast: read("site/data/cast.json"), pause: async () => {} });
+  const { cards, flex } = cardsFromCsv(SHEET, { areas: ABOUT.areas, desk: ABOUT.key });
+  notebook.addDesk(checkDesk(ABOUT, "https://homes.example/net-loft/", desks));
+  await tell(notebook, VISITORS.maya.says);
+  assert.match((await notebook.next()).say, /Shall I ask the first four landlords for their lists/, "one message reaches four sites");
+  assert.deepEqual(notebook.doors.map(({ key }) => key), Object.keys(desks));
+  knock(notebook);
+  assert.equal(notebook.rings.length, 0);
+
+  const next = await notebook.next();
+  assert.deepEqual([next.do, next.button, next.say], ["knock", "Knock at Net Loft Homes", "Nobody has asked Net Loft Homes yet. Shall I ask for its list?"]);
+  notebook.round = notebook.doors;
+  const { say } = await use(notebook, "find_rings", {}, { slyData: { swap_list_harbour_row: landlords.harbour_row.publicList(), swap_list_net_loft_homes: new Desk(ABOUT, cards, flex).publicList() } });
+  assert.match(say, /^4 homes came in from Net Loft Homes\. 2 rings are possible/);
+  assert.deepEqual([...notebook.rings[0].homes].sort(), ["HR-01", "HR-12", "NL-02"]);
+  assert.equal(notebook.homesSeen, 158);
+});
+
+test("a new door that the visitor turns down is not offered again and again", async () => {
+  const notebook = new Notebook({ desks: { ...desks }, areas: { ...areas }, cast: read("site/data/cast.json"), pause: async () => {} });
+  notebook.addDesk(checkDesk(ABOUT, "https://homes.example/net-loft/", desks));
+  await tell(notebook, VISITORS.maya.says);
+  knock(notebook);
+  notebook.asked.add(ABOUT.key);
+  assert.equal((await notebook.next()).do, "read");
+  assert.deepEqual(notebook.doors.map(({ key }) => key), [ABOUT.key], "but its door can still be asked");
+});
+
+test("a new desk's areas are the town's own when their names are the same", () => {
+  const notebook = new Notebook({ desks: { ...desks }, areas: { ...areas }, cast: read("site/data/cast.json") });
+  const about = { ...ABOUT, areas: { st_brigid_s_hill: "St Brigid's Hill", harbour: "Harbour Street", mill_lane: "Mill Lane" } };
+  const { cards } = cardsFromCsv("ref,home_beds,home_area,people,rooms_needed,want_beds_min,want_beds_max,want_areas\nNL-01,2,St Brigid's Hill,2,1,1,1,\"Harbour Street, Mill Lane\"\nXX-9,1,Mill Lane,1,1,1,1,any\n", { areas: about.areas, desk: about.key });
+  notebook.addDesk(checkDesk(about, "https://homes.example/net-loft/", desks));
+  assert.ok(notebook.takeList(about.key, new Desk(about, cards).publicList()));
+  const [home, ...others] = notebook.lists.get(about.key).homes;
+  assert.deepEqual([home.home.area, home.wants.areas, others.length], ["hill", ["net_loft_homes_harbour", "mill_lane"], 0]);
+  assert.deepEqual([notebook.areas.net_loft_homes_harbour, notebook.areas.mill_lane, notebook.areas.harbour], ["Harbour Street", "Mill Lane", "Harbour"]);
 });
 
 test("a changed ring is refused by the landlord", async () => {

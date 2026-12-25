@@ -75,8 +75,8 @@ export class Desk {
 
   /**
    * Would this household take that home, although its card does not say so? The answer
-   * comes from what the household told its landlord it could live with. Only the answer
-   * leaves the desk, never why.
+   * comes from what the household told its landlord it could live with, and never says why.
+   * On a desk without a server these answers lie in flex.json, which anybody can open.
    */
   askHousehold({ home, beds = null, stairs = null, lift = null, area = null, rent = null, pets = null, outdoor = null }) {
     const card = this.home(home);
@@ -149,20 +149,22 @@ export class Desk {
     return { ok: true, code: real, signed: checked.signed.length, leaving: ours, coming: ring.moves.find((move) => move.to === ours.from) };
   }
 
-  /** Take in a checked ring and give a receipt. A real landlord would store it on its server. */
-  takeIn(check, now = new Date()) {
-    const { prefix, replyDays, name } = this.about;
-    const reference = `${prefix}-${now.getUTCFullYear()}-${check.code.replace("-", "").slice(0, 5)}`;
-    const receipt = {
-      desk: this.about.key,
+  /** The receipt for a checked ring. How the ring itself gets here is in bridge/delivery.js. */
+  receiptFor(check, now = new Date()) {
+    const { key, prefix, replyDays, name } = this.about;
+    return {
+      desk: key,
       name,
-      reference,
+      reference: `${prefix}-${now.getUTCFullYear()}-${check.code.replace("-", "").slice(0, 5)}`,
       code: check.code,
       received: now.toISOString().slice(0, 10),
       reply_by: replyDays ? new Date(now.getTime() + replyDays * DAY).toISOString().slice(0, 10) : null,
     };
-    Desk.remember(receipt);
-    return receipt;
+  }
+
+  /** The address of the desk's own page. */
+  get page() {
+    return new URL("./", import.meta.url).href;
   }
 
   /** Rings handed in from this browser, kept in this browser only. */

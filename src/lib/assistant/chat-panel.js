@@ -7,9 +7,10 @@ import { words } from "./words.js";
 export class ChatPanel {
   /**
    * @param {HTMLElement} root where the chat goes
-   * @param {{room:object, name:string, greeting:string, placeholder?:string, say?:(event:object)=>string, language?:()=>string, onSettings?:Function}} options
-   *   `say` puts an event into words, or returns "" to stay quiet. `language` is the code of
-   *   the language that the visitor writes, so a screen reader can pronounce the answers.
+   * @param {{room:object, name:string, greeting:(isDemo:boolean)=>string, placeholder?:string, say?:(event:object)=>string, language?:()=>string, onSettings?:Function}} options
+   *   `greeting` may promise only what a script or a model can keep. `say` puts an event
+   *   into words, or returns "" to stay quiet. `language` is the code of the language that
+   *   the visitor writes, so a screen reader can pronounce the answers.
    */
   constructor(root, { room, name, greeting, placeholder = "Write a message", say = () => "", language = () => "en", onSettings }) {
     this.room = room;
@@ -36,8 +37,8 @@ export class ChatPanel {
       else if (Math.abs(scrollTop - this.placed) > 2) this.reading = true;
     });
     new ResizeObserver(() => { if (!this.reading && this.log.childElementCount > 1) this.toEnd(); }).observe(this.log);
-    this.add("them", greeting);
-    room.addEventListener("ready", () => this.showVoice());
+    const hello = this.add("them", greeting(true));
+    room.addEventListener("ready", () => { this.showVoice(); if (this.log.childElementCount === 1) hello.replaceChildren(...words(greeting(room.isDemo))); });
     room.addEventListener("busy", () => this.setBusy(true));
     room.addEventListener("idle", () => this.setBusy(false));
   }
@@ -99,10 +100,14 @@ export class ChatPanel {
     const question = this.add("me", text);
     if (own) { this.onSaid?.(text); question.lang = this.language(); }
     if (this.room.isBusy) {
-      if (!this.room.steer(text)) this.add("note", "That came just too late. Send it again.");
+      // The answer still to come is an answer to this message too, so it stands below it.
+      if (this.room.steer(text)) this.log.append(this.coming);
+      else this.add("note", "That came just too late. Send it again.");
+      this.toEnd();
       return null;
     }
     const bubble = this.add("them", "");
+    this.coming = bubble;
     bubble.hidden = true;
     // The demo voice knows English only.
     bubble.lang = this.room.isDemo ? "en" : this.language();

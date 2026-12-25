@@ -13,7 +13,7 @@
   </head>
   <body>
     <header class="mx-auto flex max-w-[88rem] flex-wrap items-center gap-x-8 gap-y-3 px-4 py-5 sm:px-6">
-      <a href="./" class="plate px-4 py-1.5 text-xl leading-tight tracking-wide sm:text-2xl">Round the Houses <span class="text-accent">S1</span></a>
+      <a href="./" class="plate px-4 py-1.5 text-xl leading-tight tracking-wide sm:text-2xl">Round the Houses</a>
       <nav aria-label="Pages" class="flex flex-wrap gap-x-5 gap-y-1 font-semibold"><a class="link" href="./">Find my ring</a><a class="link" href="swap-day.html">Swap Day</a></nav>
       <button type="button" id="theme" class="button-quiet ml-auto">Night</button>
     </header>
@@ -28,24 +28,25 @@
           <section class="panel space-y-4 p-5" aria-labelledby="who">
             <h2 id="who" class="font-display text-2xl"><span class="text-accent">1</span> Who are you?</h2>
             <div class="grid gap-4 sm:grid-cols-2">
-              <label class="font-bold sm:col-span-2">Name of the landlord or group<input name="name" class="field mt-1" required maxlength="60" value="Mill Lane Homes"></label>
-              <label class="font-bold">Letters in front of home numbers<input name="prefix" class="field mt-1 uppercase" required maxlength="4" value="ML"></label>
-              <label class="font-bold">What you are<input name="kind" class="field mt-1" maxlength="40" value="Housing charity"></label>
-              <label class="font-bold sm:col-span-2">One line for the top of the page<input name="tagline" class="field mt-1" maxlength="140" value="Forty homes between the mill and the river."></label>
-              <label class="font-bold sm:col-span-2">Areas, joined by commas<input name="areas" class="field mt-1" required maxlength="400" value="Mill Lane, Riverside, Station Road"></label>
+              <label class="font-bold sm:col-span-2">Name of the landlord or group<input name="name" class="field mt-1" required maxlength="60"></label>
+              <label class="font-bold">Letters in front of home numbers<input name="prefix" class="field mt-1 uppercase" required maxlength="4"></label>
+              <label class="font-bold">What you are<input name="kind" class="field mt-1" maxlength="40"></label>
+              <label class="font-bold sm:col-span-2">One line for the top of the page<input name="tagline" class="field mt-1" maxlength="140"></label>
+              <label class="font-bold">Town<input name="place" class="field mt-1" maxlength="40"></label>
+              <label class="font-bold">Areas, joined by commas<input name="areas" class="field mt-1" required maxlength="400"></label>
               <label class="font-bold">Phone<input name="phone" class="field mt-1" maxlength="40" placeholder="For questions about a swap"></label>
-              <label class="font-bold">Email<input name="email" class="field mt-1" maxlength="80"></label>
+              <label class="font-bold">Email<input name="email" class="field mt-1" maxlength="80" placeholder="Where signed rings arrive"></label>
+              <label class="flex items-start gap-3 sm:col-span-2"><input name="madeUp" type="checkbox" class="mt-1 size-5 shrink-0 accent-accent"><span><strong>These homes are made up.</strong> The desk says so on every page, and sends nothing to anybody.</span></label>
             </div>
           </section>
           <section class="panel space-y-4 p-5" aria-labelledby="house">
             <h2 id="house" class="font-display text-2xl"><span class="text-accent">2</span> Your rules</h2>
             <div class="grid gap-4 sm:grid-cols-2">
-              <label class="font-bold">Spare bedrooms a swap may leave<input name="spareRooms" type="number" min="0" max="5" class="field mt-1" value="1"></label>
-              <label class="font-bold">People to a bedroom, at most<input name="perRoom" type="number" min="1" max="4" class="field mt-1" value="2"></label>
-              <label class="font-bold">Days until you answer<input name="replyDays" type="number" min="1" max="120" class="field mt-1" value="42"></label>
-              <label class="font-bold">Look<select name="theme" class="field mt-1"><option value="council">Blue, as a table</option><option value="coop" selected>Green, as cards</option><option value="trust">Purple, as cards</option></select></label>
-              <label class="font-bold sm:col-span-2">Rules in words, one on each line<textarea name="ruleWords" rows="3" class="field mt-1">Rent must be up to date before anybody moves.
-Nobody may pay, or ask for, money to swap.</textarea></label>
+              <label class="font-bold">Spare bedrooms a swap may leave<input name="spareRooms" type="number" min="0" max="5" class="field mt-1"></label>
+              <label class="font-bold">People to a bedroom, at most<input name="perRoom" type="number" min="1" max="4" class="field mt-1"></label>
+              <label class="font-bold">Days until you answer<input name="replyDays" type="number" min="1" max="120" class="field mt-1"></label>
+              <label class="font-bold">Look<select name="theme" class="field mt-1"><option value="council">Blue, as a table</option><option value="coop">Green, as cards</option><option value="trust">Purple, as cards</option></select></label>
+              <label class="font-bold sm:col-span-2">Rules in words, one on each line<textarea name="ruleWords" rows="3" class="field mt-1"></textarea></label>
               <label class="font-bold sm:col-span-2">Sites that may bring signed rings<input name="ringCallers" class="field mt-1"></label>
             </div>
           </section>
@@ -53,7 +54,8 @@ Nobody may pay, or ask for, money to swap.</textarea></label>
         <div class="space-y-8">
           <section class="panel space-y-4 p-5" aria-labelledby="homes">
             <h2 id="homes" class="font-display text-2xl"><span class="text-accent">3</span> Your homes</h2>
-            <p>One row for each household that wants to swap. Never put in names or addresses. Leave a cell empty when you do not know: the desk will say "not stated" and never guess.</p>
+            <p>One row for each household that wants to swap. The whole sheet becomes public, so never put in names or addresses. Leave a cell empty when you do not know: the desk says "not stated" and never guesses.</p>
+            <p>Columns that begin with <code class="bg-sunk px-1">would_</code> hold what a household would also take. The desk's agent says it when somebody asks.</p>
             <div class="flex flex-wrap gap-3">
               <label class="button-quiet cursor-pointer focus-within:outline-2">Open a CSV file<input id="file" type="file" accept=".csv,text/csv,text/plain" class="sr-only"></label>
               <button type="button" id="example" class="button-quiet">Put the example back</button>
@@ -62,7 +64,7 @@ Nobody may pay, or ask for, money to swap.</textarea></label>
             <div id="check" role="status"></div>
           </section>
           <section class="panel space-y-4 p-5" aria-labelledby="take">
-            <h2 id="take" class="font-display text-2xl"><span class="text-accent">4</span> Take it with you</h2>
+            <h2 id="take" class="font-display text-2xl"><span class="text-accent">4</span> Try it, and take it with you</h2>
             <button class="button text-lg">Make my desk</button>
             <div id="made" role="status"></div>
           </section>
@@ -71,9 +73,10 @@ Nobody may pay, or ask for, money to swap.</textarea></label>
       <section aria-labelledby="after" class="max-w-3xl space-y-3">
         <h2 id="after" class="font-display text-3xl">After that</h2>
         <ol class="list-decimal space-y-2 pl-6">
-          <li>Unpack the ZIP file and put the folder on any web host that serves files: GitHub Pages, Cloudflare, Netlify or your own server.</li>
+          <li>Unpack the ZIP file and put the folder on any web host that serves files: GitHub Pages, Cloudflare, Netlify or your own server. Your own server has to let other sites read the files, with the header <code class="bg-sunk px-1">Access-Control-Allow-Origin: *</code>.</li>
           <li>Open it. Visitors can read the list and ask the assistant. Without a key a script answers. With their own key, a real model does.</li>
-          <li>Tell others your desk's address for agents. The page shows it under "For other sites".</li>
+          <li>Give your tenants the link "Look for a ring with this list", under "For other sites". It opens Round the Houses with your door on the ring road. Nobody has to let you in.</li>
+          <li>Signed rings come to your email address. The link in the email opens your desk, which checks every signature again. A system of your own can take them in too: put its address into <code class="bg-sunk px-1">desk.json</code> as <code class="bg-sunk px-1">inbox</code>.</li>
           <li>When the list changes, make the desk again here, or run <code class="bg-sunk px-1">npx github:gyulbbe/open-agentic-web-challenge build my-desk</code> every night.</li>
         </ol>
       </section>

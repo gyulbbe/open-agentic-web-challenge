@@ -9,25 +9,10 @@ import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { buildCss } from "./css.mjs";
 import { ROOT, copyFiles, deskFiles } from "./shared-files.mjs";
+import { ABOUT, SHEET } from "../src/desk-kit/example.js";
 import { FILLED, makeDesk } from "../src/desk-kit/make-desk.js";
-import { cardsFromCsv, csvFromCards } from "../src/lib/csv.js";
+import { cardsFromCsv } from "../src/lib/csv.js";
 import { AgentNetwork, parseHocon, validateNetwork } from "../vendor/agentic-web/runtime/index.js";
-
-const ABOUT = {
-  key: "mill_lane", name: "Mill Lane Homes", short: "Mill Lane", prefix: "ML", kind: "Housing charity",
-  tagline: "Forty homes between the mill and the river.",
-  about: "Tenants who want to swap put a card on this list. We never print names or addresses.",
-  theme: "coop", layout: "cards",
-  areas: { mill_lane: "Mill Lane", riverside: "Riverside", station_road: "Station Road" },
-  rules: { spareRooms: 1, perRoom: 2 },
-  ruleWords: ["A swap may leave you with one spare bedroom at most.", "No more than two people to a bedroom.", "Nobody may pay, or ask for, money to swap."],
-  replyDays: 42, contact: { phone: "your phone number", email: "your email address" }, updated: "",
-  ringCallers: ["https://gyulbbe.github.io"],
-};
-const CARDS = [
-  { id: "ML-01", home: { beds: 3, area: "mill_lane", stairs: 0, lift: false, rent: 640, pets: true, outdoor: "garden" }, household: { people: 1, rooms: 1 }, wants: { bedsMin: 1, bedsMax: 2, areas: ["riverside"], stairsMax: 1, liftOk: true, rentMax: 560, pets: false, outdoor: false }, from: "2027-02-01", to: "2027-06-30", note: "Ground floor would be best." },
-  { id: "ML-02", home: { beds: 1, area: "riverside", stairs: 2, lift: false, rent: 430, pets: false, outdoor: "none" }, household: { people: 2, rooms: 1 }, wants: { bedsMin: 2, bedsMax: 2, areas: [], stairsMax: 2, liftOk: true, rentMax: 600, pets: false, outdoor: false }, from: "2027-03-01", to: "2027-05-31", note: "" },
-];
 
 const exists = (file) => access(file).then(() => true, () => false);
 const read = async (file) => (await readFile(file, "utf8")).replace(/\r\n/g, "\n");
@@ -35,7 +20,7 @@ const stop = (why) => { console.error(why); process.exit(1); };
 
 async function init(folder) {
   await mkdir(folder, { recursive: true });
-  const files = { "desk.json": `${JSON.stringify({ ...ABOUT, updated: new Date().toISOString().slice(0, 10) }, null, 2)}\n`, "homes.csv": csvFromCards(CARDS), "flex.json": "{}\n" };
+  const files = { "desk.json": `${JSON.stringify({ ...ABOUT, ringCallers: [new URL(ABOUT.finder).origin], updated: new Date().toISOString().slice(0, 10) }, null, 2)}\n`, "homes.csv": SHEET };
   for (const [name, text] of Object.entries(files)) {
     const file = path.join(folder, name);
     if (await exists(file)) console.log(`kept     ${name}, which was there already`);
@@ -47,13 +32,15 @@ async function init(folder) {
 /** Read a desk's folder and make its files. Stops with a list when something is wrong. */
 async function make(folder) {
   const { ringCallers = [], webring = null, ...about } = JSON.parse(await read(path.join(folder, "desk.json")).catch(() => stop(`There is no desk.json in ${folder}. Start with: swap-desk init <folder>`)));
+  // Answers can stand in the sheet, or in a file of their own.
+  const flex = await exists(path.join(folder, "flex.json")) ? JSON.parse(await read(path.join(folder, "flex.json"))) : {};
   let homes;
   if (await exists(path.join(folder, "homes.csv"))) {
-    const { cards, problems } = cardsFromCsv(await read(path.join(folder, "homes.csv")), { areas: about.areas, desk: about.key });
+    const { cards, flex: answers, problems } = cardsFromCsv(await read(path.join(folder, "homes.csv")), { areas: about.areas, desk: about.key });
     if (problems.length) stop(problems.map(({ row, why }) => `homes.csv, row ${row}: ${why}`).join("\n"));
     homes = cards;
+    Object.assign(flex, answers);
   } else homes = JSON.parse(await read(path.join(folder, "homes.json")));
-  const flex = await exists(path.join(folder, "flex.json")) ? JSON.parse(await read(path.join(folder, "flex.json"))) : {};
   const template = Object.fromEntries(await Promise.all(FILLED.map(async (name) => [name, await read(path.join(ROOT, "src/desk-kit/template", name))])));
   const bridgePage = await read(path.join(ROOT, "vendor/agentic-web/templates/bridge/action-bridge.html"));
   const { files, problems } = makeDesk({ about, homes, flex, ringCallers, webring, template, bridgePage, runtime: { parseHocon, AgentNetwork, validateNetwork } });

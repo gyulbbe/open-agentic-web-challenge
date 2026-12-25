@@ -4,6 +4,7 @@ import { Desk } from "./desk-data.js";
 import { dayWords } from "./lib/dates.js";
 import { h, fill } from "./lib/dom.js";
 import { doorPicture } from "./lib/door.js";
+import { unpackLink } from "./lib/ring-terms.js";
 import { accessWords, bedWords, wantsLine } from "./lib/swap-card.js";
 import { ChatPanel } from "./lib/assistant/chat-panel.js";
 import { Dialogs } from "./lib/assistant/dialogs.js";
@@ -28,10 +29,28 @@ class DeskPage {
   }
 
   start() {
-    fill(document.querySelector("#page"), this.header(), h("main", { class: "mx-auto grid max-w-7xl gap-8 px-4 py-8 lg:grid-cols-[minmax(0,1fr)_23rem]" },
+    this.ring = h("div", { class: "empty:hidden lg:col-span-2", role: "status" });
+    fill(document.querySelector("#page"), this.header(), h("main", { class: "mx-auto grid max-w-7xl gap-8 px-4 py-8 lg:grid-cols-[minmax(0,1fr)_23rem]" }, this.ring,
       h("section", { "aria-labelledby": "homes-title", class: "space-y-4" }, this.filters(), this.count, this.list),
       h("div", { class: "space-y-8" }, this.assistant(), this.rules(), this.forMachines())), this.footer());
     this.showHomes();
+    this.showRing();
+    addEventListener("hashchange", () => this.showRing());
+  }
+
+  /** A signed ring that a tenant has sent as a link (see bridge/delivery.js). Every signature is checked again, here. */
+  async showRing() {
+    const packed = /^#ring=(.+)/.exec(location.hash)?.[1];
+    if (!packed) return;
+    const papers = await unpackLink(packed);
+    const check = papers ? await this.desk.checkRing(papers).catch(() => null) : null;
+    const box = (good, title, ...body) => fill(this.ring, h("section", { class: `space-y-3 border-l-8 bg-panel p-5 ${good ? "border-good" : "border-warn"}` }, h("h2", { class: "font-display text-3xl" }, title), body));
+    if (!check?.ok) { box(false, "Do not rely on this ring", h("p", {}, check?.reason ?? "The link is damaged. Ask the tenant for it again.")); return; }
+    const { ring } = papers;
+    box(true, `Ring ${check.code}`,
+      h("p", {}, `All ${check.signed} signatures are good. Each covers one household's own move between ${dayWords(ring.window.from)} and ${dayWords(ring.window.to)}, and no two came from the same key.`),
+      h("ol", { class: "divide-y divide-line border-y border-line" }, ring.moves.map(({ from, to }) => h("li", { class: "flex items-baseline gap-3 py-2" }, h("span", {}, h("strong", { class: "font-mono" }, from), " moves to ", h("strong", { class: "font-mono" }, to)), this.desk.home(from) ? h("strong", { class: "tag ml-auto" }, "our tenant") : null))),
+      h("p", {}, "A signature shows that a browser agreed, not who held it. Ask your own tenant, and the landlords of the other homes, before you agree in writing."));
   }
 
   header() {
@@ -112,11 +131,11 @@ class DeskPage {
     const { name, short, example } = this.about;
     const panel = h("section", { class: "panel flex h-[36rem] flex-col gap-3 p-4", "aria-labelledby": "ask-title" }, h("h2", { id: "ask-title", class: "font-display text-2xl" }, `Ask ${short}`));
     const dialogs = new Dialogs();
-    const room = new EngineRoom({ base: new URL("./", document.baseURI).href, dialogs, roles: [deskRole] });
+    const room = new EngineRoom({ base: new URL("./", document.baseURI).href, dialogs, roles: [deskRole(this.about.areas)] });
     const settings = new SettingsDialog(room, { siteName: name });
     const chat = new ChatPanel(panel, {
       room, name,
-      greeting: `Hello, this is the desk's assistant. I can look for homes on our list, explain our rules, and tell you whether a household would bend on something.`,
+      greeting: () => `Hello, this is the desk's assistant. I can look for homes on our list, explain our rules, and tell you whether a household would bend on something.`,
       placeholder: example,
       say: (event) => (event.type === "tool.started" ? { website_find_homes: "Looking through our homes", website_ask_household: "Checking what the household told us", website_read_house_rules: "Reading our rules", website_read_swap_list: "Fetching our list" }[event.tool.name] || "" : event.type === "turn.started" ? "Thinking" : ""),
       onSettings: () => settings.open(),
@@ -136,21 +155,23 @@ class DeskPage {
 
   /** The desk's address for agents, and rings handed in from this browser. */
   forMachines() {
-    const { key } = this.about;
+    const { key, finder, webring } = this.about;
     const received = Desk.received().filter((one) => one.desk === key);
     return h("section", { class: "panel space-y-2 p-4", "aria-labelledby": "agents-title" }, h("h2", { id: "agents-title", class: "font-display text-2xl" }, "For other sites"),
       h("p", {}, "Any site's agent may read this list and ask one question at a time. Its address:"),
       h("p", { class: "bg-sunk p-2 font-mono text-sm break-all" }, new URL(key, document.baseURI).href),
       h("p", {}, h("a", { class: "link", href: "homes.json" }, "The list as swap cards"), ", ", h("a", { class: "link", href: "agent-manifest.json" }, "the agent manifest")),
+      finder || webring ? h("p", {}, h("a", { class: "link", href: finder ? `${finder}?desk=${encodeURIComponent(this.desk.page)}` : webring.home.url }, "Look for a ring with this list")) : null,
       received.length ? h("div", {}, h("h3", { class: "pt-2 font-bold" }, "Rings handed in from this browser"), h("ul", {}, received.map((one) => h("li", {}, `${one.reference}, ${day(one.received)}`)))) : null);
   }
 
   footer() {
-    const { webring, madeUp } = this.about;
+    const { webring, madeUp, finder } = this.about;
+    const kit = finder || webring ? `${finder || webring.home.url}make-a-desk.html` : "https://github.com/gyulbbe/open-agentic-web-challenge";
     const link = (site, text) => h("a", { class: "link", href: site.url }, text);
     return h("footer", { class: "mt-6 border-t-4 border-ink bg-panel" }, h("div", { class: "mx-auto max-w-7xl space-y-2 px-4 py-6 text-center" },
       webring ? h("p", { class: "font-bold" }, "◀ ", link(webring.prev, webring.prev.name), " | ", link(webring.home, `The ${webring.home.name} ring`), " | ", link(webring.next, webring.next.name), " ▶") : null,
-      h("p", { class: "text-sm" }, madeUp ? "Made up for a demo with the open source swap desk kit. " : "Made with the open source swap desk kit. ", h("a", { class: "link", href: "https://github.com/gyulbbe/open-agentic-web-challenge" }, "Make your own desk"), ".")));
+      h("p", { class: "text-sm" }, madeUp ? "Made up for a demo with the open source swap desk kit. " : "Made with the open source swap desk kit. ", h("a", { class: "link", href: kit }, "Make your own desk"), ".")));
   }
 }
 

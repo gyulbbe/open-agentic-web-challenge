@@ -66,6 +66,13 @@ export class EngineRoom extends EventTarget {
     this.emit("ready");
   }
 
+  /** Load the network again, when the page's tools have changed. The conversation goes on. */
+  async reload() {
+    const { history } = this.engine;
+    await this.start(this.setup);
+    this.engine.history = history;
+  }
+
   /** True while a script answers instead of a model. */
   get isDemo() {
     return this.engine?.top?.llm?.mock === true;
@@ -101,7 +108,7 @@ export class EngineRoom extends EventTarget {
       const { resolveRemote } = context;
       context.resolveRemote = async (ref, chain, span) => {
         if (new URL(ref, `${this.base}/`).origin === new URL(this.base).origin) {
-          const label = parts.network.config?.link_labels?.[ref] || ref;
+          const label = parts.network.linkLabels?.[ref] || ref;
           const args = engine.trace.spans.get(span)?.args || {};
           const info = { kind: "network", peerLabel: label, peerOrigin: ref.replace(/^https?:\/\//, "").replace(/\/[^/]*$/, ""), requestText: String(args.request ?? JSON.stringify(args)) };
           if (await engine.requestConsent(info, parts.composition) === "decline") throw new Error(`The visitor declined to contact ${label}. Continue without it.`);

@@ -4,6 +4,7 @@
 import { dayWords } from "../lib/dates.js";
 import { h, fill } from "../lib/dom.js";
 import { doorPicture } from "../lib/door.js";
+import { countWord } from "../lib/numbers.js";
 import { FIELDS, readField } from "../lib/swap-card.js";
 import { WARNINGS } from "../lib/quotes.js";
 import { homeWords } from "./ring-table.js";
@@ -25,16 +26,18 @@ function valueWords(field, value, areas) {
 }
 
 export class Steps {
-  /** @param {{notebook:object, areas:object, onPaste:Function, linkFor:Function}} parts */
-  constructor(root, { notebook, areas, onPaste, linkFor }) {
+  /** @param {{notebook:object, areas:object, isDemo:()=>boolean, onPaste:Function, onDoor:Function, linkFor:Function}} parts */
+  constructor(root, { notebook, areas, isDemo, onPaste, onDoor, linkFor }) {
     this.root = root;
     this.notebook = notebook;
     this.areas = areas;
-    this.onPaste = onPaste;
+    this.isDemo = isDemo;
     this.linkFor = linkFor;
+    this.moreDoors = Steps.moreDoors(onDoor);
+    this.moreAdverts = Steps.moreAdverts(onPaste);
     this.opened = new Map();
     this.editing = false;
-    const names = ["Your card", "The four doors", "Notes and rings", "Everyone's answer", "Hand it in"];
+    const names = ["Your card", "The doors", "Notes and rings", "Everyone's answer", "Hand it in"];
     this.parts = names.map((name, i) => {
       const line = h("span", { class: "text-sm font-normal text-soft" });
       const body = h("div", { class: "space-y-4 px-4 pt-1 pb-5" });
@@ -98,18 +101,40 @@ export class Steps {
   doors() {
     const { notebook } = this;
     const { line, body } = this.parts[1];
+    const desks = Object.values(notebook.desks);
+    const n = countWord(desks.length);
     line.textContent = notebook.lists.size ? `${notebook.lists.size} open, ${notebook.homesSeen} homes` : "closed";
     fill(body,
-      h("p", {}, "Four landlords, four websites, no shared platform. Each has an assistant that can share its public list. The lists come to this page; your card does not go to them."),
-      h("ul", { class: "divide-y divide-line border-y border-line" }, Object.values(notebook.desks).map((desk) => {
+      h("p", {}, `${n[0].toUpperCase()}${n.slice(1)} landlords, ${n} websites, no shared platform. Each has an assistant that can share its public list. The lists come to this page; your card does not go to them.`),
+      h("ul", { class: "divide-y divide-line border-y border-line" }, desks.map((desk) => {
         const list = notebook.lists.get(desk.key);
         return h("li", { class: "flex flex-wrap items-baseline gap-x-3 py-2" }, h("a", { class: "link", href: desk.url, target: "_blank", rel: "noopener" }, desk.name), h("span", { class: "text-sm text-soft" }, desk.kind), h("span", { class: "ml-auto font-bold" }, list ? `${list.homes.length} ${list.homes.some((card) => card.lang) ? "handwritten cards" : "homes"}` : "not asked yet"));
       })),
-      h("details", {}, h("summary", { class: "cursor-pointer font-bold" }, "Add adverts from anywhere"),
-        h("form", { class: "mt-3 space-y-3", onsubmit: (event) => { event.preventDefault(); this.onPaste(event.target.elements.adverts); } },
-          h("p", {}, "Paste swap adverts from a group chat, a noticeboard or another site, with an empty line between them. The card reader turns them into cards, and they can join a ring."),
-          h("textarea", { name: "adverts", class: "field", rows: 5, "aria-label": "Adverts", placeholder: "2 bed flat in Canalside, first floor, £480 a month, pets ok. Looking for a 1 bed on the Hill…" }),
-          h("button", { class: "button-quiet" }, "Add these adverts"))));
+      this.moreDoors, this.moreAdverts);
+  }
+
+  /** A form for one more landlord. Any swap desk will do, whoever runs it and wherever it is. */
+  static moreDoors(onDoor) {
+    const wrong = h("p", { class: "text-warn", role: "alert" });
+    const add = async (event) => {
+      event.preventDefault();
+      const { address } = event.target.elements;
+      wrong.textContent = "";
+      try { await onDoor(address.value); address.value = ""; } catch (error) { wrong.textContent = error.message; address.focus(); }
+    };
+    return h("details", {}, h("summary", { class: "cursor-pointer font-bold" }, "Add another landlord's door"),
+      h("form", { class: "mt-3 space-y-3", novalidate: true, onsubmit: add },
+        h("p", {}, "Any swap desk can join, whoever runs it and wherever it is. It needs no permission from us. ", h("a", { class: "link", href: "make-a-desk.html" }, "Make one from a spreadsheet"), ", or paste an address."),
+        h("div", { class: "flex flex-wrap gap-3" }, h("input", { name: "address", class: "field w-auto min-w-0 grow", "aria-label": "Address of a swap desk", placeholder: "https://…", inputmode: "url", autocomplete: "off" }), h("button", { class: "button-quiet" }, "Add this door")),
+        wrong));
+  }
+
+  static moreAdverts(onPaste) {
+    return h("details", {}, h("summary", { class: "cursor-pointer font-bold" }, "Add adverts from anywhere"),
+      h("form", { class: "mt-3 space-y-3", onsubmit: (event) => { event.preventDefault(); onPaste(event.target.elements.adverts); } },
+        h("p", {}, "Paste swap adverts from a group chat, a noticeboard or another site, with an empty line between them. The card reader turns them into cards, and they can join a ring."),
+        h("textarea", { name: "adverts", class: "field", rows: 5, "aria-label": "Adverts", placeholder: "2 bed flat in Canalside, first floor, £480 a month, pets ok. Looking for a 1 bed on the Hill…" }),
+        h("button", { class: "button-quiet" }, "Add these adverts")));
   }
 
   // --- 3 ------------------------------------------------------------------------------
@@ -123,7 +148,9 @@ export class Steps {
     line.textContent = notebook.homesSeen ? `${notebook.rings.length} ${notebook.rings.length === 1 ? "ring" : "rings"} possible, ${read} ${read === 1 ? "note" : "notes"} read` : "";
     fill(body,
       best && notebook.finder ? [h("h3", { class: "font-bold" }, best.state === "nearly" ? "One question away" : "The best ring"), this.moves(best)] : h("p", {}, notebook.homesSeen ? "No ring is possible yet." : "Nothing to look through yet."),
-      notes.length ? [h("h3", { class: "pt-2 font-bold" }, "What the notes say"), h("ul", { class: "grid gap-5 sm:grid-cols-2" }, notes.map((note) => this.note(note)))] : null);
+      notes.length ? [h("h3", { class: "pt-2 font-bold" }, "What the notes say"),
+        this.isDemo() && notebook.lists.size ? h("p", { class: "text-sm" }, "The demo voice is a script and cannot understand what people write. For the noticeboard's cards it files facts that we wrote down beforehand. A real model reads each card itself.") : null,
+        h("ul", { class: "grid gap-5 sm:grid-cols-2" }, notes.map((note) => this.note(note)))] : null);
   }
 
   moves(ring) {
@@ -207,9 +234,9 @@ export class Steps {
     line.textContent = receipt ? receipt.reference : papers?.sealed ? "ready" : "";
     if (!papers?.sealed) { fill(body, h("p", {}, "Nothing to hand in yet. Every household has to say yes first.")); return; }
     fill(body,
-      receipt ? h("div", { class: "border-l-4 border-good bg-sunk p-4" }, h("p", { class: "font-display text-2xl" }, receipt.reference), h("p", {}, `${receipt.name} took your ring in on ${dayWords(receipt.received)}.${receipt.reply_by ? ` It answers by ${dayWords(receipt.reply_by)}.` : ""}`))
+      receipt ? h("div", { class: "border-l-4 border-good bg-sunk p-4" }, h("p", { class: "font-display text-2xl" }, receipt.reference), h("p", {}, `${receipt.by === "email" ? `Your email brings the ring to ${receipt.name}` : `${receipt.name} took your ring in on ${dayWords(receipt.received)}`}.${receipt.reply_by ? ` It answers by ${dayWords(receipt.reply_by)}.` : ""}`))
         : h("p", {}, landlord ? `${landlord.name} opens its own window for this. You type your name and tenancy number there, not here.` : "Your home is on a noticeboard, not on a landlord's list. Take the link to your landlord."),
-      h("p", {}, `What goes along: ring ${papers.code}, its ${papers.ring.homes.length} home numbers, the dates and ${papers.yeses.length} signatures. No names.`),
+      h("p", {}, `What goes along: ring ${papers.code}, its ${papers.ring.homes.length} home numbers, what each home is like, the dates and ${papers.yeses.length} signatures. No names.`),
       this.linkButtons(papers.ring),
       h("p", { class: "text-sm" }, "Nobody moves yet. Every landlord in the ring has to agree in writing first."));
   }

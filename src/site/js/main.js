@@ -3,6 +3,7 @@
 
 import { dayWords } from "../lib/dates.js";
 import { h, fill } from "../lib/dom.js";
+import { countWord } from "../lib/numbers.js";
 import { inline } from "../lib/assistant/words.js";
 import { ChatPanel } from "../lib/assistant/chat-panel.js";
 import { Dialogs } from "../lib/assistant/dialogs.js";
@@ -13,9 +14,11 @@ import { toTable } from "../lib/swap-card.js";
 import { Activity } from "./activity.js";
 import { areas, desks, laws, notebook } from "./app-state.js";
 import { demoRoles } from "./demo-roles.js";
+import { findDesk, setDoors } from "./doors.js";
 import { lawsFor } from "./law.js";
 import { RingTable, homeWords } from "./ring-table.js";
 import { Steps } from "./steps.js";
+import { wakeFor } from "./try-desk.js";
 import { VISITORS } from "./visitors.js";
 
 const at = (selector) => document.querySelector(selector);
@@ -33,23 +36,25 @@ class Page {
   async start() {
     this.activity = new Activity(at("#activity"), { desks });
     this.table = new RingTable(at("#ring"), { areas });
-    this.steps = new Steps(at("#steps"), { notebook, areas, onPaste: (field) => this.paste(field), linkFor: (ring) => this.ringLink(ring) });
+    this.steps = new Steps(at("#steps"), { notebook, areas, isDemo: () => this.room?.isDemo, onPaste: (field) => this.paste(field), onDoor: (address) => this.addDoor(address), linkFor: (ring) => this.ringLink(ring) });
     this.dialogs = new Dialogs({ explainVisit: (info) => this.explainVisit(info), describe: (item) => this.describe(item) });
     const askVisits = this.dialogs.askVisits.bind(this.dialogs);
     this.dialogs.askVisits = async (visits) => {
       const allowed = await askVisits(visits);
+      // A no counts as an answer too, so the page does not offer the same new door for ever.
+      for (const { key, name } of Object.values(desks)) if (visits.some((visit) => visit.peerLabel === name)) notebook.asked.add(key);
       for (const visit of allowed) this.activity.sent(visit.peerLabel, visit.requestText, this.explainVisit(visit).along);
       this.busy = allowed.length ? "knocking" : "";
       this.draw();
       return allowed;
     };
-    this.room = new EngineRoom({ base: new URL("./", document.baseURI).href, dialogs: this.dialogs, roles: demoRoles(await load("board-answers.json")), note: (text) => notebook.stepForAgents(text), ownWords: () => notebook.ownWords(), memory: LAST_EXCHANGE });
+    this.room = new EngineRoom({ base: new URL("./", document.baseURI).href, dialogs: this.dialogs, roles: demoRoles(await load("board-answers.json"), { desks, areas }), note: (text) => this.prepare(text), ownWords: () => notebook.ownWords(), memory: LAST_EXCHANGE });
     const settings = new SettingsDialog(this.room, { siteName: "Round the Houses" });
     at("#settings").addEventListener("click", () => settings.open());
     this.chat = new ChatPanel(at("#chat"), {
       room: this.room,
       name: "the assistant",
-      greeting: "Hello. I help tenants swap homes in a ring.\n\nTell me about your home and what you need next, in any language. Or pick somebody from Saltmere above, and use their words.",
+      greeting: (isDemo) => `Hello. I help tenants swap homes in a ring.\n\n${isDemo ? "Pick somebody from Saltmere above and use their words. Or tell me about your own home and what you need next. I am a script and read simple English. With an AI model of your own, any language works." : "Tell me about your home and what you need next, in any language. Or pick somebody from Saltmere above, and use their words."}`,
       placeholder: "I live in a one bedroom flat, four flights up…",
       say: (event) => this.activity.words(event, this.room.span(event.id)),
       language: () => notebook.language,
@@ -58,7 +63,7 @@ class Page {
     this.chat.onSaid = (text) => notebook.hear(text);
     this.chat.onAnswer = () => { notebook.takeReceipt(this.room.engine.slyData.ring_receipt); this.busy = ""; this.draw(); };
     this.chat.onError = () => { this.busy = ""; this.offerByHand(); this.draw(); };
-    this.room.addEventListener("ready", () => this.activity.follow(this.room));
+    this.room.addEventListener("ready", () => { this.activity.follow(this.room); this.draw(); });
     this.room.addEventListener("idle", () => this.draw());
     this.room.addEventListener("busy", () => { at("#side").scrollTo({ top: 0 }); this.draw(); });
     notebook.addEventListener("change", ({ detail }) => this.onChange(detail));
@@ -75,8 +80,17 @@ class Page {
     } catch (error) {
       this.chat.add("note", `The assistant could not start: ${error.message} You can still do every step with the buttons.`);
     }
+    const door = new URLSearchParams(location.search).get("desk");
+    if (door) await this.offerDoor(door);
     const wanted = location.hash.slice(1);
     if (VISITORS[wanted]) this.be(wanted);
+  }
+
+  /** Before each message: say which doors the agents may knock on, and what the page offers next. */
+  prepare(text) {
+    notebook.round = notebook.doors;
+    setDoors(this.room.engine, desks, notebook.round);
+    return notebook.stepForAgents(text);
   }
 
   // --- Whose move is it ------------------------------------------------------------------
@@ -90,7 +104,7 @@ class Page {
     at("#table").scrollIntoView();
     this.showPeople();
     if (VISITORS[who]) { this.chat.focus(); await this.chat.send(VISITORS[who].says); return; }
-    this.chat.add("them", "Tell me where you live now: bedrooms, stairs or a lift, the area, the rent. Then what you need next, and when you could move. You can also fill in the card by hand.\n\nSaltmere's areas are Harbour, Ropewalks, Canalside, Millrace, Hill and Northgate.");
+    this.chat.add("them", `Tell me where you live now: bedrooms, stairs or a lift, the area, the rent. Then what you need next, and when you could move. You can also fill in the card by hand.\n\n${list.format(Object.values(areas))} are the areas here.`);
     this.chat.input.focus();
   }
 
@@ -156,7 +170,12 @@ class Page {
 
   explainVisit({ requestText }) {
     const ring = /\bring [2-9A-Z]{4}-[2-9A-Z]{4}/.test(requestText) && notebook.papers?.sealed;
-    if (ring) return { goes: `These words, and the signed ring: ${notebook.papers.ring.homes.length} home numbers, the dates and the signatures.`, stays: "Every name, this chat, and what you told us about yourself.", along: "the signed ring" };
+    if (ring) {
+      const papers = `${countWord(notebook.papers.ring.homes.length)} home numbers, what each home is like, the dates and the signatures`;
+      return { goes: `These words, and the signed ring: ${papers}.`, stays: "Every name, this chat, and the rest of your card.", along: `the signed ring, with ${papers}` };
+    }
+    // Asking whether a household would take the visitor's home means describing that home.
+    if (new RegExp(`\\b${notebook.card.id}\\b`).test(requestText)) return { goes: "These words. They describe your home, not you.", stays: "Your name, the rest of your card, and this chat.", along: "" };
     return { goes: "These words, and nothing else.", stays: "Your card, your name and this chat.", along: "" };
   }
 
@@ -180,6 +199,32 @@ class Page {
     };
   }
 
+  // --- One more landlord -------------------------------------------------------------------------
+
+  /** Put a landlord's desk on the ring road, for as long as this tab is open. Throws a sentence for the visitor. */
+  async addDoor(address) {
+    if (this.room.isBusy) throw new Error("The agents are at work. Add the door when they have finished.");
+    await wakeFor(address);
+    const desk = await findDesk(address, desks);
+    notebook.addDesk(desk);
+    // The agents' actions name the desks, so the network has to be loaded again.
+    await this.room.reload();
+    this.chat.add("note", `${desk.name} has a door on the ring road now. Nobody has knocked on it yet.`);
+  }
+
+  /** A link may bring a landlord's address along. Another site is read only after a yes. */
+  async offerDoor(address) {
+    // A desk that was just made on this site's own page lies in this site's folder.
+    const here = new URL("./", document.baseURI).href;
+    const own = address.startsWith(here) && new URL(address).href.startsWith(here);
+    const answer = own ? "yes" : await Dialogs.ask({
+      title: "One more landlord?",
+      body: [h("p", {}, "This link wants to put another landlord's door on the ring road:"), h("p", { class: "bg-sunk p-2 font-mono text-sm break-all" }, address), h("p", {}, "If you agree, this page reads the desk's public file there. Nothing about you goes along.")],
+      buttons: [{ value: "yes", label: "Add this door" }, { value: "", label: "Not now", quiet: true }],
+    });
+    if (answer === "yes") await this.addDoor(address).catch((error) => this.chat.add("note", error.message));
+  }
+
   // --- Without the assistant ---------------------------------------------------------------------
 
   /** Offer to do the same step with plain code, when the model or the network fails. */
@@ -194,7 +239,7 @@ class Page {
       if (await this.dialogs.confirm([{ action: "propose_ring", origin: location.origin, arguments: { ring: next.code } }])) await notebook.propose(next.ring);
       return;
     }
-    const visits = Object.values(desks).map((desk) => ({ peerLabel: desk.name, peerOrigin: desk.url.replace(/^https?:\/\//, ""), requestText: "GET homes.json", desk }));
+    const visits = notebook.doors.map((desk) => ({ peerLabel: desk.name, peerOrigin: desk.url.replace(/^https?:\/\//, ""), requestText: "GET homes.json", desk }));
     for (const { desk } of await this.dialogs.askVisits(visits)) {
       try {
         const homes = await (await fetch(`${desk.url}homes.json`)).json();
@@ -236,7 +281,7 @@ class Page {
       h("caption", { class: "pb-2 text-left font-bold" }, `Of ${households} made-up households in Saltmere, how many could move?`),
       h("tbody", {}, rows.map(({ key, count }) => h("tr", {}, h("th", { scope: "row", class: "w-[45%] pr-4 align-middle text-[0.97rem] leading-tight font-normal" }, words[key]),
         h("td", { class: "align-middle" }, h("div", { class: "flex items-center gap-2" }, h("div", { class: `h-7 rounded-r-sm ${/ring/.test(key) ? "bg-accent" : "bg-soft"}`, style: { width: `${(count / households) * 84}%` } }), h("strong", {}, count))))))),
-    h("p", { class: "mt-2 text-sm text-soft" }, "Counted by the same code that looks for your ring, after every note has been read. A made-up town proves the arithmetic, not how a real town behaves."));
+    h("p", { class: "mt-2 text-sm text-soft" }, "Counted by the same code that looks for your ring, after every note has been read. Two of the 154 cards are scams and are left out. A made-up town proves the arithmetic, not how a real town behaves."));
   }
 
   showLaw() {

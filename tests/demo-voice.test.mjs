@@ -8,7 +8,10 @@ import { demoRoles } from "../src/site/js/demo-roles.js";
 import { pageLine } from "../src/site/js/page-line.js";
 import { VISITORS } from "../src/site/js/visitors.js";
 
-const roles = demoRoles({});
+const desk = (key, name, prefix) => ({ key, name, prefix, tool: key });
+const desks = { harbour_row: desk("harbour_row", "Harbour Row Homes", "HR"), millrace: desk("millrace", "Millrace Housing Co-op", "MC"), saint_brigids: desk("saint_brigids", "Saint Brigid's Trust", "SB"), canal_quarter: desk("canal_quarter", "Canal Quarter Tenants' Union", "CQ") };
+const areas = { harbour: "Harbour", hill: "St Brigid's Hill", canalside: "Canalside" };
+const roles = demoRoles({}, { desks, areas });
 const FRONT = "You are the assistant of Round the Houses.";
 const calls = (content) => DemoVoice.reply(roles, { messages: [{ role: "system", content: FRONT }, { role: "user", content }], tools: [] }).calls?.[0];
 const route = (content) => calls(content)?.[0];
@@ -51,6 +54,13 @@ test("somebody may ask a landlord in their own words", () => {
   assert.deepEqual(between("Saint Brigid's: Please tell us whether SB-19 would take four flights of stairs.").calls, [["saint_brigids", { request: "Please tell us whether SB-19 would take four flights of stairs." }]]);
   assert.deepEqual(between("the landlord: Please tell us whether SB-19 can have a cat?").calls, [["saint_brigids", { request: "Please tell us whether SB-19 can have a cat?" }]]);
   assert.match(between("them: Please tell us whether they like it").text, /^Which landlord should I ask/);
+  assert.match(between("Canal Quarter: Would CQ-05 take HR-12?").text, /^Which landlord should I ask/, "nobody can ask a noticeboard");
+});
+
+test("a desk's script reads the facts about a home on offer", () => {
+  const desk = (request) => DemoVoice.reply(roles, { messages: [{ role: "system", content: "You are the swap desk of Saint Brigid's Trust, a charity landlord." }, { role: "user", content: request }], tools: [] }).calls[0];
+  assert.deepEqual(desk("Would SB-19 take HR-12: 4 flights of stairs, no lift, 1 bedroom, Harbour, £428, pets allowed?"), ["website_ask_household", { home: "SB-19", beds: 1, stairs: 4, lift: false, rent: 428, pets: true, area: "Harbour" }]);
+  assert.deepEqual(desk("Do you have a two bed on the Hill?"), ["website_find_homes", { area: "St Brigid's Hill" }]);
 });
 
 test("the page's line comes off again", () => {

@@ -24,6 +24,7 @@ const refused = (one) => /^(The user declined|The visitor declined|Skipped|Error
 const failure = ({ data, status, text }) => (status === "cancelled" ? "All right, nothing was sent." : data?.ok === false ? data.say || data.reason : /^Error from/.test(text) ? text.replace(/^Error from tool '[^']*':\s*/, "") : "");
 
 const NOT_ENGLISH = "I am the demo voice, a script, and I read simple English only. A real model reads any language: open AI model settings to use one.\n\n";
+const NOT_KNOWN = "I am the demo voice, a script, and I have no answer to that. A real model may have one: open AI model settings to use it.\n\n";
 
 const frontDoor = role("You are the assistant of Round the Houses.", ({ request, note, results, earlier }) => {
   const last = results.at(-1);
@@ -35,8 +36,8 @@ const frontDoor = role("You are the assistant of Round the Houses.", ({ request,
     if (tool === "website_read_table") {
       if (data.say) return { text: data.say };
       const homes = data.homes.map((one) => `- **${one.home}**${one.landlord ? ` (${one.landlord})` : ""}: ${one.is}${one.wants ? `. Looking for: ${one.wants}` : ""}`);
-      const first = languageOf(request) === "en" ? "" : NOT_ENGLISH;
-      return { text: homes.length ? homes.join("\n") : `${first}${data.answer.split("Then end with this: ")[1]}` };
+      const sorry = languageOf(request) === "en" ? NOT_KNOWN : NOT_ENGLISH;
+      return { text: homes.length ? homes.join("\n") : `${sorry}${data.answer.split("Then end with this: ")[1]}` };
     }
     return { text: said(last) };
   }
@@ -57,7 +58,7 @@ const frontDoor = role("You are the assistant of Round the Houses.", ({ request,
   const country = COUNTRIES.exec(request)?.[0];
   const law = lawTopic(request);
   if (law || country) return { calls: [["website_look_up_rights", { country: country || "England", about: law || "ring" }]] };
-  const homes = [...request.matchAll(/\b[A-Z]{2}-\d{2}\b/g)].map((one) => one[0]);
+  const homes = [...request.matchAll(/\b[A-Z]{1,4}-\d{1,3}\b/g)].map((one) => one[0]);
   if (facts.length > (homes.length || /\?\s*$/.test(request) ? 1 : 0)) return { calls: [["website_save_card", asArguments(facts)]] };
   const topic = homes.length ? "" : aboutTopic(request);
   if (topic) return { calls: [["website_explain_page", { about: topic }]] };
@@ -83,18 +84,22 @@ const cardReader = (answers) => role("You read notes that strangers pinned", ({ 
   return { calls: [["website_file_note", { card: note.card, ...asWholeNote(facts), ...Object.fromEntries(warnings.map(([kind, words]) => [kind, { words, value: "yes" }])) }]] };
 });
 
-const goBetween = role("You do one job per request.", ({ request, results, tools }) => {
+/** The landlord that a request names, or the one whose home it names. "St Brigid's" is Saint Brigid's. */
+function landlordIn(request, desks) {
+  const first = (text) => text.trim().toLowerCase().split(/[^\p{L}\p{N}]/u)[0].replace(/^st$/, "saint");
+  const prefix = /\b([A-Z]{1,4})-\d{1,3}\b/.exec(request)?.[1];
+  const all = Object.values(desks);
+  return all.find((desk) => first(desk.name) === first(request.split(":")[0])) || all.find((desk) => desk.prefix === prefix);
+}
+
+const goBetween = (desks) => role("You do one job per request.", ({ request, results, tools }) => {
   const last = results.at(-1);
   if (!last) {
     const code = CODE.exec(request)?.[0];
     if (code) return { calls: [["website_propose_ring", { ring: code }]] };
     if (/^hand/i.test(request)) return { calls: [["website_ready_papers", {}]] };
-    const [name, ...rest] = request.split(":");
-    // "Ask their landlord whether SB-19 …" names the landlord by the home's number.
-    const key = { harbour: "harbour_row", millrace: "millrace", saint: "saint_brigids", st: "saint_brigids" }[name.trim().toLowerCase().split(/\W/)[0]]
-      || { HR: "harbour_row", MC: "millrace", SB: "saint_brigids" }[/\b([A-Z]{2})-\d{2}\b/.exec(request)?.[1]];
-    const tool = tools.find((one) => key && one.endsWith(key));
-    return tool ? { calls: [[tool, { request: rest.join(":").trim() }]] } : { text: "Which landlord should I ask, and what exactly?" };
+    const desk = landlordIn(request, desks);
+    return tools.includes(desk?.tool) ? { calls: [[desk.tool, { request: request.slice(request.indexOf(":") + 1).trim() }]] } : { text: "Which landlord should I ask, and what exactly?" };
   }
   const wrong = failure(last);
   if (wrong) return { text: wrong };
@@ -107,4 +112,4 @@ const goBetween = role("You do one job per request.", ({ request, results, tools
 });
 
 /** All scripts. `answers` is the noticeboard's answer key, which stands in for reading. */
-export const demoRoles = (answers) => [frontDoor, doorKnocker, cardReader(answers), goBetween, deskRole];
+export const demoRoles = (answers, { desks, areas }) => [frontDoor, doorKnocker, cardReader(answers), goBetween(desks), deskRole(areas)];

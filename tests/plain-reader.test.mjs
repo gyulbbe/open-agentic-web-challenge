@@ -39,6 +39,7 @@ for (const [question, answer, expected] of [
   ["How many bedrooms do you need next?", "we are three people", { people: "3" }],
   ["How many bedrooms does your home have now?", "We could go up to £620 now.", { want_rent_max: "620" }],
   ["", "I could manage one flight of stairs.", { want_stairs_max: "1" }],
+  ["", "We need one bedroom, and four flights of stairs are fine.", { want_beds_max: "1", want_beds_min: "1", want_stairs_max: "4" }],
   ["", "Millrace ginge auch.", { want_areas: "millrace" }],
 ]) test(`"${answer}" answers "${question}"`, () => assert.deepEqual(values(answer, question), expected));
 

@@ -1,9 +1,18 @@
-// Swap cards from a spreadsheet and back, for the desk kit.
+// Swap cards from a spreadsheet, for the desk kit. The columns are "ref" for the home's
+// number, the fields of the swap card, "note" for the household's own words, and these:
 
-import { FIELDS, blankCard, parseValue, readField, writeField, cardProblems } from "./swap-card.js";
+import { FIELDS, blankCard, parseValue, writeField, cardProblems } from "./swap-card.js";
 
-/** The columns of the spreadsheet, in order. "ref" and "note" are plain text. */
-export const COLUMNS = ["ref", ...Object.keys(FIELDS), "note"];
+/**
+ * What a household would also take if somebody asks. Each column belongs to a topic, reads its
+ * cell like the wish beside it, and has words of its own for when "would_say" is empty.
+ */
+const WOULD = {
+  would_stairs_max: { topic: "stairs", like: "want_stairs_max", fact: "stairsMax", says: (n) => `Yes, up to ${n} ${n === 1 ? "flight" : "flights"} of stairs.` },
+  would_rent_max: { topic: "rent", like: "want_rent_max", fact: "rentMax", says: (n) => `Yes, up to £${n} a month.` },
+  would_beds_max: { topic: "beds", like: "want_beds_max", fact: "bedsMax", says: (n) => `Yes, up to ${n} bedrooms.` },
+  would_areas: { topic: "area", like: "want_areas", fact: "areas", says: (slugs, areas) => `Yes, ${slugs.map((slug) => areas[slug]).join(" or ")} would do as well.` },
+};
 
 /** Split CSV text into rows. Handles quoted cells, commas, semicolons or tabs, and CRLF. */
 export function readCsv(text) {
@@ -35,15 +44,17 @@ export function readCsv(text) {
 /**
  * Turn a spreadsheet into swap cards.
  *
- * @returns {{cards: object[], problems: {row:number, why:string}[]}} the cards that can be
- *   used, and what is wrong with the rest, by spreadsheet row number
+ * @returns {{cards: object[], flex: object, problems: {row:number, why:string}[]}} the cards
+ *   that can be used, the answers their households would give, by home number, and what is
+ *   wrong with the rest, by spreadsheet row number
  */
 export function cardsFromCsv(text, { areas = {}, desk = "" } = {}) {
   const rows = readCsv(text);
   const problems = [];
-  if (!rows.length) return { cards: [], problems: [{ row: 1, why: "The sheet is empty." }] };
+  const flex = {};
+  if (!rows.length) return { cards: [], flex, problems: [{ row: 1, why: "The sheet is empty." }] };
   const head = rows[0].map((cell) => cell.trim().toLowerCase().replace(/[\s-]+/g, "_"));
-  if (!head.includes("ref")) return { cards: [], problems: [{ row: 1, why: "The first row needs a \"ref\" column." }] };
+  if (!head.includes("ref")) return { cards: [], flex, problems: [{ row: 1, why: "The first row needs a \"ref\" column." }] };
   const cards = [];
   const seen = new Set();
   rows.slice(1).forEach((cells, i) => {
@@ -54,24 +65,26 @@ export function cardsFromCsv(text, { areas = {}, desk = "" } = {}) {
     if (seen.has(id)) { problems.push({ row, why: `The ref ${id} is used twice.` }); return; }
     seen.add(id);
     const card = blankCard(id, desk);
-    for (const name of Object.keys(FIELDS)) {
-      if (!head.includes(name) || !at(name)) continue;
-      const value = parseValue(name, at(name), areas);
+    const read = (name, like = name) => {
+      if (!head.includes(name) || !at(name)) return undefined;
+      const value = parseValue(like, at(name), areas);
       if (value === undefined) problems.push({ row, why: `${id}: "${at(name)}" does not fit the column ${name}.` });
-      else writeField(card, name, value);
+      return value;
+    };
+    for (const name of Object.keys(FIELDS)) {
+      const value = read(name);
+      if (value !== undefined) writeField(card, name, value);
     }
     if (head.includes("note")) card.note = at("note").slice(0, 600);
+    const answers = Object.entries(WOULD).flatMap(([name, { topic, like, fact, says }]) => {
+      const value = read(name, like);
+      return value === undefined ? [] : [{ topic, yes: true, [fact]: value, says: at("would_say").slice(0, 200) || says(value, areas) }];
+    });
     const wrong = cardProblems(card);
-    if (wrong.length) problems.push({ row, why: `${id}: ${wrong[0]}` });
-    else cards.push(card);
+    if (wrong.length) { problems.push({ row, why: `${id}: ${wrong[0]}` }); return; }
+    if (answers.length) flex[id] = answers;
+    card.ask = answers.map((one) => one.topic);
+    cards.push(card);
   });
-  return { cards, problems };
-}
-
-/** Turn swap cards into a spreadsheet, for a file that people can edit. */
-export function csvFromCards(cards) {
-  const quote = (value) => (/[",;\n]/.test(value) ? `"${value.replace(/"/g, "\"\"")}"` : value);
-  const words = (value) => (value === null || value === undefined ? "" : value === true ? "yes" : value === false ? "no" : Array.isArray(value) ? value.join(", ") || "any" : String(value));
-  const rows = cards.map((card) => COLUMNS.map((name) => quote(name === "ref" ? card.id : name === "note" ? card.note || "" : words(readField(card, name)))).join(","));
-  return `${[COLUMNS.join(","), ...rows].join("\n")}\n`;
+  return { cards, flex, problems };
 }

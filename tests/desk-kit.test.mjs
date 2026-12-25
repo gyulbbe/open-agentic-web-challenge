@@ -4,9 +4,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { inflateRawSync } from "node:zlib";
-import { COLUMNS, cardsFromCsv, csvFromCards } from "../src/lib/csv.js";
+import { cardsFromCsv } from "../src/lib/csv.js";
+import { FIELDS, readField } from "../src/lib/swap-card.js";
 import { zip } from "../src/lib/zip.js";
+import { ABOUT, SHEET } from "../src/desk-kit/example.js";
 import { FILLED, makeDesk } from "../src/desk-kit/make-desk.js";
+import { checkLink, letter, wayOf } from "../src/desk-kit/template/bridge/delivery.js";
+import { Desk } from "../src/desk-kit/template/desk-data.js";
+import { makeSigner, moveTerms, signYes, unpackLink } from "../src/lib/ring-terms.js";
 import { AgentNetwork, parseHocon, validateNetwork } from "../vendor/agentic-web/runtime/index.js";
 
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
@@ -17,8 +22,16 @@ const about = JSON.parse(read("src/desks/harbour-row/desk.json"));
 const homes = JSON.parse(read("src/desks/harbour-row/homes.json"));
 const flex = JSON.parse(read("src/desks/harbour-row/flex.json"));
 
-test("a list survives the way into a sheet and back", () => {
-  const { cards, problems } = cardsFromCsv(csvFromCards(homes), { areas: about.areas, desk: about.key });
+/** The list as somebody's spreadsheet program would save it. */
+function sheetOf(cards) {
+  const words = (value) => (value === null ? "" : value === true ? "yes" : value === false ? "no" : Array.isArray(value) ? value.map((slug) => about.areas[slug]).join(", ") || "any" : String(value));
+  const quote = (text) => (/[",\n]/.test(text) ? `"${text.replace(/"/g, "\"\"")}"` : text);
+  const rows = cards.map((card) => [card.id, ...Object.keys(FIELDS).map((name) => words(readField(card, name))), card.note].map(quote).join(","));
+  return [["ref", ...Object.keys(FIELDS), "note"].join(","), ...rows].join("\n");
+}
+
+test("a list survives the way through a sheet", () => {
+  const { cards, problems } = cardsFromCsv(sheetOf(homes), { areas: about.areas, desk: about.key });
   assert.deepEqual(problems, []);
   assert.deepEqual(cards.map(({ id, home, household, wants, from, to }) => ({ id, home, household, wants, from, to })), homes.map(({ id, home, household, wants, from, to }) => ({ id, home, household, wants, from, to })));
 });
@@ -30,7 +43,17 @@ test("sheets from other programs and people are read, and mistakes are named by 
   assert.equal(cards[0].home.area, "harbour");
   assert.deepEqual([...new Set(problems.map((one) => one.row))], [3, 4, 5]);
   assert.match(cardsFromCsv("home;beds\n1;2").problems[0].why, /"ref" column/);
-  assert.ok(COLUMNS.includes("want_rent_max"));
+});
+
+test("a sheet can say what a household would also take, and the desk answers with it", () => {
+  const { cards, flex, problems } = cardsFromCsv(SHEET, { areas: ABOUT.areas, desk: ABOUT.key });
+  assert.deepEqual(problems, []);
+  assert.deepEqual(cards.map(({ id, ask }) => [id, ask]), [["NL-01", ["stairs"]], ["NL-02", []], ["NL-03", ["rent", "area"]], ["NL-04", []]]);
+  const desk = new Desk(ABOUT, cards, flex);
+  const ask = (home, offered) => { const { answer, says } = desk.askHousehold({ home, beds: 3, stairs: 0, lift: false, area: "Canalside", rent: 640, pets: true, ...offered }); return [answer, says]; };
+  assert.deepEqual(ask("NL-03", { area: "Northgate" }), ["yes", "Yes, Northgate would do as well."]);
+  assert.deepEqual(ask("NL-03", { rent: 700 }), ["no", "No. That is further than they said they could go."]);
+  assert.equal(ask("NL-01", { beds: 2, rent: 500, stairs: 2 })[1], "Yes, two flights would do, if there is room for the pram downstairs.");
 });
 
 test("a desk is a valid agent network that shares only what it says", () => {
@@ -57,6 +80,34 @@ test("mistakes stop the kit with a reason", () => {
   const bad = makeDesk({ about: { ...about, key: "Harbour Row", areas: {} }, homes: [homes[0], homes[0]], flex: { "XX-1": [] }, template, bridgePage, runtime });
   assert.equal(bad.files.size, 0);
   for (const words of [/key needs/, /at least one area/, /twice/, /no such home/]) assert.ok(bad.problems.some((one) => words.test(one)), String(words));
+});
+
+test("a desk that takes in rings says how they reach the landlord", () => {
+  const details = { ...about, madeUp: false, contact: {} };
+  const problems = (more, ringCallers = ["https://round.example"]) => makeDesk({ about: { ...details, ...more }, homes, flex, ringCallers, template, bridgePage, runtime }).problems;
+  assert.match(problems({})[0], /Signed rings have to arrive somewhere/);
+  assert.match(problems({ inbox: "http://landlord.example/rings" })[0], /begins with https/);
+  for (const more of [{ contact: { email: "swaps@landlord.example" } }, { inbox: "https://landlord.example/rings" }, { madeUp: true }]) assert.deepEqual(problems(more), []);
+  assert.deepEqual(problems({}, []), [], "a desk that only shows its list needs neither");
+  assert.deepEqual([{ madeUp: true, inbox: "https://x.example" }, { inbox: "https://x.example", contact: { email: "a@b.example" } }, { contact: { email: "a@b.example" } }].map(wayOf), ["demo", "inbox", "email"]);
+});
+
+test("a tenant's email brings the landlord a ring of five that can be checked", async () => {
+  const ids = homes.slice(0, 5).map((card) => card.id);
+  const ring = { homes: ids, moves: ids.map((from, i) => ({ from, to: ids[(i + 1) % 5] })), window: { from: "2027-02-01", to: "2027-04-15" } };
+  const yeses = await Promise.all(ring.moves.map(async (_, i) => signYes(await makeSigner(), moveTerms(ring, i))));
+  const desk = new Desk({ ...about, madeUp: false, contact: { email: "swaps@harbour-row.example" } }, homes, flex);
+  const receipt = desk.receiptFor(await desk.checkRing({ ring, yeses }));
+  const link = await checkLink({ ring, yeses }, "https://harbour-row.example/desk/");
+  const { href, text } = letter(desk.about, { receipt, ring, link, tenant: { name: "Ann & Bob", tenancy: "HR/1?2=3" } });
+  assert.ok(href.length < 2000, `Chrome on Windows opens no email link of ${href.length} letters`);
+  const { protocol, pathname, searchParams } = new URL(href);
+  assert.deepEqual([protocol, pathname, searchParams.get("subject")], ["mailto:", "swaps@harbour-row.example", `Home swap, reference ${receipt.reference}`]);
+  const body = searchParams.get("body");
+  assert.equal(body, text);
+  assert.match(body, /Name: Ann & Bob\r\nTenancy number: HR\/1\?2=3\r\n/);
+  const papers = await unpackLink(/https:\/\/harbour-row\.example\/desk\/#ring=(\S+)$/.exec(body)[1]);
+  assert.equal((await desk.checkRing(papers)).signed, 5);
 });
 
 test("the ZIP file holds every file, letter for letter", async () => {

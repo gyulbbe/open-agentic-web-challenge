@@ -68,6 +68,8 @@ export const FIRST = [
   ["Is this real? Are those real people?", "website_explain_page", /real/],
   ["Who can see what I write here?", "website_explain_page", /privacy/],
   ["What does it cost?", "website_explain_page", /cost/],
+  ["Do you get my API key when I type it in?", "website_explain_page", /"key"/],
+  ["Which AI am I talking to?", "website_explain_page", /"ai"/],
   ["Do I need my landlord's permission for a swap in England?", "website_look_up_rights", /engl.*permission|permission.*engl/i],
   ["Hallo, wie funktioniert das hier?", "website_explain_page", /what|how/, "model only"],
   ["¿Esto cuesta algo?", "website_explain_page", /cost/, "model only"],
@@ -104,5 +106,14 @@ export const STORY = [
   ["ring proposed", "Yes, put it to everyone.", (now) => now.proposed],
   ["one question", "Yes, ask them that.", (now) => now.answers > 0],
   ["ring mended", "Go on then.", (now) => now.sealed],
+  ["handed in", "Yes please, hand it in.", (now) => Boolean(now.receipt)],
+];
+
+/** The same way with a landlord that the published network has never heard of. Only its list closes this ring. */
+export const FIFTH = [
+  ["the card", VISITORS.maya.says, (now) => now.gaps.length === 0],
+  ["four lists", "Yes, go ahead and ask them.", (now) => now.homes === 154],
+  ["the fifth list", "Yes, ask them too.", (now) => now.homes === 158],
+  ["ring complete", "Yes, put it to everyone.", (now) => now.sealed],
   ["handed in", "Yes please, hand it in.", (now) => Boolean(now.receipt)],
 ];

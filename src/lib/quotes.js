@@ -234,12 +234,19 @@ function mixedUpDays(facts) {
   return [];
 }
 
-/** The same rule for warnings: a known kind, and words that are really there. */
+/** A small model once put "up to 650 pounds" here, for a family that says what rent it can pay. */
+const CLEAR_YES = /^\W*(?:yes|true)\b/i;
+
+/** The same rule for warnings: a known kind, a clear yes, and words that are really there. */
 export function checkWarnings(warnings, source) {
   const kept = [];
+  const plain = plainWarnings(source);
   for (const { kind, quote, value = "yes" } of warnings) {
-    const words = NOTHING.test(String(quote ?? "").trim()) || /^no\b/i.test(value) ? "" : findWords(quote, source);
-    if (Object.hasOwn(WARNINGS, kind) && words && !kept.some((one) => one.kind === kind)) kept.push({ kind, quote: words });
+    const words = NOTHING.test(String(quote ?? "").trim()) || !CLEAR_YES.test(value) ? "" : findWords(quote, source);
+    if (!Object.hasOwn(WARNINGS, kind) || !words || kept.some((one) => one.kind === kind)) continue;
+    // "£450 holding fee by bank transfer" asks for money. It does not ask for bank details too.
+    const other = plain.find((one) => placeOf(wordsOf({ quote: words }), wordsOf(one)) >= 0);
+    if (!other || other.kind === kind) kept.push({ kind, quote: words });
   }
   return kept;
 }

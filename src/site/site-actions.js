@@ -3,6 +3,7 @@
 // that comes next, and "now" is the tool to call before answering. Code writes both, so a
 // small model never has to count, plan or guess.
 
+import { count } from "./lib/numbers.js";
 import { FIELDS, isHomeNumber } from "./lib/swap-card.js";
 import { WARNINGS } from "./lib/quotes.js";
 import { ringCode } from "./lib/ring-terms.js";
@@ -13,7 +14,6 @@ const YEAR = 2027;
 const LANGUAGES = new Intl.DisplayNames("en", { type: "language" });
 const text = (description, maxLength = 200) => ({ type: "string", maxLength, description });
 const nothing = { type: "object", properties: {}, additionalProperties: false };
-const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const joined = (parts) => parts.join(", ").replace(/, ([^,]*)$/, " and $1");
 
 /**
@@ -116,18 +116,15 @@ export function actionsFor(notebook, laws) {
       inputSchema: nothing,
       slyData: { reads: Object.keys(notebook.desks).map((key) => `swap_list_${key}`), writes: [] },
       execute: async (_, { slyData = {} } = {}) => {
-        const came = [];
-        for (const key of Object.keys(notebook.desks)) {
-          const list = slyData[`swap_list_${key}`];
-          if (list && notebook.takeList(key, list)) came.push(notebook.desks[key].name);
-        }
-        if (!notebook.lists.size) return refuse("No list came in. The visitor may have said no, or no desk answered.");
-        if (!notebook.finder) return refuse(`The lists are here, ${count(notebook.homesSeen, "home")}, but the visitor's card is not ready.`);
-        const silent = Object.values(notebook.desks).filter((desk) => !notebook.lists.has(desk.key)).map((desk) => desk.name);
+        const came = notebook.round.filter(({ key }) => notebook.takeList(key, slyData[`swap_list_${key}`]));
+        if (!came.length) return refuse("No list came in. The visitor may have said no, or no desk answered.");
+        const homes = count(came.reduce((sum, { key }) => sum + notebook.lists.get(key).homes.length, 0), "home");
+        if (!notebook.finder) return refuse(`The lists are here, ${homes}, but the visitor's card is not ready.`);
+        const silent = notebook.round.filter((desk) => !came.includes(desk)).map((desk) => desk.name);
         const { rings } = notebook;
         const pairs = rings.filter((ring) => ring.homes.length === 2).length;
         const found = rings.length ? `${count(rings.length, "ring is possible", "rings are possible")}${pairs ? "" : ", and none of them is a plain two-way swap"}.` : "Nobody in town can swap with you one to one, and no ring is possible on what the lists say.";
-        return { ok: true, say: await say(`${count(notebook.homesSeen, "home")} came in from ${count(came.length, "desk")}.${silent.length ? ` ${joined(silent)} did not answer.` : ""} ${found}`), ...await ringReport() };
+        return { ok: true, say: await say(`${homes} came in from ${came.length === 1 ? came[0].name : count(came.length, "desk")}.${silent.length ? ` ${joined(silent)} did not answer.` : ""} ${found}`), ...await ringReport() };
       },
     },
     {
@@ -220,13 +217,13 @@ export function actionsFor(notebook, laws) {
     },
     {
       name: "explain_page",
-      description: "Explain this page and its assistant. Call it for a greeting, and for every question about what this is, how it works, what is real or made up, who sees the visitor's words, what it costs or who made it.",
+      description: "Explain this page and its assistant. Call it for a greeting, and for every question about what this is, how it works, what is real or made up, who sees the visitor's words, whether it is AI, what happens to an API key, what it costs or who made it.",
       effect: "read",
       inputSchema: {
         type: "object",
         additionalProperties: false,
         required: ["about"],
-        properties: { about: { type: "string", enum: ABOUT_TOPICS, description: "what: what this page does and what you can do, also for a greeting. how: how it works, step by step. real: what is real and what is made up. privacy: where the visitor's words, card and key go. cost: what it costs. maker: who made it." } },
+        properties: { about: { type: "string", enum: ABOUT_TOPICS, description: "what: what this page does and what you can do, also for a greeting. how: how it works, step by step. real: what is real and what is made up. ai: whether an AI, a script or a person answers. privacy: where the visitor's words and card go. key: what happens to an API key, and whether one is needed. cost: what it costs. maker: who made it." } },
       },
       execute: async ({ about }) => ({ ok: true, say: await say(ABOUT[about]) }),
     },

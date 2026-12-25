@@ -12,9 +12,9 @@ import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright-core";
 import { checkWarnings, WARNINGS } from "../src/lib/quotes.js";
-import { FIRST, PEOPLE, QUESTIONS, STORY, TALKS } from "./model-report-tasks.mjs";
+import { FIFTH, FIRST, PEOPLE, QUESTIONS, STORY, TALKS } from "./model-report-tasks.mjs";
 
-const { values: options } = parseArgs({ options: { router: { type: "string", default: "" }, model: { type: "string", default: "" }, site: { type: "string", default: "http://localhost:4100/" }, part: { type: "string", default: "first,cards,talks,notes,questions,story" }, runs: { type: "string", default: "1" }, share: { type: "string", default: "1/1" }, verbose: { type: "boolean", default: false } } });
+const { values: options } = parseArgs({ options: { router: { type: "string", default: "" }, model: { type: "string", default: "" }, site: { type: "string", default: "http://localhost:4100/" }, part: { type: "string", default: "first,cards,talks,notes,questions,story,fifth" }, runs: { type: "string", default: "1" }, share: { type: "string", default: "1/1" }, verbose: { type: "boolean", default: false } } });
 const read = async (file) => JSON.parse(await readFile(new URL(`../${file}`, import.meta.url), "utf8"));
 const [share, shares] = options.share.split("/").map(Number);
 const mine = (tasks) => tasks.filter((_, index) => index % shares === share - 1);
@@ -26,11 +26,12 @@ const first = mine(FIRST.filter(canAsk));
 const questions = mine(QUESTIONS.filter(canAsk));
 
 class Visit {
-  static async open(browser, { hash = "" } = {}) {
+  static async open(browser, { withFifth = false } = {}) {
     const visit = new Visit();
     visit.page = await (await browser.newContext({ viewport: { width: 1400, height: 1000 } })).newPage();
     visit.page.setDefaultTimeout(20_000);
-    await visit.page.goto(`${options.site}${hash}`);
+    await visit.page.goto(`${options.site}${withFifth ? "make-a-desk.html" : ""}`);
+    if (withFifth) for (const button of ["Make my desk", "Put its door on the ring road"]) await visit.page.click(`text=${button}`);
     await visit.page.waitForFunction(() => window.page?.room?.engine && !window.page.room.isBusy);
     if (options.model) await visit.page.evaluate((setup) => window.page.room.useOwnModel(setup), { key: process.env.MODEL_KEY || "local", router: options.router, model: options.model });
     return visit;
@@ -114,6 +115,20 @@ function mark(name, got, wanted, sheet) {
     sheet[right ? "right" : has === null || has === undefined || has === "YOU" ? "missing" : "wrong"] += 1;
     if (!right && has !== undefined && options.verbose) console.log(`  ${name} ${field}: wanted ${inOrder(value)}, got ${has === undefined || has === null ? "nothing" : plain(has)}`);
   }
+}
+
+/** Go through a story message by message, and stop at the first step that did not get there. */
+async function tell(visit, steps) {
+  let seconds = 0;
+  let done = 0;
+  for (const [name, text, reached] of steps) {
+    seconds += (await visit.say(text)).seconds;
+    if (!reached(await visit.state())) { console.log(`  stopped before: ${name}`); break; }
+    done += 1;
+  }
+  const { receipt } = await visit.state();
+  await visit.page.context().close();
+  return { line: `${done} of ${steps.length} steps${receipt ? `, receipt ${receipt}` : ""}`, seconds };
 }
 
 /** Send each message to a page of its own, and count how many reached the right tool. */
@@ -200,29 +215,20 @@ const PARTS = {
 
   questions: (browser) => ask(browser, questions, true),
 
-  async story(browser) {
-    const visit = await Visit.open(browser);
-    let seconds = 0;
-    let done = 0;
-    for (const [name, text, reached] of STORY) {
-      const { seconds: took } = await visit.say(text);
-      seconds += took;
-      if (!reached(await visit.state())) { console.log(`  stopped before: ${name}`); break; }
-      done += 1;
-    }
-    const { receipt } = await visit.state();
-    return { line: `${done} of ${STORY.length} steps${receipt ? `, receipt ${receipt}` : ""}`, seconds };
-  },
+  story: async (browser) => tell(await Visit.open(browser), STORY),
+
+  /** A landlord's site is made from the example spreadsheet, and its door goes on the ring road. */
+  fifth: async (browser) => tell(await Visit.open(browser, { withFifth: true }), FIFTH),
 };
 
 const browser = await chromium.launch({ channel: "chrome", headless: true });
-const perfect = { first: (line) => line.startsWith(`${first.length} of`), cards: () => true, talks: (line) => / 0 wrong, 0 missed/.test(line), notes: () => true, questions: (line) => line.startsWith(`${questions.length} of`), story: (line) => line.startsWith(`${STORY.length} of`) };
+const perfect = { first: (line) => line.startsWith(`${first.length} of`), cards: () => true, talks: (line) => / 0 wrong, 0 missed/.test(line), notes: () => true, questions: (line) => line.startsWith(`${questions.length} of`), story: (line) => line.startsWith(`${STORY.length} of`), fifth: (line) => line.startsWith(`${FIFTH.length} of`) };
 for (let run = 1; run <= Number(options.runs); run += 1) {
   for (const part of options.part.split(",")) {
     const { line, seconds } = await PARTS[part](browser);
     // Without a model the demo voice answers, and a script has to get everything right.
     if (!options.model && !perfect[part](line)) process.exitCode = 1;
-    console.log(`${part.padEnd(10)} ${line}. ${seconds.toFixed(1)} s ${{ first: "a question", cards: "a message", talks: "a message", notes: "a note", questions: "a question", story: "in all" }[part]}`);
+    console.log(`${part.padEnd(10)} ${line}. ${seconds.toFixed(1)} s ${{ first: "a question", cards: "a message", talks: "a message", notes: "a note", questions: "a question", story: "in all", fifth: "in all" }[part]}`);
   }
 }
 await browser.close();

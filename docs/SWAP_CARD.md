@@ -27,7 +27,8 @@ dependencies.
                  "rentMax": 560, "pets": true, "outdoor": false },
   "from": "2027-02-01",
   "to": "2027-04-30",
-  "note": ""
+  "note": "",
+  "ask": []
 }
 ```
 
@@ -54,6 +55,7 @@ dependencies.
 | `from`, `to` | First and last day on which the household could move | `YYYY-MM-DD` |
 | `note` | The household's own words, or empty | text up to 600 letters |
 | `lang` | Language of the note, when it is known | BCP 47 tag |
+| `ask` | What this household may be asked to bend on. The answer itself is not on the card | list of `stairs`, `area`, `rent`, `beds`, `outdoor`, `pets` |
 
 Every value may be `null`. A card can be used for matching when it has bedrooms on both sides and the
 household's size. Everything else can be asked for later.
@@ -79,6 +81,24 @@ and so is a home whose number does not start with the desk's own prefix.
 `rules` are the landlord's own limits: how many spare bedrooms a swap may leave (`spareRooms`), how many
 people to a bedroom (`perRoom`), and whether homes without steps are kept for people who cannot manage
 steps (`stepFreeForNeed`).
+
+## From a spreadsheet
+
+The desk kit reads a CSV file with one row for each household. `ref` is the home's number, `note` the household's own words, and the other columns are
+named like those of the table above. An empty cell means "not stated". A cell that does not fit its column is reported, and nothing is guessed.
+
+Many people would take a little more than they write down, if somebody asks. That is what these columns are for:
+
+| Column | What the household would also take |
+| --- | --- |
+| `would_stairs_max` | This many flights of stairs |
+| `would_rent_max` | This rent a month |
+| `would_beds_max` | This many bedrooms |
+| `would_areas` | These areas as well |
+| `would_say` | Its answer in its own words, or empty |
+
+The kit puts the topics into the card's `ask` and the answers into a file of their own, `flex.json`, for the desk's agent. A desk
+without a server serves that file like all others, so anybody can read it. Put nothing into the sheet that must stay private.
 
 ## When does a ring close?
 

@@ -5,6 +5,7 @@
 import { Desk } from "../desk-data.js";
 import { dayWords } from "../lib/dates.js";
 import { h } from "../lib/dom.js";
+import { checkLink, letter, post, wayOf } from "./delivery.js";
 
 export class HandInWindow {
   static definition(callers) {
@@ -55,7 +56,9 @@ export class HandInWindow {
         h("span", {}, h("span", { class: "font-mono font-bold" }, move.to), facts),
         desk.home(move.from) ? h("strong", { class: "ml-auto tag" }, "our tenant") : null);
     };
+    const way = wayOf(about);
     const error = h("p", { class: "text-warn font-bold", role: "alert", hidden: true });
+    const tell = (wrong) => { error.textContent = wrong; error.hidden = !wrong; };
     const name = h("input", { class: "field", name: "name", autocomplete: "off", required: true, maxlength: 80 });
     const tenancy = h("input", { class: "field", name: "tenancy", autocomplete: "off", required: true, maxlength: 30 });
     const honest = h("input", { type: "checkbox", name: "honest", class: "size-5 mt-0.5 shrink-0 accent-accent" });
@@ -69,15 +72,22 @@ export class HandInWindow {
       h("label", { class: "flex gap-3" }, honest, h("span", {}, "Nobody in this ring has paid, or been asked for, money.")),
       error,
       h("div", { class: "flex flex-wrap gap-3 pt-1" },
-        h("button", { type: "submit", class: "button" }, "Hand in this ring"),
+        h("button", { type: "submit", class: "button" }, way === "email" ? "Write the email" : "Hand in this ring"),
         h("button", { type: "button", class: "button-quiet", onclick: () => HandInWindow.cancel(state, box) }, "Do not hand it in")));
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       const wrong = !name.value.trim() ? "Type your name." : !tenancy.value.trim() ? "Type your tenancy number." : !honest.checked ? "Tick the box about money, or do not hand it in." : "";
-      error.textContent = wrong;
-      error.hidden = !wrong;
-      if (!wrong) HandInWindow.finish(state, box);
+      tell(wrong);
+      // A second press while the first one is still on its way must not bring the ring twice.
+      if (wrong || state.sending) return;
+      state.sending = true;
+      HandInWindow[way](state, box, { name: name.value.trim(), tenancy: tenancy.value.trim() }).catch((failed) => tell(failed.message)).finally(() => { state.sending = false; });
     });
+    const goes = {
+      demo: `${about.name} is made up, so nothing is sent. What you type is forgotten when this window closes.`,
+      inbox: `Your name, your tenancy number and the signed ring go to ${about.name}.`,
+      email: `Your own email program sends the ring to ${about.contact?.email}. Nothing goes anywhere before you press Send there.`,
+    }[way];
     box.append(
       h("header", { class: "border-b-4 border-accent pb-3" }, h("p", { class: "font-display text-xl" }, about.name), h("p", { class: "text-sm" }, about.kind)),
       h("h1", { class: "font-display text-3xl leading-tight", tabindex: "-1" }, `Hand in ring ${check.code}`),
@@ -85,21 +95,50 @@ export class HandInWindow {
       h("ol", { class: "divide-y divide-line border-y border-line" }, papers.ring.moves.map(line)),
       h("p", {}, `Everybody can move between ${dayWords(papers.ring.window?.from)} and ${dayWords(papers.ring.window?.to)}.`),
       form,
-      h("p", { class: "text-sm" }, `What you type stays on this site. ${caller} only gets our reference.`));
+      h("p", { class: "text-sm" }, `${goes} The page that brought you here only gets our reference.`));
     document.body.className = "bg-paper";
     document.body.replaceChildren(box);
     box.querySelector("h1").focus();
   }
 
-  static finish(state, box) {
-    const receipt = state.desk.takeIn(state.check);
-    box.replaceChildren(h("h1", { class: "font-display text-3xl leading-tight" }, "Thank you. We have your ring."), h("p", {}, `Your reference is ${receipt.reference}. This window closes now.`));
+  // --- The three ways to the landlord ---------------------------------------------------
+
+  static async demo(state, box) {
+    HandInWindow.finish(state, box, state.desk.receiptFor(state.check));
+  }
+
+  static async inbox(state, box, tenant) {
+    const { desk, papers, check } = state;
+    const receipt = desk.receiptFor(check);
+    await post(desk.about.inbox, { ...receipt, tenant, papers, check: await checkLink(papers, desk.page) });
+    HandInWindow.finish(state, box, receipt);
+  }
+
+  /** Only the tenant knows whether the email has left, so the window asks. */
+  static async email(state, box, tenant) {
+    const { desk, papers, check } = state;
+    const receipt = { ...desk.receiptFor(check), by: "email" };
+    const { text, href } = letter(desk.about, { receipt, tenant, ring: papers.ring, link: await checkLink(papers, desk.page) });
+    const mail = h("a", { class: "link", href }, "Open it again");
+    const copy = h("button", { type: "button", class: "link", onclick: async () => { copy.textContent = await navigator.clipboard.writeText(text).then(() => "Copied", () => "Could not copy it"); } }, "Copy its text");
+    box.replaceChildren(h("h1", { class: "font-display text-3xl leading-tight", tabindex: "-1" }, "Have you sent the email?"),
+      h("p", {}, `It goes to ${desk.about.contact.email} and says everything we need. Your reference is ${receipt.reference}.`),
+      h("p", {}, "No email program opened? ", mail, ", or: ", copy, "."),
+      h("div", { class: "flex flex-wrap gap-3" }, h("button", { type: "button", class: "button", onclick: () => HandInWindow.finish(state, box, receipt) }, "Yes, it is sent"), h("button", { type: "button", class: "button-quiet", onclick: () => HandInWindow.cancel(state, box) }, "No, I leave it")));
+    box.querySelector("h1").focus();
+    mail.click();
+  }
+
+  static finish(state, box, receipt) {
+    Desk.remember(receipt);
+    const mailed = receipt.by === "email";
+    box.replaceChildren(h("h1", { class: "font-display text-3xl leading-tight" }, mailed ? "Thank you." : "Thank you. We have your ring."), h("p", {}, `Your reference is ${receipt.reference}. This window closes now.`));
     state.resolve({
       ok: true,
       reference: receipt.reference,
       answer_by: receipt.reply_by ?? "Each home's own landlord answers.",
       // Finished sentences, because a model that words this itself may turn "taken in" into "accepted".
-      say: `${receipt.name} has ring ${receipt.code} now. The reference is ${receipt.reference}. It has not agreed to it yet: ${receipt.reply_by ? `it answers by ${dayWords(receipt.reply_by)}` : "each home's own landlord decides"}.`,
+      say: `${mailed ? `Your email brings ring ${receipt.code} to ${receipt.name}` : `${receipt.name} has ring ${receipt.code} now`}. The reference is ${receipt.reference}. It has not agreed to it yet: ${receipt.reply_by ? `it answers by ${dayWords(receipt.reply_by)}` : "each home's own landlord decides"}.`,
       sly_data: { ring_receipt: receipt },
     });
   }

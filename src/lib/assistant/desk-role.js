@@ -5,8 +5,15 @@ import { dayWords } from "../dates.js";
 
 const FLIGHTS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
 
+/** The area that a text names, among the ones this desk knows. "The Hill" is St Brigid's Hill. */
+function areaIn(text, areas) {
+  const said = (name) => new RegExp(`(?<!\\p{L})${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\p{L})`, "iu").test(text);
+  const names = Object.entries(areas).sort(([, a], [, b]) => b.length - a.length);
+  return (names.find(([, label]) => said(label)) || names.find(([slug]) => said(slug.replaceAll("_", " "))))?.[1];
+}
+
 /** Read the facts about a home out of a question such as "Would SB-19 take …? (HR-12: …)". */
-function factsIn(text) {
+function factsIn(text, areas) {
   const facts = {};
   const beds = /(\d)[ -]?bed/i.exec(text);
   const stairs = /(\d+|one|two|three|four|five|six)(?: more)? flights?/i.exec(text);
@@ -21,15 +28,17 @@ function factsIn(text) {
   else if (/pets? (is |are )?allowed|pets ok/i.test(text)) facts.pets = true;
   if (/garden/i.test(text)) facts.outdoor = "garden";
   else if (/balcony/i.test(text)) facts.outdoor = "balcony";
-  const area = /\b(harbour|ropewalks|canalside|millrace|northgate|st brigid's hill|hill)\b/i.exec(text);
-  if (area) facts.area = /hill/i.test(area[1]) ? "St Brigid's Hill" : area[1][0].toUpperCase() + area[1].slice(1).toLowerCase();
+  const area = areaIn(text, areas);
+  if (area) facts.area = area;
   return facts;
 }
 
 /** Put one tool's answer into a sentence or two. */
 function report({ tool, data, text }) {
   if (!data || typeof data !== "object") return `That did not work here: ${text}`;
-  if (data.ok === false) return data.reason;
+  // An action that did not come through, such as a window that the visitor left closed.
+  if (/bridge closed/.test(data.error)) return "The window was closed before the end, so there is no receipt.";
+  if (data.ok === false || data.error) return data.reason || data.error;
   if (tool === "website_read_swap_list") return `We have ${data.homes} on our list, last updated on ${dayWords(data.updated)}. The list went to your page.`;
   if (tool === "website_ask_household") return `${data.home} says: "${data.says}"`;
   if (tool === "website_hand_in_ring") return data.say;
@@ -38,7 +47,8 @@ function report({ tool, data, text }) {
   return `${data.found === 1 ? "One home fits" : `${data.found} homes fit`}:\n${data.homes.slice(0, 5).map((one) => `- **${one.home}**: ${one.is}`).join("\n")}${data.found > 5 ? "\n\nThe page shows them all." : ""}`;
 }
 
-export const deskRole = {
+/** The script of a desk's agent. `areas` are the desk's own: the short word and the printed name of each. */
+export const deskRole = (areas) => ({
   knows: (instructions) => /^\s*You are the swap desk of /m.test(instructions),
   answer({ request, results }) {
     const last = results.at(-1);
@@ -46,10 +56,10 @@ export const deskRole = {
     const code = /\b[2-9A-Z]{4}-[2-9A-Z]{4}\b/.exec(request)?.[0];
     if (code && /ring|hand|take in/i.test(request)) return { calls: [["website_hand_in_ring", { code }]] };
     const home = /\b[A-Z]{1,4}-\d{1,3}\b/.exec(request)?.[0];
-    if (home && /would|could|can |take|accept|manage|mind/i.test(request)) return { calls: [["website_ask_household", { home, ...factsIn(request.replace(home, "")) }]] };
+    if (home && /would|could|can |take|accept|manage|mind/i.test(request)) return { calls: [["website_ask_household", { home, ...factsIn(request.replace(home, ""), areas) }]] };
     if (/swap list|knock|whole list|your list/i.test(request)) return { calls: [["website_read_swap_list", {}]] };
     if (/rule|money|pay|cash|how long|wait|phone|contact|reach|allowed to/i.test(request)) return { calls: [["website_read_house_rules", {}]] };
-    const facts = factsIn(request);
+    const facts = factsIn(request, areas);
     const wishes = {};
     if (facts.beds) wishes.beds = facts.beds;
     if (facts.stairs === 0) wishes.no_steps = true;
@@ -60,4 +70,4 @@ export const deskRole = {
     if (Object.keys(wishes).length || /home|house|flat/i.test(request)) return { calls: [["website_find_homes", wishes]] };
     return { text: "I can look for homes on our list, read you our rules, or check whether one of our households would take a certain home. What would you like?" };
   },
-};
+});

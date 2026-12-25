@@ -8,16 +8,21 @@ import { fillText, networkFiles } from "./network-files.js";
 /** Template files that hold <<placeholders>>. All the others are copied as they are. */
 export const FILLED = ["index.html", "icon.svg", "network.hocon", "agent-manifest.json"];
 
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const INBOX = /^https:\/\/|^http:\/\/(?:localhost|127\.0\.0\.1)[:/]/;
 const ACCENTS = { council: "#1c5d8f", coop: "#2f7048", trust: "#7a3c78", board: "#8f4a00" };
 
 /** What is wrong with a desk's own details, in plain words. */
-export function aboutProblems(about) {
+export function aboutProblems(about, ringCallers = []) {
   const problems = [];
   if (!/^[a-z][a-z0-9_]{1,30}$/.test(about.key || "")) problems.push("The key needs 2 to 31 small letters, digits or underscores, starting with a letter.");
   if (!about.name?.trim()) problems.push("The desk needs a name.");
   if (!/^[A-Z]{1,4}$/.test(about.prefix || "")) problems.push("The prefix needs one to four capital letters.");
   if (!Object.keys(about.areas || {}).length) problems.push("Name at least one area.");
   if (!Object.hasOwn(ACCENTS, about.theme)) problems.push(`The theme is one of ${Object.keys(ACCENTS).join(", ")}.`);
+  // A tenant who has handed in a ring must be able to rely on it (see template/bridge/delivery.js).
+  if (about.inbox && !INBOX.test(about.inbox)) problems.push("The inbox needs an address that begins with https://.");
+  if (ringCallers.length && !about.madeUp && !about.inbox && !EMAIL.test(about.contact?.email || "")) problems.push("Signed rings have to arrive somewhere. Give an email address, or name no sites that may bring them.");
   return problems;
 }
 
@@ -43,7 +48,7 @@ function exampleQuestion(homes, flex) {
  * @returns {{files: Map<string,string>, problems: string[]}}
  */
 export function makeDesk({ about, homes, flex = {}, ringCallers = [], webring = null, template, bridgePage, runtime }) {
-  const problems = aboutProblems(about);
+  const problems = aboutProblems(about, ringCallers);
   const ids = new Set();
   for (const card of homes) {
     if (ids.has(card.id)) problems.push(`${card.id} is on the list twice.`);
@@ -56,7 +61,8 @@ export function makeDesk({ about, homes, flex = {}, ringCallers = [], webring = 
   const accent = ACCENTS[about.theme];
   const example = exampleQuestion(homes, flex);
   const kind = about.kind || "a landlord";
-  const words = { ...about, accent, example, protocol: about.key.replace(/_+/g, "-"), kind_lower: `${/^[aeiou]/i.test(kind) ? "an" : "a"} ${kind.toLowerCase()}` };
+  const who = `${/^[aeiou]/i.test(kind) ? "an" : "a"} ${kind.toLowerCase()}${about.place ? ` in ${about.place}` : ""}`;
+  const words = { ...about, accent, example, protocol: about.key.replace(/_+/g, "-"), who };
   const files = networkFiles({
     name: about.key,
     hocon: fillText(template["network.hocon"], words),
@@ -70,5 +76,10 @@ export function makeDesk({ about, homes, flex = {}, ringCallers = [], webring = 
   files.set("desk.json", `${JSON.stringify({ ...about, example, ringCallers, webring }, null, 2)}\n`);
   files.set("homes.json", `[\n${homes.map((card) => `  ${JSON.stringify(card)}`).join(",\n")}\n]\n`);
   files.set("flex.json", `${JSON.stringify(flex, null, 2)}\n`);
+  // Other sites can read a desk only from a host that lets them. GitHub Pages always does.
+  // Netlify and Cloudflare Pages read this file. And GitHub Pages skips folders that begin
+  // with a dot, unless there is a .nojekyll.
+  files.set("_headers", "/*\n  Access-Control-Allow-Origin: *\n");
+  files.set(".nojekyll", "");
   return { files, problems };
 }

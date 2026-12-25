@@ -1,21 +1,9 @@
 # How it is built
 
-Five static websites. No server of ours, no database, no build step in the browser. The agents run in
-the visitor's own tab, on the [agentic-web runtime](https://github.com/cognizant-ai-labs/agentic-web).
+Five static websites, and room for any number of others. No server of ours, no database, no build step in the browser. The agents
+run in the visitor's own tab, on the [agentic-web runtime](https://github.com/cognizant-ai-labs/agentic-web).
 
-```mermaid
-flowchart LR
-  subgraph tab["The visitor's browser tab"]
-    card["Your card<br/>(never leaves on its own)"]
-    front["front_door"] --> knocker["door_knocker"]
-    front --> reader["card_reader"]
-    front --> go["go_between"]
-    finder["Ring finder<br/>(plain code)"]
-  end
-  knocker -- "Please share your swap list." --> HR["Harbour Row Homes"] & MC["Millrace Co-op"] & SB["Saint Brigid's Trust"] & CQ["Canal Quarter board"]
-  HR & MC & SB & CQ -. "list, past the model" .-> finder
-  go -- "one question, or a signed ring" --> HR & MC & SB
-```
+![On the left Maya's browser tab with four agents. The front door cannot reach any other site, the door knocker never sees her card, the card reader cannot send anything, and the go-between never sees a note. Below them plain code decides: ring finder, quote or drop, signatures, the law. Arrows lead to four desks on the right: a request for the list, one question or the signed ring, and back come 154 homes past the model and a reference number.](images/how-it-is-built.png)
 
 ## Who may do what
 
@@ -24,7 +12,7 @@ The network is [`src/site/network.hocon`](../src/site/network.hocon). Each agent
 | Agent | Its job | It can not |
 | --- | --- | --- |
 | `front_door` | Talks with the visitor, keeps the card, looks up the law, explains the page | reach any other site |
-| `door_knocker` | Asks the four desks for their lists, starts the search | see the visitor's card |
+| `door_knocker` | Asks the desks for their lists, starts the search | see the visitor's card |
 | `card_reader` | Reads strangers' notes in any language, files facts and warnings | call anybody, or change anything but a note's file |
 | `go_between` | Asks one desk one question, puts a ring to everyone, hands it in | see a stranger's note |
 
@@ -35,7 +23,7 @@ on the desk's page and agents that knock from elsewhere.
 
 **1. Code counts, agents read.** Whether a ring closes is arithmetic, so
 [`ring-finder.js`](../src/lib/ring-finder.js) decides it, and tests compare it with trying every possibility. Agents do
-what code cannot: understand a visitor in any language, read *"Preciso de 3 quartos"* on a handwritten card, notice a
+what code cannot: understand a visitor in any language, read *"Precisamos de três quartos"* on a noticeboard, notice a
 note that wants money, put one clear question to another site.
 
 **2. The lists come to the visitor.** A search sends each desk five words. The card stays on the page, and
@@ -70,6 +58,23 @@ Together these let a 4B model on a home computer run the whole way from the firs
 [MODELS.md](MODELS.md) has the measurements, and [`small-models.js`](../src/lib/assistant/small-models.js) has what the
 page does about a small model's slips.
 
+## One more landlord
+
+The published network names four desks and is closed to all others. But a visitor can add any swap desk by its address, or follow a link with
+`?desk=` in it, which every desk made with the kit has. Nobody has to let it in. This is what happens ([`doors.js`](../src/site/js/doors.js)):
+
+1. The page reads the desk's public `desk.json`. When a link brought the address, and it is another site, the page asks first.
+2. It takes only what has the right shape: short plain names, areas, two house rules. The desk's own prose is never read. A desk with the
+   name or the letters of another one is refused, because nobody could tell their homes apart.
+3. The copy of the network that runs in this tab gets one more partner tool, one more allowed peer and one more list that it may take in. The
+   four agents, their instructions and their limits stay the same.
+4. Every question to the new desk needs the visitor's yes, like all the others. One message may reach four sites, so the page
+   knocks on the first four doors and offers the new one next.
+
+The page where people [make a desk](https://gyulbbe.github.io/open-agentic-web-challenge/make-a-desk.html) lets them try this before the desk is on any web host.
+A small service worker ([`sw.js`](../src/site/sw.js)) serves the new site out of the browser's own storage, with its own page, agent and bridge. To the
+ring road it is a desk like any other.
+
 ## The specification, part by part
 
 What the [minimum specification](https://github.com/cognizant-ai-labs/agentic-web/blob/main/docs/worldwide_agentic_web_mvp_spec.md) asks for, and where it is here.
@@ -83,7 +88,8 @@ What the [minimum specification](https://github.com/cognizant-ai-labs/agentic-we
 | 4. Any model | the settings dialog: provider address, model and key, or signing in to a router. The key stays in the tab unless the visitor asks the browser to keep it |
 | 5. Security and privacy | consent with the exact words before each contact, notes treated as data, limits on calls and time from the runtime |
 
-`node conformance/check_site.mjs` from the organisers' repository passes for all five addresses.
+`node conformance/check_site.mjs` from the organisers' repository passes for all five addresses. It also passes for a desk fresh from the
+kit, made in the browser from the example spreadsheet and unpacked on another host.
 
 ## When a note gives orders
 
@@ -105,8 +111,9 @@ It cannot get far:
 | When | To | What |
 | --- | --- | --- |
 | Knocking | each desk the visitor ticks | "Please share your swap list." |
-| Asking | one desk | one question about one household, by home number |
-| Handing in | the visitor's own landlord | the signed ring: home numbers, dates, signatures. No names |
+| Asking | one desk | one question about one household, by home number. When it is about the visitor's home, the question describes that home: bedrooms, stairs, area, rent, pets |
+| Handing in | the visitor's own landlord | the signed ring: home numbers, what each home is like, dates, signatures. No names |
+| Adding a landlord | that landlord's site | a request for its public file. Nothing about the visitor |
 | Always | the model provider the visitor chose | the conversation, with the visitor's own key, straight from the browser |
 
 The page asks before each of the first three, every time, also when a desk happens to share its web address. The runtime
@@ -116,12 +123,21 @@ The landlord's own window asks for the tenant's name and tenancy number. The pag
 and a date, nothing else. Between two web addresses the browser enforces that. Our five sites share one address on
 GitHub Pages, so there it is only our code that keeps them apart.
 
+Where the ring goes then depends on the landlord ([`delivery.js`](../src/desk-kit/template/bridge/delivery.js)). A desk is a folder of files and cannot store
+anything. So a real landlord names an address of its own that takes in rings, or an email address. The email has a link to the
+desk's own page, which checks every signature again. The kit refuses to make a desk that takes in rings and has neither. The landlords of
+Saltmere are made up: their window says that nothing is sent.
+
+A desk's agent also knows what a household would take if somebody asks. On a desk without a server these answers lie in a public
+file, like the list itself. A landlord who wants to keep them private needs a server for them.
+
 ## No key, no problem
 
 `agent-manifest.json` names a demo voice as the default model. It is a script that answers inside the page, in the same
 streaming format as a provider ([`demo-voice.js`](../src/lib/assistant/demo-voice.js)). The network, the tools, the
-questions to the visitor and the calls to the other sites are all real. Only the choice of words is scripted, and the
-page always says so.
+questions to the visitor and the calls to the other sites are all real. What a model would do is scripted: which tool to call, and
+what a text says. The script finds plain English patterns only, so for the noticeboard's 22 cards it files facts that we wrote down beforehand. The
+page says both where it happens.
 
 With a key from any OpenAI-compatible provider, or a model on the visitor's own computer, the same network runs on that
 model.

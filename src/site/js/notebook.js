@@ -3,7 +3,7 @@
 // website actions, and nothing in here talks to a model or to another site.
 
 import { RingFinder } from "../lib/ring-finder.js";
-import { AREA_ALIASES } from "../lib/town-story.js";
+import { countWord } from "../lib/numbers.js";
 import { accessWords, bedWords, blankCard, cardProblems, copyCard, fromTable, homeLine, isHomeNumber, openQuestions, parseValue, readField, wantsLine, writeField } from "../lib/swap-card.js";
 import { checkFacts, checkWarnings, NO_SENSE, plainWarnings, sameWords, WARNINGS } from "../lib/quotes.js";
 import { languageName, languageOf } from "../lib/language.js";
@@ -11,9 +11,10 @@ import { nowOrNext } from "../lib/now-or-next.js";
 import { plainAnswer } from "../lib/yes-no.js";
 import { makeSigner, moveTerms, ringCode, signYes, checkPapers } from "../lib/ring-terms.js";
 import { pageLine } from "./page-line.js";
-import { namesOwnHome, readBetter, readValue, saysAlso, speaksOfNext } from "./plain-reader.js";
+import { learnDesk, namesOwnHome, readBetter, readValue, saysAlso, speaksOfNext } from "./plain-reader.js";
 
-const READING = { areas: AREA_ALIASES, reread: readValue, correct: readBetter };
+/** The runtime lets one message reach this many other sites. */
+const DOORS_AT_ONCE = 4;
 const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
 export class Notebook extends EventTarget {
@@ -22,6 +23,7 @@ export class Notebook extends EventTarget {
     super();
     this.desks = desks;
     this.areas = areas;
+    this.reading = { areas, reread: readValue, correct: readBetter };
     this.cast = cast;
     this.pause = pause;
     this.begin();
@@ -36,6 +38,8 @@ export class Notebook extends EventTarget {
     this.facts = [];
     this.said = [];
     this.lists = new Map();
+    this.asked = new Set();
+    this.round = Object.values(this.desks);
     this.notes = new Map();
     this.pile = [];
     this.adverts = [];
@@ -84,7 +88,7 @@ export class Notebook extends EventTarget {
     // Nobody lives in two areas: "Millrace ginge auch" is about where they would go.
     const elsewhere = says !== "home" && this.card.home.area && saysAlso(latest) && !facts.some((one) => one.field === "want_areas");
     const meant = elsewhere ? facts.map((one) => (one.field === "home_area" ? { ...one, field: "want_areas" } : one)) : facts;
-    const { kept: found, dropped } = checkFacts(meant, source, { ...READING, about, sure: Boolean(says) });
+    const { kept: found, dropped } = checkFacts(meant, source, { ...this.reading, about, sure: Boolean(says) });
     // Earlier words that already tell about one home do not tell about the other one now,
     // unless the page has just asked: "The same as now" may well point back to them.
     const half = ({ field }) => /^(?:home|want)_/.exec(field)?.[0];
@@ -129,7 +133,7 @@ export class Notebook extends EventTarget {
 
   /** Set one field by hand, from the form on the page. */
   setField(field, raw) {
-    const value = raw === "" ? null : parseValue(field, raw, AREA_ALIASES);
+    const value = raw === "" ? null : parseValue(field, raw, this.areas);
     if (value === undefined) return false;
     writeField(this.card, field, value);
     this.facts = [...this.facts.filter((one) => one.field !== field), ...(value === null ? [] : [{ field, value, quote: "" }])];
@@ -149,7 +153,28 @@ export class Notebook extends EventTarget {
     return open;
   }
 
-  // --- The lists ----------------------------------------------------------------------
+  // --- The doors and their lists --------------------------------------------------------
+
+  /**
+   * One more landlord's desk (see doors.js). An area with the same printed name is the same
+   * place, whatever short word the desk's own files use for it.
+   */
+  addDesk(desk) {
+    const ours = new Map(Object.entries(this.areas).map(([slug, label]) => [label.toLowerCase(), slug]));
+    const slugs = Object.fromEntries(Object.entries(desk.areas).map(([slug, label]) => [slug, ours.get(label.toLowerCase()) ?? (Object.hasOwn(this.areas, slug) ? `${desk.key}_${slug}` : slug)]));
+    for (const [slug, label] of Object.entries(desk.areas)) this.areas[slugs[slug]] ??= label;
+    this.desks[desk.key] = { ...desk, slugs };
+    learnDesk(desk);
+    this.changed("desk", { key: desk.key });
+  }
+
+  /** The doors to knock on now. Ones that the visitor has not been asked about go first, then closed ones, then all again. */
+  get doors() {
+    const all = Object.values(this.desks);
+    const fresh = all.filter(({ key }) => !this.asked.has(key));
+    const closed = all.filter(({ key }) => !this.lists.has(key));
+    return [fresh, closed, all].find((some) => some.length).slice(0, DOORS_AT_ONCE);
+  }
 
   /** Take in one desk's list. A list that does not look like one is refused. */
   takeList(key, data) {
@@ -158,6 +183,9 @@ export class Notebook extends EventTarget {
     if (!desk || !cards) return false;
     // A desk speaks for its own homes only, so a number that belongs to somebody else is left out.
     const homes = cards.filter(({ id }) => new RegExp(`^${desk.prefix}-\\d{1,5}$`).test(id));
+    const place = (slug) => desk.slugs?.[slug] ?? slug;
+    for (const { home, wants } of homes) { home.area = place(home.area); wants.areas = wants.areas?.map(place) ?? null; }
+    this.asked.add(key);
     this.lists.set(key, { ...data, homes });
     if (homes.some((card) => card.lang)) {
       for (const card of homes) if (!this.notes.has(card.id)) this.notes.set(card.id, { id: card.id, lang: card.lang, note: String(card.note), state: "unread", facts: [], dropped: [], warnings: [] });
@@ -213,7 +241,7 @@ export class Notebook extends EventTarget {
   fileNote(id, facts, warnings) {
     const note = this.notes.get(id);
     if (!note) return null;
-    const { kept, dropped } = checkFacts(facts, note.note, READING);
+    const { kept, dropped } = checkFacts(facts, note.note, this.reading);
     // A reader who wrote words where numbers and dates belong gets the same note once more.
     if (!note.again && dropped.filter((one) => one.why === NO_SENSE).length > 2) {
       note.again = true;
@@ -301,7 +329,8 @@ export class Notebook extends EventTarget {
   /** Take in a desk's answer about one of its households. */
   useAnswer(answer) {
     if (!answer?.home || !["yes", "no", "no_answer"].includes(answer.answer)) return null;
-    this.answers.push({ ...answer });
+    const { area } = answer.offered ?? {};
+    this.answers.push({ ...answer, offered: { ...answer.offered, area: this.desks[answer.desk]?.slugs?.[area] ?? area } });
     this.refresh();
     this.changed("answer", { home: answer.home });
     return answer;
@@ -417,7 +446,7 @@ export class Notebook extends EventTarget {
   /** The visitor's own landlord, who takes in the ring. */
   get landlord() {
     const desk = this.desks[this.card.desk];
-    return desk && desk.key !== "canal_quarter" ? desk : null;
+    return desk?.takesRings ? desk : null;
   }
 
   takeReceipt(receipt) {
@@ -442,7 +471,10 @@ export class Notebook extends EventTarget {
    * model never has to work out the order of things.
    */
   async next() {
-    if (this.receipt) return { do: "done", say: `${this.receipt.name} has your ring under ${this.receipt.reference}. Nobody moves before every landlord has agreed in writing.` };
+    if (this.receipt) {
+      const { name, reference, by } = this.receipt;
+      return { do: "done", say: `${by === "email" ? `Your email brings the ring to ${name}` : `${name} has your ring`} under ${reference}. Nobody moves before every landlord has agreed in writing.` };
+    }
     if (this.papers?.sealed) {
       const { landlord } = this;
       return landlord
@@ -452,8 +484,8 @@ export class Notebook extends EventTarget {
     if (this.papers && !this.papers.broken) return { do: "wait", say: "The households are still answering." };
     const [gap] = this.gaps();
     if (gap) return { do: "card", field: gap.field, say: gap.ask };
-    if (!this.homesSeen) return { do: "knock", call: ["door_knocker", "Fetch the lists and look for rings."], button: "Knock on the four doors", message: "Knock on the doors and look for a ring.", say: "Your card is ready. Shall I ask the four landlords for their lists?" };
     const ready = (this.mended || this.rings).find((ring) => ring.state === "ready");
+    if (this.lists.size ? Object.keys(this.desks).some((key) => !this.asked.has(key)) : !ready) return this.knock();
     if (ready) {
       const ring = this.agreedWindow(ready);
       const code = await ringCode(ring);
@@ -471,6 +503,20 @@ export class Notebook extends EventTarget {
     const { question } = this;
     if (question) return { do: "ask", ...question, call: ["go_between", `${question.desk.name}: ${question.text}`], button: `Ask ${question.desk.name}`, message: `Ask ${question.desk.name}: ${question.text}`, say: `One question could ${this.mended ? "mend the ring" : "open a ring for you"}. Shall I ask ${question.desk.name}: “${question.text}”` };
     return { do: "give", call: ["website_what_if"], button: "What if I gave a little?", message: "What if I gave a little? Which small change would open rings?", say: "No ring is possible with these wishes. Shall I work out which small change would open one?" };
+  }
+
+  /** The offer to ask landlords for their lists. */
+  knock() {
+    const { doors, lists } = this;
+    const step = { do: "knock", call: ["door_knocker", "Fetch the lists and look for rings."] };
+    if (!lists.size && doors.length > 1) {
+      const some = `${doors.length < Object.keys(this.desks).length ? "first " : ""}${countWord(doors.length)}`;
+      return { ...step, button: `Knock on the ${some} doors`, message: "Knock on the doors and look for a ring.", say: `Your card is ready. Shall I ask the ${some} landlords for their lists?` };
+    }
+    const names = list.format(doors.map((desk) => desk.name));
+    return doors.length === 1
+      ? { ...step, button: `Knock at ${names}`, message: `Knock at ${names} and look for a ring.`, say: `Nobody has asked ${names} yet. Shall I ask for its list?` }
+      : { ...step, button: "Knock on the new doors", message: "Knock on the new doors and look for a ring.", say: `Nobody has asked ${names} yet. Shall I ask for their lists?` };
   }
 
   /** The line that the page adds under a visitor's message for the front agent. */

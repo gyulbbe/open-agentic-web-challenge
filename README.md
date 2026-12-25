@@ -6,7 +6,7 @@ If you rent from a council or a housing charity, you can wait on a list for anot
 who wants your home rarely has the home you want. So go round: you take theirs, they take the next one, and the last household
 takes yours. Everybody moves once.
 
-Round the Houses finds that ring. Your own browser knocks on every landlord's site, reads the handwritten notes on the
+Round the Houses finds that ring. Your own browser knocks on every landlord's site, reads the notes on the tenants'
 noticeboard too, asks one polite question where a ring almost closes, collects everybody's yes, and hands the signed
 ring to your landlord.
 
@@ -14,8 +14,10 @@ ring to your landlord.
 - Built for the [Open Agentic Web Challenge](https://cognizant-agenticweb.devpost.com/) on the open source
   [agentic-web runtime](https://github.com/cognizant-ai-labs/agentic-web)
 
+![Four brick houses on a ring road, each with a green tick, around a sign that reads VG6W-VC3B. Beside them the chat: Tomasz says no, Noor's landlord is asked one question, and the ring is complete.](docs/images/ring-complete.png)
+
 Saltmere, its four landlords and its 154 households are made up. The agents, the arithmetic, the signatures and the law
-are real.
+are real. In the picture a 4B open model on a home PC does the talking.
 
 ## One minute with Maya
 
@@ -23,20 +25,22 @@ are real.
    Her words become a card, and each fact shows the words it came from.
 2. **Knock on the four doors.** Four websites share their public lists. Her card stays on the page. Nobody in town can
    swap with her one to one.
-3. **Read the notes that matter.** The Canal Quarter's board is handwritten, in 15 languages. An agent reads six notes.
-   One is a scam and is set aside. One is from a family of five, in Portuguese, and it closes a ring of four.
+3. **Read the notes that matter.** The Canal Quarter has no list, only a noticeboard: 22 cards in people's own words, in 15
+   languages. An agent reads six of them. One is a scam and is set aside. One is from a family of five, in Portuguese, and it
+   closes a ring of four.
 4. **Put the ring to everyone.** Tomasz says no. His job changed. The page finds a way to mend the ring that needs one
    question: would Noor take a flat up four flights? Her landlord's agent knows: yes, if the cat may come.
 5. **Hand it in.** Everybody has signed. Maya's landlord opens its own window, checks every signature again, and gives a
    reference number.
 
-You can also start with your own home, paste adverts from anywhere, or send a ring round as a link that real people sign.
+You can also start with your own home, paste adverts from anywhere, add another landlord's desk by its address, or send a ring round as a link that
+real people sign.
 
 ## What agents do here that the plain web cannot
 
 - **They ask four websites at once, on your side.** Each landlord has its own site, list and rules. No shared
-  platform is needed, and no landlord has to join one.
-- **They read between the lines.** "Third floor but the lift is new", in Portuguese, on a card on a board.
+  platform is needed, and a fifth landlord needs nobody's permission to join.
+- **They read what people write to people.** "Up to two flights of stairs is no trouble", in Portuguese, on a card on a board.
 - **They ask what no list shows.** Noor's list entry says three flights at most. Her landlord knows she would take four.
 - **They stay small.** Agents read, ask and explain. Whether a ring closes is decided by tested code. So a 4B open model on
   a home PC is enough for the whole story, [measured](docs/MODELS.md).
@@ -44,10 +48,12 @@ You can also start with your own home, paste adverts from anywhere, or send a ri
 ## For landlords, councils and tenants' groups: the swap desk kit
 
 A swap desk is a small website with your list, your rules and one agent that any other site can ask. All four desks in the
-demo come out of this kit.
+demo come out of this kit. What comes out is a complete agentic site: it passes the
+[conformance check](https://github.com/cognizant-ai-labs/agentic-web/tree/main/conformance) of the Open Agentic Web Challenge as it is.
 
-**In the browser:** [Make a desk](https://gyulbbe.github.io/open-agentic-web-challenge/make-a-desk.html). Open a CSV file, press a button, get a ZIP file with
-a complete site. Nothing is uploaded.
+**In the browser:** [Make a desk](https://gyulbbe.github.io/open-agentic-web-challenge/make-a-desk.html). Open a CSV file and press a button. The desk runs
+at once, in your own browser: put its door on the ring road and see which rings it opens. With the example, a fifth landlord with four homes, Maya gets a
+ring that the four lists alone do not have. Then download the desk as a ZIP file for any web host. Nothing is uploaded.
 
 **On the command line:**
 
@@ -56,14 +62,15 @@ npx github:gyulbbe/open-agentic-web-challenge init my-desk
 npx github:gyulbbe/open-agentic-web-challenge build my-desk
 ```
 
-The format behind it is small and open: [the swap card](docs/SWAP_CARD.md).
+Every desk has a link that opens Round the Houses with its door on the ring road. Signed rings reach the landlord by email or in
+a system of its own, and the desk checks every signature again. The format behind it is small and open: [the swap card](docs/SWAP_CARD.md).
 
 ## Swap Day
 
 What if a whole town moved on one day? Rings compete for the same homes, so the question is which rings to pick.
 [Swap Day](https://gyulbbe.github.io/open-agentic-web-challenge/swap-day.html) evolves a plan while you watch. On 3 May, two-way swaps inside each landlord's own list would move 6 of
-152 households. Swaps across all lists would move 22. Rings move 74, and an exact solver confirms that no plan can do
-better.
+152 households. Swaps across all lists would move 22. Rings of up to five move 74, and an exact solver confirms that no plan can do
+better. (The town has 154 cards. Two are scams and are left out.)
 
 ## Run it yourself
 
@@ -98,6 +105,8 @@ npm test
 - A ring falls apart if one household or one landlord says no. That is why mending matters.
 - Rings do not build homes. If a town has too few big homes, some families stay stuck.
 - A signature shows that a browser agreed, not who held it. The landlord still checks its own tenant.
+- In the demo the page plays the other households: their yes or no is written down, and each gets a signing key of its own. The landlords are made
+  up too, so a ring that you hand in goes to nobody.
 - The rights panel quotes the law. It is not legal advice.
 
 ## Licence
