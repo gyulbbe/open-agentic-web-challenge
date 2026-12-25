@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { boardCard } from "../src/lib/town-story.js";
+import { boardCard, TOWN_AREAS } from "../src/lib/town-story.js";
 import { bedWords, COLUMNS, fromTable, homeNumbersIn, isHomeNumber, toTable, parseValue } from "../src/lib/swap-card.js";
 
 const read = (file) => JSON.parse(readFileSync(new URL(`../src/desks/${file}`, import.meta.url), "utf8"));
@@ -55,4 +55,7 @@ test("a value may come in the writer's own language, or with both days in it", (
   const range = "2027-03-01 to 2027-07-31";
   assert.deepEqual([parseValue("move_from", range), parseValue("move_to", range)], ["2027-03-01", "2027-07-31"]);
   assert.deepEqual([parseValue("move_from", "2027-03-01"), parseValue("move_to", "2027-05-31")], ["2027-03-01", "2027-05-31"]);
+  // The name of an area, also in American spelling and without its apostrophe.
+  for (const [raw, slug] of [["Harbor", "harbour"], ["the Harbour", "harbour"], ["Ropewalk", "ropewalks"], ["Saint Brigids Hill", "hill"], ["St. Brigid’s Hill", "hill"], ["the Hill", "hill"], ["Harbour Row", undefined], ["Quayside", undefined]]) assert.equal(parseValue("home_area", raw, TOWN_AREAS), slug, raw);
+  assert.deepEqual(parseValue("want_areas", "Harbor or the Hill", TOWN_AREAS), ["harbour", "hill"]);
 });

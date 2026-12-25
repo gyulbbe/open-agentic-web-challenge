@@ -56,7 +56,7 @@ export function actionsFor(notebook, laws) {
   /** The rings on the table, short enough for a small model. Once everybody has signed one, that is the only one that counts. */
   const ringReport = async () => {
     const signed = notebook.papers?.sealed ? { said: "everybody in it has said yes" } : {};
-    const rings = await Promise.all(notebook.talkedOf.slice(0, 3).map(async (ring) => ({ ring: await ringCode(ring), homes: ring.homes.length, moves: notebook.ringWords(ring), dates: `${ring.window.from} to ${ring.window.to}`, ...signed })));
+    const rings = await Promise.all(notebook.talkedOf.slice(0, 3).map(async (ring) => ({ ring: await ringCode(ring), homes: ring.homes.length, moves: notebook.ringWords(ring), dates: `${ring.window.from ?? "any day"} to ${ring.window.to ?? "any day"}`, ...signed })));
     const aside = notebook.aside.map(({ code }) => code);
     return { possible_rings: notebook.talkedOf.length, best_rings: rings, ...(aside.length ? { set_aside_by_the_visitor: aside } : {}) };
   };

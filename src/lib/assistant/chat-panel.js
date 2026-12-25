@@ -150,10 +150,13 @@ export class ChatPanel {
     }
   }
 
+  /**
+   * What went wrong, for the visitor. The runtime's messages say already what a provider
+   * answered, and what to do about it. An answer that breaks off has only the browser's words.
+   */
   static explain(error) {
-    const text = String(error?.message || error);
-    if (/401|403|unauthor|invalid.*key/i.test(text)) return "The provider did not accept your key. Open AI model settings and check it.";
-    if (/429|rate|quota/i.test(text)) return "The provider says: too many requests, or no credit left. Wait a minute, or pick another model.";
-    return `That did not work: ${text}`;
+    const why = String(error?.message || error).replace("⚙ ", "");
+    const broken = /^(?:network error|load failed|error in input stream|(?:the )?network connection was lost)\.?$/i.test(why);
+    return `That did not work. ${broken ? "The connection broke off in the middle of an answer. Please try again." : why}`;
   }
 }

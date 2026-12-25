@@ -4,6 +4,8 @@
 // never holds a name, an address or a reason. A field that nobody has stated is null, and
 // null is never treated as a yes. The written specification is docs/SWAP_CARD.md.
 
+import { areaKey } from "./areas.js";
+import { toDate } from "./dates.js";
 import { plainDigits } from "./numbers.js";
 
 export const CARD_VERSION = "0.1";
@@ -160,14 +162,6 @@ function toOutdoor(text) {
   return NO.has(text) ? "none" : named.length === 1 && !/^(?:no|kein|sin|sans|sem|senza|bez|geen|fără)\b/i.test(text) ? named[0] : undefined;
 }
 
-function toDate(text) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(text);
-  if (!match) return undefined;
-  const date = new Date(`${match[1]}-${match[2]}-${match[3]}T00:00:00Z`);
-  // A date such as 2027-02-31 rolls over, so compare it with what was written.
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === match[0] ? match[0] : undefined;
-}
-
 /**
  * Turn an agent's text value into card data.
  *
@@ -181,23 +175,19 @@ export function parseValue(name, raw, areas = {}) {
   if (!field || raw === null || raw === undefined) return undefined;
   const text = plainDigits(Array.isArray(raw) ? raw.join(",") : String(raw)).trim();
   const lower = text.toLowerCase();
-  const known = new Map();
-  for (const [slug, label] of Object.entries(areas)) {
-    known.set(slug.toLowerCase(), slug);
-    known.set(String(label).toLowerCase(), slug);
-  }
+  const known = new Map(Object.entries(areas).flatMap(([slug, label]) => [[areaKey(slug), slug], [areaKey(label), slug]]));
   switch (field.kind) {
     case "count": return /_beds/.test(name) && STUDIO.test(lower) ? 0 : toCount(text, field);
     case "yesno": return YES.has(lower) ? true : NO.has(lower) ? false : undefined;
     case "outdoor": return OUTDOOR.includes(lower) ? lower : toOutdoor(lower);
     // "2027-03-01 to 2027-07-31" tells both days. Each field takes its own.
     case "date": return toDate(name === "move_to" ? text.split(/\s+(?:to|until|till)\s+|\s*[–/]\s*/).at(-1) : text);
-    case "area": return known.get(lower);
+    case "area": return known.get(areaKey(lower));
     case "areas": {
       if (["any", "anywhere", "all", ""].includes(lower)) return [];
       const found = [];
       for (const part of lower.split(/\s*[,;/]\s*|\s+or\s+|\s+and\s+/)) {
-        const slug = known.get(part.trim());
+        const slug = known.get(areaKey(part));
         if (!slug) return undefined;
         if (!found.includes(slug)) found.push(slug);
       }

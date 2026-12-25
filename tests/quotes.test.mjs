@@ -183,6 +183,13 @@ test("the pattern check flags every risky card on the board and no honest one", 
   }
 });
 
+test("an amount over a thousand counts with and without its comma", () => {
+  for (const [source, value, quote, words] of [
+    ["My rent is £1,100 a month.", "1100", "£1100 a month", "£1,100 a month"], ["My rent is £1100.", "1,100", "£1,100", "£1100"], ["Die Miete ist 1.100 € im Monat.", "1100", "1100 €", "1.100 €"],
+  ]) assert.deepEqual(checkFacts([{ field: "home_rent", value, quote }], source).kept, [{ field: "home_rent", value: 1100, quote: words }], source);
+  assert.equal(findWords("£100", "My rent is £1,100."), "", "a hundred is another amount");
+});
+
 test("digits of other scripts are digits", () => {
   const source = "أدفع ٤٢٨ جنيها في الشهر، الطابق ٣";
   const { kept, dropped } = checkFacts([{ field: "home_rent", value: "428", quote: "428 جنيها" }, { field: "home_stairs", value: "٣", quote: "الطابق ٣" }], source);

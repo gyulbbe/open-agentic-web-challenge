@@ -3,8 +3,10 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { ChatPanel } from "../src/lib/assistant/chat-panel.js";
 import { fit, forgive, loopAt, sideBySide } from "../src/lib/assistant/small-models.js";
 import { validateData } from "../vendor/agentic-web/runtime/actions.js";
+import { ProviderHttpError } from "../vendor/agentic-web/runtime/provider-http-error.js";
 
 const text = { type: "string" };
 const schema = {
@@ -147,6 +149,22 @@ test("an answer that goes round in circles is cut off after the first round", as
   const own = new AbortController();
   own.abort(new Error("The visitor stopped it."));
   await assert.rejects(llm.chat({ messages: [], signal: own.signal }), /visitor stopped/);
+});
+
+test("a web page at the address is no model, and the visitor hears that", async () => {
+  const nothing = { content: "", toolCalls: [], finishReason: null, usage: null, model: null };
+  const llm = scripted(nothing, { ...nothing, finishReason: "stop", model: "a-model" });
+  const error = await llm.chat({ messages: [] }).catch((one) => one);
+  assert.equal(ChatPanel.explain(error), "That did not work. This address does not answer like a provider of models. Open AI model settings and check it.");
+  assert.equal(ChatPanel.explain(new TypeError("network error")), "That did not work. The connection broke off in the middle of an answer. Please try again.");
+  assert.equal((await llm.chat({ messages: [] })).content, "", "a model may well say nothing");
+});
+
+test("what a provider refuses is told in the provider's own words", () => {
+  const says = (status, message) => ChatPanel.explain(ProviderHttpError.fromReply(status, JSON.stringify({ error: { message } }), "https://models.example/v1", "sk-secret"));
+  assert.equal(says(401, "Incorrect API key sk-secret"), 'That did not work. The AI provider at models.example did not accept the key (HTTP 401). Check the key in AI model settings. It said: "Incorrect API key [key removed]"');
+  assert.match(says(500, "failed to generate a response"), /is busy or unavailable \(HTTP 500\)/);
+  assert.match(says(400, "You asked for 4012 tokens"), /refused the request \(HTTP 400\)\. It said: "You asked for 4012 tokens"$/);
 });
 
 test("a line break copied out of a tool's JSON becomes one again", async () => {

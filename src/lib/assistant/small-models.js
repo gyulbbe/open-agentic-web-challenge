@@ -125,6 +125,9 @@ function freshEyes(messages) {
   return [...messages.slice(0, first), { ...messages[first], tool_calls: [call] }, { ...messages[start], tool_call_id: call.id, name: call.function.name }, ...after];
 }
 
+/** True when nothing shows that a model has answered. A web page at the address looks like that to the runtime. */
+const isNobody = ({ content, toolCalls, finishReason, usage, model }) => !content && !toolCalls?.length && !finishReason && !usage && !model;
+
 /**
  * Help all agents that share a runtime's model client:
  * - values of the wrong type in a tool call are put right;
@@ -133,6 +136,7 @@ function freshEyes(messages) {
  * - a line break that a model copies out of a tool's JSON, as \n, becomes one again;
  * - after a server error the page asks once more, because a tool call with a bracket too
  *   many makes a local model's own server fail;
+ * - an address that answers without any model behind it is an error, and no empty answer;
  * - an agent that answers while its last result still names a job, in "now", is reminded once,
  *   also after a call that did not fit;
  * - a job marked "fresh" is seen without the ones before it;
@@ -140,10 +144,14 @@ function freshEyes(messages) {
  */
 export function forgive(llm, helpers = new Set()) {
   const chat = llm.chat.bind(llm);
-  const ask = (call) => listen(chat, call).catch((error) => {
-    if (!(error.status >= 500) || call.signal?.aborted) throw error;
-    return listen(chat, call);
-  });
+  const ask = async (call) => {
+    const answer = await listen(chat, call).catch((error) => {
+      if (!(error.status >= 500) || call.signal?.aborted) throw error;
+      return listen(chat, call);
+    });
+    if (isNobody(answer)) throw new Error("This address does not answer like a provider of models. Open AI model settings and check it.");
+    return answer;
+  };
   llm.chat = async (request) => {
     const { final, say } = resultOf(request.messages.at(-1));
     const job = openJob(request.messages);

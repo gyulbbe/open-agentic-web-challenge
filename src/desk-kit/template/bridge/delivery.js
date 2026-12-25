@@ -8,7 +8,7 @@
 //
 // The kit makes no desk that takes in rings without one of these (make-desk.js).
 
-import { dayWords } from "../lib/dates.js";
+import { spanWords } from "../lib/dates.js";
 import { packLink } from "../lib/ring-terms.js";
 
 export const wayOf = ({ madeUp, inbox }) => (madeUp ? "demo" : inbox ? "inbox" : "email");
@@ -32,7 +32,7 @@ export function letter({ name, contact }, { receipt, tenant, ring, link }) {
     `I would like to swap homes in ring ${receipt.code}. Every household in it has signed.`, "",
     `Reference: ${receipt.reference}`, `Name: ${tenant.name}`, `Tenancy number: ${tenant.tenancy}`, "",
     ...ring.moves.map(({ from, to }) => `${from} moves to ${to}`),
-    `Between ${dayWords(ring.window.from)} and ${dayWords(ring.window.to)}`, "",
+    `They can move ${spanWords(ring.window)}.`, "",
     "Nobody in this ring has paid, or been asked for, money.", "",
     `Check every signature: ${link}`,
   ].join("\r\n");

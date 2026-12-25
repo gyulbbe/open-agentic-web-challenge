@@ -10,7 +10,7 @@ import { plainAnswer } from "../lib/yes-no.js";
 import { FIELDS, homeNumbersIn } from "../lib/swap-card.js";
 import { aboutTopic, nearestTopic } from "./about-asks.js";
 import { lawTopic } from "./law.js";
-import { asArguments, asWholeNote, onlyAnAmount, readPlainly } from "./plain-reader.js";
+import { asArguments, asWholeNote, livesIn, onlyAnAmount, readPlainly } from "./plain-reader.js";
 import { meantHome, tableTalk } from "./table-talk.js";
 
 const role = (opening, answer) => ({ knows: (instructions) => instructions.trimStart().startsWith(opening), answer });
@@ -60,7 +60,7 @@ function lost(request, question, before) {
   const { kind } = asksForFact(question) ?? {};
   if (UNSURE.test(request)) return kind ? "A rough answer will do, and you can change it at any time." : "Take your time. Nothing happens before you say yes, and you can ask me about anything on the table first.";
   if (plainAnswer(request) === "no") return "All right. If you would rather watch first, press “Maya” above the picture.";
-  if (onlyAnAmount(request)) { const amount = /\d+(?:\.\d+)?/.exec(request)[0] + (isWeekly(request) ? " a week" : ""); return `Is that your rent now, or the most you could pay? Say “My rent is £${amount}” or “Up to £${amount}”.`; }
+  if (onlyAnAmount(request)) { const amount = /[\d,]*\d(?:\.\d+)?/.exec(request)[0] + (isWeekly(request) ? " a week" : ""); return `Is that your rent now, or the most you could pay? Say “My rent is £${amount}” or “Up to £${amount}”.`; }
   if (languageOf(request) !== "en") return NOT_ENGLISH;
   const hint = kind && !WANTS_TO_KNOW.test(request) ? ENOUGH[kind] : TRY;
   return /did not understand|did not get that/.test(before) ? `Sorry, I am only a script, and I did not get that either. ${hint}` : `${NOT_KNOWN} ${hint} ${REAL_MODEL}`;
@@ -160,7 +160,8 @@ const frontDoor = role("You are the assistant of Round the Houses.", ({ request,
   const law = lawTopic(request);
   if (law || (country && (LAWFUL.test(request) || /not legal advice/.test(earlier.at(-1)?.content)))) return { calls: [["website_look_up_rights", { country: country || "England", about: law || "ring" }]] };
   const homes = homeNumbersIn(request);
-  if (states && facts.length > (homes.length ? 1 : 0)) return { calls: [["website_save_card", asArguments(facts)]] };
+  // "What about HR-12?" names a home too. Only "I live in HR-12" says whose it is.
+  if (states && facts.length > (homes.length && !livesIn(request) ? 1 : 0)) return { calls: [["website_save_card", asArguments(facts)]] };
   if (topic) return { calls: [["website_explain_page", { about: topic }]] };
   return { calls: [["website_read_table", homes.length ? { homes: homes.slice(0, 4) } : {}]] };
 });

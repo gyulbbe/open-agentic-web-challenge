@@ -2,8 +2,9 @@
 // say, the rings, and who has said yes. The page draws it, the agents change it through
 // website actions, and nothing in here talks to a model or to another site.
 
+import { areaKey } from "../lib/areas.js";
 import { RingFinder } from "../lib/ring-finder.js";
-import { dayWords } from "../lib/dates.js";
+import { dayWords, today, toDate } from "../lib/dates.js";
 import { count, countWord } from "../lib/numbers.js";
 import { accessWords, bedWords, blankCard, cardProblems, copyCard, fromTable, homeLine, homeWords, isHomeNumber, leftOpen, NO_NUMBER, openQuestions, parseValue, readField, SOFT_TOPICS, wantsLine, writeField } from "../lib/swap-card.js";
 import { checkFacts, checkWarnings, NO_SENSE, NOT_THERE, plainWarnings, sameWords, warningWords } from "../lib/quotes.js";
@@ -12,7 +13,7 @@ import { nowOrNext } from "../lib/now-or-next.js";
 import { plainAnswer, wantsAnother } from "../lib/yes-no.js";
 import { makeSigner, moveTerms, ringCode, signYes, checkPapers } from "../lib/ring-terms.js";
 import { pageLine } from "./page-line.js";
-import { anywhere, learnDesk, liftBeside, namesOwnHome, readBetter, readValue, sameAsNow, saysAlso, speaksOfNext, wordsFor } from "./plain-reader.js";
+import { anywhere, learnDesk, liftBeside, livesIn, namesOwnHome, readBetter, readValue, sameAsNow, saysAlso, speaksOfNext, wordsFor } from "./plain-reader.js";
 
 /** The runtime lets one message reach this many other sites. */
 const DOORS_AT_ONCE = 4;
@@ -93,16 +94,18 @@ export class Notebook extends EventTarget {
     this.mended = null;
     this.ideas = null;
     this.papers = null;
+    /** Signed papers that a change to the card has made useless. Changing it back makes them good again. */
+    this.former = null;
     this.receipt = null;
     this.signers = new Map();
     this.finder = null;
     this.changed("begin");
   }
 
-  /** What the visitor has said about themselves, for keep-card.js. */
+  /** What the visitor has said about themselves, and the doors that they have added, for keep-card.js. */
   remember() {
     const { who, language, card, facts, said } = this;
-    return { who, language, card, facts, said };
+    return { who, language, card, facts, said, doors: Object.values(this.desks).filter((desk) => desk.slugs).map(({ url }) => url) };
   }
 
   /** Go on with a card that `remember` has given away before. */
@@ -167,10 +170,7 @@ export class Notebook extends EventTarget {
     // "The same as now" is what the card says of the home.
     const now = AS_NOW[asked] && sameAsNow(latest) ? readField(this.card, AS_NOW[asked]) : null;
     if (now !== null) instead(asked, asked === "want_areas" ? [now] : now, latest.trim());
-    if (number) {
-      this.card.id = number;
-      this.card.desk = Object.values(this.desks).find((desk) => number.startsWith(`${desk.prefix}-`))?.key || "";
-    }
+    if (number) this.nameHome(number);
     const { areas } = this.card.wants;
     for (const { field, value, quote } of kept) {
       // "We'd take Millrace too" adds an area to the others. It does not replace them.
@@ -201,6 +201,12 @@ export class Notebook extends EventTarget {
     return left.length ? left : null;
   }
 
+  /** Give the visitor's home its number, and see whose home that is. */
+  nameHome(number) {
+    this.card.id = number;
+    this.card.desk = (number !== NO_NUMBER && Object.values(this.desks).find((desk) => this.speaksFor(desk, number))?.key) || "";
+  }
+
   /** The visitor's home as the others see it. They say yes to exactly this. */
   get myHome() {
     const { id, home } = this.card;
@@ -212,14 +218,17 @@ export class Notebook extends EventTarget {
    * visitor's home as it was, and to one exact move each. A change that touches neither, such
    * as a higher limit for the rent, leaves every yes as it is.
    */
-  cardChanged() {
-    const { papers, receipt } = this;
+  cardChanged(byHand = false) {
+    const { receipt } = this;
+    const papers = this.papers ?? (this.former?.mine === this.myHome ? this.former : null);
+    this.papers = papers;
     this.refresh();
     const holds = papers && papers.mine === this.myHome && (papers.broken || this.stillFits(papers.ring));
+    if (papers) this.former = papers.sealed && !holds ? papers : null;
     if (papers && !holds) { this.papers = null; this.refresh(); }
     if (papers && !holds) this.effect = receipt ? `The ring that ${receipt.name} has still says what your card said before, so tell them about it.` : "The others said yes to what your card said before, so they have to be asked again.";
     else if (papers?.sealed) this.effect = "The ring still fits, so every yes still counts.";
-    this.changed("card");
+    this.changed("card", { byHand });
   }
 
   /** Does the visitor's own move in this ring still suit them, on its dates? */
@@ -254,7 +263,18 @@ export class Notebook extends EventTarget {
     this.facts = [...this.facts.filter((one) => one.field !== field), ...(value === null ? [] : [{ field, value, quote: "" }])];
     this.fillGaps();
     this.lastNoted = [field];
-    this.cardChanged();
+    this.effect = "";
+    this.cardChanged(true);
+    return true;
+  }
+
+  /** The same for the number of the home. Without one the card still works, but the page does not know the landlord. */
+  setNumber(raw) {
+    const number = String(raw).trim().toUpperCase().replace(/^([A-Z]{1,4}) ?(?=\d)/, "$1-");
+    if (number && !isHomeNumber(number)) return false;
+    this.nameHome(number || NO_NUMBER);
+    this.effect = "";
+    this.cardChanged(true);
     return true;
   }
 
@@ -275,11 +295,14 @@ export class Notebook extends EventTarget {
    * place, whatever short word the desk's own files use for it.
    */
   addDesk(desk) {
-    const ours = new Map(Object.entries(this.areas).map(([slug, label]) => [label.toLowerCase(), slug]));
-    const slugs = Object.fromEntries(Object.entries(desk.areas).map(([slug, label]) => [slug, ours.get(label.toLowerCase()) ?? (Object.hasOwn(this.areas, slug) ? `${desk.key}_${slug}` : slug)]));
+    const ours = new Map(Object.entries(this.areas).map(([slug, label]) => [areaKey(label), slug]));
+    const slugs = Object.fromEntries(Object.entries(desk.areas).map(([slug, label]) => [slug, ours.get(areaKey(label)) ?? (Object.hasOwn(this.areas, slug) ? `${desk.key}_${slug}` : slug)]));
     for (const [slug, label] of Object.entries(desk.areas)) this.areas[slugs[slug]] ??= label;
     this.desks[desk.key] = { ...desk, slugs };
     learnDesk(desk);
+    // Somebody may have named their home before their landlord had a door here.
+    const number = this.card.id === NO_NUMBER ? this.said.map(livesIn).find(Boolean) : this.card.id;
+    if (number && !this.card.desk) this.nameHome(number);
     this.changed("desk", { key: desk.key });
   }
 
@@ -571,6 +594,7 @@ export class Notebook extends EventTarget {
     const code = await ringCode(ring);
     const papers = { ring, code, yeses: [], answers: new Map(), sealed: false, broken: false, mine: this.myHome };
     this.papers = papers;
+    this.former = null;
     this.turnedDown.delete(offerKey(ring));
     const start = ring.homes.indexOf(this.card.id);
     const order = [...ring.homes.slice(start), ...ring.homes.slice(0, start)];
@@ -649,8 +673,8 @@ export class Notebook extends EventTarget {
     const { papers, landlord } = this;
     const { reference, code, received, reply_by, by } = receipt ?? {};
     if (!papers?.sealed || !landlord || receipt?.desk !== landlord.key || code !== papers.code || !/^[\w-]{3,40}$/.test(reference) || this.receipt?.reference === reference) return;
-    const day = (date) => (parseValue("move_to", String(date ?? ""), {}) === date ? date : null);
-    this.receipt = { name: landlord.name, reference, code, received: day(received) ?? new Date().toISOString().slice(0, 10), reply_by: day(reply_by), by: by === "email" ? by : undefined };
+    const day = (date) => (date && toDate(date) === date ? date : null);
+    this.receipt = { name: landlord.name, reference, code, received: day(received) ?? today(), reply_by: day(reply_by), by: by === "email" ? by : undefined };
     this.changed("receipt");
   }
 

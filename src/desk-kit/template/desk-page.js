@@ -1,7 +1,7 @@
 // The desk's own page: its homes, its rules and its assistant.
 
 import { Desk } from "./desk-data.js";
-import { dayWords } from "./lib/dates.js";
+import { dayWords, spanWords } from "./lib/dates.js";
 import { h, fill } from "./lib/dom.js";
 import { doorPicture } from "./lib/door.js";
 import { unpackLink } from "./lib/ring-terms.js";
@@ -32,7 +32,7 @@ class DeskPage {
 
   start() {
     this.ring = h("div", { class: "empty:hidden lg:col-span-2", role: "status" });
-    fill(document.querySelector("#page"), this.header(), h("main", { class: "mx-auto grid max-w-7xl gap-8 px-4 py-8 lg:grid-cols-[minmax(0,1fr)_23rem]" }, this.ring,
+    fill(document.querySelector("#page"), this.header(), h("main", { class: "mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 py-8 lg:grid-cols-[minmax(0,1fr)_23rem]" }, this.ring,
       h("section", { "aria-labelledby": "homes-title", class: "space-y-4" }, this.filters(), this.count, this.list),
       h("div", { class: "space-y-8" }, this.assistant(), this.rules(), this.forMachines())), this.footer());
     this.showHomes();
@@ -50,7 +50,7 @@ class DeskPage {
     if (!check?.ok) { box(false, "Do not rely on this ring", h("p", {}, check?.reason ?? "The link is damaged. Ask the tenant for it again.")); return; }
     const { ring } = papers;
     box(true, `Ring ${check.code}`,
-      h("p", {}, `All ${check.signed} signatures are good. Each covers one household's own move between ${dayWords(ring.window.from)} and ${dayWords(ring.window.to)}, and no two came from the same key.`),
+      h("p", {}, `All ${check.signed} signatures are good. Each covers one household's own move, ${spanWords(ring.window)}, and no two came from the same key.`),
       h("ol", { class: "divide-y divide-line border-y border-line" }, ring.moves.map(({ from, to }) => h("li", { class: "flex items-baseline gap-3 py-2" }, h("span", {}, h("strong", { class: "font-mono" }, from), " moves to ", h("strong", { class: "font-mono" }, to)), this.desk.home(from) ? h("strong", { class: "tag ml-auto" }, "our tenant") : null))),
       h("p", {}, "A signature shows that a browser agreed, not who held it. Ask your own tenant, and the landlords of the other homes, before you agree in writing."));
   }

@@ -38,6 +38,29 @@ test("who pays by the week may say so, and the card holds the rent by the month"
   await talk(await upTo.card(), [["£120 a week", /^Is that your rent now, or the most you could pay\? Say “My rent is £120 a week” or “Up to £120 a week”\./, { home_rent: 428, want_rent_max: 560 }]]);
 });
 
+test("the number of somebody's home may come at any time, and a question about a home is none", async () => {
+  const notebook = await talk(open(), [
+    ["I live in a 1 bed flat in Harbour, third floor, no lift, £428 a month. I need two bedrooms, up to £560, one flight at most", /Which areas would you move to\?/],
+    ["anywhere", /Your card is ready/],
+    ["What about HR-13?", /^- \*\*HR-13\*\*: not on any list that came in\.\n\nIf HR-13 is your own home, say “I live in HR-13”\./],
+    ["I live in HR-12", /^Your home is HR-12\. Your card is ready\./],
+    ["What about HR-13?", /^- \*\*HR-13\*\*: not on any list that came in\.\n\nYour card is ready/],
+    ["My home is HR-14, sorry", /^Your home is HR-14\./],
+  ]);
+  assert.deepEqual([notebook.card.id, notebook.landlord.name], ["HR-14", "Harbour Row Homes"]);
+  assert.deepEqual([notebook.card.home.beds, notebook.card.wants.rentMax], [1, 560]);
+});
+
+test("a slip about the home of today is put right in the home of today", async () => {
+  await talk(await upTo.card(), [
+    ["Sorry, I meant 2 bedrooms now not 1", /^Noted\. Your home: 2 bedrooms\./, { home_beds: 2, want_beds_min: 2, want_beds_max: 2 }],
+    ["It's a studio now, sorry", /^Noted\. Your home: a studio\./, { home_beds: 0, want_beds_min: 2 }],
+    ["between 2 and 4 bedrooms would be fine", /^Noted\. Your next home: 2 to 4 bedrooms\./, { home_beds: 0, want_beds_min: 2, want_beds_max: 4 }],
+    ["£1,100", /Say “My rent is £1,100” or “Up to £1,100”\./, { home_rent: 428 }],
+    ["Up to £1,100", /^Noted\. Your next home: up to £1100 a month\./, { want_rent_max: 1100 }],
+  ]);
+});
+
 test("the rent that somebody pays and the most that they could pay stay apart", async () => {
   await talk(open(), [
     ["It's in Harbour and I pay 430 quid a month", /^Noted\. Your home: Harbour, £430 a month\./, { home_rent: 430 }],

@@ -12,6 +12,7 @@ export const FILLED = ["index.html", "icon.svg", "network.hocon", "agent-manifes
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ADDRESS = /^https:\/\/|^http:\/\/(?:localhost|127\.0\.0\.1)[:/]/;
 const ACCENTS = { council: "#1c5d8f", coop: "#2f7048", trust: "#7a3c78", board: "#8f4a00" };
+const isSite = (text) => { try { return new URL(text).origin === text; } catch { return false; } };
 
 /** What is wrong with a desk's own details, in plain words. */
 export function aboutProblems(about, ringCallers = []) {
@@ -24,6 +25,7 @@ export function aboutProblems(about, ringCallers = []) {
   if (!Object.hasOwn(ACCENTS, about.theme)) problems.push(`The theme is one of ${Object.keys(ACCENTS).join(", ")}.`);
   // A tenant who has handed in a ring must be able to rely on it (see template/bridge/delivery.js).
   for (const name of ["inbox", "answers"]) if (about[name] && !ADDRESS.test(about[name])) problems.push(`"${name}" needs an address that begins with https://.`);
+  for (const site of ringCallers) if (!isSite(site)) problems.push(`"${site}" under ringCallers is no site. Write it like https://example.org, with nothing behind it.`);
   if (ringCallers.length && !about.madeUp && !about.inbox && !EMAIL.test(about.contact?.email || "")) problems.push("Signed rings have to arrive somewhere. Give an email address, or name no sites that may bring them.");
   return problems;
 }

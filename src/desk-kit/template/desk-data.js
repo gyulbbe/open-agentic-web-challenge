@@ -1,12 +1,12 @@
 // Everything a swap desk knows and may do. The desk's page and the hidden bridge page that
 // other sites load both use this one class, so they follow the same rules.
 
+import { today } from "./lib/dates.js";
 import { count } from "./lib/numbers.js";
 import { checkMove } from "./lib/ring-finder.js";
 import { checkPapers, ringCode } from "./lib/ring-terms.js";
 import { blankCard, CARD_VERSION, homeLine, toTable, wantsLine } from "./lib/swap-card.js";
 
-const DAY = 86_400_000;
 const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
 export class Desk {
@@ -192,13 +192,14 @@ export class Desk {
   /** The receipt for a checked ring. How the ring itself gets here is in bridge/delivery.js. */
   receiptFor(check, now = new Date()) {
     const { key, prefix, replyDays, name } = this.about;
+    const received = today(now);
     return {
       desk: key,
       name,
-      reference: `${prefix}-${now.getUTCFullYear()}-${check.code.replace("-", "").slice(0, 5)}`,
+      reference: `${prefix}-${received.slice(0, 4)}-${check.code.replace("-", "").slice(0, 5)}`,
       code: check.code,
-      received: now.toISOString().slice(0, 10),
-      reply_by: replyDays ? new Date(now.getTime() + replyDays * DAY).toISOString().slice(0, 10) : null,
+      received,
+      reply_by: replyDays ? today(now, replyDays) : null,
     };
   }
 

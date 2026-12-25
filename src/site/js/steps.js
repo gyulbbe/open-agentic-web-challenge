@@ -58,7 +58,8 @@ export class Steps {
     const current = { 1: 0, 2: 0, 3: 2, 4: 3, 5: 4 }[step];
     if (this.current !== current) {
       this.current = current;
-      this.parts.forEach(({ box }, i) => { box.open = i === current; });
+      // A change by hand can lead back to an earlier step. The form stays open for the next one.
+      this.parts.forEach(({ box }, i) => { box.open = i === current || (i === 0 && this.editing); });
     }
   }
 
@@ -73,29 +74,50 @@ export class Steps {
     const count = `${facts.length} ${facts.length === 1 ? "fact" : "facts"}${facts.every((one) => one.quote) ? " from your own words" : ""}`;
     line.textContent = facts.length ? `${card.id === NO_NUMBER ? "" : `${card.id}, `}${count}` : "empty";
     if (this.editing && body.contains(document.activeElement)) return;
-    const column = (title, fields) => h("div", {}, h("h3", { class: "mb-1 font-bold" }, title), h("dl", { class: "divide-y divide-line border-y border-line" }, fields.map((field) => {
+    const row = (label, control, words, source) => h("div", { class: "grid grid-cols-[1fr_auto] items-center gap-x-3 py-1.5" },
+      h("dt", { class: "text-sm" }, label),
+      h("dd", { class: "text-right font-bold" }, this.editing ? control() : words || h("span", { class: "font-normal text-soft" }, "not said")),
+      !this.editing && source ? h("dd", { class: "col-span-2 text-sm text-soft" }, source) : null);
+    const column = (title, fields, first) => h("div", {}, h("h3", { class: "mb-1 font-bold" }, title), h("dl", { class: "divide-y divide-line border-y border-line" }, first, fields.map((field) => {
       const value = readField(card, field);
-      return h("div", { class: "grid grid-cols-[1fr_auto] items-center gap-x-3 py-1.5" },
-        h("dt", { class: "text-sm" }, FIELDS[field].label),
-        h("dd", { class: "text-right font-bold" }, this.editing ? this.control(field, value) : valueWords(field, value, this.areas) || h("span", { class: "font-normal text-soft" }, "not said")),
-        !this.editing && value !== null ? h("dd", { class: "col-span-2 text-sm text-soft" }, sources.get(field) || "worked out from the rest") : null);
+      return row(FIELDS[field].label, () => this.control(field, value), valueWords(field, value, this.areas), value === null ? "" : sources.get(field) || "worked out from the rest");
     })));
+    const number = card.id === NO_NUMBER ? "" : card.id;
+    // The number stands above the card already. In the form it can be put in.
+    const first = this.editing ? row("Number of the home", () => this.entry({ label: "Number of the home", value: number, placeholder: "HR-12", save: (value) => this.notebook.setNumber(value), wrong: "Letters and a number, such as HR-12." })) : null;
+    const done = () => {
+      // The browser shows what is wrong beside the first field that does not fit.
+      if (this.editing && [...body.querySelectorAll("input")].some((field) => !field.reportValidity())) return;
+      this.editing = !this.editing;
+      document.activeElement?.blur();
+      this.card();
+    };
     fill(body,
-      h("div", { class: "grid gap-6 sm:grid-cols-2" }, column("Your home now", NOW), column("What you need next", NEXT)),
-      h("button", { type: "button", class: "button-quiet", onclick: () => { this.editing = !this.editing; document.activeElement?.blur(); this.card(); } }, this.editing ? "Done" : "Fill in or change by hand"));
+      h("div", { class: "grid gap-6 sm:grid-cols-2" }, column("Your home now", NOW, first), column("What you need next", NEXT)),
+      h("button", { type: "button", class: "button-quiet", onclick: done }, this.editing ? "Done" : "Fill in or change by hand"));
+  }
+
+  /** The form closes when the story goes on without it, but never under somebody's hands. */
+  leaveForm() {
+    if (!this.parts[0].body.contains(document.activeElement)) this.editing = false;
+  }
+
+  /** A field of the form that says at once when a value does not fit. */
+  entry({ label, save, wrong, ...props }) {
+    const check = ({ target }) => { target.setCustomValidity(save(target.value) ? "" : wrong); target.reportValidity(); };
+    return h("input", { class: "field w-40 py-1 text-right", "aria-label": label, onchange: check, oninput: ({ target }) => target.setCustomValidity(""), ...props });
   }
 
   control(field, value) {
     const { kind, min, max, label } = FIELDS[field];
-    const save = (event) => { if (!this.notebook.setField(field, event.target.value)) event.target.setCustomValidity("This does not fit."); };
-    const props = { class: "field w-40 py-1 text-right", "aria-label": label, onchange: save };
+    const save = (raw) => this.notebook.setField(field, raw);
     const options = { yesno: [["", ""], ["yes", "yes"], ["no", "no"]], outdoor: [["", ""], ["none", "none"], ["balcony", "balcony"], ["garden", "garden"]], area: [["", ""], ...Object.entries(this.areas)] }[kind];
     if (options) {
       const now = value === true ? "yes" : value === false ? "no" : value ?? "";
-      return h("select", props, options.map(([key, text]) => h("option", { value: key, selected: key === now }, text)));
+      return h("select", { class: "field w-40 py-1 text-right", "aria-label": label, onchange: ({ target }) => save(target.value) }, options.map(([key, text]) => h("option", { value: key, selected: key === now }, text)));
     }
-    if (kind === "areas") return h("input", { ...props, value: value ? value.map((slug) => this.areas[slug]).join(", ") : "", placeholder: "Harbour, Hill" });
-    return h("input", { ...props, type: kind === "date" ? "date" : "number", min, max, value: value ?? "" });
+    if (kind === "areas") return this.entry({ label, save, value: value ? value.map((slug) => this.areas[slug]).join(", ") : "", placeholder: "Harbour, Hill", wrong: `Use these names, with commas between them: ${Object.values(this.areas).join(", ")}.` });
+    return this.entry({ label, save, type: kind === "date" ? "date" : "number", value: value ?? "", wrong: kind === "date" ? "This is not a date." : `A whole number from ${min} to ${max}.` });
   }
 
   // --- 2 ------------------------------------------------------------------------------
@@ -135,7 +157,7 @@ export class Steps {
     return h("details", {}, h("summary", { class: "cursor-pointer font-bold" }, "Add adverts from anywhere"),
       h("form", { class: "mt-3 space-y-3", onsubmit: (event) => { event.preventDefault(); onPaste(event.target.elements.adverts); } },
         h("p", {}, "Paste swap adverts from a group chat, a noticeboard or another site, with an empty line between them. The card reader turns them into cards, and they can join a ring."),
-        h("textarea", { name: "adverts", class: "field", rows: 5, "aria-label": "Adverts", placeholder: "2 bed flat in Canalside, first floor, £480 a month, pets ok. Looking for a 1 bed on the Hill…" }),
+        h("textarea", { name: "adverts", class: "field", rows: 5, "aria-label": "Adverts", oninput: ({ target }) => target.setCustomValidity(""), placeholder: "2 bed flat in Canalside, first floor, £480 a month, pets ok. Looking for a 1 bed on the Hill…" }),
         h("button", { class: "button-quiet" }, "Add these adverts")));
   }
 
@@ -235,10 +257,13 @@ export class Steps {
     const { papers, receipt, landlord, byYourself } = this.notebook;
     const { line, body } = this.parts[4];
     line.textContent = receipt ? receipt.reference : papers?.sealed ? "ready" : "";
-    if (!papers?.sealed) { fill(body, h("p", {}, "Nothing to hand in yet. Every household has to say yes first.")); return; }
+    const taken = receipt && h("div", { class: "border-l-4 border-good bg-sunk p-4" }, h("p", { class: "font-display text-2xl" }, receipt.reference), h("p", {}, `${receipt.by === "email" ? `Your email brings the ring to ${receipt.name}` : `${receipt.name} took your ring in on ${dayWords(receipt.received)}`}.${receipt.reply_by ? ` It answers by ${dayWords(receipt.reply_by)}.` : ""}`));
+    if (!papers?.sealed) {
+      fill(body, taken, h("p", {}, receipt ? `You have changed your card since then. The ring that ${receipt.name} has still says what it said before, so tell them about it.` : "Nothing to hand in yet. Every household has to say yes first."));
+      return;
+    }
     fill(body,
-      receipt ? h("div", { class: "border-l-4 border-good bg-sunk p-4" }, h("p", { class: "font-display text-2xl" }, receipt.reference), h("p", {}, `${receipt.by === "email" ? `Your email brings the ring to ${receipt.name}` : `${receipt.name} took your ring in on ${dayWords(receipt.received)}`}.${receipt.reply_by ? ` It answers by ${dayWords(receipt.reply_by)}.` : ""}`))
-        : h("p", {}, landlord ? `${landlord.name} opens its own window for this. You type your name and tenancy number there, not here.` : `${byYourself} It travels as a link or on paper.`),
+      taken || h("p", {}, landlord ? `${landlord.name} opens its own window for this. You type your name and tenancy number there, not here. It waits for three minutes.` : `${byYourself} It travels as a link or on paper.`),
       h("p", {}, `What goes along: ring ${papers.code}, its ${papers.ring.homes.length} home numbers, what each home is like, the dates and ${papers.yeses.length} signatures. No names.`),
       h("p", {}, "Each of the other households hands the same ring in to its own landlord. Send them the link: it brings every signature along."),
       this.linkButtons(papers.ring),

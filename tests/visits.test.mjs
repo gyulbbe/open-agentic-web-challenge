@@ -16,7 +16,7 @@ const TWO = "https://homes.example/two/two_desk";
 function room({ allow = () => true, answer = async () => ({ result: { text: "Hello." }, slyData: {} }), arrive = async () => {}, ...options } = {}) {
   const asked = [];
   const got = [];
-  const dialogs = { askVisits: async (visits) => { asked.push(visits.map(({ ref, requestText, along }) => [ref, requestText, along.join()])); return visits.filter(allow); }, openWindow: ({ url }) => url };
+  const dialogs = { askVisits: async (visits) => { asked.push(visits.map(({ ref, requestText, along }) => [ref, requestText, along.join()])); return visits.filter(allow); }, openWindow: async ({ url }) => ({ url, closed: true }) };
   const visits = new Visits({ dialogs, ...options });
   let tail = Promise.resolve();
   const engine = {
@@ -79,11 +79,31 @@ test("private data goes along only when the sheet says so, and only what was ask
 
 test("another site opens a window only while something is handed to it", async () => {
   const windows = [];
-  const parts = room({ goesAlong: ({ ref }) => (ref === ONE ? ["ring"] : []), answer: async () => { for (const url of ["https://homes.example/one/bridge/window.html", "https://homes.example/two/bridge/window.html"]) { try { windows.push(parts.visits.openWindow({ url })); } catch { windows.push("refused"); } } return { result: {}, slyData: null }; } });
+  const parts = room({ goesAlong: ({ ref }) => (ref === ONE ? ["ring"] : []), answer: async () => { for (const url of ["https://homes.example/one/bridge/window.html", "https://homes.example/two/bridge/window.html"]) { try { windows.push((await parts.visits.openWindow({ url })).url); } catch { windows.push("refused"); } } return { result: {}, slyData: null }; } });
   await parts.call(ONE, "Take this.");
   await parts.call(TWO, "And you?");
   assert.deepEqual(windows, ["https://homes.example/one/bridge/window.html", "refused", "refused", "refused"]);
   assert.throws(() => parts.visits.openWindow({ url: "https://homes.example/one/bridge/window.html" }), /may not open a window now/);
+});
+
+test("the clock of a message stands still while somebody is in the other site's window", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  const popup = { closed: false };
+  const parts = room({ goesAlong: () => ["ring"], answer: async () => ({ result: { text: String(await parts.visits.openWindow({ url: "https://homes.example/one/bridge/window.html" }) === popup) }, slyData: null }) });
+  parts.visits.dialogs.openWindow = async () => popup;
+  const { askVisitor } = parts.engine;
+  let held = 0;
+  parts.engine.askVisitor = (ask) => { held += 1; return askVisitor(ask).finally(() => { held -= 1; }); };
+  const settle = async () => { for (let i = 0; i < 5; i += 1) await new Promise(setImmediate); };
+  const later = async (ms) => { await settle(); t.mock.timers.tick(ms); await settle(); };
+  const visit = parts.call(ONE, "Take this.");
+  await later(100);
+  assert.equal((await visit).result.text, "true", "the other site gets its window at once");
+  await later(170_000);
+  assert.equal(held, 1, "after nearly three minutes the clock has not moved");
+  popup.closed = true;
+  await later(300);
+  assert.equal(held, 0);
 });
 
 test("nobody waits for ever for a site that does not answer", async (t) => {

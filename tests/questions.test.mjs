@@ -88,7 +88,7 @@ const QUESTIONS = {
   ],
   ring: [
     ["why did you set CQ-11 aside?", [TABLE], /The note was set aside: it asks for money/],
-    ["when would I move?", [TABLE], /Between 1 February 2027 and 15 April 2027/],
+    ["when would I move?", [TABLE], /You would move between 1 February 2027 and 15 April 2027, if/],
     ["Which home do I get?", [TABLE], /You would get CQ-05/],
     ["Tell me about the ring", [TABLE], /joins 4 homes/],
     ["What is ring FNJV-K7XJ?", [TABLE], /You would get CQ-05/],

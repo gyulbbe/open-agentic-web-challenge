@@ -5,11 +5,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { inflateRawSync } from "node:zlib";
 import { gapWords } from "../src/lib/count-swaps.js";
-import { ALSO, cardsFromCsv, sheetSays } from "../src/lib/csv.js";
+import { ALSO, cardsFromCsv, sheetSays, sheetText } from "../src/lib/csv.js";
 import { FIELDS, readField } from "../src/lib/swap-card.js";
 import { zip } from "../src/lib/zip.js";
 import { ABOUT, SHEET } from "../src/desk-kit/example.js";
-import { FILLED, makeDesk } from "../src/desk-kit/make-desk.js";
+import { aboutProblems, FILLED, makeDesk } from "../src/desk-kit/make-desk.js";
 import { checkLink, letter, wayOf } from "../src/desk-kit/template/bridge/delivery.js";
 import { Desk } from "../src/desk-kit/template/desk-data.js";
 import { makeSigner, moveTerms, signYes, unpackLink } from "../src/lib/ring-terms.js";
@@ -63,6 +63,25 @@ QH 2;B. Jones;13 Quay Street;2;Canalside;Second;yes;498,50;;3;3;any;;600;
   ]);
   assert.equal(gapWords(cards), "1 home can join no ring yet, because its card does not say: most flights of stairs (want_stairs_max).");
   assert.equal(gapWords(homes), "");
+});
+
+test("a damaged sheet is refused with the place of the damage, and never half read", () => {
+  const head = "ref,bedrooms,bedrooms needed,note";
+  assert.deepEqual(cardsFromCsv(`${head}\nA-1,1,2,\nA-2,1,2,"Near the park\nA-3,1,2,\nA-4,1,2,`), { cards: [], flex: {}, left: [], problems: [{ row: 3, why: "A quotation mark opens here and never closes, so the rest of the sheet runs into one cell. Close it, or take it out." }] });
+  assert.deepEqual(cardsFromCsv(`${head}\nA-1,1,2,"Near the ""old"" park"`).problems, []);
+  assert.deepEqual(cardsFromCsv(`${head}\n`).problems, [{ row: 2, why: "There are headings, but no homes below them." }]);
+});
+
+test("a sheet in the old letters of Excel is read like any other", () => {
+  const sheet = "ref;rent;note\nA-1;£428;Café";
+  const old = Uint8Array.from(sheet, (letter) => letter.codePointAt(0));
+  const wide = Uint8Array.from([0xff, 0xfe, ...[...sheet].flatMap((letter) => [letter.codePointAt(0), 0])]);
+  for (const bytes of [old, wide, new TextEncoder().encode(sheet)]) assert.equal(sheetText(bytes), sheet);
+});
+
+test("a site that may bring rings is named as a site", () => {
+  const wrong = (...sites) => aboutProblems(ABOUT, sites).filter((one) => /ringCallers/.test(one)).length;
+  assert.deepEqual([wrong("https://example.org", "http://localhost:4100"), wrong("https://example.org/page"), wrong("localhost:4400"), wrong("foo")], [0, 1, 1, 1]);
 });
 
 test("an address in the place of a home number never gets onto a public list, and a rent by the week becomes one by the month", () => {

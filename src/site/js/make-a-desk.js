@@ -3,7 +3,8 @@
 
 import { h, fill } from "../lib/dom.js";
 import { countSwaps, gapWords, joinLists } from "../lib/count-swaps.js";
-import { ALSO, cardsFromCsv, sheetSays } from "../lib/csv.js";
+import { ALSO, cardsFromCsv, sheetSays, sheetText } from "../lib/csv.js";
+import { today } from "../lib/dates.js";
 import { count } from "../lib/numbers.js";
 import { bedWords, FIELDS } from "../lib/swap-card.js";
 import { TOWN_AREAS, TOWN_RULES } from "../lib/town-story.js";
@@ -70,7 +71,7 @@ function about() {
     contact: Object.fromEntries(["phone", "email"].map((way) => [way, value(way)]).filter(([, text]) => text)),
     madeUp: field("madeUp").checked,
     finder: SITE.href,
-    updated: new Date().toISOString().slice(0, 10),
+    updated: today(),
   };
 }
 
@@ -134,10 +135,13 @@ async function make(event) {
   const { cards, flex } = check();
   const stop = (problems) => fill(made, h("ul", { class: "list-disc pl-5 text-warn" }, problems.slice(0, 8).map((why) => h("li", {}, why))));
   if (!cards.length) { stop(["The desk needs at least one home."]); return; }
+  const callers = value("ringCallers").split(/[\s,]+/).filter(Boolean);
+  const wrong = callers.filter((address) => !/^https?:/i.test(address) || !URL.canParse(address));
+  if (wrong.length) { stop([`${wrong.map((address) => `“${address}”`).join(" and ")}: write the address of a site with https:// in front.`]); field("ringCallers").focus(); return; }
   fill(made, h("p", {}, "Packing…"));
   try {
     const template = Object.fromEntries(await Promise.all(FILLED.map(async (name) => [name, await text(`kit/template/${name}`)])));
-    const ringCallers = value("ringCallers").split(/[\s,]+/).filter(Boolean).map((url) => new URL(url).origin);
+    const ringCallers = callers.map((address) => new URL(address).origin);
     const details = about();
     const { files, problems } = makeDesk({ about: details, homes: cards, flex, ringCallers, template, bridgePage: await text("kit/bridge.html"), runtime: { AgentNetwork, parseHocon, validateNetwork } });
     if (problems.length) { stop(problems); return; }
@@ -161,7 +165,7 @@ document.querySelector("#example").addEventListener("click", () => { showExample
 document.querySelector("#file").addEventListener("change", async (event) => {
   const [file] = event.target.files;
   if (!file) return;
-  useSheet(await file.text());
+  useSheet(sheetText(new Uint8Array(await file.arrayBuffer())));
   event.target.value = "";
   check();
   const empty = ["name", "prefix", "areas"].find((name) => !value(name));

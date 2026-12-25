@@ -7,6 +7,7 @@ import { VISITORS } from "../src/site/js/visitors.js";
 import { checkDesk } from "../src/site/js/doors.js";
 import { asArguments, asWholeNote, readPlainly } from "../src/site/js/plain-reader.js";
 import { cardsFromCsv } from "../src/lib/csv.js";
+import { today } from "../src/lib/dates.js";
 import { NO_NUMBER, parseValue } from "../src/lib/swap-card.js";
 import { packLink, ringCode, unpackLink, checkPapers } from "../src/lib/ring-terms.js";
 import { ABOUT, SHEET } from "../src/desk-kit/example.js";
@@ -63,7 +64,7 @@ test("Maya's whole story, step by step", async () => {
   notebook.takeReceipt({ ...back, name: "Somebody Else", received: "yesterday" });
   assert.equal((await notebook.next()).do, "done");
   assert.equal(notebook.step, 5);
-  assert.deepEqual([notebook.receipt.name, notebook.receipt.received], ["Harbour Row Homes", new Date().toISOString().slice(0, 10)]);
+  assert.deepEqual([notebook.receipt.name, notebook.receipt.received], ["Harbour Row Homes", today()]);
 });
 
 test("another person starts afresh, also in the middle of a mended ring", async () => {
@@ -307,7 +308,7 @@ test("a reload brings back the visitor's card, and nothing that others have said
   const kept = new Map();
   const store = { getItem: (key) => kept.get(key) ?? null, setItem: (key, text) => kept.set(key, text), removeItem: (key) => kept.delete(key) };
   const before = open();
-  assert.equal(keepCard(before, store), false, "there is nothing yet");
+  assert.deepEqual(keepCard(before, store), { isBack: false, doors: [] }, "there is nothing yet");
   before.begin("maya");
   await tell(before, VISITORS.maya.says);
   knock(before);
@@ -315,7 +316,7 @@ test("a reload brings back the visitor's card, and nothing that others have said
   assert.doesNotMatch([...kept.values()].join(), /CQ-|MC-|SB-/, "no home of anybody else");
 
   const after = open();
-  assert.equal(keepCard(after, store), true);
+  assert.deepEqual(keepCard(after, store), { isBack: true, doors: [] });
   assert.deepEqual([after.who, after.card, after.facts, after.said], [before.who, before.card, before.facts, before.said]);
   assert.equal((await after.next()).do, "knock");
   await tell(after, "Actually my rent is £431.");
@@ -326,10 +327,61 @@ test("a reload brings back the visitor's card, and nothing that others have said
   for (const text of ["", "{", "[]", "{\"facts\":[1]}"]) {
     store.setItem("round-the-houses-card", text);
     const other = open();
-    assert.equal(keepCard(other, store), false, text);
+    assert.equal(keepCard(other, store).isBack, false, text);
     assert.equal((await other.next()).do, "card", text);
   }
-  assert.equal(keepCard(open(), undefined), false, "a browser without storage");
+  assert.equal(keepCard(open(), undefined).isBack, false, "a browser without storage");
+});
+
+/** Another landlord's desk, as a visitor adds it. */
+const quay = { key: "quayside", url: "https://quay.example/swap/", name: "Quayside Homes", prefix: "QS", areas: { quay: "Quayside" }, takesRings: true };
+
+test("a reload keeps the number of a home, and the doors that the visitor has added", async () => {
+  const kept = new Map();
+  const store = { getItem: (key) => kept.get(key) ?? null, setItem: (key, text) => kept.set(key, text), removeItem: (key) => kept.delete(key) };
+  const before = open();
+  keepCard(before, store);
+  before.addDesk(quay);
+  await tell(before, "I live in QS-02 on the Quayside.");
+  assert.deepEqual([before.card.id, before.card.desk, before.card.home.area], ["QS-02", "quayside", "quay"]);
+
+  const after = open();
+  assert.deepEqual(keepCard(after, store), { isBack: true, doors: [quay.url] });
+  assert.equal(after.card.id, "QS-02");
+  after.begin("own");
+  assert.equal(kept.size, 0, "this page has not opened the door again yet");
+  before.begin("own");
+  assert.deepEqual(JSON.parse([...kept.values()][0]).doors, [quay.url], "to start anew closes no door");
+});
+
+test("a landlord whose door comes later knows the home that was named before", async () => {
+  const notebook = open();
+  await tell(notebook, "I live in QS-02. It has one bedroom.");
+  assert.deepEqual([notebook.card.id, notebook.card.desk, notebook.landlord], ["QS-02", "", null]);
+  notebook.addDesk(quay);
+  assert.deepEqual([notebook.card.desk, notebook.landlord.name], ["quayside", "Quayside Homes"]);
+  const nobody = open();
+  nobody.addDesk({ ...quay, key: "newhomes", prefix: "NEW" });
+  assert.equal(nobody.card.desk, "", "a card without a number is nobody's home");
+});
+
+test("a change by hand that ends the ring says so, and changing back brings every yes back", async () => {
+  const notebook = await upTo.signed();
+  const { papers } = notebook;
+  assert.equal(papers.sealed, true);
+  assert.equal(notebook.setField("home_rent", "430"), true);
+  assert.equal(notebook.papers, null);
+  assert.match(notebook.effect, /they have to be asked again\.$/);
+  assert.equal(notebook.setField("home_rent", "428"), true);
+  assert.equal(notebook.papers, papers, "the card says what the others said yes to");
+  assert.match(notebook.effect, /every yes still counts\.$/);
+  // The number of the home is what a move is about.
+  assert.equal(notebook.setNumber("hr 13"), true);
+  assert.deepEqual([notebook.card.id, notebook.papers], ["HR-13", null]);
+  assert.equal(notebook.setNumber("Harbour Row 12"), false);
+  assert.equal(notebook.setNumber("HR-12"), true);
+  assert.equal(notebook.papers, papers);
+  assert.equal(notebook.setField("home_beds", "12"), false, "no home here has twelve bedrooms");
 });
 
 test("a ring link carries the ring and nothing about people", async () => {

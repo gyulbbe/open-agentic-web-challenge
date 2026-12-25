@@ -29,9 +29,12 @@ const MARKS = [[/[\u2018\u2019\u201a\u02bc`´]/g, "'"], [/[\u201c\u201d\u201e\u0
  */
 function comparable(written) {
   const original = plainDigits(written);
+  // "£1,100", "1.100 €" and "£1100" are one amount.
+  const groups = new Set([...original.matchAll(/(?<=\d)[,.'’](?=\d{3}(?!\d))/g)].map(({ index }) => index));
   const from = [];
   let text = "";
   for (let at = 0; at < original.length;) {
+    if (groups.has(at)) { at += 1; continue; }
     const letter = String.fromCodePoint(original.codePointAt(at));
     const plain = MARKS.reduce((word, [mark, simple]) => word.replace(mark, simple), letter.normalize("NFKC")).toLowerCase().replace(/\s+/g, " ");
     const add = plain === " " && (!text || text.endsWith(" ")) ? "" : plain;

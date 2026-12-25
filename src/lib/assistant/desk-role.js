@@ -1,6 +1,7 @@
 // What a swap desk's agent says in the demo voice. It follows the same instructions a model
 // gets: one tool per request, and only what the tool returned.
 
+import { areaPattern } from "../areas.js";
 import { dayWords } from "../dates.js";
 import { languageName, languageOf } from "../language.js";
 import { count } from "../numbers.js";
@@ -12,7 +13,7 @@ const number = (text) => COUNT[text.toLowerCase()] ?? Number(text);
 
 /** The area that a text names, among the ones this desk knows. "The Hill" is St Brigid's Hill. */
 function areaIn(text, areas) {
-  const said = (name) => new RegExp(`(?<!\\p{L})${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\p{L})`, "iu").test(text);
+  const said = (name) => new RegExp(`(?<!\\p{L})${areaPattern(name)}(?!\\p{L})`, "iu").test(text);
   const names = Object.entries(areas).sort(([, a], [, b]) => b.length - a.length);
   return (names.find(([, label]) => said(label)) || names.find(([slug]) => said(slug.replaceAll("_", " "))))?.[1];
 }
@@ -58,6 +59,8 @@ const asksRules = (text) => ABOUT_RULES.some((asks) => asks.test(text)) && !/£\
 /** "Who lives in SB-19?" A list carries homes, and nobody's name. */
 const NAMES = /\b(?:names?|surnames?)\b(?! of (?:the|your) (?:desk|landlord|council|co-?op|trust|area|street))|\bwho (?:lives?|lived|is|are|rents?)\b.*\b(?:in|at|there|tenants?|households?)\b/i;
 const homeIn = (text) => homeNumbersIn(text)[0];
+const CODE = /\b[2-9A-Z]{4}-[2-9A-Z]{4}\b/;
+const NO_PETS = /\b(?:no|without|not) (?:any )?(?:pets?|cats?|dogs?)\b|\bpets? (?:are )?not\b/i;
 const WOULD_THEY = /would|could|can |take|accept|manage|mind/i;
 
 /** "Hello" and "Danke!" ask for nothing. */
@@ -85,7 +88,7 @@ function rulesWords({ landlord, rules, answer_within_days: days, contact, handin
   const answers = typeof days === "number" ? `We answer a swap within ${days} days.` : days;
   const reach = contact.phone ? `You can reach us on ${contact.phone}.` : "";
   if (IS_REAL.test(request)) return unreal ?? `This is the swap desk of ${landlord}.`;
-  if (HAND_IN.test(request)) return handing;
+  if (HAND_IN.test(request) || CODE.test(request)) return handing;
   if (HOW_LONG.test(request)) return answers;
   if (REACH.test(request)) return `${reach || "This desk has not said how to reach it."}${unreal ? unreal.replace("No.", "") : ""}`;
   const about = RULES.filter(([asks]) => asks.test(request)).map(([, says]) => says);
@@ -104,9 +107,10 @@ function foundWords({ found, homes, not_stated: open = "", note = "" }, wishes) 
 
 /** Put one tool's answer into a sentence or two. */
 function report({ tool, args, data, text }, request) {
-  if (!data || typeof data !== "object") return `That did not work here: ${text}`;
+  if (!data || typeof data !== "object") return /^Error from tool/.test(text) ? "I could not look that up. Ask me for example for “two bedrooms in one of our areas”, or for one home by its number." : `That did not work here: ${text}`;
   // An action that did not come through, such as a window that the visitor left closed.
   if (/bridge closed/.test(data.error)) return "The window was closed before the end, so there is no receipt.";
+  if (/timed out/.test(data.error)) return "The window waits for three minutes, and they were over, so there is no receipt. You can hand the ring in again.";
   if (data.ok === false || data.error) return data.reason || data.error;
   if (tool === "website_read_swap_list") return `We have ${data.homes} on our list, last updated on ${dayWords(data.updated)}. The list went to your page.`;
   // Without an answer from the household, the words are the desk's own.
@@ -119,11 +123,12 @@ function report({ tool, args, data, text }, request) {
 /** The script of a desk's agent. `areas` are the desk's own: the short word and the printed name of each. */
 export const deskRole = (areas) => ({
   knows: (instructions) => /^\s*You are the swap desk of /m.test(instructions),
-  answer({ request, results }) {
+  answer({ request, results, tools }) {
     const last = results.at(-1);
     if (last) return { text: report(last, request) };
-    const code = /\b[2-9A-Z]{4}-[2-9A-Z]{4}\b/.exec(request)?.[0];
-    if (code && /ring|hand|take in/i.test(request)) return { calls: [["website_hand_in_ring", { code }]] };
+    const code = CODE.exec(request)?.[0];
+    // The desk takes a ring from the page that put it together. On its own page it says so.
+    if (code && /ring|hand|take in/i.test(request)) return { calls: [tools.includes("website_hand_in_ring") ? ["website_hand_in_ring", { code }] : ["website_read_house_rules", {}]] };
     if (NAMES.test(request)) return { text: "Our list carries no names, so I cannot tell you any. People give theirs themselves, with their answer to a ring." };
     const home = homeIn(request);
     if (home && WOULD_THEY.test(request)) return { calls: [["website_ask_household", { home, ...factsIn(request.replace(home, ""), areas) }]] };
@@ -136,6 +141,7 @@ export const deskRole = (areas) => ({
     if (facts.stairs === 0) wishes.no_steps = true;
     if (facts.area) wishes.area = facts.area;
     if (facts.rent) wishes.rent_max = facts.rent;
+    if (NO_PETS.test(request)) return { text: "I can only look for homes where pets are allowed. Every home on our list says whether they are." };
     if (/\bpets?\b|\bdog|\bcat\b/i.test(request)) wishes.pets = true;
     if (facts.outdoor) wishes[facts.outdoor] = true;
     else if (/\b(?:outside|outdoors?) space|sit outside/i.test(request)) wishes.outside = true;

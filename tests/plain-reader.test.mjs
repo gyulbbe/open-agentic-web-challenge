@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { anywhere, liftBeside, readBetter, readPlainly, readValue, saysAlso, wordsFor } from "../src/site/js/plain-reader.js";
+import { anywhere, liftBeside, livesIn, readBetter, readPlainly, readValue, saysAlso, wordsFor } from "../src/site/js/plain-reader.js";
 import { VISITORS } from "../src/site/js/visitors.js";
 import { STORIES } from "./support/stories.mjs";
 import { checkFacts } from "../src/lib/quotes.js";
@@ -43,6 +43,8 @@ for (const [question, answer, expected] of [
   ["What is your rent a month?", "about 500", { home_rent: "500" }],
   ["How many flights of stairs could you manage?", "none", { want_stairs_max: "0" }],
   ["Which areas would you move to?", "Hill or Harbour", { want_areas: "hill, harbour" }],
+  ["Which areas would you move to?", "Harbor or Ropewalk", { want_areas: "harbor, ropewalk" }],
+  ["", "I live in a one bedroom apartment in Harbor and want two bedrooms on Saint Brigid's Hill.", { home_beds: "1", home_area: "Harbor", want_beds_max: "2", want_beds_min: "2", want_areas: "hill" }],
   ["What is the most rent you could pay?", "600", { want_rent_max: "600" }],
   ["How many bedrooms does your home have now?", "Tell me about MC-08 and SB-19", {}],
   ["How many bedrooms does your home have now?", "I'm in MC-08", { home_number: "MC-08" }],
@@ -57,7 +59,28 @@ for (const [question, answer, expected] of [
   ["", "I could manage one flight of stairs.", { want_stairs_max: "1" }],
   ["", "We need one bedroom, and four flights of stairs are fine.", { want_beds_max: "1", want_beds_min: "1", want_stairs_max: "4" }],
   ["", "Millrace ginge auch.", { want_areas: "millrace" }],
+  // Two numbers, and an amount over a thousand.
+  ["How many bedrooms do you need next?", "between two and three", { want_beds_max: "3", want_beds_min: "2" }],
+  ["How many bedrooms do you need next?", "2-3", { want_beds_max: "3", want_beds_min: "2" }],
+  ["What is your rent a month?", "£1,100", { home_rent: "1100" }],
+  ["Shall I knock on the four doors?", "We need between 2 and 4 bedrooms", { want_beds_max: "4", want_beds_min: "2" }],
+  ["Shall I knock on the four doors?", "My rent is £1,100 a month.", { home_rent: "1100" }],
+  // "Now" is about the home of today, also when it is put right.
+  ["Shall I knock on the four doors?", "Sorry, I meant 1 bedroom now not 2", { home_beds: "1" }],
+  ["Shall I knock on the four doors?", "It's one bedroom now, sorry", { home_beds: "1" }],
+  ["Shall I knock on the four doors?", "Oh, two bedrooms now, not three", { home_beds: "2" }],
+  ["How many bedrooms do you need next?", "Sorry, it's one bedroom now, not two", { home_beds: "1" }],
+  ["Shall I knock on the four doors?", "make it two bedrooms now", { want_beds_max: "2", want_beds_min: "2" }],
+  // A landlord whom this page does not know yet.
+  ["", "I live in NL-02.", { home_number: "NL-02" }],
 ]) test(`"${answer}" answers "${question}"`, () => assert.deepEqual(values(answer, question), expected));
+
+test("the number of somebody's own home, and not of one that they ask about", () => {
+  for (const [text, number] of [
+    ["I live in HR-12", "HR-12"], ["My home is HR-12.", "HR-12"], ["we're in hr 12 now", "HR-12"], ["I am in home HR-12", "HR-12"], ["HR-12 is mine", "HR-12"], ["Our flat: MC-08", "MC-08"], ["my home number is SB-07", "SB-07"], ["I live with my two sons in HR-12", "HR-12"], ["We rent NL-02, a small flat", "NL-02"],
+    ["What about HR-12?", ""], ["Can I live in MC-08?", ""], ["Does HR-12 want my home?", ""], ["Would MC-08 take my flat?", ""], ["MC-08 is my favourite", ""], ["I'd like to live in MC-08", ""], ["Tell me about my neighbours in HR-12", ""], ["I live in flat 12", ""], ["HR-12", ""],
+  ]) assert.equal(livesIn(text), number, text);
+});
 
 test("words that add something, in several languages", () => {
   for (const text of ["We'd take Millrace too.", "Millrace ginge auch.", "También nos valdría Millrace.", "Millrace też może być."]) assert.ok(saysAlso(text), text);

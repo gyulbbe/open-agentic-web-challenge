@@ -13,16 +13,23 @@ import { ROOT, copyFiles, deskFiles } from "./shared-files.mjs";
 import { ABOUT, SHEET } from "../src/desk-kit/example.js";
 import { FILLED, makeDesk } from "../src/desk-kit/make-desk.js";
 import { countSwaps, gapWords, joinLists } from "../src/lib/count-swaps.js";
-import { cardsFromCsv } from "../src/lib/csv.js";
+import { cardsFromCsv, sheetText } from "../src/lib/csv.js";
+import { today } from "../src/lib/dates.js";
+import { count } from "../src/lib/numbers.js";
 import { AgentNetwork, parseHocon, validateNetwork } from "../vendor/agentic-web/runtime/index.js";
 
 const exists = (file) => access(file).then(() => true, () => false);
 const read = async (file) => (await readFile(file, "utf8")).replace(/\r\n/g, "\n");
 const stop = (why) => { console.error(why); process.exit(1); };
+/** Read a JSON file. Some editors put an invisible mark at its start, which JSON does not allow. */
+const readJson = async (file, missing) => {
+  const text = await read(file).catch(() => stop(missing));
+  try { return JSON.parse(text.replace(/^\uFEFF/, "")); } catch (error) { return stop(`${path.basename(file)} has a mistake in its JSON: ${error.message}`); }
+};
 
 async function init(folder) {
   await mkdir(folder, { recursive: true });
-  const files = { "desk.json": `${JSON.stringify({ ...ABOUT, ringCallers: [new URL(ABOUT.finder).origin], updated: new Date().toISOString().slice(0, 10) }, null, 2)}\n`, "homes.csv": SHEET };
+  const files = { "desk.json": `${JSON.stringify({ ...ABOUT, ringCallers: [new URL(ABOUT.finder).origin], updated: today() }, null, 2)}\n`, "homes.csv": SHEET };
   for (const [name, text] of Object.entries(files)) {
     const file = path.join(folder, name);
     if (await exists(file)) console.log(`kept     ${name}, which was there already`);
@@ -33,18 +40,18 @@ async function init(folder) {
 
 /** Read a desk's folder and make its files. Stops with a list when something is wrong. */
 async function make(folder) {
-  const { ringCallers = [], webring = null, ...about } = JSON.parse(await read(path.join(folder, "desk.json")).catch(() => stop(`There is no desk.json in ${folder}. Start with: swap-desk init <folder>`)));
+  const { ringCallers = [], webring = null, ...about } = await readJson(path.join(folder, "desk.json"), `There is no desk.json in ${folder}. Start with: swap-desk init <folder>`);
   // Answers can stand in the sheet, or in a file of their own.
-  const flex = await exists(path.join(folder, "flex.json")) ? JSON.parse(await read(path.join(folder, "flex.json"))) : {};
+  const flex = await exists(path.join(folder, "flex.json")) ? await readJson(path.join(folder, "flex.json")) : {};
   let homes;
   if (await exists(path.join(folder, "homes.csv"))) {
-    const { cards, flex: answers, problems, left } = cardsFromCsv(await read(path.join(folder, "homes.csv")), { areas: about.areas, desk: about.key, prefix: about.prefix });
+    const { cards, flex: answers, problems, left } = cardsFromCsv(sheetText(await readFile(path.join(folder, "homes.csv"))), { areas: about.areas, desk: about.key, prefix: about.prefix });
     if (problems.length) stop(problems.map(({ row, why }) => `homes.csv, row ${row}: ${why}`).join("\n"));
     if (left.length) console.log(`Columns that stay out of the desk: ${left.join(", ")}.`);
     if (gapWords(cards)) console.log(gapWords(cards));
     homes = cards;
     Object.assign(flex, answers);
-  } else homes = JSON.parse(await read(path.join(folder, "homes.json")).catch(() => stop(`There is no homes.csv in ${folder}.`)));
+  } else homes = await readJson(path.join(folder, "homes.json"), `There is no homes.csv in ${folder}.`);
   const template = Object.fromEntries(await Promise.all(FILLED.map(async (name) => [name, await read(path.join(ROOT, "src/desk-kit/template", name))])));
   const bridgePage = await read(path.join(ROOT, "vendor/agentic-web/templates/bridge/action-bridge.html"));
   const { files, problems } = makeDesk({ about, homes, flex, ringCallers, webring, template, bridgePage, runtime: { parseHocon, AgentNetwork, validateNetwork } });
@@ -57,7 +64,7 @@ async function build(folder, out = path.join(folder, "site")) {
   files.set("style.css", await buildCss(path.join(ROOT, "src/styles/style.css"), [path.join(ROOT, "src")]));
   await copyFiles(await deskFiles(), out);
   for (const [name, text] of files) { await mkdir(path.dirname(path.join(out, name)), { recursive: true }); await writeFile(path.join(out, name), text); }
-  console.log(`${about.name}: ${homes.length} homes. The site is in ${out}. Put that folder on any web host.`);
+  console.log(`${about.name}: ${count(homes.length, "home")}. The site is in ${out}. Put that folder on any web host.`);
 }
 
 /** What would it bring to join? Nothing is published, and no AI model is asked. */
@@ -74,7 +81,7 @@ async function countAll(folders) {
 
 const [command, folder, out] = process.argv.slice(2);
 if (command === "init" && folder) await init(folder);
-else if (command === "check" && folder) console.log(`${(await make(folder)).homes.length} homes, no mistakes found.`);
+else if (command === "check" && folder) console.log(`${count((await make(folder)).homes.length, "home")}, no mistakes found.`);
 else if (command === "count" && folder) await countAll(process.argv.slice(3));
 else if (command === "build" && folder) await build(folder, out);
 else stop("Use: swap-desk init <folder>, swap-desk check <folder>, swap-desk count <folder> [<folder>], or swap-desk build <folder> [out]");

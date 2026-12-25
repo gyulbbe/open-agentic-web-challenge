@@ -3,10 +3,22 @@
 // typed. When the two sites have different web addresses, the browser keeps them apart as well.
 
 import { Desk } from "../desk-data.js";
-import { dayWords } from "../lib/dates.js";
+import { dayWords, spanWords } from "../lib/dates.js";
 import { h } from "../lib/dom.js";
 import { bedWords } from "../lib/swap-card.js";
 import { checkLink, letter, post, wayOf } from "./delivery.js";
+
+/** The page that calls us waits so long for our answer. Then its runtime closes this window. */
+const WAITS_MS = 180_000;
+
+/** A line that says how long that is, and speaks up when little of it is left. */
+function countdown() {
+  const line = h("p", { class: "text-sm", role: "status" }, "This window waits for three minutes. After that you can start again.");
+  for (const [seconds, words] of [[60, "One minute left."], [20, "20 seconds left."]]) {
+    setTimeout(() => { line.textContent = words; line.className = "font-bold text-warn"; }, WAITS_MS - seconds * 1000);
+  }
+  return line;
+}
 
 export class HandInWindow {
   static definition(callers) {
@@ -44,6 +56,7 @@ export class HandInWindow {
   static show(state) {
     const { desk, papers, check, caller } = state;
     const { about } = desk;
+    state.clock = countdown();
     document.documentElement.lang = "en-GB";
     document.documentElement.dataset.theme = about.theme;
     document.title = `Hand in a ring: ${about.name}`;
@@ -94,8 +107,9 @@ export class HandInWindow {
       h("h1", { class: "font-display text-3xl leading-tight", tabindex: "-1" }, `Hand in ring ${check.code}`),
       h("p", {}, `The assistant on ${caller} brought this ring. We checked its ${check.signed} signatures again just now, and each fits its own move.`),
       h("ol", { class: "divide-y divide-line border-y border-line" }, papers.ring.moves.map(line)),
-      h("p", {}, `Everybody can move between ${dayWords(papers.ring.window?.from)} and ${dayWords(papers.ring.window?.to)}.${papers.ring.moves.every(({ from }) => desk.home(from)) ? "" : " We decide about our own homes only. The other households hand this ring in to their own landlords."}`),
+      h("p", {}, `Everybody can move ${spanWords(papers.ring.window ?? {})}.${papers.ring.moves.every(({ from }) => desk.home(from)) ? "" : " We decide about our own homes only. The other households hand this ring in to their own landlords."}`),
       form,
+      state.clock,
       h("p", { class: "text-sm" }, `${goes} The page that brought you here only gets our reference.`));
     document.body.className = "bg-paper";
     document.body.replaceChildren(box);
@@ -125,7 +139,8 @@ export class HandInWindow {
     box.replaceChildren(h("h1", { class: "font-display text-3xl leading-tight", tabindex: "-1" }, "Have you sent the email?"),
       h("p", {}, `It goes to ${desk.about.contact.email} and says everything we need. Your reference is ${receipt.reference}.`),
       h("p", {}, "No email program opened? ", mail, ", or: ", copy, "."),
-      h("div", { class: "flex flex-wrap gap-3" }, h("button", { type: "button", class: "button", onclick: () => HandInWindow.finish(state, box, receipt) }, "Yes, it is sent"), h("button", { type: "button", class: "button-quiet", onclick: () => HandInWindow.cancel(state, box) }, "No, I leave it")));
+      h("div", { class: "flex flex-wrap gap-3" }, h("button", { type: "button", class: "button", onclick: () => HandInWindow.finish(state, box, receipt) }, "Yes, it is sent"), h("button", { type: "button", class: "button-quiet", onclick: () => HandInWindow.cancel(state, box) }, "No, I leave it")),
+      state.clock);
     box.querySelector("h1").focus();
     mail.click();
   }

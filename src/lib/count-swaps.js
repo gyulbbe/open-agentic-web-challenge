@@ -1,6 +1,7 @@
 // How many households could find a swap? A landlord can ask this about a spreadsheet before
 // anything is published. The numbers about Saltmere come from the same count.
 
+import { areaKey } from "./areas.js";
 import { count } from "./numbers.js";
 import { MAX_RING, RingFinder } from "./ring-finder.js";
 import { copyCard, FIELDS, openQuestions } from "./swap-card.js";
@@ -15,7 +16,7 @@ import { copyCard, FIELDS, openQuestions } from "./swap-card.js";
 export function joinLists(desks) {
   const taken = new Set();
   const cards = desks.flatMap(({ key, areas, homes }) => {
-    const place = (slug) => areas[slug]?.trim().toLowerCase() ?? slug;
+    const place = (slug) => (areas[slug] ? areaKey(areas[slug]) : slug);
     return homes.filter(({ id }) => !taken.has(id) && taken.add(id)).map((home) => {
       const card = copyCard(home);
       card.desk = key;

@@ -53,7 +53,16 @@ const WOULD = {
   would_areas: { topic: "area", like: "want_areas", fact: "areas", says: (slugs, areas) => `Yes, ${slugs.map((slug) => areas[slug]).join(" or ")} would do as well.` },
 };
 
-/** Split CSV text into rows. Handles quoted cells, commas, semicolons or tabs, and CRLF. */
+/** The text of a sheet's file. Excel's plain "CSV" still has the old Windows letters, in which an é is one byte. */
+export function sheetText(bytes) {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder("utf-16le").decode(bytes);
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { return new TextDecoder("windows-1252").decode(bytes); }
+}
+
+/**
+ * Split CSV text into rows. Handles quoted cells, commas, semicolons or tabs, and CRLF.
+ * `open` is the row in which a quotation mark opens that nobody closes, or 0.
+ */
 export function readCsv(text) {
   const clean = String(text ?? "").replace(/^\uFEFF/, "");
   const head = clean.split(/\r?\n/, 1)[0];
@@ -61,13 +70,13 @@ export function readCsv(text) {
   const rows = [];
   let row = [];
   let cell = "";
-  let quoted = false;
+  let quoted = 0;
   for (let i = 0; i < clean.length; i += 1) {
     const letter = clean[i];
     if (quoted) {
       if (letter !== "\"") cell += letter;
-      else if (clean[i + 1] === "\"") { cell += "\""; i += 1; } else quoted = false;
-    } else if (letter === "\"" && !cell) quoted = true;
+      else if (clean[i + 1] === "\"") { cell += "\""; i += 1; } else quoted = 0;
+    } else if (letter === "\"" && !cell) quoted = rows.length + 1;
     else if (letter === comma) { row.push(cell); cell = ""; } else if (letter === "\n" || letter === "\r") {
       if (letter === "\r" && clean[i + 1] === "\n") i += 1;
       row.push(cell); cell = "";
@@ -77,7 +86,7 @@ export function readCsv(text) {
   }
   row.push(cell);
   if (row.some((one) => one.trim())) rows.push(row);
-  return rows;
+  return { rows, open: quoted };
 }
 
 /** What each column of the first row means, or "" for one that the kit does not know. The first of two that mean the same counts. */
@@ -95,7 +104,7 @@ function numberOf(text, prefix) {
 
 /** What a sheet says about its desk before anybody has filled in a form: its areas, and the letters in front of its home numbers. */
 export function sheetSays(text) {
-  const [head = [], ...rows] = readCsv(text);
+  const { rows: [head = [], ...rows] } = readCsv(text);
   const columns = columnsIn(head);
   const cells = (name) => rows.map((row) => (row[columns.indexOf(name)] ?? "").trim()).filter(Boolean);
   const letters = new Set(cells("ref").map((ref) => /^([A-Z]{1,4})[ /_.-]?\d{1,5}$/i.exec(ref)?.[1].toUpperCase()));
@@ -116,14 +125,17 @@ export function sheetSays(text) {
  *   is wrong with the rest, by spreadsheet row number, and the columns that nobody reads
  */
 export function cardsFromCsv(text, { areas = {}, desk = "", prefix = "" } = {}) {
-  const rows = readCsv(text);
+  const { rows, open } = readCsv(text);
   const problems = [];
   const flex = {};
-  if (!rows.length) return { cards: [], flex, problems: [{ row: 1, why: "The sheet is empty." }], left: [] };
+  const useless = (row, why) => ({ cards: [], flex, problems: [{ row, why }], left: [] });
+  if (!rows.length) return useless(1, "The sheet is empty.");
+  if (open) return useless(open, "A quotation mark opens here and never closes, so the rest of the sheet runs into one cell. Close it, or take it out.");
   const head = columnsIn(rows[0]);
   const left = rows[0].map((cell) => cell.trim()).filter((cell, i) => cell && !head[i]);
   const missing = NEEDED.filter(([name]) => !head.includes(name) && !(name === "want_beds_min" && head.includes("want_beds_max")));
   if (missing.length) return { cards: [], flex, problems: missing.map(([, what, word]) => ({ row: 1, why: `No column says ${what}. Call it "${word}".` })), left };
+  if (rows.length === 1) return useless(2, "There are headings, but no homes below them.");
   const title = (name) => rows[0][head.indexOf(name)]?.trim() ?? "";
   const isFloor = !head.includes("home_stairs") || /floor|level|storey/i.test(title("home_stairs"));
   const cards = [];

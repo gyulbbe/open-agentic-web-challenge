@@ -31,6 +31,11 @@ function inTime(promise, left, message) {
   return Promise.race([promise, late]).finally(() => clearTimeout(timer));
 }
 
+/** Settles when a window has been closed. */
+const untilClosed = (popup) => new Promise((resolve) => {
+  const timer = setInterval(() => { if (popup.closed !== false) { clearInterval(timer); resolve(); } }, 300);
+});
+
 export class Visits {
   /**
    * @param {{dialogs:object, goesAlong?:(visit:object)=>string[], comesBack?:(visit:object, data:object)=>object, onSent?:(visit:object)=>void}} options
@@ -83,7 +88,8 @@ export class Visits {
         try {
           const until = Date.now() + PATIENCE_MS;
           const session = await inTime(resolveRemote(ref, chain, span), () => until - Date.now(), "Nobody answers there.");
-          return Object.create(session, { invoke: { value: (request, options) => this.visit(visit, session, request, options) } });
+          const holdClock = (ask) => engine.askVisitor(ask, parts.composition);
+          return Object.create(session, { invoke: { value: (request, options) => this.visit(visit, session, request, options, holdClock) } });
         } catch (error) {
           throw Object.assign(new Error(`${label} could not be asked. ${error.message}`), { code: error.code });
         }
@@ -92,13 +98,13 @@ export class Visits {
     };
   }
 
-  /** Make one visit, as the visitor has seen it. */
-  async visit(visit, session, request, options) {
+  /** Make one visit, as the visitor has seen it. `holdClock` stops the clock of the message while something is asked. */
+  async visit(visit, session, request, options, holdClock) {
     if (request.user_message.text !== visit.requestText) throw new Error("These are not the words that the visitor has read. Nothing was sent.");
     const { deadline } = options.composition ?? {};
     // Somebody who hands something in may need minutes in the other site's window.
     const left = () => (visit.along.length || this.asking || !Number.isFinite(deadline) ? 1000 : options.composition.deadline - Date.now());
-    if (visit.along.length) this.bearer = new URL("./", visit.ref).href;
+    if (visit.along.length) { this.bearer = new URL("./", visit.ref).href; this.holdClock = holdClock; }
     this.onSent(visit);
     try {
       const { result, slyData } = await inTime(session.invoke({ ...request, sly_data: pick(request.sly_data, visit.along) }, options), left, `${visit.peerLabel} did not answer in time.`);
@@ -128,10 +134,17 @@ export class Visits {
   /**
    * Another site may open its own window only while the visitor hands something in there.
    * A window that this page has opened can also change this page's address, so nobody gets
-   * one for nothing.
+   * one for nothing. A message has 90 seconds. The time that the visitor spends in that window
+   * is not part of them, or a ring would arrive there and be reported as lost here.
    */
   openWindow(request) {
     if (!this.bearer || !request.url.startsWith(this.bearer)) throw new Error("This site may not open a window now.");
-    return this.dialogs.openWindow(request);
+    return new Promise((resolve, reject) => {
+      this.holdClock(async () => {
+        const popup = await this.dialogs.openWindow(request);
+        resolve(popup);
+        await untilClosed(popup);
+      }).catch(reject);
+    });
   }
 }

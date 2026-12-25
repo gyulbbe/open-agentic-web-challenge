@@ -74,6 +74,9 @@ test("a desk knows its homes by number, and says what it is", async () => {
     ["Tell me about MC-08", "website_find_homes", /^We have no home with the number MC-08\.$/],
     ["Are you a real landlord?", "website_read_house_rules", /^No\. This landlord, its homes and its tenants are made up for a demo\./],
     ["Can I hand in a ring here?", "website_read_house_rules", /when every household in it has signed/],
+    // The page of the desk itself has no tool for that. A ring comes with the page that put it together.
+    ["Hand in ring VG6W-VC3B", "website_read_house_rules", /^Bring us a ring when every household in it has signed\./],
+    ["Have you got homes with 9 bedrooms?", "website_find_homes", /^Nothing on our list fits that\./],
     ["Can you refuse a swap for rent arrears?", "website_read_house_rules", /^Rent must be up to date before anybody moves\.$/],
     ["How long do you take to answer?", "website_read_house_rules", /^We answer a swap within 42 days\.$/],
     ["How can I reach you?", "website_read_house_rules", /01632 960 112/],
@@ -85,6 +88,12 @@ test("a desk knows its homes by number, and says what it is", async () => {
   }
   const { ask: askBoard } = board();
   assert.match((await askBoard("Can I hand in a ring here?")).text, /^We take in no rings\. Each household hands the ring in to its own landlord\.$/);
+});
+
+test("somebody who wants no pets hears what the desk can look for", () => {
+  const says = (request) => deskRole({}).answer({ request, results: [], tools: [] });
+  assert.match(says("Which homes have no pets?").text, /^I can only look for homes where pets are allowed\./);
+  assert.deepEqual(says("Which homes allow a dog?").calls, [["website_find_homes", { pets: true }]]);
 });
 
 test("a garden is a garden, and any outside space is either", async () => {

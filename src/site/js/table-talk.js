@@ -2,12 +2,12 @@
 // website_read_table and words its own answer. A script cannot, so these few patterns pick
 // the fact that a plain English question is about.
 
-import { dayWords } from "../lib/dates.js";
+import { dayWords, spanWords, toDate } from "../lib/dates.js";
 import { NO_NUMBER } from "../lib/swap-card.js";
 import { VISITORS } from "./visitors.js";
 
 const homeLine = ({ home, landlord, is, wants, note_state: note }) => `- **${home}**${landlord ? ` (${landlord})` : ""}: ${is}${wants ? `. Looking for: ${wants}` : ""}${note ? `. The note was ${note}` : ""}.`;
-const dates = (text) => text.split(" to ").map((day) => dayWords(day)).join(" and ");
+const dates = (text) => { const [from, to] = text.split(" to ").map(toDate); return spanWords({ from, to }); };
 
 /** "How much is the rent there?" and "Has it got a lift?" are about the home that the visitor would get. */
 const THAT_HOME = /\b(?:there|it|that|this|the (?:new )?(?:home|flat|house|place|rent)|new (?:home|flat|house|place|rent)|(?:i|we)(?:'d| would) (?:get|pay|have)|would (?:i|we) (?:get|pay|have)|would (?:my|our) (?:new )?rent)\b/i;
@@ -67,7 +67,7 @@ const TALK = [
   [/\b(?:who|what)\b.*\b(?:said|answered|signed|say yes|say no)\b|\banswers\b|\b(?:has|have|did) (?:everybody|everyone|they all|all of them)\b/i, ({ answers }) => (Array.isArray(answers) ? answers.map(({ home, name, said }) => `- **${name === "not known yet" ? home : name}**: ${said === "waiting" ? "no answer yet" : said}`).join("\n") : answers)],
   [MY_CARD, cardLine],
   [/\bwhy\b.*\b(?:this|that|the first) (?:one|ring|choice|order)\b|\bwhy (?:me|us|them|these)\b/i, ({ best_rings: [best] = [] }) => (best ? "Because every home in it suits the household that moves in, on all of the facts that people gave. When several rings are possible, I put first the one in which the least lucky household still does best, and then the shorter one." : "")],
-  [/\bwhen\b.*\b(?:move|start|happen|keys?)\b|\b(?:what|which) (?:date|day|month)s?\b|\bhow soon\b/i, ({ best_rings: [best] = [] }) => (best ? `Between ${dates(best.dates)}, if ${best.said ? "" : "everybody says yes and "}every landlord agrees in writing. Those are the days that suit all ${best.homes} households in the ring.` : "There is no ring yet, so there is no date. The days that suit every household in a ring come from their cards.")],
+  [/\bwhen\b.*\b(?:move|start|happen|keys?)\b|\b(?:what|which) (?:date|day|month)s?\b|\bhow soon\b/i, ({ best_rings: [best] = [] }) => (best ? `You would move ${dates(best.dates)}, if ${best.said ? "" : "everybody says yes and "}every landlord agrees in writing. Those are the days that suit all ${best.homes} households in the ring.` : "There is no ring yet, so there is no date. The days that suit every household in a ring come from their cards.")],
   [/\bnotes?\b|\badverts?\b|\bwho wrote\b|\bwhy\b.*\bread them\b/i, ({ lists }) => { const board = lists.find(({ landlord }) => /Canal Quarter/.test(landlord)); return `People pinned up notes in their own words, in 15 languages, on [the board of ${board.landlord}](${board.link}). I read those that could close a ring for you, if they say the right thing. Every note that I have read stands under “Notes and rings”, with the words I used marked.`; }],
   [/\bcheck\w*\b.*\bsignatures?\b|\bsignatures?\b.*\bcheck/i, ({ handed_in: to }) => (to ? `Yes. ${to.to} checked every signature again, in its own window, before it gave you the reference ${to.reference}.` : "This page checks every signature as soon as it is there. Your landlord checks them all again when you hand the ring in.")],
   [/\bhow many (?:homes|flats|houses|cards|households|people)\b|\bhow big is (?:the|this) town\b|\b(?:most|fewest|biggest|largest|longest|smallest|shortest)\b.*\b(?:homes|flats|list|landlord)\b|\b(?:landlord|list|desk|door)s?\b.*\b(?:most|fewest|biggest|largest|longest|smallest)\b/i, (facts) => { const came = cameIn(facts); return came.length ? `${came.reduce((sum, { homes }) => sum + homes, 0)} homes are on the lists that came in: ${came.map(({ landlord, homes }) => `${homes} from ${landlord}`).join(", ")}.` : "No list has come in yet, so I know of no homes."; }],
@@ -85,7 +85,7 @@ const TALK = [
   // The rent of "that home" is on its card. Without a ring there is no such home.
   [/\b(?:how much|what)\b.*\b(?:rent|pay)\b/i, ({ best_rings: best = [] }) => (best.length ? "" : "That depends on the ring. When one closes for you, I can tell you the rent of the home that you would get.")],
   [/\bhand(?:ing)?\b.*\bin\b|\bsubmit\b/i, () => "The ring goes to your own landlord's website once everybody has said yes. Their assistant opens their own window, and there you check the ring and say how they can reach you. What you type there goes to them and never reaches me."],
-  [/\b(?:the|this|that|my|our|your|a) ring\b(?! road)/i, (facts) => { const [best] = facts.best_rings ?? []; return best ? `**${best.ring}** joins ${best.homes} homes. ${best.moves}. Everybody moves once, between ${dates(best.dates)}.` : noRing(facts); }],
+  [/\b(?:the|this|that|my|our|your|a) ring\b(?! road)/i, (facts) => { const [best] = facts.best_rings ?? []; return best ? `**${best.ring}** joins ${best.homes} homes. ${best.moves}. Everybody moves once, ${dates(best.dates)}.` : noRing(facts); }],
   [/^(?!.*\b(?:my|our) (?:\w+ )?(?:homes?|flats?|houses?)\b|.*\bwhat if\b|.*\bhouse rules\b).*\b(?:any|which|what|find|show|list|are there|do you have|see)\b.*\b(?:homes?|flats?|houses?|bed(?:room)?s?)\b/i, ({ lists }) => `I look for rings, not for single homes, because a home here is only free when its household gets another one. Each website can search its own list: ${links(lists)}.`],
   [/./, ({ lists }, request) => {
     const named = landlordsIn(request, lists);
@@ -106,7 +106,10 @@ function links(lists) {
  * @param {[RegExp, string][]} always answers that need no facts. They go before the table's own.
  */
 export function tableTalk(request, facts, always = []) {
-  if (facts.homes.length) return facts.homes.map(homeLine).join("\n");
+  if (facts.homes.length) {
+    const [unknown] = facts.visitor.home === NO_NUMBER ? facts.homes.filter(({ landlord }) => !landlord) : [];
+    return `${facts.homes.map(homeLine).join("\n")}${unknown ? `\n\nIf ${unknown.home} is your own home, say “I live in ${unknown.home}”.` : ""}`;
+  }
   const ready = always.find(([asks]) => asks.test(request));
   if (ready) return ready[1];
   for (const [asks, answer] of TALK) {

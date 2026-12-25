@@ -2,7 +2,7 @@
 // the "#", which browsers do not send to any server. Each household opens the link, signs
 // its own move in its own browser, and passes the new link on.
 
-import { dayWords } from "../lib/dates.js";
+import { spanWords, toDate } from "../lib/dates.js";
 import { h, fill } from "../lib/dom.js";
 import { doorPicture } from "../lib/door.js";
 import { checkPapers, makeSigner, moveTerms, packLink, ringCode, signYes, unpackLink } from "../lib/ring-terms.js";
@@ -10,7 +10,6 @@ import { homeWords } from "../lib/swap-card.js";
 import { RingTable } from "./ring-table.js";
 
 const HOME = /^[A-Z]{1,4}-\d{1,5}$/;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const page = document.querySelector("#page");
 
@@ -20,7 +19,8 @@ function readRing(data) {
   if (!Array.isArray(ring?.homes) || !Array.isArray(ring.moves) || !Array.isArray(homes) || ring.homes.length < 2 || ring.homes.length > 12) return null;
   // The picture follows the homes and the signatures follow the moves. Both have to tell the same story.
   if (ring.moves.length !== ring.homes.length || !ring.homes.every((id, i) => HOME.test(id) && ring.moves[i]?.from === id && ring.moves[i].to === ring.homes[(i + 1) % ring.homes.length])) return null;
-  const window = { from: DATE.test(ring.window?.from) ? ring.window.from : null, to: DATE.test(ring.window?.to) ? ring.window.to : null };
+  const day = (date) => (date && toDate(date) === date ? date : null);
+  const window = { from: day(ring.window?.from), to: day(ring.window?.to) };
   const number = (value, most) => (Number.isInteger(value) && value >= 0 && value <= most ? value : null);
   const cards = new Map(ring.homes.map((id) => {
     const { desk = "", home = {} } = homes.find((one) => one?.id === id) || {};
@@ -65,8 +65,8 @@ class RingPage {
       h("div", { class: "space-y-2" }, h("h2", { class: "font-bold" }, "Which of these is your home?"), pick),
       terms ? h("div", { class: "panel space-y-3 p-5" },
         h("div", { class: "flex items-center gap-4" }, doorPicture(cards.get(terms.get), { areas, size: "w-20" }), h("div", {}, h("p", {}, "You would leave ", h("strong", { class: "font-mono" }, terms.leave), " and get"), h("p", { class: "font-display text-2xl" }, terms.get), h("p", {}, homeWords(cards.get(terms.get), areas)))),
-        h("p", {}, `Between ${dayWords(terms.from)} and ${dayWords(terms.to)}.`),
-        h("p", { class: "text-sm text-soft" }, "See the home first. Your yes is signed in this browser, covers this one move and these dates, and carries no name. It is not a contract."),
+        h("p", {}, `You would move ${spanWords(terms)}.`),
+        h("p", { class: "text-sm text-soft" }, "See the home first. Your yes is signed in this browser, covers this one move and these dates, and carries no name. It says nothing about what the homes are like, and it is not a contract."),
         h("button", { type: "button", class: "button", onclick: () => this.sign(at) }, `Yes, I would swap ${terms.leave} for ${terms.get}`)) : null,
       h("p", { class: "text-sm text-soft" }, `Not sure this is real? Ring ${code} has the same code for everybody in it. Read it out to each other on the phone. Nobody in a real ring asks you for money or for papers.`));
   }
@@ -84,7 +84,7 @@ class RingPage {
     const save = h("a", { class: "button", href: URL.createObjectURL(new Blob([`${JSON.stringify({ ...this.raw, yeses: this.yeses }, null, 2)}\n`], { type: "application/json" })), download: `ring-${code}.json` }, "Save the papers");
     return h("div", { class: "space-y-4" }, h("h1", { "data-first": true, tabindex: "-1", class: "font-display text-4xl leading-tight" }, "Everybody has said yes."),
       h("p", { class: "text-lg" }, `Ring ${code} has a yes for all ${this.ring.homes.length} homes. Every signature was checked just now, in your browser, and no two came from the same key.`),
-      h("p", {}, "A signature shows that a browser agreed, not who held it. So ring the others before you go on, and read out the code to each other."),
+      h("p", {}, "A signature shows that a browser agreed to one move and its dates. It does not show who held that browser, and it does not vouch for what the homes are like. So ring the others before you go on, read out the code to each other, and see your next home."),
       h("p", {}, "Each of you now takes it to your own landlord and asks for permission in writing. Nobody packs a box before every landlord has agreed."),
       h("div", { class: "flex flex-wrap gap-3 print:hidden" }, this.copyButton(), save, h("button", { type: "button", class: "button-quiet", onclick: () => window.print() }, "Print")));
   }

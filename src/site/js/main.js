@@ -1,7 +1,7 @@
 // The page: puts the notebook, the picture, the steps, the assistant and the visitor's
 // questions together.
 
-import { dayWords } from "../lib/dates.js";
+import { dayWords, spanWords } from "../lib/dates.js";
 import { h, fill } from "../lib/dom.js";
 import { countWord } from "../lib/numbers.js";
 import { inline } from "../lib/assistant/words.js";
@@ -80,7 +80,7 @@ class Page {
     });
     this.room.addEventListener("idle", () => this.draw());
     this.room.addEventListener("busy", () => { at("#side").scrollTo({ top: 0 }); this.draw(); });
-    const isBack = keepCard(notebook);
+    const { isBack, doors } = keepCard(notebook);
     notebook.addEventListener("change", ({ detail }) => this.onChange(detail));
     this.showPeople();
     this.showExample();
@@ -97,6 +97,8 @@ class Page {
     }
     const door = new URLSearchParams(location.search).get("desk");
     if (door) await this.offerDoor(door);
+    // The visitor has let these in before, in this tab.
+    for (const address of doors) if (!Object.values(desks).some(({ url }) => url === address)) await this.addDoor(address).catch((error) => this.chat.add("note", error.message));
     const wanted = location.hash.slice(1);
     if (VISITORS[wanted]) this.be(wanted);
     else if (isBack) this.chat.add("note", "Your card is still here. Only the lists have to come in again. To start anew, press “myself” above the picture.");
@@ -152,8 +154,12 @@ class Page {
     this.draw();
   }
 
-  onChange({ what }) {
+  onChange({ what, byHand }) {
     if (what === "reading" || what === "proposed") this.busy = what;
+    // In the chat the answer says it. A change by hand has no answer.
+    if (byHand && notebook.effect && notebook.effect !== this.lastEffect) this.chat.add("note", notebook.effect);
+    if (!byHand) this.steps.leaveForm();
+    this.lastEffect = notebook.effect;
     if (what === "sealed") this.turning = true;
     if (what === "begin") this.turning = false;
     this.draw();
@@ -250,7 +256,7 @@ class Page {
       title: again ? `Ask ${list.format(asked)} about ring ${args.ring}?` : `Say yes to ring ${args.ring}, and ask the others?`,
       text: `${again ? `Your own yes still stands: you leave ${from} and get ${move.to}, on the same dates.` : `You would leave ${from} and get ${move.to}: ${homeWords(notebook.finder.card(move.to), areas)}.`}${kept.length ? ` The ${kept.length === 1 ? "yes" : "yeses"} of ${list.format(kept)} still ${kept.length === 1 ? "stands" : "stand"} too.` : ""}${notebook.warning(ring)}`,
       details: h("div", { class: "space-y-3" }, this.steps.moves(ring),
-        h("p", {}, `Everybody moves between ${dayWords(ring.window.from)} and ${dayWords(ring.window.to)}.`),
+        h("p", {}, `Everybody moves ${spanWords(ring.window)}.`),
         h("p", {}, `In this demo the page answers for ${list.format(asked)}, so nothing leaves it. Real people would get this ring and your yes, signed in this browser, but not your name.`),
         h("p", { class: "text-sm text-soft" }, "A yes here is not a contract. Every landlord has to agree in writing before anybody moves.")),
       yes: again ? "Yes, ask them" : "Yes, ask everyone",
