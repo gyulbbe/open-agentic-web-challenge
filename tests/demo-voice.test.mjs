@@ -82,6 +82,7 @@ test("a script cannot read, so it files what a model filed in one run, and the p
   }
   assert.match(end, /^I read 6 notes\. I set CQ-11 aside: it asks for money and gives orders to an AI\. Ring FNJV-K7XJ is possible\./);
   assert.deepEqual([pauses.length, pauses[0], pauses[4] > pauses[3]], [7, 0, true], "one look at the pile, six notes, and a longer look at what was wrong with the third");
+  assert.deepEqual([...notebook.notes.values()].filter(({ closes }) => closes).map(({ id }) => id), ["CQ-05"], "the page can show which note made the ring possible");
   for (const card of Object.keys(notes)) assert.equal((await use(notebook, "file_note", { card, ...notes[card] })).ok, true, card);
   assert.deepEqual([...notebook.notes.values()].filter(({ state }) => state === "aside").map(({ id }) => id), ["CQ-11", "CQ-19"], "the second scam does not get through either");
   // "Me sobra una habitación" is a room to spare. The model took it for the size of the home, and the union's list knows better.

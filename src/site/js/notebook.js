@@ -426,6 +426,7 @@ export class Notebook extends EventTarget {
       return stated !== null && JSON.stringify(stated) !== JSON.stringify(value);
     };
     const read = withLift(found, note.note);
+    const hadNone = !this.rings.length;
     Object.assign(note, {
       facts: read.filter((one) => !isAgainst(one)),
       dropped: [...dropped, ...read.filter(isAgainst).map((one) => ({ ...one, why: LISTED }))],
@@ -433,6 +434,8 @@ export class Notebook extends EventTarget {
       state: warned.length ? "aside" : "read",
     });
     this.refresh();
+    // Only the first ring is news. With one on the table already, a note can only add to the choice.
+    note.closes = hadNone && this.rings.length > 0;
     this.changed("note", { id });
     return note;
   }

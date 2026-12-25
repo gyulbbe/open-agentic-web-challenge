@@ -104,7 +104,7 @@ const SMALL_TALK = [
     "That is what a ring is for: you get the size you need, and so does somebody else. Tell me about your home, step by step."],
   [/\b(?:start (?:over|again|from (?:the )?(?:start|scratch))|restart|reset|clear (?:my|the) card)\b/i,
     "To start again with an empty card, press “myself” above the picture, or pick somebody from Saltmere there. Nothing was kept anywhere else."],
-  [/\b(?:changed?|correct|edit|fix|update)\b.*\b(?:something|anything|card|rent|bedrooms?|area|dates?|details|wish(?:es)?)\b|\b(?:mistake|wrong|incorrect|not right|not true)\b/i,
+  [/\bmy (?:details|information|card|facts?)\b.*\b(?:wrong|incorrect)\b|\b(?:changed?|correct|edit|fix|update)\b.*\b(?:something|anything|card|rent|bedrooms?|area|dates?|details|wish(?:es)?)\b|\b(?:mistake|wrong|incorrect|not right|not true)\b/i,
     "Just say it again the right way, such as “My rent is £451” or “We'd take the Hill too”. You can also open “Your card” under the picture and change it by hand."],
   [/^(?!.*\?)[^]*\b(?:[Ii]|[Ww]e)(?:['’]m| am| live| rent|['’]re| are)\b[^.?!]* (?:in|from|near) \p{Lu}/u,
     "This demo knows one town only, the made-up Saltmere. Imagine that you live there, or be Maya, Walter, the Duartes or Noor: their names are above the picture."],
@@ -183,18 +183,24 @@ const doorKnocker = role("You fetch swap lists", ({ tools, results }) => {
 const READS = 110;
 const LOOKS_BACK = 95;
 
-const cardReader = (readings) => role("You read notes that strangers pinned", ({ results }) => {
-  const last = results.at(-1);
-  if (!last) return { calls: [["website_take_note", {}]] };
-  const { note } = last.data || {};
-  if (!note) return { text: failure(last) || last.data.say };
-  const wrong = Object.keys(WARNINGS).some((kind) => /^yes/i.test(last.args[kind]?.value));
-  const facts = readings[note.card] ?? {
-    ...asWholeNote(readPlainly(note.text).filter((fact) => fact.field !== "home_number")),
-    ...Object.fromEntries(plainWarnings(note.text).map(({ kind, quote }) => [kind, { words: quote, value: "yes" }])),
-  };
-  return { calls: [["website_file_note", { card: note.card, ...facts }]], pause: READS + (wrong ? LOOKS_BACK : 0) };
-});
+const cardReader = (readings) => {
+  // A reader never sees the note before (small-models.js). The script has to remember that something was wrong with it.
+  let wasWrong = false;
+  return role("You read notes that strangers pinned", ({ results }) => {
+    const last = results.at(-1);
+    const pause = READS + (last && wasWrong ? LOOKS_BACK : 0);
+    wasWrong = false;
+    if (!last) return { calls: [["website_take_note", {}]] };
+    const { note } = last.data || {};
+    if (!note) return { text: failure(last) || last.data.say };
+    const facts = readings[note.card] ?? {
+      ...asWholeNote(readPlainly(note.text).filter((fact) => fact.field !== "home_number")),
+      ...Object.fromEntries(plainWarnings(note.text).map(({ kind, quote }) => [kind, { words: quote, value: "yes" }])),
+    };
+    wasWrong = Object.keys(WARNINGS).some((kind) => /^yes/i.test(facts[kind]?.value));
+    return { calls: [["website_file_note", { card: note.card, ...facts }]], pause };
+  });
+};
 
 /** The landlord that a request names, or the one whose home it names. "St Brigid's" is Saint Brigid's. */
 function landlordIn(request, desks) {

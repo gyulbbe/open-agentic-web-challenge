@@ -201,8 +201,11 @@ class Page {
     const busy = this.room.isBusy;
     const { refusals } = notebook;
     const no = refusals.length ? `${list.format(refusals)} said no. ` : "";
-    const says = busy ? "The agents are at work. The chat shows what they are doing." : next.do === "card" && !notebook.facts.length ? "Start with your card: say it in the chat, or fill it in by hand below." : no + next.say;
+    const work = this.reading.isOn ? "An agent reads the notes, one at a time. It cannot send anything, whatever a note says." : "The agents are at work. The chat shows what they are doing.";
+    const says = busy ? work : next.do === "card" && !notebook.facts.length ? "Start with your card: say it in the chat, or fill it in by hand below." : no + next.say;
     this.nextHadFocus ||= at("#next").contains(document.activeElement);
+    // A screen reader reads this aloud whenever it changes, so the same words are not written twice.
+    if (busy && at("#next").textContent === says) return;
     fill(at("#next"), h("p", { class: "text-lg leading-snug" }, inline(says)), busy ? null : h("div", { class: "mt-3 flex flex-wrap items-center gap-3 empty:hidden" }, this.nextButtons(next, papers)));
     if (busy) return;
     // The button for the next step takes the place of the one that was pressed.

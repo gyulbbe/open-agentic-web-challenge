@@ -47,5 +47,5 @@ export const noteTitle = ({ id, lang }) => h("span", {}, h("strong", {}, id), la
 /** The note in its writer's hand. What nobody has read yet has no marks. */
 export function noteWords({ note, lang, warnings, facts }, areas, size = "text-lg") {
   const quotes = [...warnings.map(({ kind, quote }) => ({ quote, title: WARNINGS[kind].label, bad: true })), ...facts.map(({ field, value, quote }) => ({ quote, title: `${FIELDS[field].label}: ${valueWords(field, value, areas)}` }))];
-  return h("p", { class: `font-hand ${size} leading-snug`, dir: "auto", lang: lang || null }, marked(note, quotes));
+  return h("p", { class: `font-hand ${size} leading-snug text-ink`, dir: "auto", lang: lang || null }, marked(note, quotes));
 }

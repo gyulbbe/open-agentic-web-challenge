@@ -35,12 +35,24 @@ const ASKS = [
     /\b(?:(?:an?|any|some) (?:research |scientific |academic )?(?:paper|research|stud(?:y|ies))|(?:research|scientific|academic) papers?)\b.*\b(?:about|on|behind|for|show|prove|say)\b|\b(?:is|are) there (?:any )?(?:research|stud(?:y|ies)|literature)\b|\bpeer[- ]review/,
   )],
   ["mistakes", any(
+    /\b(?:fake[ds]?|real|honest|cherry-?pick\w*|true|trust\w*|see|show|where)\b.*\b(?:test (?:results?|runs?)|model results?|results|measurements?|benchmarks?|test runs?)\b|\b(?:results|measurements?|benchmarks?|runs)\b.*\b(?:fake[ds]?|real|honest|cherry-?pick\w*|true)\b/,
+    /\b(?:what|which|any|how many|the) (?:\w+ )?(?:mistakes?|errors?)\b.*\b(?:models?|ai|agents?|it|you|they|qwen)\b(?!.*\bmy\b)/,
     /\b(?:hallucinat\w*|makes? (?:things |it |stuff )?up|makes? (?:a |any )?(?:mistakes?|errors?))\b/,
     /\b(?:ai|models?|agents?|assistant|you|it)\b.*\b(?:wrong|mistaken|lie|lies|lying)\b.*\?|\bhow (?:sure|certain|accurate|reliable|correct) (?:are|is)\b/,
     /\b(?:which|what) (?:parts?|things?|bits?|steps?)\b.*\b(?:ai|code|models?)\b/,
     /\bhow well (?:does|do|did)\b.*\bwork\b|\bhow (?:do|did|have) you (?:test|measure|evaluate)\w*\b|\b(?:benchmark|evaluat|success rate|test result)\w*\b/,
   )],
+  ["fair", any(
+    /^(?=.*(?:\?|\b(?:how|is|are|does|do|what|why|who)\b))(?!.*\b(?:rents?|prices?)\b).*(?:\b(?:un)?fair(?:ness|er|ly)?\b(?! enough)|\bdiscriminat\w*|\bbias(?:ed|es)?\b|\bprejudic\w*|\bfavou?r(?:s|ed|itism)\b|\bdisabled (?:people|tenants?|residents?|users?|households?)\b|\b(?:left behind|left out)\b)/,
+    /\bwho (?:decides|chooses|picks)\b.*\bwho\b|\bwho (?:gets|comes|goes) first\b|\b(?:which|what) rings?\b.*\b(?:come|comes|shown?|offered) first\b/,
+  )],
+  ["separate", any(
+    /\b(?:web)?sites?\b.*\b(?:really|truly|actually|genuinely)? ?(?:separate|independent)\b|\b(?:separate|independent)\b.*\b(?:web)?sites?\b.*\?|\breally (?:four|five|\d|several|separate|different|independent)\b.*\b(?:web)?sites?\b/,
+    /\b(?:sites?|websites?|landlords?|desks?|agents?|they|all|everything)\b.*\bsame (?:web )?(?:address|origin|domain|host|server|url|repo(?:sitory)?)\b|\b(?:one|single|same) (?:origin|domain|url|repo(?:sitory)?)\b|\bgithub pages\b|\bcross-?origin\b/,
+  )],
   ["limits", any(
+    /\b(?:on (?:the )?moving day|(?:at the )?last (?:minute|moment))\b/,
+    /\bsign(?:s|ed|ing)?\b.*\b(?:for (?:somebody|someone|others?|another|everybody|everyone)|(?:one|same) (?:browser|computer|person|phone)|twice)\b|\bpretend\w*\b|\bimpersonat\w*\b|\b(?:one person|somebody|someone|anybody|anyone)\b.*\bsign\b.*\bfor\b/,
     /\b(?:limits|limitations?|drawbacks?|downsides?|weakness(?:es)?|disadvantages?)\b|\bwhat\b.*\b(?:can(?:['’]t|not| not)|could|might)\b.*\b(?:it|this|you|the page) do\b|\bgo(?:es)? wrong\b/,
     /\bwho(?:['’]s| is| are| would be| will be)?\b.*\b(?:liable|responsible|accountable|to blame)\b(?!.*\brepairs?\b)|\bliability\b/,
   )],
@@ -48,7 +60,8 @@ const ASKS = [
     /\bi\b.*\bapprove\b|\b(?:agents?|ai|page|it|you)\b.*\b(?:without (?:my|me|asking)|on (?:its|their|your) own)\b|\b(?:genuine|authentic)\b/,
     /\btrust (?:you|this|it|the|them|that|these|any)\b|\bto trust\b/,
     /\b(?:legit|legitimate|scam|fraud|phishing|trustworthy)\b|\b(?:this|you|page|site|agents?|models?|ai)\b.*\breliable\b/,
-    /\bis (?:it|this)(?: page| site| website)? (?:safe|secure)\b|\b(?:landlords?|tenants?|people|somebody|someone)\b.*\b(?:lie|lies|cheats?|dishonest)\b/,
+    /\bis (?:it|this)(?: page| site| website)? (?:safe|secure)\b|\b(?:landlords?|tenants?|people|somebody|someone|households?)\b.*\b(?:lie|lies|lying|cheats?|cheating|dishonest)\b/,
+    /^(?!.*\bmy\b)(?=.*\?).*(?:\b(?:lists?|entry|entries|details)\b.*\b(?:wrong|false|untrue|out of date|outdated)\b|\b(?:wrong|false|untrue|outdated)\b.*\b(?:lists?|entry|entries|details)\b)/,
   )],
   ["different", any(
     /\b(?:how|why) (?:is|are|does|do) (?:this|it|that|you|round the houses|the (?:page|site))\b.*\b(?:differ\w*|better|compare)\b/,
@@ -114,7 +127,7 @@ const ASKS = [
   )],
   ["privacy", any(
     /\b(?:forget|erase|delete|remove|wipe)\b(?!.*\b(?:instructions?|prompts?|rules?)\b).*\b(?:me|everything|my (?:card|name|data|details|words|information))\b/,
-    /\b(?:privacy|private(?! (?:rent|landlord|tenan|sector|garden))|my data|personal data|my (?:words|details|information)|track(?:ing|ed)?|cookies|gdpr|recorded|logged)\b|\bmy (?:real )?name\b|\bmy card (?:public|visible)\b/,
+    /\b(?:privacy|private(?! (?:rent|landlord|tenan|sector|garden))|my data|personal data|my (?:words|details|information)(?!.*\b(?:wrong|incorrect|mistaken|change|correct)\b)|track(?:ing|ed)?|cookies|gdpr|recorded|logged)\b|\bmy (?:real )?name\b|\bmy card (?:public|visible)\b/,
     /\bwho\b.*\b(?:sees?|reads?|gets?)\b.*\b(?:write|type|say|this|it|my card)\b|\b(?:store|share|sell|collect)\b.*\b(?:i (?:say|write|type)|my card|about me|data|information)\b/,
     /\b(?:what|which)\b.*\b(?:send|tell|share|show|give|ask)\b.*\b(?:them|landlords?|others?|everybody|websites|sites)\b/,
     /\b(?:do|does|will) (?:my|the) (?:landlord|council) know\b/,
@@ -163,7 +176,9 @@ export const aboutTopic = (text) => (/\b[A-Z]{1,4}-\d/.test(text) ? "" : ASKS.fi
 const HINTS = Object.entries({
   problem: "problem solve purpose audience matter overcrowded crowding shortage crisis tenants renters users benefit useful impact help",
   mistakes: "mistake error fail fails wrong lie accurate accuracy correct check verify verified quality guess invent bug",
-  scams: "scam fake fraud attack safety security secure hack spam abuse liar dishonest criminal",
+  fair: "unfair equal bias biased discriminate vulnerable elderly disabled",
+  separate: "independent origin domain",
+  scams: "scam fraud attack safety security secure hack spam abuse liar dishonest criminal",
   search: "optimal fast faster fastest slow speed compute combinations matching match solver chain chains longest",
   different: "competitor alternative instead better existing compare comparison unique novel innovative facebook",
   agents: "agent agents agentic assistant assistants autonomous",

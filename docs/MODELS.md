@@ -107,7 +107,7 @@ pets" with the word "no", and our check found that word inside "Northgate". Now 
 whole number. A bare "no" counts only as an answer. In the middle of a story it could belong to anything.
 
 **What the page says about itself is not up to the model.** Asked "Are those real people?", the model once said yes. Everybody in
-Saltmere is made up. Now it only picks one of 23 topics, and code words the answer: what this is, what is real, why it needs agents,
+Saltmere is made up. Now it only picks one of 25 topics, and code words the answer: what this is, what is real, why it needs agents,
 what it does about scams, where your words go, what it costs.
 
 **The landlords' pages had the same weakness.** Each has one agent, which words its answers itself. Asked "Are you a real landlord?", the
