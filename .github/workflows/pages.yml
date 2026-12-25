@@ -27,7 +27,7 @@ jobs:
       # The whole story in a real browser, from the first message to the landlord's receipt.
       - name: Play the story in Chrome
         run: |
-          npm run build
+          npm run build:local
           npm run serve &
           sleep 2
           npm run report -- --part first,talks,questions,story,fifth

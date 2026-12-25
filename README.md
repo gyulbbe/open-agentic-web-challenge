@@ -84,7 +84,7 @@ npm test
 
 | Command | What it does |
 | --- | --- |
-| `npm run build` | Builds the five sites and runs the agentify-website skill's own check on each |
+| `npm run build:local` | Builds the five sites and runs the agentify-website skill's own check on each |
 | `npm run build:github` | The same for GitHub Pages |
 | `npm run report` | Plays Maya's story in Chrome and checks what the agents did. With `--model` it is [a report card for any model](docs/MODELS.md) |
 | `npm run town` | Makes the town again, counts its rings, and proves the best Swap Day plans (needs Python with scipy) |

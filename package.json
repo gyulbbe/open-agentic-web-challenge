@@ -16,10 +16,10 @@
     "swap-desk": "scripts/kit.mjs"
   },
   "scripts": {
-    "build": "node scripts/build.mjs local",
+    "build:local": "node scripts/build.mjs local",
     "build:github": "node scripts/build.mjs github",
     "serve": "node scripts/serve.mjs",
-    "dev": "npm run build && npm run serve",
+    "dev": "npm run build:local && npm run serve",
     "report": "node scripts/model-report.mjs",
     "test": "node --import ./tests/support/served.mjs --test \"tests/**/*.test.mjs\"",
     "town": "node scripts/make-town.mjs && node scripts/town-numbers.mjs && node scripts/prove-swap-day.mjs"
