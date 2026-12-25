@@ -32,7 +32,7 @@ const QUESTIONS = {
     ["Ich suche eine Wohnung mit zwei Zimmern", [TABLE], /simple English only/],
     ["Which landlords are there?", [TABLE], /Millrace Housing Co-op/],
     ["What are the rules at Harbour Row?", [TABLE], /assistant that answers:\n- \[Harbour Row Homes\]\(\S+\): not asked yet\n\n/],
-    ["Show me 2 bed homes in Canalside", [SAVE], /Saved 3 facts/],
+    ["Show me 2 bed homes in Canalside", [SAVE], /Noted\. Your next home: 2 bedrooms, Canalside\./],
   ],
   card: [
     ["go ahead and ask the landlords", ["door_knocker"], /lists/],
@@ -41,7 +41,7 @@ const QUESTIONS = {
     ["I'd rather you did not ask them", [TABLE], LOST],
     ["What did you save?", [TABLE], /Your card, HR-12, says: 1 bedroom, Harbour, .* 1 February 2027 to 30 April 2027/],
     ["so when do I move?", [TABLE], /There is no ring yet/],
-    ["Change my rent to 450", [SAVE], /Saved 1 fact/],
+    ["Change my rent to 450", [SAVE], /Noted\. Your home: £450 a month\./],
     ["that's wrong", [TABLE], /Just say it again the right way/],
     ["start over", [TABLE], /press “myself”/],
     ["Forget everything about me", [PAGE], /gone when you close the tab, or press “myself”/],
@@ -53,7 +53,7 @@ const QUESTIONS = {
   lists: [
     ["ok read them", ["card_reader"], /notes/],
     ["why did nothing match?", [TABLE], /no ring closes/],
-    ["We also like the Hill", [SAVE], /Saved 1 fact/],
+    ["We also like the Hill", [SAVE], /Noted\. Your next home: .*St Brigid's Hill\./],
   ],
   ring: [
     ["why did you set CQ-11 aside?", [TABLE], /The note was set aside: asks for money/],

@@ -3,9 +3,14 @@
 // agentify-website skill writes; the build runs that script with --check to prove it. This
 // version also runs in a browser, where the "Make a desk" page needs it.
 
-/** Fill in <<name>> marks. A mark nobody filled is a mistake, so it throws. */
+/**
+ * Fill in <<name>> marks. A mark nobody filled is a mistake, so it throws. What stands between
+ * <<if name>> and <<end>> stays only when that name has a value, and after <<if not name>> only
+ * when it has none.
+ */
 export function fillText(text, words, { html = false } = {}) {
-  return text.replace(/<<(\w+)>>/g, (_, name) => {
+  const kept = text.replace(/<<if (not )?(\w+)>>(.*?)<<end>>/gs, (_, not, name, part) => (Boolean(words[name]) === !not ? part : ""));
+  return kept.replace(/<<(\w+)>>/g, (_, name) => {
     const value = words[name];
     if (value === undefined || value === null) throw new Error(`Nothing to put in for <<${name}>>.`);
     return html ? String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;") : String(value).replace(/["\\]/g, "'");

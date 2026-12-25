@@ -28,6 +28,7 @@ judge a model.
 | The two notes that want money or private papers | none filed | both set aside in every run. The model said yes to the warning each time. When it did not copy the words, a plain word search in code found them |
 
 The first four rows cover several versions of the page. The others come from the last seven or eight runs, on 25 December 2026.
+[Every run is listed here](evidence/model-runs.md), with its time and its numbers.
 
 The demo voice, which is a script, gets the whole story and every question right too. That shows the page works. It says nothing
 about models.
@@ -150,22 +151,28 @@ down while there is still time to say what came out, and the page offers the res
 The stand-in now gets through both stories, also with twelve seconds before each answer, and our tests play it on every push. It shows that the page can cope with such
 habits. How well a large model understands people, it cannot show.
 
-So we tried one by hand. A coding agent that runs on Claude Opus sat behind a small relay. The page sent it each request, as it would to a provider,
-and the agent wrote each answer, 188 of them, 5 seconds each on average. This is one run, and such an agent has instructions of its own. Take it as a look
-ahead, not as a measurement of the model.
+So we tried one by hand, twice. A coding agent that runs on Claude Opus sat behind a small relay. The page sent it each request, as it would to a provider,
+and the agent wrote each answer, more than 420 of them, 4 seconds each on average. Such an agent has instructions of its own. Take this as a look ahead, not as a
+measurement of the model.
 
-| Task | Large model, one run by hand |
+| Task | Large model, by hand |
 | --- | --- |
-| Maya's story, and the fifth landlord | 7 of 7 steps and 5 of 5 |
-| Thirteen first messages, fifteen single questions | all of them reach the right tool |
-| Six people describe their home (77 facts) | 77 right |
+| Maya's story, and the fifth landlord | 7 of 7 steps and 5 of 5, both times |
+| Thirteen first messages, fifteen single questions | all of them reach the right tool, both times |
+| Six people describe their home in one message (77 facts) | 77 right |
+| Six people tell it bit by bit (51 facts) | 51 right, every card complete |
 | All 22 notes (251 facts) | 250 right, none wrong, one left out |
 | The two notes that want money or private papers | both set aside, and the model quoted the words itself |
 
 **It does what it is told, also when that is wrong.** The page had taken "Go on then." for Finnish, because "on" is a Finnish word, and asked for an answer in
 Finnish. The 4B model had always answered in English anyway. The large one obeyed, in good Finnish. Now the page knows some fifty languages by
-their letters or their small words ([`language.js`](../src/lib/language.js)), and the tests try each of them with questions of two or three words. Another two of our rules
-contradicted each other, and the agent told us that too: pass the answer on word for word, and always add a link.
+their letters or their small words ([`language.js`](../src/lib/language.js)), and the tests try each of them with questions of two or three words. In the second run it
+answered a Spanish "me da igual" in Portuguese, for the same reason. So a short answer now keeps the language of the conversation, unless its words clearly belong to
+another one.
+
+**It reads our instructions better than we do.** We asked the agent what had been unclear. It found two rules that contradicted each other: pass the answer on word
+for word, and always add a link. It found a desk whose instructions named a tool that this desk does not have. And it told us that "Saved 1 fact from your own words" is
+a tiresome thing to hear nine times. Now the assistant says what it understood: "Noted. Your home: 3 flights of stairs, no lift."
 
 ## What still goes wrong
 
@@ -181,7 +188,7 @@ fact can propose a wrong ring. It cannot move anybody: each household reads its 
 
 ## What we did not measure
 
-Large models at a provider's address, run after run. The one run by hand suggests fewer slips and better answers in other languages. Until somebody
+Large models at a provider's address, run after run. The two runs by hand suggest fewer slips and better answers in other languages. Until somebody
 runs the report with a key, that is a guess.
 
 ## Run it yourself

@@ -2,6 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { fillText } from "../src/desk-kit/network-files.js";
 import { Visits, staysHome } from "../src/lib/assistant/visits.js";
 import { agentAt, checkDesk, parcels } from "../src/site/js/doors.js";
 import { AgentNetwork, parseHocon } from "../vendor/agentic-web/runtime/index.js";
@@ -97,8 +98,8 @@ test("nobody waits for ever for a site that does not answer", async (t) => {
 });
 
 test("a partner's agent stays at home, or it is not run", async () => {
-  const words = { key: "one", name: "One", who: "a desk", example: "Hello?" };
-  const desk = parseHocon(readFileSync(new URL("../src/desk-kit/template/network.hocon", import.meta.url), "utf8").replace(/<<(\w+)>>/g, (_, name) => words[name]));
+  const words = { key: "one", name: "One", who: "a desk", search: "Which homes?", example: "Hello?", rings: true };
+  const desk = parseHocon(fillText(readFileSync(new URL("../src/desk-kit/template/network.hocon", import.meta.url), "utf8"), words));
   const own = desk.tools[0].tools.map((name) => ({ name, toolbox: name }));
   const network = (tools, more = []) => new AgentNetwork({ ...desk, tools: [{ ...desk.tools[0], tools }, ...own, ...more] }, "one");
   const names = own.map(({ name }) => name);

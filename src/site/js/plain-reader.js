@@ -2,7 +2,7 @@
 // people without a model can still type their own words. It also gives a second opinion when
 // a small model copies the right words but writes no usable value. A real model reads more.
 
-import { FIELDS } from "../lib/swap-card.js";
+import { FIELDS, openIn } from "../lib/swap-card.js";
 
 const COUNT = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
 const N = "(\\d+|one|two|three|four|five|six)";
@@ -206,7 +206,7 @@ export function readPlainly(text, question = "") {
   const apply = (rules, part) => { for (const { field, pattern, value } of rules) { const match = pattern.exec(part); if (match) file(field, value(match), match[0]); } };
   const asked = Object.keys(FIELDS).find((field) => FIELDS[field].ask && question.includes(FIELDS[field].ask)) || "";
   // What the page has just said that nobody told it: these are all about the next home.
-  const open = Object.keys(FIELDS).filter((field) => FIELDS[field].open && question.includes(FIELDS[field].open));
+  const open = openIn(question);
   const [own] = clauses(text).filter((part) => !ASKS_FOR.test(part)).map(homeNumberIn).filter(Boolean);
   if (own) file("home_number", own.toUpperCase().replace(/[ -]?(?=\d)/, "-"), own);
   const parts = stretches(text, asked.startsWith("want_") || open.length > 0);

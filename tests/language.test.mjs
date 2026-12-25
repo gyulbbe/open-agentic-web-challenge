@@ -41,7 +41,9 @@ test("a language that is not on the list is not taken for another one", () => {
 
 test("a short answer keeps the language that was spoken before", () => {
   for (const short of ["OK", "CQ-05?", "Ja", "👍"]) assert.equal(languageOf(short, "de"), "de", short);
+  // Words that other languages have as well, and that make up more of another one.
+  for (const [lang, ...answers] of [["es", "me da igual", "da igual", "sin ascensor"], ["pt", "a partir de março"], ["fr", "à partir de mars", "à Millrace"], ["it", "fa lo stesso"], ["sv", "spelar ingen roll"], ["lt", "nuo kovo"]]) for (const says of answers) assert.equal(languageOf(says, lang), lang, says);
   assert.equal(languageOf("OK"), "en");
-  assert.equal(languageOf("Yes, please do it.", "de"), "en");
+  for (const says of ["Yes, please do it.", "I don't mind", "Anywhere", "From March"]) assert.equal(languageOf(says, "de"), "en", says);
   assert.equal(languageName("de"), "German");
 });

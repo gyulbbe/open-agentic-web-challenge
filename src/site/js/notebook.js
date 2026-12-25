@@ -26,6 +26,9 @@ const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
 const either = new Intl.ListFormat("en-GB", { type: "disjunction" });
 
 export class Notebook extends EventTarget {
+  /** The visitor's own model, or "" while the demo voice answers. */
+  model = "";
+
   /** @param {{desks:object, areas:object, cast:object, pause?:Function}} parts */
   constructor({ desks, areas, cast, pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }) }) {
     super();

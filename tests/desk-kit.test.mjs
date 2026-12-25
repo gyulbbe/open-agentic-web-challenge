@@ -89,7 +89,20 @@ test("a desk is a valid agent network that shares only what it says", () => {
   assert.deepEqual(manifest.networks[0].sample_queries, network.metadata.sample_queries);
   assert.deepEqual(manifest.allowed_peers, []);
   assert.ok(files.has(".well-known/harbour-row.json"));
-  for (const [name, text] of files) assert.doesNotMatch(text, /<<\w+>>/, `${name} has an empty place`);
+  for (const [name, text] of files) assert.doesNotMatch(text, /<<|>>/, `${name} has an empty place`);
+});
+
+test("a desk that takes in no rings does not offer it", () => {
+  const made = (ringCallers) => makeDesk({ about, homes, flex, ringCallers, template, bridgePage, runtime }).files;
+  for (const [callers, takes] of [[["https://round.example"], true], [[], false]]) {
+    const files = made(callers);
+    const [desk] = JSON.parse(files.get("harbour_row.network.json")).tools;
+    assert.equal(desk.tools.includes("website_hand_in_ring"), takes);
+    assert.equal(desk.instructions.includes("website_hand_in_ring"), takes);
+    assert.equal(/say that you take in none/.test(desk.instructions), !takes);
+    assert.equal(/takes in signed rings/.test(desk.function.description), takes);
+    assert.equal(JSON.parse(files.get("agent-manifest.json")).actions.agentTools.includes("hand_in_ring"), takes);
+  }
 });
 
 test("a name with markup in it stays text", () => {

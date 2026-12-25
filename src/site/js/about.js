@@ -5,7 +5,7 @@ export const ABOUT = {
   what: "Hello. I help tenants swap homes in a ring. You move into the next home, that household moves into the one after it, and the last one moves into yours. So you do not need somebody who wants exactly your home.",
   how: "First you tell me about your home and what you need. Then I ask the landlords' sites for their lists and read the handwritten notes that could help. When a ring closes, every household in it has to say yes. At the end you hand it in to your landlord, in the landlord's own window.",
   real: "The town of Saltmere, its landlords and everybody in it are made up for this demo, and the page plays the other households when they answer. The sites with their agents, the search, the signatures and the words of the law are real.",
-  ai: "That is up to you. Without a key a script answers here, the demo voice. It is no AI and reads simple English only. With a model of your own, the model talks with you in your language and reads the notes. Which rings close, what the rules allow and whether a signature holds is worked out by ordinary code in both cases.",
+  ai: "You choose that under AI model settings. The demo voice is a script. It is no AI and reads simple English only. A model of your own talks with you in your language and reads the notes. Which rings close, what the rules allow and whether a signature holds is worked out by ordinary code in both cases.",
   agents: "Four agents work in your tab, each with one job. One talks with you and keeps your card. One knocks on doors and asks for lists. One reads strangers' notes and cannot send anything. One asks landlords your questions and hands in your ring. Behind each door the landlord's own website has an agent of its own.",
   trust: "You need not take our word for it. Before anything leaves this page you see the exact words, and you say yes or no. Every fact on a card stands beside the words it came from, every signature is checked in your browser, and [all the code is open](https://github.com/gyulbbe/open-agentic-web-challenge). Never pay for a swap, and see a home before you agree to it.",
   yes: "A yes is no contract. It covers one exact move and its dates, and it is signed in your own browser. If somebody says no, that ring is over. The page then looks for one that keeps most of the moves, and a yes to a move that stays the same still counts. Nobody moves before every landlord has agreed in writing.",
@@ -17,6 +17,9 @@ export const ABOUT = {
 };
 
 export const ABOUT_TOPICS = Object.keys(ABOUT);
+
+/** What answers here right now. Without a `model` it is the demo voice. */
+export const whoAnswers = (model) => (model ? `Your own model answers you now: ${model}.` : "The demo voice answers you now.");
 
 const ASKS = [
   // A key to a model, not to a flat.

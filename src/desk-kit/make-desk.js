@@ -82,7 +82,7 @@ export function makeDesk({ about, homes, flex = {}, ringCallers = [], webring = 
   const [search, example] = [searchQuestion(homes), exampleQuestion(homes, flex, about.areas)];
   const kind = about.kind || "a landlord";
   const who = `${/^[aeiou]/i.test(kind) ? "an" : "a"} ${kind.toLowerCase()}${about.place ? ` in ${about.place}` : ""}`;
-  const words = { ...about, accent, search, example, protocol: about.key.replace(/_+/g, "-"), who };
+  const words = { ...about, accent, search, example, protocol: about.key.replace(/_+/g, "-"), who, rings: ringCallers.length > 0 };
   const files = networkFiles({
     name: about.key,
     hocon: fillText(template["network.hocon"], words),

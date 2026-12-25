@@ -43,6 +43,6 @@
     "version": 1,
     "module": "./site-actions.js",
     "bridge": "./bridge/action-bridge.html",
-    "agentTools": ["read_swap_list", "ask_household", "hand_in_ring", "find_homes", "read_house_rules"]
+    "agentTools": ["read_swap_list", "ask_household", <<if rings>>"hand_in_ring", <<end>>"find_homes", "read_house_rules"]
   }
 }

@@ -19,23 +19,23 @@ const LETTERS = [
 const WORDS = Object.fromEntries(Object.entries({
   en: `the a an my mine me i i'm i'll i'd i've we us our you your he him his she her they them their it its who whose what which how why when where this that these those here there
     is are am was were be been being has have had do does did done can could may might must will would should shall don't can't won't isn't doesn't didn't couldn't wouldn't
-    and or but if so then than because of to for from in on at by with without into out off over up down about after before until as not no none nothing nobody anything anyone something someone everything everyone
+    and or but if so then than because of to for from in on at by with without into out off over up down about after before until as not no none nothing nobody anything anyone something someone everything everyone anywhere
     yes yeah please thanks thank hello hi hey sorry right sure well fine good great nice lovely perfect brilliant cool okay all any some every each both many much more most less few enough
     only also too just still again now later soon today tomorrow first last next another other same one two three four five six ten
     go going goes get got let make take give put send show see look looking read tell ask say said know think mean try find help stop start wait knock keep leave move moving live living work works want wants need needs like love pay cost costs change cancel
-    bedroom bedrooms bed beds flat flats house home homes rent stairs floor flight flights lift need month week year landlord pet pets dog cat garden people person name free real safe long far big small old new kind fast care legal deposit due van bin ta cheers`,
+    bedroom bedrooms bed beds flat flats house home homes rent stairs floor flight flights lift need month week year january february march june july october landlord pet pets dog cat garden people person name free real safe long far big small old new kind fast care legal deposit due van bin ta cheers`,
   de: `ich du er sie wir ihr mir mich dir uns euch ihnen man der die das den dem des ein eine einen einem einer kein keine keinen mein meine meinen dein deine unser unsere wer was wie wo wann warum wieso welche welcher welches wieviel viel viele
     ist sind bin bist seid war hat habe haben hast kann kannst können könnt könnten könnte will wollen wollt möchte möchten muss müssen darf dürfen soll sollen wird werden gibt geht funktioniert kostet kosten macht machen mach zeig zeigen sag sagen frag fragen suche suchen wohne wohnen brauche
     und oder aber wenn weil dann denn als also so in im an am auf aus bei mit ohne für von vom zu zum zur nach bis über nicht nichts etwas alles es ja nein bitte danke hallo guten tag gut gerne gern
     nur auch noch schon mehr weniger sehr mal hier da jetzt später heute wieder zwei drei vier wohnung zimmer schlafzimmer haus miete monat stock treppe treppen aufzug hund katze echt name`,
   fr: `je j'ai j'aimerais tu il elle on nous vous ils elles me te toi lui leur qui que quoi quel quelle quels quelles comment combien pourquoi où quand ce c'est ceci cela ça cette ces
     est es suis sont sommes êtes ai as a ont avons avez avoir être peux peut pouvez pouvons veux veut voudrais voudrait dois doit faut fait faire fais faites va vais vas allez coûte coûtent marche fonctionne montre montrez dites dis cherche cherchons habite
-    et ou mais si le la les l' un une des du de d' au aux en dans sur avec sans pour par chez jusqu'à y ne pas non oui rien plus moins très bien aussi encore déjà maintenant après tout tous merci bonjour salut s'il plaît plait
+    et ou mais si le la les l' à un une des du de d' au aux en dans sur avec sans pour par chez jusqu'à y ne pas non oui rien plus moins très bien aussi encore déjà maintenant après tout tous merci bonjour salut s'il plaît plait
     mon ma mes notre votre vos sa son ses deux trois quatre appartement logement maison chambre chambres pièces loyer mois étage étages escalier escaliers ascenseur chien chat vrai`,
   es: `yo tú él ella nosotros me mi mis te tu tus se nos le les lo su sus qué que quién quiénes quien cómo cuánto cuánta cuántos cuántas cuándo cuando dónde donde por porqué cuál cuáles esto eso esta estos estas ese esa
     es son soy eres somos está están estoy he has ha hay hemos tengo tiene tienes tenemos puedo puede puedes pueden podemos podría quiero quiere quieres quisiera necesito necesitamos busco buscamos vivo vivimos funciona cuesta cuestan vale hacer hace haz hazlo dime dame muestra muéstrame va voy vamos
     y e o pero si sí no el la los las un una unos unas del de en con sin para al a hasta más menos muy bien también ahora luego después ya algo nada todo todos aquí gracias favor hola buenos buenas días
-    dos tres cuatro piso casa habitación habitaciones dormitorio dormitorios alquiler mes meses planta escaleras ascensor perro gato gratis real reales verdad legal claro personas gente`,
+    dos tres cuatro da igual mismo cualquiera desde piso casa habitación habitaciones dormitorio dormitorios alquiler mes meses planta escaleras ascensor perro gato gratis real reales verdad legal claro personas gente`,
   pt: `eu tu você vocês ele ela nós me mim te lhe se meu minha meus minhas seu sua nosso quê que quem como quanto quanta quantos quantas quando onde porquê porque qual quais isto isso esta esse essa
     é são sou somos está estão estou foi ser ter tem têm tenho temos há posso pode podes podem podemos quero queremos queria preciso precisamos procuro moro moramos funciona custa custam faz fazer faça mostra mostre diz diga vou vai vamos
     e ou mas se sim não o a os as um uma uns umas do da dos das de em no na nos nas com sem para pra por ao à até mais menos muito bem também agora depois já algo nada tudo todos aqui obrigado obrigada favor olá oi bom boa dia
@@ -70,7 +70,7 @@ const WORDS = Object.fromEntries(Object.entries({
     to tre fire lejlighed hus værelse værelser soveværelse husleje leje måned etage trapper elevator hund kat gratis rigtige by send let ind ud over`,
   sv: `jag du han hon vi ni de dem mig dig oss min mitt mina vår vem vad hur varför när var vilken vilket vilka det den detta denna här där
     är har kan kunna vill ska skulle måste får fungerar funkar kostar gör göra visa säg söker behöver bor finns
-    och eller men om att så i på av till för från med utan inte en ett inget något allt mer mindre mycket många bara också nu sedan redan ja jo nej tack snälla hej bra
+    och eller men om att så i på av till för från med utan inte en ett ingen inget något allt mer mindre mycket många bara också nu sedan redan ja jo nej tack snälla hej bra
     två tre fyra lägenhet hus rum sovrum hyra månad våning trappor hiss hund katt gratis riktiga by`,
   no: `jeg du han hun vi dere de dem meg deg oss min mitt mine vår hvem hva hvordan hvorfor når hvor hvilken hvilket hvilke det den dette denne her der
     er har ha kan kunne vil ville skal skulle må virker fungerer koster gjør gjøre vis si søker trenger bor finnes få får
@@ -94,7 +94,7 @@ const WORDS = Object.fromEntries(Object.entries({
     két kettő három négy lakás lakást ház szoba szobás hálószoba bérlet bérleti díj hónap emelet emeleten lépcső lift kutya macska ingyen ingyenes valódi igazi`,
   lt: `aš tu jis ji mes jūs jie man mums mano mūsų kas ką kaip kiek kodėl kur kada kuris kuri koks kokia tai šis ši šie čia
     yra esu esame nėra turiu turime galiu gali galime noriu norime reikia ieškau ieškome gyvenu gyvename veikia kainuoja padaryk parodyk pasakyk
-    ir ar arba bet jei nes su be į iš ant iki apie ne taip nieko kažkas viskas daugiau mažiau labai gerai taip pat dabar tada jau prašau prašom ačiū labas diena
+    ir ar arba bet jei nes su be į iš ant nuo iki apie ne taip nieko kažkas viskas daugiau mažiau labai gerai taip pat dabar tada jau prašau prašom ačiū labas diena
     du dvi trys keturi butas butą namas kambarys kambariai miegamasis nuoma nuomos mėnuo aukštas aukšte laiptai liftas šuo katė nemokama nemokamai tikri`,
   lv: `es tu viņš viņa mēs jūs man mums mans mana kas ko kā cik kāpēc kur kad kurš kura kāds tas tā šis šī šeit
     ir esmu esam nav varu var varam gribu gribam vēlos vajag meklēju meklējam dzīvoju dzīvojam strādā darbojas maksā parādi pasaki
@@ -106,14 +106,14 @@ const WORDS = Object.fromEntries(Object.entries({
     dy tre katër apartament banesë shtëpi dhomë dhoma gjumi qira qiraja muaj kati shkallë ashensor qen mace falas vërtetë`,
   cy: `fi ti chi ni nhw fy ein pwy beth sut faint pam ble pryd pa hwn hon hyn yma
     mae ydy yw ydw ydych oes sydd bod gallaf gallu eisiau angen chwilio byw gweithio costio dangos dweud
-    a ac neu ond os y yr yn i o ar at gyda gan heb am dim nid nac nage ie mwy llai iawn da hefyd nawr wedyn diolch gwelwch dda helo shwmae bore
+    a ac neu ond os y yr yn i o ar at gyda gan heb am unrhyw le dim nid nac nage ie mwy llai iawn da hefyd nawr wedyn diolch gwelwch dda helo shwmae bore
     dau dwy tri tair pedwar fflat tŷ tai ystafell ystafelloedd gwely rhent mis llawr grisiau lifft ci cath rhad`,
   so: `aniga adiga isaga waxaan waxaad waxa waa ayaa aan aad guri guriga ma maxaa maxay muxuu yaa sidee immisa meeqa xaggee goorma kan tani kani waxan halkan
     yahay tahay ahay leeyahay rabaa rabnaa karaa kartaa u shaqeeya shaqaynaysaa kacaysaa tus sheeg
     iyo ama laakiin haddii ku ka la leh haa wax waxba badan yar aad hadda kadib mahadsanid salaan fadlan
     laba saddex afar qol kiro kirada bil bishii dabaq jaranjar eey bisad lacag bilaash`,
   tl: `ako ko akin ikaw ka mo siya niya kami namin tayo natin kayo ninyo sila nila sino ano paano magkano bakit saan kailan alin ilan ito iyan nito dito
-    ang ng mga sa na at ay si ni kay may mayroon wala gusto pwede puwede kailangan nakatira naninirahan naghahanap gumagana ipakita sabihin
+    ang ng mga sa na at ay si ni kay may mayroon wala walang gusto pwede puwede kailangan nakatira naninirahan naghahanap gumagana ipakita sabihin
     o pero kung kasi hindi oo opo po ba rin din lang pa isang salamat kumusta magandang paki
     dalawa dalawang tatlo tatlong apat bahay kuwarto kwarto silid upa buwan palapag aso pusa libre totoo totoong tao`,
   vi: "tôi bạn anh chị em mình ai là gì cái này đó sao thế nào bao nhiêu khi nào đâu có không được cho và hay với của nhà căn phòng tiền xin chào ơn vâng dạ rồi hai ba",
@@ -146,6 +146,9 @@ export function languageOf(text, before = "en") {
   const scores = Object.entries(WORDS).map(([code, words]) => [code, said.reduce((sum, word) => sum + (words.get(word) ?? (SIGNS[code]?.test(word) ? 0.8 : 0)), 0)]);
   const most = Math.max(...scores.map(([, score]) => score));
   const best = scores.filter(([, score]) => score === most).map(([code]) => code);
+  // Nobody goes over from French to Portuguese with "à partir de mars", though it has a word more of that.
+  const same = scores.find(([code]) => code === before)?.[1] ?? 0;
+  if (before !== "en" && !best.includes("en") && same && said.length < 6 && most - same <= 1) return before;
   // One small word proves little in a longer text, and neither do a few in a much longer one.
   if (most && (best.includes("en") || said.length < 4 || most > Math.max(1, 0.3 * said.length))) return best.includes(before) ? before : best[0];
   return (said.length > 3 && before === "en") || /(?!\p{Script=Latin})\p{L}/u.test(text) ? "und" : before;

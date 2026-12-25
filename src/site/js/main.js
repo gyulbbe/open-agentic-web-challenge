@@ -107,6 +107,7 @@ class Page {
   /** Before each message: say which doors the agents may knock on, and what the page offers next. */
   prepare(text) {
     notebook.round = notebook.doors;
+    notebook.model = this.room.isDemo ? "" : this.room.setup.model || "the one that this site suggests";
     setDoors(this.room.engine, desks, notebook.round);
     return notebook.stepForAgents(text);
   }

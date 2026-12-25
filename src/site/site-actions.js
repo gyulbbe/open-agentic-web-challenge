@@ -10,9 +10,12 @@ import { FIELDS, isHomeNumber } from "./lib/swap-card.js";
 import { WARNINGS } from "./lib/quotes.js";
 import { ringCode } from "./lib/ring-terms.js";
 import { LAW_TOPICS, lookUpLaw, placeIn } from "./js/law.js";
-import { ABOUT, ABOUT_TOPICS } from "./js/about.js";
+import { ABOUT, ABOUT_TOPICS, whoAnswers } from "./js/about.js";
+import { noted } from "./js/noted.js";
 
 const YEAR = 2027;
+/** The answer to one question holds up to three facts: "third floor, no lift". More are counted, not listed. */
+const A_FEW = 3;
 const text = (description, maxLength = 200) => ({ type: "string", maxLength, description });
 const nothing = { type: "object", properties: {}, additionalProperties: false };
 const joined = (parts) => parts.join(", ").replace(/, ([^,]*)$/, " and $1");
@@ -76,7 +79,8 @@ export function actionsFor(notebook, laws) {
         const { kept, dropped, number: known } = notebook.saveCard(factsFrom(facts), number);
         if (!kept.length && !known) return refuse(dropped[0] ? `Nothing was saved. ${dropped[0].why}` : "I found nothing to write on your card there.");
         const left = dropped.length ? ` I left out ${count(dropped.length, "thing")} that I could not find in those words.` : "";
-        return { ok: true, say: await say(kept.length ? `Saved ${count(kept.length, "fact")} from your own words.${left}` : `Your home is ${known}.`), left_out: dropped.map(({ field, why }) => `${field}: ${why}`) };
+        const saved = kept.length > A_FEW ? `Saved ${count(kept.length, "fact")} from your own words.` : `Noted. ${noted(kept.map((one) => one.field), notebook.card, notebook.areas)}`;
+        return { ok: true, say: await say(kept.length ? `${saved}${left}` : `Your home is ${known}.`), left_out: dropped.map(({ field, why }) => `${field}: ${why}`) };
       },
     },
     {
@@ -114,9 +118,10 @@ export function actionsFor(notebook, laws) {
       execute: async () => {
         if (!notebook.finder || notebook.gaps().length) return refuse("I can work that out when your card and the lists are here.");
         const ideas = notebook.whatIf();
-        const now = notebook.rings.length ? `Now ${count(notebook.rings.length, "ring is possible", "rings are possible")}.` : "Now no ring is possible.";
-        if (!ideas.length) return { ok: true, say: await say(notebook.rings.length ? `${now} No single small change opens another.` : "") };
-        const [first, gives] = ideas[0].more ? ["Any one of these would open more", ({ more }) => count(more, "more ring")] : ["No small change closes one on what is known. But any one of these makes notes worth reading", ({ notes }) => count(notes, "note")];
+        const { length } = notebook.rings;
+        const now = length ? `Now ${count(length, "ring is possible", "rings are possible")}.` : "No ring is possible yet.";
+        if (!ideas.length) return { ok: true, say: await say(length ? `${now} No single small change opens another.` : "") };
+        const [first, gives] = ideas[0].more ? [`Any one of these would open ${length ? "more" : "some"}`, ({ more }) => count(more, length ? "more ring" : "ring")] : ["No small change closes one on what is known. But any one of these makes notes worth reading", ({ notes }) => count(notes, "note")];
         return { ok: true, say: `${now} ${first}:\n${ideas.map((one) => `- Accept ${one.words}: ${gives(one)}`).join("\n")}\n\nCould you live with one of these? Then say so in your own words.` };
       },
     },
@@ -237,7 +242,7 @@ export function actionsFor(notebook, laws) {
         required: ["about"],
         properties: { about: { type: "string", enum: ABOUT_TOPICS, description: "what: what this page does and what you can do, also for a greeting. how: how it works, step by step. real: what is real and what is made up. ai: whether an AI, a script or a person answers, and in which languages. agents: which agents there are and what each does. trust: why they can trust it, and whether it is safe. yes: what a yes means, and what happens when somebody says no. join: how a landlord or a group gets a door here. privacy: where the visitor's words and card go. key: what happens to an API key, and whether one is needed. cost: what it costs. maker: who made it." } },
       },
-      execute: async ({ about }) => ({ ok: true, say: await say(ABOUT[about]) }),
+      execute: async ({ about }) => ({ ok: true, say: await say(`${about === "ai" ? `${whoAnswers(notebook.model)} ` : ""}${ABOUT[about]}`) }),
     },
   ].map((action) => ({ availability: "local-only", ...action }));
 }

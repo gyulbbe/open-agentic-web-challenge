@@ -447,7 +447,7 @@ test("the page says what a card leaves open, and takes the answer for the next h
   const story = "I live in a one bedroom flat in Harbour, four flights up, no lift, £428 a month. We need two bedrooms with no stairs in Canalside, up to £560.";
   await tell(notebook, story);
   const { do: step, say } = await notebook.next();
-  assert.deepEqual([step, say], ["knock", "Your card is ready. It does not say whether a pet comes along, from when you could move or until when you could move. Shall I knock on the four doors and ask for their lists?"]);
+  assert.deepEqual([step, say], ["knock", "Your card is ready. It does not say whether a pet comes along or when the move could be. Shall I knock on the four doors and ask for their lists?"]);
   for (const [words, field, value] of [["No pets.", "want_pets", "no"], ["We have a small dog", "want_pets", "yes"], ["a cat", "want_pets", "yes"], ["From March until the end of May", "move_to", "2027-05-31"], ["March", "move_from", "2027-03-01"], ["Yes please", "want_pets", undefined]]) {
     assert.equal(readPlainly(words, say).find((one) => one.field === field)?.value, value, words);
     assert.ok(!readPlainly(words, say).some((one) => one.field.startsWith("home_")), words);
