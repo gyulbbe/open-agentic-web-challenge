@@ -16,14 +16,14 @@ ring to your landlord.
 
 ![Four brick houses on a ring road, each with a green tick, around a sign that reads VG6W-VC3B. Beside them the chat: Tomasz says no, Noor's landlord is asked one question, and the ring is complete.](docs/images/ring-complete.png)
 
-Saltmere, its four landlords and its 154 households are made up. The agents, the arithmetic, the signatures and the law
+Saltmere, its three landlords, its tenants' union and its 154 households are made up. The agents, the arithmetic, the signatures and the law
 are real. In the picture a 4B open model on a home PC does the talking.
 
 ## One minute with Maya
 
 1. Open the site and press **Be Maya for a minute**. She has one bedroom, four flights of stairs and a baby due in April.
    Her words become a card, and each fact shows the words it came from.
-2. **Knock on the four doors.** Four websites share their public lists. Her card stays on the page. Nobody in town can
+2. **Knock on the four doors.** Three landlords and a tenants' union share their public lists, each from its own website. Her card stays on the page. Nobody in town can
    swap with her one to one.
 3. **Read the notes that matter.** The Canal Quarter has no list, only a noticeboard: 22 cards in people's own words, in 15
    languages. An agent reads six of them. One is a scam and is set aside. One is from a family of five, in Portuguese, and it
@@ -41,7 +41,8 @@ real people sign.
 - **They ask four websites at once, on your side.** Each landlord has its own site, list and rules. No shared
   platform is needed, and a fifth landlord needs nobody's permission to join.
 - **They read what people write to people.** "Up to two flights of stairs is no trouble", in Portuguese, on a card on a board.
-- **They ask what no list shows.** Noor's list entry says three flights at most. Her landlord knows she would take four.
+- **They ask what no list shows.** Noor's list entry says three flights at most. Her landlord knows she would take four. In the
+  demo that answer lies in a file, because no landlord is there. A real one connects its own system, and no file shows it.
 - **They stay small.** Agents read, ask and explain. Whether a ring closes is decided by tested code. So a 4B open model on
   a home PC is enough for the whole story, [measured](docs/MODELS.md).
 

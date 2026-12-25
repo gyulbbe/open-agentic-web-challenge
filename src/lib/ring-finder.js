@@ -326,9 +326,9 @@ export class RingFinder {
    *
    * @returns {{id:string, ring:object, chance:number}[]} each note with its likeliest ring
    */
-  notesToRead(id, { most = 6, max = 4 } = {}) {
+  notesToRead(id, { most = 6, max = 4, without = new Set() } = {}) {
     const best = new Map();
-    for (const ring of this.rings(id, { state: "unread", max, limit: 20_000 })) {
+    for (const ring of this.rings(id, { state: "unread", max, limit: 20_000, without })) {
       const missing = ring.moves.reduce((sum, move) => sum + (move.missing?.length || 0), 0);
       const value = ring.worst * GUESS ** missing;
       for (const home of ring.toRead) {
@@ -340,23 +340,27 @@ export class RingFinder {
 
   /**
    * What would open up if the visitor gave a little: each small softening of their own
-   * needs, with the number of closed rings it would add.
+   * needs, with the number of closed rings it would add. When none of them closes a ring
+   * on what is known, they are the ones that make a note worth reading, with the number of
+   * those `notes`. `without` are homes whose household has already said no.
    */
-  ifYouGave(id, { max = MAX_RING, areas = {} } = {}) {
+  ifYouGave(id, { max = MAX_RING, areas = {}, without = new Set() } = {}) {
     const mine = this.card(id);
-    const before = this.rings(id, { max }).length;
-    const results = [];
-    for (const idea of softenings(mine, Object.keys(areas))) {
+    const ideas = [...softenings(mine, Object.keys(areas))].map(({ change, ...idea }) => {
       const card = copyCard(mine);
-      idea.change(card);
+      change(card);
       const finder = new RingFinder(this.cards.map((one) => (one.id === id ? card : one)), this.rules, this);
       // Other households' moves out are the same, except into this home, which did not change.
       finder.moves = this.moves.slice();
       finder.moves[this.index.get(id)] = undefined;
-      const after = finder.rings(id, { max }).length;
-      if (after > before) results.push({ key: idea.key, topic: idea.topic, value: idea.value, rings: after, more: after - before });
-    }
-    return results.sort((a, b) => b.more - a.more);
+      return { idea, finder };
+    });
+    const before = this.rings(id, { max, without }).length;
+    const opening = ideas.map(({ idea, finder }) => { const rings = finder.rings(id, { max, without }).length; return { ...idea, rings, more: rings - before }; }).filter(({ more }) => more > 0);
+    if (opening.length) return opening.sort((a, b) => b.more - a.more);
+    const notes = (finder) => finder.notesToRead(id, { most: Infinity, without }).length;
+    const waiting = notes(this);
+    return ideas.map(({ idea, finder }) => ({ ...idea, rings: before, more: 0, notes: notes(finder) })).filter((one) => one.notes > waiting).sort((a, b) => b.notes - a.notes);
   }
 
   /**

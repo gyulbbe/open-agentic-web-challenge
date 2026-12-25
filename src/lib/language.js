@@ -13,7 +13,7 @@ const LETTERS = [
 
 /** Small words of the languages that share their letters with others. */
 const WORDS = Object.fromEntries(Object.entries({
-  en: "the my me is are was has have what who how which can could i i'm we you your please and of to for in with it yes hello hi thanks this that if am no bedroom bedrooms flat house home rent stairs floor lift need want looking month pets",
+  en: "the my me is are was has have what who how which can could i i'm we you your please and of to for in with it yes hello hi thanks this that if am no bedroom bedrooms flat house home rent stairs floor lift need want looking month pets why when where did does nothing anything would should there they them about tell ask any only don't can't good people next",
   de: "ich wir und der die das ist nicht ein eine einen mit für bitte mein meine zu im auf den haben ja nein kannst gibt es danke hallo guten tag möchte suchen wohnung zwei drei bis oder",
   fr: "je j'ai nous et le la les est pas un une avec pour mon ma mes oui vous du des dans au s'il merci bonjour voudrais appartement deux trois jusqu'à ou",
   es: "yo el los las es una con para mi mis por favor sí vivo somos del en y muy sin gracias hola buenos quiero piso dos tres hasta o no",
@@ -49,7 +49,7 @@ const SIGNS = { de: /ß|ä|ö|ü/, fr: /[çèêœ]|\p{L}'\p{L}{3}/u, es: /[ñ¿�
 export function languageOf(text, before = "en") {
   const foreign = LETTERS.find(([, letters]) => letters.test(text));
   if (foreign) return foreign[0];
-  const said = String(text).toLowerCase().match(/[\p{L}'’]+/gu)?.map((word) => word.replace("’", "'")) || [];
+  const said = String(text).toLowerCase().match(/[\p{L}'’]+/gu)?.map((word) => word.replace("’", "'").replace(/(?<=\p{L}{2})'(?:s|re|ll|ve|d)$/u, "")) || [];
   const scores = Object.entries(WORDS).map(([code, words]) => [code, said.filter((word) => words.has(word) || SIGNS[code]?.test(word)).length]);
   const most = Math.max(...scores.map(([, score]) => score));
   const best = scores.filter(([, score]) => score === most).map(([code]) => code);

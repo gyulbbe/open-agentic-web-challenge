@@ -14,6 +14,7 @@ import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright-core";
 import { checkWarnings, WARNINGS } from "../src/lib/quotes.js";
+import { NO_NUMBER } from "../src/lib/swap-card.js";
 import { FIFTH, FIRST, PEOPLE, QUESTIONS, STORY, TALKS } from "./model-report-tasks.mjs";
 import { standIn } from "./stand-in.mjs";
 
@@ -24,7 +25,7 @@ const mine = (tasks) => tasks.filter((_, index) => index % shares === share - 1)
 const board = mine(await read("src/desks/canal-quarter/cards.json"));
 const people = mine(PEOPLE);
 const scripted = !options.model;
-const helper = options["stand-in"] === undefined ? null : await standIn({ think: Number(options["stand-in"]) });
+const helper = options["stand-in"] === undefined ? null : await standIn({ think: Number(options["stand-in"]), site: options.site });
 if (helper) Object.assign(options, { router: helper.router, model: helper.model });
 const talks = mine(TALKS.filter(({ mark: only }) => !only || !scripted));
 const canAsk = ([, , , only]) => !only || !scripted;
@@ -34,7 +35,12 @@ const questions = mine(QUESTIONS.filter(canAsk));
 class Visit {
   static async open(browser, { withFifth = false } = {}) {
     const visit = new Visit();
-    visit.page = await (await browser.newContext({ viewport: { width: 1400, height: 1000 } })).newPage();
+    const context = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
+    // A public site may only call a model on this computer when the visitor allows it.
+    await context.grantPermissions(["local-network-access"], { origin: new URL(options.site).origin }).catch(() => {});
+    // The site may live in a folder, as it does on GitHub Pages.
+    await context.addInitScript(() => { window.siteModule = (path) => import(new URL(path, document.baseURI).href); });
+    visit.page = await context.newPage();
     visit.page.setDefaultTimeout(20_000);
     await visit.page.goto(`${options.site}${withFifth ? "make-a-desk.html" : ""}`);
     if (withFifth) for (const button of ["Make my desk", "Put its door on the ring road"]) await visit.page.click(`text=${button}`);
@@ -47,8 +53,8 @@ class Visit {
   async prepare() {
     const { facts } = Visit.answerKey(PEOPLE[0]);
     await this.page.evaluate(async ({ says, facts }) => {
-      const { notebook, desks } = await import("/js/app-state.js");
-      const { toTable } = await import("/lib/swap-card.js");
+      const { notebook, desks } = await window.siteModule("js/app-state.js");
+      const { toTable } = await window.siteModule("lib/swap-card.js");
       notebook.hear(says);
       for (const [field, value] of facts) if (field !== "home_number") notebook.setField(field, value);
       notebook.card.id = "HR-12";
@@ -92,8 +98,8 @@ class Visit {
 
   state() {
     return this.page.evaluate(async () => {
-      const { notebook } = await import("/js/app-state.js");
-      const { FIELDS, readField } = await import("/lib/swap-card.js");
+      const { notebook } = await window.siteModule("js/app-state.js");
+      const { FIELDS, readField } = await window.siteModule("lib/swap-card.js");
       const notes = [...notebook.notes.values()];
       return {
         card: { home_number: notebook.card.id, ...Object.fromEntries(Object.keys(FIELDS).map((name) => [name, readField(notebook.card, name)])) },
@@ -118,7 +124,7 @@ function mark(name, got, wanted, sheet) {
   for (const [field, value] of Object.entries(wanted)) {
     const has = got[field];
     const right = has !== null && has !== undefined && plain(has) === inOrder(value === "any" ? "" : value);
-    sheet[right ? "right" : has === null || has === undefined || has === "YOU" ? "missing" : "wrong"] += 1;
+    sheet[right ? "right" : has === null || has === undefined || has === NO_NUMBER ? "missing" : "wrong"] += 1;
     if (!right && has !== undefined && options.verbose) console.log(`  ${name} ${field}: wanted ${inOrder(value)}, got ${has === undefined || has === null ? "nothing" : plain(has)}`);
   }
 }
@@ -146,7 +152,7 @@ async function ask(browser, tasks, ready) {
     if (ready) await visit.prepare();
     const { calls, seconds: took } = await visit.say(text);
     seconds += took;
-    const good = tool ? calls.some((one) => one.tool === tool && (!given || given.test(JSON.stringify(one.args)))) : calls.every((one) => one.tool === "website_read_table");
+    const good = tool ? calls.some((one) => (one.tool === tool || one.tool.endsWith(`_${tool}`)) && (!given || given.test(JSON.stringify(one.args)))) : calls.every((one) => one.tool === "website_read_table");
     right += good ? 1 : 0;
     if (!good) console.log(`  missed: ${text} -> ${calls.map((one) => `${one.tool} ${JSON.stringify(one.args).slice(0, 80)}`).join(", ") || "no tool"}`);
     await visit.page.context().close();
@@ -201,7 +207,7 @@ const PARTS = {
       const ids = board.slice(from, from + 6).map((card) => card.id);
       // All notes count here, not only the likely ones, so the page keeps offering to read.
       await visit.page.evaluate(async (wanted) => {
-        const { notebook } = await import("/js/app-state.js");
+        const { notebook } = await window.siteModule("js/app-state.js");
         notebook.notesToRead = () => wanted.map((id) => notebook.notes.get(id)).filter((note) => note.state === "unread");
         notebook.next = async () => ({ do: "read", call: ["card_reader", "Read the notes."], say: "Shall I read the next notes?" });
       }, ids);

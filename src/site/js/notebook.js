@@ -3,8 +3,9 @@
 // website actions, and nothing in here talks to a model or to another site.
 
 import { RingFinder } from "../lib/ring-finder.js";
-import { countWord } from "../lib/numbers.js";
-import { accessWords, bedWords, blankCard, cardProblems, copyCard, fromTable, homeLine, isHomeNumber, openQuestions, parseValue, readField, wantsLine, writeField } from "../lib/swap-card.js";
+import { dayWords } from "../lib/dates.js";
+import { count, countWord } from "../lib/numbers.js";
+import { accessWords, bedWords, blankCard, cardProblems, copyCard, fromTable, homeLine, isHomeNumber, leftOpen, NO_NUMBER, openQuestions, parseValue, readField, wantsLine, writeField } from "../lib/swap-card.js";
 import { checkFacts, checkWarnings, NO_SENSE, plainWarnings, sameWords, WARNINGS } from "../lib/quotes.js";
 import { languageName, languageOf } from "../lib/language.js";
 import { nowOrNext } from "../lib/now-or-next.js";
@@ -18,6 +19,7 @@ const DOORS_AT_ONCE = 4;
 /** It stops a message after 90 seconds. The last ones are for saying what came out. */
 const TIME_FOR_ONE_MESSAGE = 85_000;
 const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
+const either = new Intl.ListFormat("en-GB", { type: "disjunction" });
 
 export class Notebook extends EventTarget {
   /** @param {{desks:object, areas:object, cast:object, pause?:Function}} parts */
@@ -35,7 +37,7 @@ export class Notebook extends EventTarget {
   begin(who = "") {
     this.who = who;
     this.language = "en";
-    this.card = blankCard("YOU");
+    this.card = blankCard(NO_NUMBER);
     this.card.mine = true;
     this.facts = [];
     this.said = [];
@@ -63,10 +65,14 @@ export class Notebook extends EventTarget {
 
   // --- The visitor's card -------------------------------------------------------------
 
-  /** Remember the visitor's own words, which every fact on their card must come from. */
-  hear(text) {
+  /**
+   * Remember the visitor's own words, which every fact on their card must come from. A
+   * sentence that the page has written for them counts too when they press its button, but
+   * it does not show which language they speak.
+   */
+  hear(text, typed = true) {
     this.said.push(text);
-    this.language = languageOf(text, this.language);
+    if (typed) this.language = languageOf(text, this.language);
   }
 
   /** The name of the visitor's language when it is not English, or "". */
@@ -149,7 +155,8 @@ export class Notebook extends EventTarget {
   /** Questions still open before a search makes sense, each with the field it asks for. */
   gaps() {
     const { wants, from, to } = this.card;
-    const open = openQuestions(this.card);
+    // Only the areas of the lists can be matched, so the question names them.
+    const open = openQuestions(this.card).map(({ field, ask }) => ({ field, ask: /_areas?$/.test(field) ? `${ask} There are ${list.format(Object.values(this.areas))}.` : ask }));
     if (wants.bedsMin !== null && wants.bedsMax !== null && wants.bedsMin > wants.bedsMax) open.push({ field: "want_beds_max", ask: "The fewest bedrooms is more than the most bedrooms. How many would you take at most?" });
     if (from && to && from > to) open.push({ field: "move_to", ask: "The first moving day is after the last one. Until when could you move?" });
     return open;
@@ -302,6 +309,7 @@ export class Notebook extends EventTarget {
 
   /** Work out the rings again after anything changed. */
   refresh() {
+    this.ideas = null;
     if (!this.homesSeen || cardProblems(this.card).length) { this.finder = null; this.rings = []; this.nearly = []; this.toRead = []; return; }
     const cards = this.cards();
     cards[0].mine = true;
@@ -313,7 +321,7 @@ export class Notebook extends EventTarget {
     const asked = new Set(this.answers.map((one) => `${one.home} ${one.topics?.join()}`));
     this.rings = this.finder.rings(id, { without: this.gone });
     this.nearly = this.finder.rings(id, { state: "nearly", max: 4, without: this.gone }).filter((ring) => !asked.has(`${ring.question.home} ${ring.question.topic}`));
-    this.toRead = this.finder.notesToRead(id);
+    this.toRead = this.finder.notesToRead(id, { without: this.gone });
     if (this.papers && !this.papers.sealed && this.gone.size) this.mended = this.finder.mend(this.papers.ring, this.gone).filter((ring) => ring.state === "ready" || !asked.has(`${ring.question.home} ${ring.question.topic}`));
     else this.mended = null;
   }
@@ -334,7 +342,7 @@ export class Notebook extends EventTarget {
     const facts = [bedWords(other.beds), this.areas[other.area] || other.area, `£${other.rent}`, other.pets ? "pets allowed" : "no pets"];
     if (question.topic === "outdoor") facts.push(other.outdoor === "none" ? "no outside space" : other.outdoor);
     const reach = other.stairs === 0 ? accessWords(other) : `${other.stairs === 1 ? "1 flight" : `${other.stairs} flights`} of stairs, no lift`;
-    return { ring, home: question.home, topic: question.topic, desk: this.desks[question.desk], text: `Would ${question.home} take ${question.about}: ${reach}, ${facts.join(", ")}?` };
+    return { ring, home: question.home, topic: question.topic, desk: this.desks[question.desk], text: `Would ${question.home} take ${question.about === NO_NUMBER ? "this home" : question.about}: ${reach}, ${facts.join(", ")}?` };
   }
 
   /** Take in a desk's answer about one of its households. */
@@ -501,7 +509,7 @@ export class Notebook extends EventTarget {
       const ring = this.agreedWindow(ready);
       const code = await ringCode(ring);
       const kept = ring.kept ? ` ${ring.kept === 1 ? "One earlier yes still stands." : `${ring.kept} earlier yeses still stand.`}` : "";
-      return { do: "propose", ring, code, call: ["go_between", `Put ring ${code} to everyone.`], button: "Put this ring to everyone", message: `Put ring ${code} to everyone.`, say: `Ring ${code} is possible: ${this.ringWords(ring)}.${kept} Shall I put it to everyone?` };
+      return { do: "propose", ring, code, call: ["go_between", `Put ring ${code} to everyone.`], button: "Put this ring to everyone", message: `Put ring ${code} to everyone.`, say: `Ring ${code} is possible: ${this.ringWords(ring)}.${this.warning(ring)}${kept} Shall I put it to everyone?` };
     }
     const waiting = this.mended ? [] : this.notesToRead();
     if (waiting.length) {
@@ -513,6 +521,12 @@ export class Notebook extends EventTarget {
     }
     const { question } = this;
     if (question) return { do: "ask", ...question, call: ["go_between", `${question.desk.name}: ${question.text}`], button: `Ask ${question.desk.name}`, message: `Ask ${question.desk.name}: ${question.text}`, say: `One question could ${this.mended ? "mend the ring" : "open a ring for you"}. Shall I ask ${question.desk.name}: “${question.text}”` };
+    if (this.ideas) {
+      const [idea] = this.ideas;
+      return idea
+        ? { do: "give", states: true, button: `Accept ${idea.words}`, message: idea.says, say: `Accepting ${idea.words} ${idea.more ? `would open ${count(idea.more, "ring")}` : `might open a ring, with ${count(idea.notes, "handwritten note")} to read`}. Could you live with that?` }
+        : { do: "stuck", say: "No single small change opens a ring. You can change two wishes at once, paste adverts from anywhere, or add another landlord's door below." };
+    }
     return { do: "give", call: ["website_what_if"], button: "What if I gave a little?", message: "What if I gave a little? Which small change would open rings?", say: "No ring is possible with these wishes. Shall I work out which small change would open one?" };
   }
 
@@ -522,7 +536,8 @@ export class Notebook extends EventTarget {
     const step = { do: "knock", call: ["door_knocker", "Fetch the lists and look for rings."] };
     if (!lists.size && doors.length > 1) {
       const some = `${doors.length < Object.keys(this.desks).length ? "first " : ""}${countWord(doors.length)}`;
-      return { ...step, button: `Knock on the ${some} doors`, message: "Knock on the doors and look for a ring.", say: `Your card is ready. Shall I ask the ${some} landlords for their lists?` };
+      const open = leftOpen(this.card);
+      return { ...step, button: `Knock on the ${some} doors`, message: "Knock on the doors and look for a ring.", say: `Your card is ready.${open.length ? ` It does not say ${either.format(open)}.` : ""} Shall I knock on the ${some} doors and ask for their lists?` };
     }
     const names = list.format(doors.map((desk) => desk.name));
     return doors.length === 1
@@ -538,9 +553,11 @@ export class Notebook extends EventTarget {
 
   /** What to say when the last message was a plain "what now?" or turned the offer down, or "". */
   async shortAnswer() {
-    const { button, say } = await this.next();
+    const { button, say, states, message } = await this.next();
     const answer = plainAnswer(this.said.at(-1) ?? "");
     if (answer === "next") return say;
+    // A card holds what the visitor has said, and a yes alone says too little.
+    if (answer === "yes" && states) return `Then press “${button}”, or say it in your own words, such as “${message}”`;
     if (answer !== "no" || !button) return "";
     return `All right, I leave that for now. The button “${button}” is there when you want it. You can also change a wish, or ask me about a home, a landlord or the law.`;
   }
@@ -550,16 +567,34 @@ export class Notebook extends EventTarget {
     return await this.shortAnswer() || `Sorry, I could not do anything with that. ${(await this.next()).say}`;
   }
 
-  /** The visitor's own small steps that would open the most rings. */
+  /**
+   * The visitor's own small steps that would open the most rings: each in a few words, and
+   * as a sentence with which the visitor can take it.
+   */
   whatIf(most = 4) {
     if (!this.finder) return [];
-    const words = { stairs: (v) => (v === "lift" ? "a home with a lift" : `${v} flight${v === 1 ? "" : "s"} of stairs`), area: (v) => this.areas[v], rent: (v) => `£${v} a month`, beds: (v) => bedWords(v), dates: (v) => `moving as late as ${v}`, outdoor: () => "a home without outside space" };
-    return this.finder.ifYouGave(this.card.id, { max: 4, areas: this.areas }).slice(0, most).map((one) => ({ ...one, words: words[one.topic](one.value) }));
+    const day = (date) => dayWords(date, { year: undefined });
+    const step = {
+      stairs: (value) => (value === "lift" ? ["a home with a lift", "I would take a home with a lift."] : [count(value, "flight of stairs", "flights of stairs"), `I could manage ${count(value, "flight of stairs", "flights of stairs")}.`]),
+      area: (value) => [this.areas[value], `I would take ${this.areas[value]} too.`],
+      rent: (value) => [`£${value} a month`, `I could pay up to £${value} a month.`],
+      beds: (value) => [bedWords(value), `I would take ${this.card.wants.bedsMin} to ${value} bedrooms.`],
+      dates: (value) => [`moving as late as ${day(value)}`, `I could move until ${day(value)}.`],
+      outdoor: () => ["a home without outside space", "I could do without a balcony or a garden."],
+    };
+    this.ideas = this.finder.ifYouGave(this.card.id, { max: 4, areas: this.areas, without: this.gone }).slice(0, most).map((one) => { const [words, says] = step[one.topic](one.value); return { ...one, words, says }; });
+    return this.ideas;
   }
 
   /** The visitor's own card in two lines. */
   cardWords() {
     return { is: homeLine(this.card, this.areas), wants: wantsLine(this.card, this.areas), dates: `${this.card.from || "not stated"} to ${this.card.to || "not stated"}` };
+  }
+
+  /** What the visitor should know before a yes, because their card does not say it: "No pets are allowed in HR-32." */
+  warning(ring) {
+    const to = ring.moves.find((move) => move.from === this.card.id)?.to;
+    return this.card.wants.pets === null && this.finder?.card(to)?.home.pets === false ? ` No pets are allowed in ${to}.` : "";
   }
 
   /** One ring in words: who moves where, beginning with the visitor. */

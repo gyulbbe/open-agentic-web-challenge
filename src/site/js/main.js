@@ -10,7 +10,7 @@ import { Dialogs } from "../lib/assistant/dialogs.js";
 import { EngineRoom } from "../lib/assistant/engine-room.js";
 import { SettingsDialog } from "../lib/assistant/settings-dialog.js";
 import { packLink } from "../lib/ring-terms.js";
-import { toTable } from "../lib/swap-card.js";
+import { NO_NUMBER, toTable } from "../lib/swap-card.js";
 import { Activity } from "./activity.js";
 import { areas, desks, laws, notebook } from "./app-state.js";
 import { demoRoles } from "./demo-roles.js";
@@ -60,7 +60,7 @@ class Page {
       language: () => notebook.language,
       onSettings: () => settings.open(),
     });
-    this.chat.onSaid = (text) => notebook.hear(text);
+    this.chat.onSaid = (text, typed) => notebook.hear(text, typed);
     this.chat.onAnswer = () => { notebook.takeReceipt(this.room.engine.slyData.ring_receipt); this.busy = ""; this.draw(); };
     this.chat.onError = () => { this.busy = ""; this.offerByHand(); this.draw(); };
     this.room.addEventListener("ready", () => { this.activity.follow(this.room); this.draw(); });
@@ -130,7 +130,7 @@ class Page {
       this.drawTable(next);
       this.drawNext(next);
       this.steps.render();
-      this.chat.suggest(this.room.isBusy ? [] : this.suggestions(next));
+      this.chat.suggest(this.room.isBusy ? [] : this.suggestions(next), next.states ? next.message : "");
     });
     return this.drawing;
   }
@@ -151,7 +151,7 @@ class Page {
     const again = next.do === "done" && notebook.receipt ? h("button", { type: "button", class: "button-quiet", onclick: () => { this.turning = true; this.draw(); } }, "Watch it turn") : null;
     this.nextHadFocus ||= at("#next").contains(document.activeElement);
     fill(at("#next"), h("p", { class: "text-lg leading-snug" }, inline(busy ? "The agents are at work. The chat shows what they are doing." : next.do === "card" && !notebook.facts.length ? "Start with your card: say it in the chat, or fill it in by hand below." : next.say)),
-      h("div", { class: "mt-3 flex flex-wrap gap-3 empty:hidden" }, busy || !next.button ? null : h("button", { type: "button", class: "button", onclick: () => this.chat.send(next.message, { own: false }) }, next.button), again));
+      h("div", { class: "mt-3 flex flex-wrap gap-3 empty:hidden" }, busy || !next.button ? null : h("button", { type: "button", class: "button", onclick: () => this.chat.send(next.message, { own: false, states: Boolean(next.states) }) }, next.button), again));
     if (busy) return;
     // The button for the next step takes the place of the one that was pressed.
     if (this.nextHadFocus && document.activeElement === document.body) at("#next button")?.focus({ preventScroll: true });
@@ -161,7 +161,7 @@ class Page {
   suggestions(next) {
     const more = [];
     if (next.message) more.push(next.message);
-    if (notebook.finder && next.do !== "give" && !notebook.papers) more.push("What if I gave a little?");
+    if (notebook.finder && !["give", "stuck"].includes(next.do) && !notebook.papers) more.push("What if I gave a little?");
     if (!notebook.facts.length) more.push("Am I allowed to swap in a ring of four in England?");
     return more.slice(0, 3);
   }
@@ -190,9 +190,9 @@ class Page {
     const kept = ring.kept ? ring.moves.filter((one) => notebook.papers?.yeses.some((yes) => yes.home === one.from) && one.from !== mine).length : 0;
     return {
       title: `Say yes to ring ${args.ring}, and ask the others?`,
-      text: `You would leave ${mine} and get ${move.to}: ${homeWords(notebook.finder.card(move.to), areas)}.`,
+      text: `You would leave ${mine === NO_NUMBER ? "your home" : mine} and get ${move.to}: ${homeWords(notebook.finder.card(move.to), areas)}.${notebook.warning(ring)}`,
       details: h("div", { class: "space-y-3" }, this.steps.moves(ring),
-        h("p", {}, inline(`Everybody moves between ${dayWords(ring.window.from)} and ${dayWords(ring.window.to)}. ${list.format(others)} get this ring and your yes, signed in this browser. They do not get your name.${kept ? " Yeses that still fit are kept." : ""}`)),
+        h("p", {}, inline(`Everybody moves between ${dayWords(ring.window.from)} and ${dayWords(ring.window.to)}. ${list.format(others)} ${others.length === 1 ? "gets" : "get"} this ring and your yes, signed in this browser, but not your name.${kept ? " Yeses that still fit are kept." : ""}`)),
         h("p", { class: "text-sm text-soft" }, "A yes here is not a contract. Every landlord has to agree in writing before anybody moves.")),
       yes: "Yes, ask everyone",
       no: "Not this one",
@@ -278,10 +278,10 @@ class Page {
     const { households, rows } = await load("town-numbers.json");
     const words = { own: "A two-way swap inside their own landlord's list", pair: "A two-way swap with anybody in town", ring3: "A ring of up to three", ring4: "A ring of up to four", ring5: "A ring of up to five" };
     fill(at("#numbers"), h("table", { class: "w-full border-separate border-spacing-y-1.5 text-left" },
-      h("caption", { class: "pb-2 text-left font-bold" }, `Of ${households} made-up households in Saltmere, how many could move?`),
+      h("caption", { class: "pb-2 text-left font-bold" }, `Of ${households} made-up households in Saltmere, how many can find a swap?`),
       h("tbody", {}, rows.map(({ key, count }) => h("tr", {}, h("th", { scope: "row", class: "w-[45%] pr-4 align-middle text-[0.97rem] leading-tight font-normal" }, words[key]),
         h("td", { class: "align-middle" }, h("div", { class: "flex items-center gap-2" }, h("div", { class: `h-7 rounded-r-sm ${/ring/.test(key) ? "bg-accent" : "bg-soft"}`, style: { width: `${(count / households) * 84}%` } }), h("strong", {}, count))))))),
-    h("p", { class: "mt-2 text-sm text-soft" }, "Counted by the same code that looks for your ring, after every note has been read. Two of the 154 cards are scams and are left out. A made-up town proves the arithmetic, not how a real town behaves."));
+    h("p", { class: "mt-2 text-sm text-soft" }, "Counted by the same code that looks for your ring, after every note has been read, as if nobody else were moving. When all of them move at once, rings compete for the same homes. That is ", h("a", { class: "link", href: "swap-day.html" }, "Swap Day"), ". Two of the 154 cards are scams and are left out. A made-up town proves the arithmetic, not how a real town behaves."));
   }
 
   showLaw() {

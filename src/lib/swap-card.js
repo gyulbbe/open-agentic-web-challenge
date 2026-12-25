@@ -9,6 +9,12 @@ export const CARD_VERSION = "0.1";
 /** What a home can have outside its own front door. */
 export const OUTDOOR = ["none", "balcony", "garden"];
 
+/** The number of a home whose household has not given one. It fits wherever a home number does. */
+export const NO_NUMBER = "NEW-01";
+
+/** Prefixes that no desk can have: a home without a number, and an advert that a visitor pasted. */
+export const RESERVED = ["NEW", "AD"];
+
 /** "Stairs do not matter to me", as a number of flights. */
 export const ANY_STAIRS = 9;
 
@@ -22,7 +28,8 @@ export const SOFT_TOPICS = ["beds", "stairs", "area", "rent", "pets", "outdoor"]
  * Every field a reader may fill in, with its place on the card and how to read its value.
  * Agents send values as text, so there is one parser per kind. `hint` tells an agent what
  * the field means: with these lines a 4B model fills in cards that it got wrong before.
- * `ask` is what to ask somebody whose card leaves a field open that a search needs.
+ * `ask` is what to ask somebody whose card leaves a field open that a search needs. `open`
+ * names a field that a search can do without, but nobody should overlook.
  */
 export const FIELDS = {
   home_beds: { at: ["home", "beds"], kind: "count", min: 1, max: 8, label: "Bedrooms now", hint: "Bedrooms in the home they have now, as a number.", ask: "How many bedrooms does your home have now?" },
@@ -40,10 +47,10 @@ export const FIELDS = {
   want_lift_ok: { at: ["wants", "liftOk"], kind: "yesno", label: "Happy to rely on a lift", hint: "yes or no: a home reached by a lift would do." },
   want_areas: { at: ["wants", "areas"], kind: "areas", label: "Areas", hint: "Areas they want next, joined by commas, or any when they do not mind.", ask: "Which areas would you move to?" },
   want_rent_max: { at: ["wants", "rentMax"], kind: "count", min: 50, max: 5000, label: "Highest rent, a month", hint: "The most rent they can pay a month, as a number.", ask: "What is the most rent you could pay?" },
-  want_pets: { at: ["wants", "pets"], kind: "yesno", label: "Pets must be allowed", hint: "yes or no: pets must be allowed in the next home." },
+  want_pets: { at: ["wants", "pets"], kind: "yesno", label: "Pets must be allowed", hint: "yes or no: pets must be allowed in the next home.", open: "whether a pet comes along" },
   want_outdoor: { at: ["wants", "outdoor"], kind: "yesno", label: "Needs outside space", hint: "yes or no: they need a balcony or a garden next." },
-  move_from: { at: ["from"], kind: "date", label: "Could move from", hint: "The day from which they can move, as YYYY-MM-DD. It is before move_to." },
-  move_to: { at: ["to"], kind: "date", label: "Could move until", hint: "The last day on which they can move, as YYYY-MM-DD." },
+  move_from: { at: ["from"], kind: "date", label: "Could move from", hint: "The day from which they can move, as YYYY-MM-DD. It is before move_to.", open: "from when you could move" },
+  move_to: { at: ["to"], kind: "date", label: "Could move until", hint: "The last day on which they can move, as YYYY-MM-DD.", open: "until when you could move" },
 };
 
 /** An empty card: everything still to be said. */
@@ -201,6 +208,9 @@ export const isHomeNumber = (text) => /^[A-Z]{1,4}-\d{1,3}$/.test(text);
 
 /** What a search still needs to know, field by field, each with the question that asks for it. */
 export const openQuestions = (card) => Object.entries(FIELDS).filter(([field, { ask }]) => ask && readField(card, field) === null).map(([field, { ask }]) => ({ field, ask }));
+
+/** What nobody has said yet and a search does not need, in words such as "whether a pet comes along". */
+export const leftOpen = (card) => Object.entries(FIELDS).filter(([field, { open }]) => open && readField(card, field) === null).map(([, { open }]) => open);
 
 /** List what is wrong with a card, in plain words. An empty list means it can be used. */
 export function cardProblems(card) {

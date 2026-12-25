@@ -12,7 +12,7 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 
-const SITE = new URL("../dist/local/site/", import.meta.url);
+const BUILT = new URL("../dist/local/site/", import.meta.url);
 const HEADERS = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-private-network": "true" };
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
@@ -39,15 +39,16 @@ function ahead(name, tools) {
 /**
  * Start it on a free port.
  *
- * @param {{think?:number}} options how many seconds it thinks before each answer
+ * @param {{think?:number, site?:string}} options how many seconds it thinks before each answer, and the
+ *   address of the site under test, because the names of the agents' tools depend on it
  * @returns {Promise<{router:string, model:string, close:Function}>}
  */
-export async function standIn({ think = 0 } = {}) {
-  const load = async (name) => JSON.parse(await readFile(new URL(`data/${name}.json`, SITE), "utf8"));
-  const { demoRoles } = await import(new URL("js/demo-roles.js", SITE));
-  const { DemoVoice } = await import(new URL("lib/assistant/demo-voice.js", SITE));
-  const desks = await load("desks");
-  const roles = demoRoles(await load("board-answers"), { desks, areas: Object.assign({}, ...Object.values(desks).map((desk) => desk.areas)) });
+export async function standIn({ think = 0, site = "" } = {}) {
+  const { demoRoles } = await import(new URL("js/demo-roles.js", BUILT));
+  const { DemoVoice } = await import(new URL("lib/assistant/demo-voice.js", BUILT));
+  const desks = site ? await (await fetch(new URL("data/desks.json", site))).json() : JSON.parse(await readFile(new URL("data/desks.json", BUILT), "utf8"));
+  const answers = JSON.parse(await readFile(new URL("data/board-answers.json", BUILT), "utf8"));
+  const roles = demoRoles(answers, { desks, areas: Object.assign({}, ...Object.values(desks).map((desk) => desk.areas)) });
 
   const server = createServer(async (request, response) => {
     if (request.method !== "POST") { response.writeHead(request.method === "OPTIONS" ? 204 : 404, HEADERS).end(); return; }

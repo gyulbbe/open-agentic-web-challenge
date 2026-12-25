@@ -5,7 +5,7 @@ import { dayWords } from "../lib/dates.js";
 import { h, fill } from "../lib/dom.js";
 import { doorShape, doorWords, paintOf } from "../lib/door.js";
 import { countWord } from "../lib/numbers.js";
-import { accessWords, bedWords } from "../lib/swap-card.js";
+import { accessWords, bedWords, NO_NUMBER } from "../lib/swap-card.js";
 
 const WIDE = 720;
 const HIGH = 610;
@@ -36,7 +36,8 @@ function van(paint, left) {
 export class RingTable {
   constructor(root, { areas }) {
     this.areas = areas;
-    this.svg = h("svg", { viewBox: `0 -24 ${WIDE} ${HIGH + 24}`, class: "block h-auto w-full", role: "img" });
+    // On a low screen the picture gets smaller, so that the button for the next step stays in sight.
+    this.svg = h("svg", { viewBox: `0 -24 ${WIDE} ${HIGH + 24}`, class: "block h-auto w-full lg:max-h-[max(20rem,calc(100svh-17rem))]", role: "img" });
     root.append(this.svg);
   }
 
@@ -91,8 +92,8 @@ export class RingTable {
       const shape = doorShape({ desk: desk.key, home: { beds: 3, stairs: 0, lift: false, pets: false, outdoor: "none" } }, { open: Boolean(list) });
       return RingTable.house((i + 1) / (desks.length + 1), h("g", { class: busy === "knocking" && !list ? "knocked" : "" }, shape), desk.short, list ? `${list.homes.length} homes` : "");
     });
-    const mine = RingTable.house(0, doorShape({ ...card, mine: true }), card.id === "YOU" ? "Your home" : card.id, card.id === "YOU" ? "" : "you");
-    this.draw([...doors, mine], RingTable.plate(lists.size ? [`${[...lists.values()].reduce((sum, one) => sum + one.homes.length, 0)} homes`, "no ring yet"] : ["Saltmere", `${countWord(desks.length)} landlords, one ring road`]), []);
+    const mine = RingTable.house(0, doorShape({ ...card, mine: true }), card.id === NO_NUMBER ? "Your home" : card.id, card.id === NO_NUMBER ? "" : "you");
+    this.draw([...doors, mine], RingTable.plate(lists.size ? [`${[...lists.values()].reduce((sum, one) => sum + one.homes.length, 0)} homes`, "no ring yet"] : ["Saltmere", `${countWord(desks.length)} doors, one ring road`]), []);
     this.svg.setAttribute("aria-label", `A ring road with your front door and the doors of ${desks.map((desk) => `${desk.name}${lists.has(desk.key) ? ", open" : ", closed"}`).join("; ")}.`);
   }
 
@@ -105,7 +106,7 @@ export class RingTable {
       const card = cardOf(id);
       const said = papers?.answers.get(id);
       const facts = `${bedWords(card.home.beds).replace("bedroom", "bed").replace("beds", "bed")}, ${this.areas[card.home.area]?.replace("St Brigid's ", "") || "?"}`;
-      const label = names[id] || (id === mine ? `${id} you` : said?.name && said.state !== "waiting" ? `${id} ${said.name.replace("The ", "")}` : id);
+      const label = names[id] || (id === NO_NUMBER ? "Your home" : id === mine ? `${id} you` : said?.name && said.state !== "waiting" ? `${id} ${said.name.replace("The ", "")}` : id);
       return RingTable.house(i * step, doorShape(card, { dark: said?.state === "no" }), label, facts, said?.state || (ring.state === "nearly" && ring.question?.home === id ? "asked" : ""));
     });
     const vans = homes.map((id, i) => {
@@ -135,5 +136,5 @@ export class RingTable {
 
 /** One home in a few words, for the list under the picture. */
 export function homeWords(card, areas) {
-  return `${bedWords(card.home.beds)}, ${areas[card.home.area] || "area not stated"}, ${accessWords(card.home)}${card.home.rent ? `, £${card.home.rent}` : ""}`;
+  return `${bedWords(card.home.beds)}, ${areas[card.home.area] || "area not stated"}, ${accessWords(card.home)}${card.home.rent ? `, £${card.home.rent}` : ""}${card.home.pets === false ? ", no pets" : ""}`;
 }

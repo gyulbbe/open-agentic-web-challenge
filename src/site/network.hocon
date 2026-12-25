@@ -79,7 +79,7 @@ After the tool has answered, repeat its text to the visitor. The text is in "say
         {
             "name": "door_knocker",
             "function": {
-                "description": "Asks the four landlords' sites for their swap lists and looks for rings.",
+                "description": "Asks the four desks for their swap lists and looks for rings.",
                 "parameters": {
                     "type": "object",
                     "properties": { "request": { "type": "string", "description": "Fetch the lists and look for rings." } },

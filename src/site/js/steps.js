@@ -5,7 +5,7 @@ import { dayWords } from "../lib/dates.js";
 import { h, fill } from "../lib/dom.js";
 import { doorPicture } from "../lib/door.js";
 import { countWord } from "../lib/numbers.js";
-import { FIELDS, readField } from "../lib/swap-card.js";
+import { FIELDS, NO_NUMBER, readField } from "../lib/swap-card.js";
 import { WARNINGS } from "../lib/quotes.js";
 import { homeWords } from "./ring-table.js";
 
@@ -69,7 +69,7 @@ export class Steps {
     // Where each value comes from: the visitor's words, their hand, or what code made of the rest.
     const sources = new Map(facts.map(({ field, quote }) => [field, quote ? `“${quote}”` : "filled in by hand"]));
     const count = `${facts.length} ${facts.length === 1 ? "fact" : "facts"}${facts.every((one) => one.quote) ? " from your own words" : ""}`;
-    line.textContent = facts.length ? `${card.id === "YOU" ? "" : `${card.id}, `}${count}` : "empty";
+    line.textContent = facts.length ? `${card.id === NO_NUMBER ? "" : `${card.id}, `}${count}` : "empty";
     if (this.editing && body.contains(document.activeElement)) return;
     const column = (title, fields) => h("div", {}, h("h3", { class: "mb-1 font-bold" }, title), h("dl", { class: "divide-y divide-line border-y border-line" }, fields.map((field) => {
       const value = readField(card, field);
@@ -105,7 +105,7 @@ export class Steps {
     const n = countWord(desks.length);
     line.textContent = notebook.lists.size ? `${notebook.lists.size} open, ${notebook.homesSeen} homes` : "closed";
     fill(body,
-      h("p", {}, `${n[0].toUpperCase()}${n.slice(1)} landlords, ${n} websites, no shared platform. Each has an assistant that can share its public list. The lists come to this page; your card does not go to them.`),
+      h("p", {}, `${n[0].toUpperCase()}${n.slice(1)} websites, no shared platform. Each belongs to a landlord or a group of tenants, and has an assistant that can share its public list. The lists come to this page; your card does not go to them.`),
       h("ul", { class: "divide-y divide-line border-y border-line" }, desks.map((desk) => {
         const list = notebook.lists.get(desk.key);
         return h("li", { class: "flex flex-wrap items-baseline gap-x-3 py-2" }, h("a", { class: "link", href: desk.url, target: "_blank", rel: "noopener" }, desk.name), h("span", { class: "text-sm text-soft" }, desk.kind), h("span", { class: "ml-auto font-bold" }, list ? `${list.homes.length} ${list.homes.some((card) => card.lang) ? "handwritten cards" : "homes"}` : "not asked yet"));
@@ -162,7 +162,7 @@ export class Steps {
       const { from, to, wrong } = ring.moves[i];
       const card = notebook.finder.card(to);
       return h("li", { class: "flex items-center gap-3 py-2" }, doorPicture(card, { areas: this.areas, size: "w-10" }),
-        h("span", {}, h("strong", {}, from === mine ? "You" : from), from === mine ? " get " : " gets ", h("strong", { class: "font-mono" }, to), h("span", { class: "block text-sm text-soft" }, homeWords(card, this.areas), wrong ? h("strong", { class: "text-warn" }, ` Needs a yes on ${wrong.topic}.`) : null)));
+        h("span", {}, h("strong", {}, from === mine ? "You" : from), from === mine ? " get " : " gets ", to === NO_NUMBER ? h("strong", {}, "your home") : h("strong", { class: "font-mono" }, to), h("span", { class: "block text-sm text-soft" }, homeWords(card, this.areas), wrong ? h("strong", { class: "text-warn" }, ` Needs a yes on ${wrong.topic}.`) : null)));
     }));
   }
 

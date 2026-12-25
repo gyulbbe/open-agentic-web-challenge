@@ -5,6 +5,7 @@
 import { countWord } from "../lib/numbers.js";
 import { parseExternalAgent } from "../runtime/kernel.js";
 import { safeName } from "../runtime/runner.js";
+import { RESERVED } from "../lib/swap-card.js";
 
 /** Names go to a model and onto the page, so they are short and hold no signs but these. */
 const NAME = /^[\p{L}\p{N}][\p{L}\p{M}\p{N} .,'’&()/-]{1,59}$/u;
@@ -34,7 +35,7 @@ export function checkDesk(about, folder, known = {}) {
   const name = plainName(about?.name);
   const rules = about?.rules ?? {};
   const areas = Object.fromEntries(Object.entries(about?.areas ?? {}).filter(([slug, label]) => /^[a-z0-9_]{1,40}$/.test(slug) && plainName(label)).slice(0, 30));
-  if (!/^[a-z][a-z0-9_]{1,30}$/.test(key) || !/^[A-Z]{1,4}$/.test(prefix) || !name || !Object.keys(areas).length) throw new Error("There is a desk.json, but it is not the one of a swap desk.");
+  if (!/^[a-z][a-z0-9_]{1,30}$/.test(key) || !/^[A-Z]{1,4}$/.test(prefix) || RESERVED.includes(prefix) || !name || !Object.keys(areas).length) throw new Error("There is a desk.json, but it is not the one of a swap desk.");
   const url = new URL("./", folder).href;
   const tool = safeName(parseExternalAgent(new URL(key, url).href, new URL(url).origin).agentName);
   const twin = Object.values(known).find((desk) => desk.key === key || desk.prefix === prefix || desk.tool === tool);

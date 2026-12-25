@@ -10,8 +10,8 @@ dependencies.
 ## Three promises
 
 1. **No people on it.** A card has a home number, never a name, an address or a reason.
-2. **Nothing assumed.** A fact that nobody stated is `null`. Software must treat `null` as "ask", never
-   as "yes".
+2. **Nothing assumed.** What nobody stated is `null`, and `null` never counts as a yes. Where a move needs the fact, ask for
+   it. Where it does not, show the household that it is open before it agrees.
 3. **The words win.** When a card came from somebody's own note, the note stays on it. Every value that
    was read from the note must be backed by words that are really in it.
 
@@ -60,6 +60,9 @@ dependencies.
 Every value may be `null`. A card can be used for matching when it has bedrooms on both sides and the
 household's size. Everything else can be asked for later.
 
+A home whose number nobody gave is called `NEW-01`, so that it fits wherever a home number does. No desk may use the prefix
+`NEW`, nor `AD`, which stands for adverts that a visitor pasted.
+
 ## A desk's list
 
 A desk publishes `homes.json`, a list of cards. When another site's agent asks for it, the same list travels as a
@@ -100,12 +103,31 @@ Many people would take a little more than they write down, if somebody asks. Tha
 The kit puts the topics into the card's `ask` and the answers into a file of their own, `flex.json`, for the desk's agent. A desk
 without a server serves that file like all others, so anybody can read it. Put nothing into the sheet that must stay private.
 
+A landlord with a system of its own can keep the answers there. With `"answers": "https://…"` in `desk.json`, the kit publishes no
+answers. When a card and a home do not fit, the desk's agent asks that address:
+
+```json
+{ "v": 1, "desk": "saint_brigids", "home": "SB-19", "topics": ["stairs"],
+  "offered": { "beds": 1, "stairs": 4, "lift": false, "area": "harbour", "rent": 428, "pets": true, "outdoor": null } }
+```
+
+It answers `{ "answer": "yes", "says": "Four flights is fine, if the cat can come." }`. `answer` is `yes`, `no` or `no_answer`, and
+`says` is one line that the asking household may read. The address has to let the desk's page in (CORS). Everybody may ask a desk, so
+everybody may ask this address too: it should say no more than the household agreed to. If nothing usable comes back, the desk says that
+it has no answer.
+
 ## When does a ring close?
 
 Household A can move into B's home when every one of these holds: bedrooms, stairs and lift, area, rent,
 pets, outside space, and the rules of B's landlord. A ring is a circle of such moves. The dates of all its
-households must share at least 14 days. If any fact is `null`, the move is not certain and the ring is not
-offered as one that closes.
+households must share at least 14 days.
+
+What happens with a `null`:
+
+- **A's wish is known and B's home does not say.** The move is not certain, so the ring is not offered as one that closes.
+- **A never said how many bedrooms, which area, how many stairs or how much rent.** Not certain either.
+- **A never said anything about pets, outside space or dates.** That is no condition, as on any advert. But Round the Houses says so
+  before it searches, and names a home that forbids pets before anybody agrees to it.
 
 ## A signed ring
 
@@ -120,11 +142,12 @@ publishes `{ "home", "at", "key", "sig" }`. The private key cannot be read out o
 the page. So:
 
 - Change a date or a home, and that household's yes no longer holds.
-- Mend another part of the ring, and it still does. Nobody is asked twice for the same thing.
-- Anybody can check a ring without a server: every move forms one circle, every household signed its own
-  move, and no two households used the same key.
+- Mend another part of the ring, and it still does, as long as the dates stay the same. Nobody is asked again for a move that has not
+  changed.
+- Anybody can check a ring without a server: every move forms one circle, every household's move is signed, and no key signed
+  twice.
 
-What a signature does not show is who held the phone. A landlord still has to ask its own tenant, which is
+What a signature does not show is who held the phone. One person can make as many keys as they like. A landlord still has to ask its own tenant, which is
 why handing in a ring ends with the tenant's name and tenancy number in the landlord's own window.
 
 A ring's code, such as `FNJV-K7XJ`, comes from a SHA-256 hash of its terms. It has no 0, O, 1, I or L, so

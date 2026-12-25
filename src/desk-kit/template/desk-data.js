@@ -76,31 +76,42 @@ export class Desk {
   /**
    * Would this household take that home, although its card does not say so? The answer
    * comes from what the household told its landlord it could live with, and never says why.
-   * On a desk without a server these answers lie in flex.json, which anybody can open.
+   * On a desk without a server these answers lie in flex.json, which anybody can open. A
+   * landlord with a system of its own names its address as "answers" in desk.json instead.
    */
-  askHousehold({ home, beds = null, stairs = null, lift = null, area = null, rent = null, pets = null, outdoor = null }) {
+  async askHousehold({ home, beds = null, stairs = null, lift = null, area = null, rent = null, pets = null, outdoor = null }) {
     const card = this.home(home);
     if (!card) return { ok: false, reason: `We have no home with the number ${home}.` };
     const offered = { beds, stairs, lift, area: area === null ? null : this.areaSlug(area) ?? area, rent, pets, outdoor };
     const other = blankCard("OTHER", "");
     Object.assign(other.home, offered);
-    const wrong = checkMove(card, other).filter((check) => check.ok === false && check.topic !== "rules").map((check) => check.topic);
-    const answers = wrong.map((topic) => this.standingAnswer(card, topic, offered));
-    let answer = "yes";
-    let says = "Yes. That already fits the card.";
-    if (answers.some((one) => !one)) {
-      answer = "no_answer";
-      says = "We have no standing answer on that. We would have to phone them.";
-    } else if (answers.some((one) => !one.yes)) {
-      answer = "no";
-      says = answers.find((one) => !one.yes).says;
-    } else if (answers.length) says = answers.map((one) => one.says).join(" ");
-    const result = { home: card.id, answer, says };
+    const topics = checkMove(card, other).filter((check) => check.ok === false && check.topic !== "rules").map((check) => check.topic);
+    const found = !topics.length ? { answer: "yes", says: "Yes. That already fits the card." }
+      : this.about.answers ? await this.askOffice({ home: card.id, topics, offered }) : this.standingAnswers(card, topics, offered);
+    const result = { home: card.id, ...found };
     return {
       ok: true,
       ...result,
-      sly_data: { desk_answer: { desk: this.about.key, name: this.about.short, ...result, topics: wrong, offered, at: new Date().toISOString() } },
+      sly_data: { desk_answer: { desk: this.about.key, name: this.about.short, ...result, topics, offered, at: new Date().toISOString() } },
     };
+  }
+
+  /** Ask the landlord's own system. Whatever goes wrong there is no answer, and never a yes. */
+  async askOffice(question) {
+    const silent = { answer: "no_answer", says: "Our office did not answer that. Please ask again later." };
+    try {
+      const response = await fetch(this.about.answers, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ v: 1, desk: this.about.key, ...question }), credentials: "omit", signal: AbortSignal.timeout(15_000) });
+      const { answer, says } = response.ok ? await response.json() : {};
+      return ["yes", "no", "no_answer"].includes(answer) && typeof says === "string" && says.trim() ? { answer, says: says.trim().slice(0, 300) } : silent;
+    } catch { return silent; }
+  }
+
+  /** What the household has told its landlord about these topics, as one answer. */
+  standingAnswers(card, topics, offered) {
+    const answers = topics.map((topic) => this.standingAnswer(card, topic, offered));
+    if (answers.some((one) => !one)) return { answer: "no_answer", says: "We have no standing answer on that. We would have to phone them." };
+    const no = answers.find((one) => !one.yes);
+    return no ? { answer: "no", says: no.says } : { answer: "yes", says: answers.map((one) => one.says).join(" ") };
   }
 
   /** The household's own words on one topic, when they cover what is offered. */

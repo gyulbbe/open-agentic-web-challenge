@@ -2,14 +2,14 @@
 // agent other sites can talk to. It is pure text in, text out, so the same code runs in the
 // command line tool (kit.mjs), in this project's build and on the "Make a desk" page.
 
-import { cardProblems } from "../lib/swap-card.js";
+import { cardProblems, RESERVED } from "../lib/swap-card.js";
 import { fillText, networkFiles } from "./network-files.js";
 
 /** Template files that hold <<placeholders>>. All the others are copied as they are. */
 export const FILLED = ["index.html", "icon.svg", "network.hocon", "agent-manifest.json"];
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const INBOX = /^https:\/\/|^http:\/\/(?:localhost|127\.0\.0\.1)[:/]/;
+const ADDRESS = /^https:\/\/|^http:\/\/(?:localhost|127\.0\.0\.1)[:/]/;
 const ACCENTS = { council: "#1c5d8f", coop: "#2f7048", trust: "#7a3c78", board: "#8f4a00" };
 
 /** What is wrong with a desk's own details, in plain words. */
@@ -18,10 +18,11 @@ export function aboutProblems(about, ringCallers = []) {
   if (!/^[a-z][a-z0-9_]{1,30}$/.test(about.key || "")) problems.push("The key needs 2 to 31 small letters, digits or underscores, starting with a letter.");
   if (!about.name?.trim()) problems.push("The desk needs a name.");
   if (!/^[A-Z]{1,4}$/.test(about.prefix || "")) problems.push("The prefix needs one to four capital letters.");
+  if (RESERVED.includes(about.prefix)) problems.push(`The prefix ${about.prefix} means something else already. Take another one.`);
   if (!Object.keys(about.areas || {}).length) problems.push("Name at least one area.");
   if (!Object.hasOwn(ACCENTS, about.theme)) problems.push(`The theme is one of ${Object.keys(ACCENTS).join(", ")}.`);
   // A tenant who has handed in a ring must be able to rely on it (see template/bridge/delivery.js).
-  if (about.inbox && !INBOX.test(about.inbox)) problems.push("The inbox needs an address that begins with https://.");
+  for (const name of ["inbox", "answers"]) if (about[name] && !ADDRESS.test(about[name])) problems.push(`"${name}" needs an address that begins with https://.`);
   if (ringCallers.length && !about.madeUp && !about.inbox && !EMAIL.test(about.contact?.email || "")) problems.push("Signed rings have to arrive somewhere. Give an email address, or name no sites that may bring them.");
   return problems;
 }
@@ -75,7 +76,8 @@ export function makeDesk({ about, homes, flex = {}, ringCallers = [], webring = 
   files.set("icon.svg", fillText(template["icon.svg"], words, { html: true }));
   files.set("desk.json", `${JSON.stringify({ ...about, example, ringCallers, webring }, null, 2)}\n`);
   files.set("homes.json", `[\n${homes.map((card) => `  ${JSON.stringify(card)}`).join(",\n")}\n]\n`);
-  files.set("flex.json", `${JSON.stringify(flex, null, 2)}\n`);
+  // A landlord whose own system answers does not want the answers to lie in a public file.
+  files.set("flex.json", `${JSON.stringify(about.answers ? {} : flex, null, 2)}\n`);
   // Other sites can read a desk only from a host that lets them. GitHub Pages always does.
   // Netlify and Cloudflare Pages read this file. And GitHub Pages skips folders that begin
   // with a dot, unless there is a .nojekyll.

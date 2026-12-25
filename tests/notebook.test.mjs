@@ -2,50 +2,15 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { Notebook } from "../src/site/js/notebook.js";
 import { VISITORS } from "../src/site/js/visitors.js";
 import { checkDesk } from "../src/site/js/doors.js";
 import { asArguments, asWholeNote, readPlainly } from "../src/site/js/plain-reader.js";
-import { actionsFor } from "../src/site/site-actions.js";
 import { cardsFromCsv } from "../src/lib/csv.js";
-import { boardCard } from "../src/lib/town-story.js";
+import { NO_NUMBER, parseValue } from "../src/lib/swap-card.js";
 import { packLink, ringCode, unpackLink, checkPapers } from "../src/lib/ring-terms.js";
 import { ABOUT, SHEET } from "../src/desk-kit/example.js";
 import { Desk } from "../src/desk-kit/template/desk-data.js";
-import { checkSchema, validateData } from "../vendor/agentic-web/runtime/actions.js";
-
-const read = (file) => JSON.parse(readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8"));
-const board = read("desks/canal-quarter/cards.json");
-const answers = Object.fromEntries(board.map((card) => [card.id, card]));
-const landlords = Object.fromEntries(["harbour-row", "millrace", "saint-brigids", "canal-quarter"].map((folder) => {
-  const about = read(`desks/${folder}/desk.json`);
-  const homes = folder === "canal-quarter" ? board.map(boardCard) : read(`desks/${folder}/homes.json`);
-  return [about.key, new Desk(about, homes, folder === "canal-quarter" ? {} : read(`desks/${folder}/flex.json`))];
-}));
-const desks = Object.fromEntries(Object.entries(landlords).map(([key, { about }]) => [key, { ...about, url: `https://${key.replaceAll("_", "-")}.example/`, tool: key, takesRings: key !== "canal_quarter" }]));
-const areas = Object.assign({}, ...Object.values(landlords).map(({ about }) => about.areas));
-
-const open = () => new Notebook({ desks, areas, cast: read("site/data/cast.json"), pause: async () => {} });
-
-/** Use one of the page's actions the way the runtime does: check the input, then run it. */
-const use = async (notebook, name, args = {}, context = {}) => {
-  const action = actionsFor(notebook, read("site/data/swap-law.json")).find((one) => one.name === name);
-  checkSchema(action.inputSchema);
-  validateData(action.inputSchema, args);
-  return action.execute(args, context);
-};
-const tell = (notebook, text) => { notebook.hear(text); return use(notebook, "save_card", asArguments(readPlainly(text))); };
-const knock = (notebook) => { for (const [key, desk] of Object.entries(landlords)) assert.ok(notebook.takeList(key, desk.publicList())); };
-const readNotes = async (notebook) => {
-  for (let i = 0; i < 6 && notebook.notesToRead().length && !notebook.rings.length; i += 1) {
-    let { note } = await use(notebook, "take_note");
-    while (note) {
-      const { facts, warnings = [] } = answers[note.card];
-      ({ note } = await use(notebook, "file_note", { card: note.card, ...asWholeNote(facts.map(([field, value, quote]) => ({ field, value, quote }))), ...Object.fromEntries(warnings.map(([kind, words]) => [kind, { words, value: "yes" }])) }));
-    }
-  }
-};
+import { answers, desks, knock, landlords, open, readNotes, tell, use } from "./support/town.mjs";
 
 test("Maya's whole story, step by step", async () => {
   const notebook = open();
@@ -74,7 +39,7 @@ test("Maya's whole story, step by step", async () => {
   assert.equal(ask.do, "ask");
   assert.equal(ask.home, "SB-19");
   assert.equal(ask.text, "Would SB-19 take HR-12: 4 flights of stairs, no lift, 1 bedroom, Harbour, £428, pets allowed?");
-  const { sly_data: sent } = landlords.saint_brigids.askHousehold({ home: "SB-19", beds: 1, stairs: 4, lift: false, area: "Harbour", rent: 428, pets: true });
+  const { sly_data: sent } = await landlords.saint_brigids.askHousehold({ home: "SB-19", beds: 1, stairs: 4, lift: false, area: "Harbour", rent: 428, pets: true });
   assert.ok(notebook.useAnswer(sent.desk_answer));
 
   const again = await notebook.next();
@@ -94,11 +59,11 @@ test("Maya's whole story, step by step", async () => {
 });
 
 test("one more landlord closes a ring for Maya that the four lists do not have", async () => {
-  const notebook = new Notebook({ desks: { ...desks }, areas: { ...areas }, cast: read("site/data/cast.json"), pause: async () => {} });
+  const notebook = open();
   const { cards, flex } = cardsFromCsv(SHEET, { areas: ABOUT.areas, desk: ABOUT.key });
   notebook.addDesk(checkDesk(ABOUT, "https://homes.example/net-loft/", desks));
   await tell(notebook, VISITORS.maya.says);
-  assert.match((await notebook.next()).say, /Shall I ask the first four landlords for their lists/, "one message reaches four sites");
+  assert.match((await notebook.next()).say, /Shall I knock on the first four doors and ask for their lists/, "one message reaches four sites");
   assert.deepEqual(notebook.doors.map(({ key }) => key), Object.keys(desks));
   knock(notebook);
   assert.equal(notebook.rings.length, 0);
@@ -113,7 +78,7 @@ test("one more landlord closes a ring for Maya that the four lists do not have",
 });
 
 test("a new door that the visitor turns down is not offered again and again", async () => {
-  const notebook = new Notebook({ desks: { ...desks }, areas: { ...areas }, cast: read("site/data/cast.json"), pause: async () => {} });
+  const notebook = open();
   notebook.addDesk(checkDesk(ABOUT, "https://homes.example/net-loft/", desks));
   await tell(notebook, VISITORS.maya.says);
   knock(notebook);
@@ -123,7 +88,7 @@ test("a new door that the visitor turns down is not offered again and again", as
 });
 
 test("a new desk's areas are the town's own when their names are the same", () => {
-  const notebook = new Notebook({ desks: { ...desks }, areas: { ...areas }, cast: read("site/data/cast.json") });
+  const notebook = open();
   const about = { ...ABOUT, areas: { st_brigid_s_hill: "St Brigid's Hill", harbour: "Harbour Street", mill_lane: "Mill Lane" } };
   const { cards } = cardsFromCsv("ref,home_beds,home_area,people,rooms_needed,want_beds_min,want_beds_max,want_areas\nNL-01,2,St Brigid's Hill,2,1,1,1,\"Harbour Street, Mill Lane\"\nXX-9,1,Mill Lane,1,1,1,1,any\n", { areas: about.areas, desk: about.key });
   notebook.addDesk(checkDesk(about, "https://homes.example/net-loft/", desks));
@@ -171,7 +136,66 @@ test("facts that the visitor did not say are dropped", () => {
   const { kept, dropped, number } = notebook.saveCard([{ field: "home_beds", value: "2", quote: "two bedroom" }, { field: "home_rent", value: "500", quote: "£500 a month" }], "HR-12");
   assert.deepEqual([kept.length, dropped.length, number], [1, 1, ""]);
   assert.equal(notebook.card.home.rent, null);
-  assert.equal(notebook.card.id, "YOU");
+  assert.equal(notebook.card.id, NO_NUMBER);
+});
+
+test("when a no leaves no ring, the page's own suggestion opens one with a single press", async () => {
+  const notebook = open();
+  await tell(notebook, "My partner and I live in a 1 bed flat in Harbour, 2nd floor, no lift, 445 a month. We need two bedrooms in Canalside, Millrace or Ropewalks, one flight at most or a lift, max 580.");
+  knock(notebook);
+  const { do: step, ring } = await notebook.next();
+  assert.equal(step, "propose");
+  assert.equal((await notebook.propose(ring)).broken, true, "Tomasz says no to every ring");
+  assert.deepEqual([(await notebook.next()).do, (await notebook.next()).message], ["give", "What if I gave a little? Which small change would open rings?"]);
+
+  // On what is known no small change opens a ring, now that Tomasz is out. But notes may help.
+  const { say } = await use(notebook, "what_if");
+  const offer = await notebook.next();
+  const [, words, notes] = /^Accepting (.+) might open a ring, with (\d+) handwritten notes to read\. Could you live with that\?$/.exec(offer.say);
+  assert.ok(say.includes(`- Accept ${words}: ${notes} notes\n`), "the best of the list");
+  assert.deepEqual([offer.button, offer.states], [`Accept ${words}`, true]);
+  notebook.hear("Yes.");
+  assert.match((await use(notebook, "read_table")).say, /^Then press “Accept .+”, or say it in your own words, such as “I .+\.”$/, "a yes alone does not say what goes on the card");
+
+  notebook.hear(offer.message, false);
+  await use(notebook, "save_card", asArguments(readPlainly(offer.message)));
+  assert.equal((await notebook.next()).do, "read");
+  assert.equal(notebook.finder.notesToRead(NO_NUMBER, { most: Infinity, without: notebook.gone }).length, Number(notes), "as many notes as it said");
+  await readNotes(notebook);
+  assert.equal((await notebook.next()).do, "propose");
+  assert.ok(!notebook.rings.some((one) => one.homes.includes("SB-07")), "nobody asks Tomasz again");
+});
+
+test("a small change opens as many rings as the page says", async () => {
+  const notebook = open();
+  await tell(notebook, "I live in a 1 bed flat in Northgate, 2nd floor, no lift, £430. I need one bedroom in Harbour, no steps, up to £440. I can move from February until the end of May.");
+  knock(notebook);
+  const rings = () => notebook.finder.rings(NO_NUMBER, { max: 4 }).length;
+  const before = rings();
+  const [idea] = notebook.whatIf();
+  assert.ok(idea.more > 0, "this town has one");
+  notebook.hear(idea.says, false);
+  await use(notebook, "save_card", asArguments(readPlainly(idea.says)));
+  assert.equal(rings() - before, idea.more);
+});
+
+test("the script reads every sentence with which the page lets somebody give a little", async () => {
+  const says = "I live in a two bedroom flat in Harbour, no steps, £500. I need two bedrooms in Harbour, no stairs and no lift, up to £500, with a balcony. I can move from February until the end of April.";
+  const wanted = { lift: ["want_lift_ok", "yes"], stairs: ["want_stairs_max", "1"], rent: ["want_rent_max", "540"], "area:hill": ["want_areas", "hill"], outdoor: ["want_outdoor", "no"], beds: ["want_beds_max", "3"], dates: ["move_to", "2027-06-30"] };
+  const notebook = open();
+  await tell(notebook, says);
+  knock(notebook);
+  // Every small step, also one that opens nothing in this town.
+  notebook.finder.ifYouGave = () => [["lift", "stairs", "lift"], ["stairs", "stairs", 1], ["rent", "rent", 540], ["area:hill", "area", "hill"], ["outdoor", "outdoor", false], ["beds", "beds", 3], ["dates", "dates", "2027-06-30"]].map(([key, topic, value]) => ({ key, topic, value, more: 1 }));
+  for (const { key, says: sentence } of notebook.whatIf(9)) {
+    const [field, value] = wanted[key];
+    const read = readPlainly(sentence).find((one) => one.field === field)?.value;
+    assert.deepEqual(parseValue(field, read, notebook.areas), parseValue(field, value, notebook.areas), sentence);
+  }
+  notebook.finder.ifYouGave = () => [];
+  Object.assign(notebook, { rings: [], nearly: [], toRead: [] });
+  assert.match((await use(notebook, "what_if")).say, /^No single small change opens a ring\. You can change two wishes at once/);
+  assert.equal((await notebook.next()).button, undefined);
 });
 
 test("a ring link carries the ring and nothing about people", async () => {
@@ -282,7 +306,7 @@ test("the page's line names the tool and the language", async () => {
   await tell(notebook, says);
   assert.equal(await line("Yes."), "The visitor says yes to the last question: call door_knocker with this request: Fetch the lists and look for rings. Then repeat all its sentences.");
   assert.equal(await line("Not yet."), "The visitor says no to the last question: call website_read_table. Then repeat all its sentences.");
-  assert.match(await line("Yes, and we have a cat."), /^If the visitor states a fact.* If they agree to the last question, call door_knocker with this request: .* Otherwise call the one tool that fits\. Then repeat all its sentences\.$/, "this is more than a yes");
+  assert.match(await line("Yes, and we have a cat."), /^The visitor seems to state a fact about themselves: “have a cat”\. If so, call website_save_card with want_pets\. If they agree to the last question, call door_knocker with this request: .* Otherwise call the one tool that fits\. Then repeat all its sentences\.$/, "this is more than a yes");
   assert.match(await line("We could go up to £600 now."), /^The visitor seems to state a fact about themselves: “up to £600”\. If so, call website_save_card with want_rent_max\. If they agree/);
   assert.match(await line("Millrace ginge auch."), /“Millrace”\. If so, call website_save_card with want_areas\./, "an area is an area in every language");
   assert.match(await line("Can we see the homes in Millrace?"), /^Do not answer from memory\. Call the one tool that knows\. Then/, "a question gets no hint of the next step, because a small model takes it");
@@ -309,9 +333,9 @@ test("a no changes nothing, and the page says what is still there", async () => 
   assert.equal(answer, undefined);
   assert.equal(await notebook.ownWords(), say, "also when a model twice forgets its tool");
   notebook.hear("And what now?");
-  assert.equal((await use(notebook, "read_table")).say, "Your card is ready. Shall I ask the four landlords for their lists?");
+  assert.equal((await use(notebook, "read_table")).say, "Your card is ready. Shall I knock on the four doors and ask for their lists?");
   notebook.hear("What is MC-08 like?");
-  assert.match((await use(notebook, "read_table", { homes: ["MC-08"] })).answer, /Shall I ask the four landlords for their lists\?$/);
+  assert.match((await use(notebook, "read_table", { homes: ["MC-08"] })).answer, /Shall I knock on the four doors and ask for their lists\?$/);
 });
 
 test("somebody may tell their story one answer at a time", () => {
@@ -369,7 +393,38 @@ test("the card takes the visitor's own home number, and no other", async () => {
   const numbers = async (says, home_number) => { const notebook = open(); notebook.hear(says); await use(notebook, "save_card", { home_number }); return notebook.card.id; };
   assert.equal(await numbers("I'm in HR 12, two bedrooms.", "HR-12"), "HR-12");
   assert.equal(await numbers("I'm in HR-12. Can you tell me about MC-08?", "HR-12"), "HR-12");
-  for (const [says, number] of [["Tell me about MC-08.", "MC-08"], ["Zeig mir bitte CQ-05.", "CQ-05"], ["Two bedrooms in Harbour", "HR-12"]]) assert.equal(await numbers(says, number), "YOU", says);
+  for (const [says, number] of [["Tell me about MC-08.", "MC-08"], ["Zeig mir bitte CQ-05.", "CQ-05"], ["Two bedrooms in Harbour", "HR-12"]]) assert.equal(await numbers(says, number), NO_NUMBER, says);
+});
+
+test("the page says what a card leaves open, and takes the answer for the next home", async () => {
+  const notebook = open();
+  const story = "I live in a one bedroom flat in Harbour, four flights up, no lift, £428 a month. We need two bedrooms with no stairs in Canalside, up to £560.";
+  await tell(notebook, story);
+  const { do: step, say } = await notebook.next();
+  assert.deepEqual([step, say], ["knock", "Your card is ready. It does not say whether a pet comes along, from when you could move or until when you could move. Shall I knock on the four doors and ask for their lists?"]);
+  for (const [words, field, value] of [["No pets.", "want_pets", "no"], ["We have a small dog", "want_pets", "yes"], ["a cat", "want_pets", "yes"], ["From March until the end of May", "move_to", "2027-05-31"], ["March", "move_from", "2027-03-01"], ["Yes please", "want_pets", undefined]]) {
+    assert.equal(readPlainly(words, say).find((one) => one.field === field)?.value, value, words);
+    assert.ok(!readPlainly(words, say).some((one) => one.field.startsWith("home_")), words);
+  }
+  await tell(notebook, "We have a cat and can move from February to April.");
+  assert.equal((await notebook.next()).say, "Your card is ready. Shall I knock on the four doors and ask for their lists?");
+  assert.deepEqual([notebook.card.wants.pets, notebook.card.from, notebook.card.to], [true, "2027-02-01", "2027-04-30"]);
+});
+
+test("nobody gets a home without pets by surprise, and nobody is called YOU", async () => {
+  const notebook = open();
+  await tell(notebook, "Our flat has two bedrooms, Canalside, lift, £498 a month. There are three of us. We want two or three bedrooms anywhere, up to two flights, a lift is fine, up to £640.");
+  knock(notebook);
+  await readNotes(notebook);
+  const homes = notebook.rings.map((ring) => ring.moves.find((move) => move.from === NO_NUMBER).to);
+  const strict = homes.findIndex((id) => notebook.finder.card(id).home.pets === false);
+  assert.ok(strict >= 0, "some ring leads to a home without pets");
+  assert.equal(notebook.warning(notebook.rings[strict]), ` No pets are allowed in ${homes[strict]}.`);
+  notebook.card.wants.pets = false;
+  assert.equal(notebook.warning(notebook.rings[strict]), "", "somebody without a pet needs no warning");
+  assert.doesNotMatch(JSON.stringify([await notebook.next(), notebook.ringWords(notebook.rings[0]), notebook.question?.text]), /YOU/);
+  const link = await unpackLink(await packLink(notebook.ringForLink(notebook.rings[0])));
+  assert.ok(link.ring.homes.every((id) => /^[A-Z]{1,4}-\d{1,3}$/.test(id)), "the page behind a ring link takes every home in it");
 });
 
 test("one more area is a wish, because nobody lives in two", async () => {

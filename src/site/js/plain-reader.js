@@ -16,17 +16,22 @@ export function learnDesk({ prefix, areas }) {
   areaNames.push(...Object.values(areas).map((name) => name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   areaNames.sort((a, b) => b.length - a.length);
 }
-const areaPattern = () => `(${areaNames.join("|")})`;
-const homeNumber = () => new RegExp(`\\b(?:${prefixes.join("|")})-\\d{1,3}\\b`, "i");
+/** Harbour Row Homes and Millrace Housing Co-op are landlords, not places to live. */
+const areaPattern = () => `(${areaNames.join("|")})(?! (?:row|housing)\\b)`;
+/** The first home number in a text, also when somebody writes "HR 12" or "hr-12". */
+const homeNumberIn = (text) => new RegExp(`\\b(?:${prefixes.join("|")})[ -]?\\d{1,3}\\b`, "i").exec(text)?.[0];
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
-const FLOORS = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5 };
+const MONTH = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\b";
+const DAY = "(?:the )?(\\d{1,2})?(?:st|nd|rd|th)?(?: of)? ?";
+const FLOORS = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, "1st": 1, "2nd": 2, "3rd": 3, "4th": 4, "5th": 5 };
+const FLOOR = `(${Object.keys(FLOORS).join("|")}) floor`;
 const number = (text) => COUNT[text.toLowerCase()] ?? Number(text);
 const rule = (field, pattern, value) => ({ field, pattern: new RegExp(pattern, "i"), value: typeof value === "function" ? value : () => value });
 const areaRule = (field, before) => ({ field, get pattern() { return new RegExp(`${before}${areaPattern()}\\b`, "i"); }, value: (m) => m[1] });
 
 /** The day a month name stands for: its first day, or its last after "end of". */
 function dayOf(day, month, end) {
-  const at = MONTHS.indexOf(month.toLowerCase()) + 1;
+  const at = MONTHS.findIndex((name) => name.startsWith(month.toLowerCase().slice(0, 3))) + 1;
   const last = new Date(Date.UTC(2027, at, 0)).getUTCDate();
   return `2027-${String(at).padStart(2, "0")}-${String(day ? Number(day) : end ? last : 1).padStart(2, "0")}`;
 }
@@ -48,42 +53,87 @@ export function namesOwnHome(text, number) {
   return clauses(text).some((part) => named.test(part) && !ASKS_FOR.test(part));
 }
 
+const PET = "(?:pets?|cats?|dogs?|animals?)";
+const LIFT = "(?:lift|elevator)\\b";
 const ALWAYS = [
-  rule("people", `${N} of us|${N} people`, (m) => number(m[1] || m[2])),
+  rule("people", `${N} of us|${N} people|family of ${N}`, (m) => number(m[1] || m[2] || m[3])),
   rule("people", `${N} adults?(?:,? (?:and |with )?${N} (?:children|child|kids?))?`, (m) => number(m[1]) + (m[2] ? number(m[2]) : 0)),
-  rule("people", "\\b(?:it's |its )?just me\\b|on my own|\\bi live alone", 1),
+  rule("people", "\\b(?:it's |its )?just me\\b|on my own|\\blive alone", 1),
   rule("want_pets", "pets must be allowed|(?:the|my|our|a) (?:cat|dog) (?:comes|is coming)(?: too)?", "yes"),
-  rule("move_from", `from (?:the )?(\\d{1,2})?(?:st|nd|rd|th)?(?: of)? ?(${MONTHS.join("|")})`, (m) => dayOf(m[1], m[2], false)),
-  rule("move_to", `(?:until|till|to) (?:the )?(end of )?(\\d{1,2})?(?:st|nd|rd|th)?(?: of)? ?(${MONTHS.join("|")})`, (m) => dayOf(m[2], m[3], !m[2])),
+  rule("want_pets", "(?:don't|do not) have (?:a |any )?pets?|no pets of (?:my|our) own", "no"),
+  rule("want_pets", "(?:have|have got|'ve got) (?:an? |two |2 )(?:\\w+ )?(?:cat|dog)s?", "yes"),
+  rule("move_from", `(?:from |between )?${DAY}${MONTH} ?(?:to|until|till|and|-|–) ?(?:the )?(?:end of )?(?:\\d{1,2} )?${MONTH}`, (m) => dayOf(m[1], m[2], false)),
+  rule("move_to", `${MONTH} ?(?:to|until|till|and|-|–) ?(?:the )?(end of )?${DAY}${MONTH}`, (m) => dayOf(m[3], m[4], !m[3])),
+  rule("move_from", `from ${DAY}${MONTH}`, (m) => dayOf(m[1], m[2], false)),
+  rule("move_to", `(?:until|till|to) (?:the )?(end of )?${DAY}${MONTH}`, (m) => dayOf(m[2], m[3], !m[2])),
+  ...["move_from", "move_to"].map((field, last) => rule(field, `\\bmove (?:out |home )?in ${MONTH}`, (m) => dayOf("", m[1], last))),
   rule("move_to", BEFORE, endBefore),
 ];
 
 const HOME = [
   rule("home_beds", `${N}[ -]?bed(?:room)?s?`, (m) => number(m[1])),
-  rule("home_lift", "(?:with|there is|there's|by) (?:a )?lift|lift to the door", "yes"),
-  rule("home_stairs", "(?:with|there is|there's|by) (?:a )?lift|lift to the door", 0),
+  rule("home_lift", `(?:with|there is|there's|by) (?:an? )?${LIFT}|lift to the door`, "yes"),
+  rule("home_stairs", `(?:with|there is|there's|by) (?:an? )?${LIFT}|lift to the door`, 0),
   rule("home_stairs", `${N} flights?(?: of stairs)? up`, (m) => number(m[1])),
   rule("home_stairs", "ground floor|no steps|step-free", 0),
-  rule("home_stairs", "(first|second|third|fourth|fifth) floor", (m) => FLOORS[m[1].toLowerCase()]),
-  rule("home_lift", "no lift", "no"),
+  rule("home_stairs", FLOOR, (m) => FLOORS[m[1].toLowerCase()]),
+  rule("home_lift", `(?:no|without(?: an?)?) ${LIFT}`, "no"),
   areaRule("home_area", "(?:in|on|by|near) (?:the )?"),
-  rule("home_rent", "£\\s?(\\d{2,4})(?: a month| pcm| per month)?", (m) => m[1]),
+  rule("home_rent", "£\\s?(\\d{2,4})(?: a month| ?pcm| per month| ?/ ?month)?", (m) => m[1]),
+  rule("home_rent", "\\b(?:my|our) rent (?:(?:is|was|to|at|of|now|actually|should be) )*(\\d{3,4})\\b", (m) => m[1]),
   rule("home_pets", "no pets|pets (?:are )?not allowed", "no"),
-  rule("home_pets", "pets (?:are )?(?:allowed|ok|welcome|fine)", "yes"),
+  rule("home_pets", `${PET} (?:are )?(?:allowed|ok|welcome|fine)`, "yes"),
   rule("home_outdoor", "garden|balcony", (m) => m[0].toLowerCase()),
 ];
 
 const WANT = [
-  rule("want_beds_max", `${N}(?: (?:to|or) ${N})?[ -]?bed(?:room)?s?`, (m) => number(m[2] || m[1])),
-  rule("want_beds_min", `${N}(?: (?:to|or) ${N})?[ -]?bed(?:room)?s?`, (m) => number(m[1])),
+  rule("want_beds_max", `${N}(?: ?(?:to|or|-) ?${N})?[ -]?bed(?:room)?s?`, (m) => number(m[2] || m[1])),
+  rule("want_beds_min", `${N}(?: ?(?:to|or|-) ?${N})?[ -]?bed(?:room)?s?`, (m) => number(m[1])),
   rule("want_stairs_max", `(?:up to|manage|accept) ${N} flights?|${N} flights?(?: of stairs)? (?:at most|max|(?:is|are|would be) (?:fine|ok))`, (m) => number(m[1] || m[2])),
-  rule("want_stairs_max", "\\bno (?:stairs|steps)\\b|step-free|ground floor", 0),
+  rule("want_stairs_max", "\\b(?:no|0) (?:stairs|steps)\\b|step-free|ground floor", 0),
   rule("want_stairs_max", "any floor|stairs (?:don't|do not) (?:matter|bother)", 9),
-  rule("want_lift_ok", "\\bno lift\\b", "no"),
-  rule("want_lift_ok", "a lift is (?:fine|ok|good)|(?:or|with) a lift", "yes"),
+  rule("want_lift_ok", `\\bno ${LIFT}`, "no"),
+  rule("want_lift_ok", `(?:an? )?${LIFT} (?:is |would be )?(?:fine|ok|good)|(?:or|with) an? ${LIFT}`, "yes"),
   rule("want_rent_max", "(?:up to|at most|no more than) £\\s?(\\d{2,4})|£\\s?(\\d{2,4}) (?:at most|max|tops)", (m) => m[1] || m[2]),
+  rule("want_pets", "\\bno pets?\\b", "no"),
+  rule("want_pets", `${PET} (?:are )?(?:allowed|ok|welcome|fine)`, "yes"),
+  rule("want_outdoor", "\\bwithout (?:an? |any )?(?:balcony|garden|outside space)", "no"),
   rule("want_outdoor", "somewhere to sit outside|outside space|with a (?:garden|balcony)", "yes"),
 ];
+
+/**
+ * What else people write when they tell the whole story. In a short message or a question
+ * the same words can mean anything, so these rules wait until three facts are certain.
+ */
+const STORY = {
+  always: [
+    rule("people", "\\bmy (?:partner|wife|husband|girlfriend|boyfriend|son|daughter|mum|mother|sister|brother) and (?:i|me)\\b", 2),
+    rule("people", `single (?:mum|mother|dad|father|parent) (?:with|of) (?:a |my )?(?:${N} )?(?:sons?|daughters?|child|children|kids?|baby)`, (m) => 1 + number(m[1] || "1")),
+    rule("people", `we(?:'re| are| will be|'ll be) ${N}(?! bed| flight)\\b`, (m) => number(m[1])),
+    rule("want_pets", "(?:cat|dog) (?:must|has to|needs to|will|would) come(?: too)?|(?:got|take|allow|bring|with|and) (?:a|my|our|the) (?:cat|dog)", "yes"),
+  ],
+  home: [
+    rule("home_stairs", `${N} (?:flights?|floors? up)`, (m) => number(m[1])),
+    rule("home_lift", `\\b${LIFT}`, "yes"),
+    rule("home_stairs", `(?<!no |without )\\b${LIFT}`, 0),
+    areaRule("home_area", "(?<!\\b(?:work|job|school)\\b.{0,16})\\b"),
+    rule("home_rent", "(?:pay|rent(?: is)?|costs?) (\\d{3,4})\\b|\\b(\\d{3,4}) ?(?:a month|per month|/ ?month|pounds|pcm)|(?:^|[,.])\\s*(\\d{3,4})(?=[,.]|\\s*$)", (m) => m[1] || m[2] || m[3]),
+  ],
+  want: [
+    ...["want_beds_max", "want_beds_min"].flatMap((field) => [rule(field, `(?:need|want) ${N}(?=[.,;!]|\\s*$)`, (m) => number(m[1])), rule(field, "\\ba second bedroom\\b", 2)]),
+    rule("want_stairs_max", `(?:no more than|not more than|max(?:imum)?) ${N} flights?|${N} flights?`, (m) => number(m[1] || m[2])),
+    rule("want_stairs_max", `(?:no higher than|up to|not above) (?:the )?${FLOOR}|${FLOOR} at most`, (m) => FLOORS[(m[1] || m[2]).toLowerCase()]),
+    rule("want_stairs_max", "without (?:any )?stairs|(?:can't|cannot|can not) (?:do|manage|climb) (?:the )?(?:stairs|steps)", 0),
+    rule("want_stairs_max", "stairs are (?:fine|ok|no problem|not a problem)|any number of stairs|(?:don't|do not) mind (?:the )?stairs", 9),
+    rule("want_stairs_max", `(?:need|want|with|and) (?:an? )?${LIFT}|\\bor ground\\b`, 0),
+    rule("want_lift_ok", `(?:need|want|with|and|or|there's|there is) (?:an? )?${LIFT}|\\b${LIFT} or\\b`, "yes"),
+    rule("want_rent_max", "£\\s?(\\d{3,4})", (m) => m[1]),
+    rule("want_rent_max", "(?:max(?:imum)?|up to|budget(?: of| is)?|pay|afford|most) (\\d{3,4})\\b|\\b(\\d{3,4}) ?(?:pounds|a month|per month|/ ?month|max|tops|at most)", (m) => m[1] || m[2]),
+    rule("want_pets", "\\b(?:cat|dog)\\b", "yes"),
+    rule("want_outdoor", "garden|balcony", "yes"),
+    rule("want_areas", "\\bany(?:where| area)\\b|not fussy about the area", "any"),
+  ],
+};
 
 /** Answers to the page's own questions can be short: "3", "Harbour", "£500". */
 const SHORT = [
@@ -98,13 +148,17 @@ const SHORT = [
   rule("home_rent", "(\\d{2,4})", (m) => m[1]),
   rule("want_rent_max", "(\\d{2,4})", (m) => m[1]),
   rule("want_areas", "\\b(?:any|anywhere)\\b", "any"),
+  rule("want_pets", `\\b${PET}\\b`, "yes"),
+  rule("move_from", `\\b${MONTH}`, (m) => dayOf("", m[1], false)),
 ];
 
-const TURN = new RegExp(`\\b(?:need|want|looking for|would like|(?:i|we)'d (?:like|love)|would love|hoping for|prefer|in exchange for|in return for|(?:i|we)(?:'d| would| could| can) (?:also )?(?:take|consider|accept|manage|move to|live in|go up to)|for an? (?=${N}[ -]?bed))`, "i");
-const LIMIT = /\b(?:up to|at most|no more than)\b/i;
+const TURN = new RegExp(`->|→|\\byours:|\\b(?:needs?|wants?|looking (?:for|to)|(?:find|show|get) (?:me|us)|search for|would like|would love|hoping for|prefer|interested in|moving to|in exchange for|in return for|(?:i|we)(?:'d| would| could| can)|and (?:could|can|would) (?:pay|live in|take)|for something|(?:(?<!\\bpay\\b.{0,12})for|after) (?:an? )?(?=${N}[ -]?bed))\\b`, "i");
+const LIMIT = /\b(?:up to|at most|(?:no|not) more than|no higher than|max(?:imum)?|tops|budget|under £|(?:is|would be) (?:ok|enough|the most|all i need|(?:the|my|our) limit)|what (?:i|we)(?:'re| are)? (?:after|want|need))\b/i;
+/** "£428 now" */
+const TODAY = /\d.*\bnow\W*$/i;
 
-/** Words that lead back to the home somebody has now, also after a wish. */
-const BACK = /\b(?:my|our) (?:rent|flat|home|house|place)\b|\b(?:i|we) (?:pay|live)\b/i;
+/** Words that lead back to the home somebody has now, also after a wish. A cat or a child is no home. */
+const BACK = /\bmine:|\b(?:my|our) (?:\S+ ){0,3}(?:rent|flat|home|house|place)\b|\b(?:i|we) (?:pay|live|rent)\b|\b(?:i|we)(?:'ve| have)(?: got| currently)?(?: an?| only)? (?=(?:\S+ ){0,2}\S*(?:bed|flat|house|home))|\b(?:currently|moving out of|i'm in|i am in|we're in|we are in)\b/i;
 
 /** True when an English text speaks of the next home. */
 export const speaksOfNext = (text) => TURN.test(text) || LIMIT.test(text);
@@ -119,6 +173,28 @@ function areasIn(text) {
 }
 
 /**
+ * Cut a text into stretches about the home now and the home next, in the order they stand.
+ * A stretch goes on, also over a full stop, until some words turn to the other home.
+ */
+function stretches(text, wanting) {
+  const found = [];
+  let half = wanting ? "want" : "home";
+  const add = (words, about) => {
+    half = about;
+    if (found.at(-1)?.half === half) found.at(-1).words += words;
+    else if (words) found.push({ half, words });
+  };
+  for (const piece of text.split(/(?<=[.!?;\n]|,(?=\s))/)) {
+    const cues = [["want", TURN], ["home", BACK]].map(([about, words]) => [about, words.exec(piece)?.index ?? -1]).filter(([, at]) => at >= 0).sort(([, a], [, b]) => a - b);
+    // "Up to £590" is a wish, also when nothing there says "want".
+    if (!cues.length) { add(piece, LIMIT.test(piece) ? "want" : TODAY.test(piece) ? "home" : half); continue; }
+    add(piece.slice(0, cues[0][1]), half);
+    cues.forEach(([about, at], i) => add(piece.slice(at, cues[i + 1]?.[1]), about));
+  }
+  return found;
+}
+
+/**
  * Read what a text states. Returns facts with the exact words each one comes from.
  *
  * @param {string} text the visitor's message, or a note
@@ -126,33 +202,28 @@ function areasIn(text) {
  */
 export function readPlainly(text, question = "") {
   const facts = new Map();
-  const file = (field, value, quote) => { if (!facts.has(field)) facts.set(field, { field, value: String(value), quote }); };
+  const file = (field, value, quote) => { if (!facts.has(field)) facts.set(field, { field, value: String(value), quote: quote.trim() }); };
   const apply = (rules, part) => { for (const { field, pattern, value } of rules) { const match = pattern.exec(part); if (match) file(field, value(match), match[0]); } };
   const asked = Object.keys(FIELDS).find((field) => FIELDS[field].ask && question.includes(FIELDS[field].ask)) || "";
-  let wanting = asked.startsWith("want_");
-  for (const sentence of String(text).split(/(?<=[.!?])\s+|\n+/)) {
-    const [own] = clauses(sentence).filter((part) => !ASKS_FOR.test(part)).map((part) => homeNumber().exec(part)?.[0]).filter(Boolean);
-    if (own) file("home_number", own.toUpperCase(), own);
-    apply(ALWAYS, sentence);
-    const turn = TURN.exec(sentence);
-    // "Up to £590" is a wish, also in a sentence that does not say "want".
-    if (!turn && BACK.test(sentence)) wanting = false;
-    else if (!turn && LIMIT.test(sentence)) wanting = true;
-    const before = turn ? sentence.slice(0, turn.index) : wanting ? "" : sentence;
-    const after = turn ? sentence.slice(turn.index) : wanting ? sentence : "";
-    if (before) apply(HOME, before);
-    if (after) {
-      apply(WANT, after);
-      const areas = areasIn(after);
-      if (areas) file("want_areas", ...areas);
-      else if (/\banywhere\b/i.test(after)) file("want_areas", "any", "anywhere");
-      wanting = true;
-    }
+  // What the page has just said that nobody told it: these are all about the next home.
+  const open = Object.keys(FIELDS).filter((field) => FIELDS[field].open && question.includes(FIELDS[field].open));
+  const [own] = clauses(text).filter((part) => !ASKS_FOR.test(part)).map(homeNumberIn).filter(Boolean);
+  if (own) file("home_number", own.toUpperCase().replace(/[ -]?(?=\d)/, "-"), own);
+  const parts = stretches(text, asked.startsWith("want_") || open.length > 0);
+  apply(ALWAYS, text);
+  for (const { half, words } of parts) {
+    apply(half === "want" ? WANT : HOME, words);
+    const areas = half === "want" && areasIn(words);
+    if (areas) file("want_areas", ...areas);
+  }
+  if (facts.size > 2) {
+    apply(STORY.always, text);
+    for (const { half, words } of parts) apply(STORY[half], words);
   }
   const short = text.length < 40 && !/\?|[A-Z]-\d/.test(text);
   // The words of one fact do not answer the question as well.
   const rest = [...facts.values()].reduce((left, { quote }) => left.replace(quote, " "), text);
-  if (asked && !facts.has(asked) && short) apply(SHORT.filter((one) => one.field.startsWith(asked.replace(/_m(?:in|ax)$/, ""))), rest);
+  if (short) for (const field of asked ? [asked] : open) if (!facts.has(field)) apply(SHORT.filter((one) => one.field.startsWith(field.replace(/_m(?:in|ax)$/, ""))), rest);
   // An area in a short text that comes unasked is a wish, in any language.
   const areas = !asked && !facts.size && text.length < 60 && areasIn(text);
   if (areas) file("want_areas", ...areas);

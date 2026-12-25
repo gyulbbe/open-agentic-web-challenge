@@ -106,8 +106,9 @@ export function actionsFor(notebook, laws) {
         if (!notebook.finder) return refuse("There is nothing to work with yet. The card and the lists come first.");
         const ideas = notebook.whatIf();
         const now = notebook.rings.length ? `Now ${count(notebook.rings.length, "ring is possible", "rings are possible")}.` : "Now no ring is possible.";
-        if (!ideas.length) return { ok: true, say: await say(`${now} No single small change opens another.`) };
-        return { ok: true, say: `${now} Any one of these would open more:\n${ideas.map((one) => `- Accept ${one.words}: ${count(one.more, "more ring")}`).join("\n")}\n\nCould you live with one of these? Then say so in your own words.` };
+        if (!ideas.length) return { ok: true, say: await say(notebook.rings.length ? `${now} No single small change opens another.` : "") };
+        const [first, gives] = ideas[0].more ? ["Any one of these would open more", ({ more }) => count(more, "more ring")] : ["No small change closes one on what is known. But any one of these makes notes worth reading", ({ notes }) => count(notes, "note")];
+        return { ok: true, say: `${now} ${first}:\n${ideas.map((one) => `- Accept ${one.words}: ${gives(one)}`).join("\n")}\n\nCould you live with one of these? Then say so in your own words.` };
       },
     },
     {
@@ -218,13 +219,13 @@ export function actionsFor(notebook, laws) {
     },
     {
       name: "explain_page",
-      description: "Explain this page and its assistant. Call it for a greeting, and for every question about what this is, how it works, what is real or made up, who sees the visitor's words, whether it is AI, what happens to an API key, what it costs or who made it.",
+      description: "Explain this page and its assistant. Call it for a greeting, and for every question about what this is, how it works, what is real or made up, who sees the visitor's words, whether it is AI, whether they can trust it, what a yes means, what happens to an API key, what it costs, who made it or how a landlord can join.",
       effect: "read",
       inputSchema: {
         type: "object",
         additionalProperties: false,
         required: ["about"],
-        properties: { about: { type: "string", enum: ABOUT_TOPICS, description: "what: what this page does and what you can do, also for a greeting. how: how it works, step by step. real: what is real and what is made up. ai: whether an AI, a script or a person answers. privacy: where the visitor's words and card go. key: what happens to an API key, and whether one is needed. cost: what it costs. maker: who made it." } },
+        properties: { about: { type: "string", enum: ABOUT_TOPICS, description: "what: what this page does and what you can do, also for a greeting. how: how it works, step by step. real: what is real and what is made up. ai: whether an AI, a script or a person answers, and in which languages. agents: which agents there are and what each does. trust: why they can trust it, and whether it is safe. yes: what a yes means, and what happens when somebody says no. join: how a landlord or a group gets a door here. privacy: where the visitor's words and card go. key: what happens to an API key, and whether one is needed. cost: what it costs. maker: who made it." } },
       },
       execute: async ({ about }) => ({ ok: true, say: await say(ABOUT[about]) }),
     },

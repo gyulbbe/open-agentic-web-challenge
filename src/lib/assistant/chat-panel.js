@@ -60,9 +60,9 @@ export class ChatPanel {
     this.status.replaceChildren(...(text ? [h("span", { class: "working", "aria-hidden": "true" }), text] : []));
   }
 
-  /** Offer ready-made messages as buttons. */
-  suggest(list) {
-    this.hints.replaceChildren(...list.map((text) => h("button", { type: "button", class: "chip", onclick: () => { this.focus(); this.send(text, { own: false }); } }, text)));
+  /** Offer ready-made messages as buttons. `states` is the one that says something about the visitor. */
+  suggest(list, states = "") {
+    this.hints.replaceChildren(...list.map((text) => h("button", { type: "button", class: "chip", onclick: () => { this.focus(); this.send(text, { own: false, states: text === states }); } }, text)));
   }
 
   /** Go to the conversation. A pressed suggestion disappears, and would take the keyboard's place on the page with it. */
@@ -90,15 +90,17 @@ export class ChatPanel {
    * Send one message. While the agents work, it reaches them as an addition.
    *
    * @param {string} raw the message
-   * @param {{own?:boolean}} options false when a button wrote it, so nobody takes the words
-   *   for something the visitor said about themselves
+   * @param {{own?:boolean, states?:boolean}} options `own` is false when a button wrote it, so
+   *   nobody takes the words for something the visitor said about themselves. With `states`
+   *   the button does say something about them, such as "I could manage 1 flight of stairs."
    */
-  async send(raw, { own = true } = {}) {
+  async send(raw, { own = true, states = false } = {}) {
     const text = String(raw).trim();
     if (!text || !this.room.engine) return null;
     this.input.value = "";
     const question = this.add("me", text);
-    if (own) { this.onSaid?.(text); question.lang = this.language(); }
+    if (own || states) this.onSaid?.(text, own);
+    if (own) question.lang = this.language();
     if (this.room.isBusy) {
       // The answer still to come is an answer to this message too, so it stands below it.
       if (this.room.steer(text)) this.log.append(this.coming);

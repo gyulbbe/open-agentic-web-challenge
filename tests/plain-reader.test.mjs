@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { readBetter, readPlainly, readValue, saysAlso } from "../src/site/js/plain-reader.js";
 import { VISITORS } from "../src/site/js/visitors.js";
+import { STORIES } from "./support/stories.mjs";
 import { checkFacts } from "../src/lib/quotes.js";
 import { AREA_ALIASES, readBoardCard } from "../src/lib/town-story.js";
 import { FIELDS, blankCard, readField, writeField } from "../src/lib/swap-card.js";
@@ -17,6 +18,20 @@ test("wishes are not taken for the home, and the other way round", () => {
   });
   assert.deepEqual(values("Ground floor or one flight at most, up to £590, any time from March until June."), { move_from: "2027-03-01", move_to: "2027-06-30", want_stairs_max: "1", want_rent_max: "590" });
   assert.deepEqual(values("3 bed house in Millrace, garden, £610 a month, for a 2 bed in Canalside or Harbour."), { home_beds: "3", home_area: "Millrace", home_rent: "610", home_outdoor: "garden", want_beds_max: "2", want_beds_min: "2", want_areas: "canalside, harbour" });
+});
+
+test(`${STORIES.length} stories in other people's words`, () => {
+  const count = { facts: 0, missing: 0, wrong: [] };
+  for (const [text, wanted] of STORIES) {
+    const got = values(text);
+    for (const [field, value] of Object.entries(wanted)) {
+      count.facts += 1;
+      if (!(field in got)) count.missing += 1;
+      else if (got[field].toLowerCase() !== String(value).toLowerCase()) count.wrong.push(`${field} is ${got[field]}, not ${value}: ${text}`);
+    }
+  }
+  assert.ok(count.missing < count.facts * 0.03, `${count.missing} of ${count.facts} facts are missing`);
+  assert.deepEqual(count.wrong, []);
 });
 
 for (const [question, answer, expected] of [

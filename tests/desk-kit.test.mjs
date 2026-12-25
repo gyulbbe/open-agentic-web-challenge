@@ -45,15 +45,37 @@ test("sheets from other programs and people are read, and mistakes are named by 
   assert.match(cardsFromCsv("home;beds\n1;2").problems[0].why, /"ref" column/);
 });
 
-test("a sheet can say what a household would also take, and the desk answers with it", () => {
+test("a sheet can say what a household would also take, and the desk answers with it", async () => {
   const { cards, flex, problems } = cardsFromCsv(SHEET, { areas: ABOUT.areas, desk: ABOUT.key });
   assert.deepEqual(problems, []);
   assert.deepEqual(cards.map(({ id, ask }) => [id, ask]), [["NL-01", ["stairs"]], ["NL-02", []], ["NL-03", ["rent", "area"]], ["NL-04", []]]);
   const desk = new Desk(ABOUT, cards, flex);
-  const ask = (home, offered) => { const { answer, says } = desk.askHousehold({ home, beds: 3, stairs: 0, lift: false, area: "Canalside", rent: 640, pets: true, ...offered }); return [answer, says]; };
-  assert.deepEqual(ask("NL-03", { area: "Northgate" }), ["yes", "Yes, Northgate would do as well."]);
-  assert.deepEqual(ask("NL-03", { rent: 700 }), ["no", "No. That is further than they said they could go."]);
-  assert.equal(ask("NL-01", { beds: 2, rent: 500, stairs: 2 })[1], "Yes, two flights would do, if there is room for the pram downstairs.");
+  const ask = async (home, offered) => { const { answer, says } = await desk.askHousehold({ home, beds: 3, stairs: 0, lift: false, area: "Canalside", rent: 640, pets: true, ...offered }); return [answer, says]; };
+  assert.deepEqual(await ask("NL-03", { area: "Northgate" }), ["yes", "Yes, Northgate would do as well."]);
+  assert.deepEqual(await ask("NL-03", { rent: 700 }), ["no", "No. That is further than they said they could go."]);
+  assert.equal((await ask("NL-01", { beds: 2, rent: 500, stairs: 2 }))[1], "Yes, two flights would do, if there is room for the pram downstairs.");
+});
+
+test("a landlord's own system can answer for its households, and then no public file does", async (t) => {
+  const mine = { ...ABOUT, answers: "https://net-loft.example/swap-answers" };
+  const { cards, flex: told } = cardsFromCsv(SHEET, { areas: ABOUT.areas, desk: ABOUT.key });
+  const { files, problems } = makeDesk({ about: mine, homes: cards, flex: told, template, bridgePage, runtime });
+  assert.deepEqual([problems, files.get("flex.json")], [[], "{}\n"]);
+  assert.match(makeDesk({ about: { ...mine, answers: "http://net-loft.example/" }, homes: cards, template, bridgePage, runtime }).problems[0], /"answers" needs an address that begins with https/);
+
+  const desk = new Desk(JSON.parse(files.get("desk.json")), cards, JSON.parse(files.get("flex.json")));
+  const offer = { home: "NL-01", beds: 2, stairs: 2, lift: false, area: "Canalside", rent: 500, pets: true };
+  let reply = { answer: "yes", says: " Two flights would do. " };
+  const sent = [];
+  t.mock.method(globalThis, "fetch", async (url, { body }) => { sent.push([url, JSON.parse(body)]); return Response.json(reply); });
+  const asked = async (more) => { const { answer, says } = await desk.askHousehold({ ...offer, ...more }); return [answer, says]; };
+  assert.deepEqual(await asked(), ["yes", "Two flights would do."]);
+  assert.deepEqual(sent, [["https://net-loft.example/swap-answers", { v: 1, desk: "net_loft_homes", home: "NL-01", topics: ["stairs"], offered: { beds: 2, stairs: 2, lift: false, area: "canalside", rent: 500, pets: true, outdoor: null } }]]);
+  assert.deepEqual(await asked({ stairs: 1 }), ["yes", "Yes. That already fits the card."]);
+  assert.equal(sent.length, 1, "nobody is asked what the card says already");
+  for (reply of [{}, { answer: "yes" }, { answer: "sure", says: "x" }, { answer: "yes", says: 5 }, null]) assert.deepEqual(await asked(), ["no_answer", "Our office did not answer that. Please ask again later."], JSON.stringify(reply));
+  globalThis.fetch.mock.mockImplementation(async () => { throw new TypeError("offline"); });
+  assert.equal((await asked())[0], "no_answer");
 });
 
 test("a desk is a valid agent network that shares only what it says", () => {
@@ -80,6 +102,7 @@ test("mistakes stop the kit with a reason", () => {
   const bad = makeDesk({ about: { ...about, key: "Harbour Row", areas: {} }, homes: [homes[0], homes[0]], flex: { "XX-1": [] }, template, bridgePage, runtime });
   assert.equal(bad.files.size, 0);
   for (const words of [/key needs/, /at least one area/, /twice/, /no such home/]) assert.ok(bad.problems.some((one) => words.test(one)), String(words));
+  for (const prefix of ["NEW", "AD"]) assert.match(makeDesk({ about: { ...about, prefix }, homes, flex, template, bridgePage, runtime }).problems[0], /means something else already/);
 });
 
 test("a desk that takes in rings says how they reach the landlord", () => {

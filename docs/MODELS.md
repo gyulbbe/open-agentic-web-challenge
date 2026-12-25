@@ -141,7 +141,7 @@ provider and does what large models like to do. It says a few words before it us
 ahead. It refuses broken conversations the way a strict provider does, and it can think for as long as we tell it to. It found two faults that
 the small model had never shown.
 
-**It used answers that were not there yet.** It asked the four landlords for their lists and looked for rings in the same breath, so the search ran
+**It used answers that were not there yet.** It asked the four desks for their lists and looked for rings in the same breath, so the search ran
 before any list was in. A call that needs another one's answer now waits for the next step.
 
 **It ran out of time.** The runtime gives a message 90 seconds. With twelve seconds for each answer, six notes do not fit. Now the reader puts the pile
