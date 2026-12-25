@@ -2,6 +2,7 @@
 // people without a model can still type their own words. It also gives a second opinion when
 // a small model copies the right words but writes no usable value. A real model reads more.
 
+import { plainDigits } from "../lib/numbers.js";
 import { bedroomsIn } from "../lib/rooms.js";
 import { FIELDS, openIn } from "../lib/swap-card.js";
 
@@ -456,7 +457,8 @@ const ALONE = /^(?:it'?s )?just me(?: now)?(?:(?: and|,| with) (?:the|my|our|a) 
  * "before October" is, and that a "2-Zimmer-Wohnung" has one bedroom. Undefined when it is not
  * sure, and null when the value cannot be right.
  */
-export function readBetter(field, words, value) {
+export function readBetter(field, said, value) {
+  const words = plainDigits(said);
   if (/_beds/.test(field)) {
     const counts = bedroomsIn(words);
     // Nought is for a studio, and for "none". Small models also write it when they cannot read a number.

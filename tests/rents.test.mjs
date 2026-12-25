@@ -11,8 +11,11 @@ test("a rent by the week becomes one by the month, in the visitor's own language
     [98, "£98 a week", "I pay £98 a week."], [98, "£98", "I pay £98 a week."], [98, "Weekly rent: £98", "Weekly rent: £98"], [98, "98", "98 pw"], [98, "98", "rent per week is 98"],
     [98, "98 Pfund", "Ich zahle 98 Pfund in der Woche."], [98, "98 livres", "Mon loyer hebdomadaire est de 98 livres."], [98, "98", "Pago 98 libras a la semana."], [98, "98 funtów", "Płacę 98 funtów tygodniowo."],
     [98, "98", "주당 98파운드 내요"], [98, "98", "每周98英镑"], [98, "98", "أدفع 98 جنيها في الأسبوع"], [98, "98", "Плачу 98 фунтів на тиждень"],
+    [98, "98 sterline", "Pago 98 sterline a settimana."], [98, "98 libras", "Pago 98 libras por semana."], [98, "98 lei", "Plătesc 98 lei pe săptămână"], [98, "98 pond", "Ik betaal 98 pond per week"], [98, "98 sterlin", "Haftada 98 sterlin ödüyorum"],
+    [98, "98 liber", "Platím 98 liber týdně"], [98, "98 фунтов", "Плачу 98 фунтов в неделю"], [98, "98 punnan", "Maksan 98 punnan vuokraa viikossa"], [98, "98 kr", "Jeg betaler 98 kr om ugen"], [98, "98 bảng", "Tôi trả 98 bảng mỗi tuần"], [98, "98 λίρες", "Πληρώνω 98 λίρες την εβδομάδα"],
+    [98, "٩٨ جنيها", "أدفع ٩٨ جنيها في الأسبوع"], [98, "۹۸ پوند", "هفته‌ای ۹۸ پوند می‌دهم"], [98, "९८ पाउंड", "मैं हर हफ़्ते ९८ पाउंड देता हूँ"], [98, "98 پاؤنڈ", "میں 98 پاؤنڈ فی ہفتہ دیتا ہوں"], [98, "৯৮ পাউন্ড", "আমি সপ্তাহে ৯৮ পাউন্ড দিই"],
   ]) {
-    assert.equal(rentAMonth(value, words, source).value, 425, source);
+    assert.equal(rentAMonth(value, words.normalize("NFC"), source.normalize("NFC")).value, 425, source);
     assert.ok(isWeekly(source), source);
   }
 });

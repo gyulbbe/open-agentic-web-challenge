@@ -2,6 +2,8 @@
 // room counts too: a "2-Zimmer-Wohnung" in Berlin, a "deux-pièces" in Paris and a "kaksio" in
 // Helsinki have one bedroom each. A language model, and not only a small one, often writes 2.
 
+import { plainDigits } from "./numbers.js";
+
 /** One room for everything. */
 const STUDIO = "studio(?! space)|bed-?sit(?:ter)?|estudio|est[úu]dio|monoambiente|kitnete?|quitinete|gar[sz]on\\p{L}*|stüdyo|kawaler\\p{L}+|hybel|студи[яюией]\\p{L}*|στούντιο|γκαρσονιέρα|원룸|스튜디오|ワンルーム|استوديو|ستوديو|स्टूडियो|স্টুডিও";
 
@@ -30,7 +32,7 @@ const ONE_ROOM = new RegExp(`${start}(?:${STUDIO})`, "iu");
  * [1, 2] for "2-3 pièces", [0] for a studio. Empty when the words count bedrooms or say nothing.
  */
 export function bedroomsIn(words) {
-  const text = words.normalize("NFC");
+  const text = plainDigits(words.normalize("NFC"));
   if (BEDROOM.test(text)) return TWO_BEDROOMS.test(text) ? [2] : [];
   const rooms = [...KINDS.flatMap((kind, i) => (kind.test(text) ? [i + 1] : [])), ...[...text.matchAll(FIGURES)].flatMap(([, one, two, french]) => [one, two, french].filter(Boolean).map(Number))];
   if (!rooms.length) return ONE_ROOM.test(text) ? [0] : [];

@@ -1,20 +1,22 @@
 // Many landlords ask for the rent by the week, and their tenants say it that way: "£98 a week".
 // A card holds rents by the month, so that sum is done here. A small model files 98.
 
+import { plainDigits } from "./numbers.js";
+
 /** What a rent a week makes in a month: 52 weeks in 12 months. */
 export const byMonth = (amount) => Math.round((amount * 52) / 12);
 
-const WEEK = "week|wk\\b|weekly|p\\.?/?w\\b|woche|wöchentlich|semaine|semana|settimana|tydzień|tygodni|týden|týdně|hafta|тиждень|тижд|недел|щотижня|أسبوع|اسبوع|هفته|हफ़्ते|हफ्ते|सप्ताह|주일|주에|週|周|viikko|viikossa|vecka|\\buken?\\b|\\bugen?\\b|săptămân|hetente|εβδομάδα|tuần";
+const WEEK = "week|wk\\b|weekly|p\\.?/?w\\b|woche|wöchentlich|semaine|semana|settimana|tydzień|tygodni|týden|týdně|hafta|тиждень|тижд|недел|щотижня|أسبوع|اسبوع|هفته|हफ़्त|हफ्त|सप्ताह|সপ্তাহ|ہفت|주일|주에|週|周|viikko|viikossa|vecka|\\buken?\\b|\\bugen?\\b|săptămân|hetente|εβδομάδα|tuần";
 const MONTH = "month|pcm|p\\.?/?m\\b|monat|mois|\\bmes\\b|mês|mensual|mensal|mensuel|mensil|\\bmese\\b|miesi|měsí|\\bay(?:da|lık)?\\b|месяц|місяц|شهر|ماه|महीन|माह|달|월|月|kuukau|månad|måned|lună|hónap|havonta|μήνα|tháng|maand";
 /** "£98 a week", "98 Pfund in der Woche": the unit stands right behind the amount. */
-const BEHIND = new RegExp(`^[^\\d.,;:!?\\n]{0,32}?(?:(?<week>${WEEK})|(?<month>${MONTH}))\\p{L}*`, "iu");
+const BEHIND = new RegExp(`^[^\\d.,;:!?\\n]{0,32}?(?:(?<week>${WEEK})|(?<month>${MONTH}))\\p{L}*`.normalize("NFC"), "iu");
 /** "£430, and I could move in a week" does not say how often the rent is paid. */
 const WHEN = /\b(?:in|next|this|last|within|days|nights|shifts|hours|times) (?:a |the |one |per )?weeks?\b/i;
 /** "My weekly rent is £98", "loyer hebdomadaire : 98". */
-const BEFORE = new RegExp(`(?:\\bweekly|\\brent (?:(?:a|per|each|every) week|p\\.?/?w\\.?)|wochenmiete|wöchentlich\\p{L}*|hebdomadaire|semana(?:l|is)|settimanal\\p{L}*|tygodniow\\p{L}*|týdenn\\p{L}*|haftalık|недельн\\p{L}*|тижнев\\p{L}*|щотиж\\p{L}*|أسبوعي\\p{L}*|هفتگی|साप्ताहिक|viikkovuokr\\p{L}*|veckohyr\\p{L}*|săptămânal\\p{L}*|heti|εβδομαδιαί\\p{L}*|주당|매주|일주일에|每周|每週|一周|一週|毎週|週)[^\\d.,;!?\\n]{0,24}$`, "iu");
+const BEFORE = new RegExp(`(?:\\bweekly|\\brent (?:(?:a|per|each|every) week|p\\.?/?w\\.?)|wochenmiete|wöchentlich\\p{L}*|hebdomadaire|semana(?:l|is)|settimanal\\p{L}*|tygodniow\\p{L}*|týdenn\\p{L}*|haftalık|haftada|недельн\\p{L}*|тижнев\\p{L}*|щотиж\\p{L}*|أسبوعي\\p{L}*|هفتگی|هفته(?:\u200c?ای)?|ہفت\\p{L}*(?: وار)?|साप्ताहिक|हफ़्ते|हफ्ते|सप्ताह|সাপ্তাহিক|সপ্তাহে|viikkovuokr\\p{L}*|veckohyr\\p{L}*|săptămânal\\p{L}*|heti|εβδομαδιαί\\p{L}*|주당|매주|일주일에|每周|每週|一周|一週|毎週|週)[^\\d.,;!?\\n]{0,24}$`.normalize("NFC"), "iu");
 
 /** The amounts in a text that could be a rent, such as 428.5 in "£428.50 a month", and where each one ends. */
-const amountsIn = (text) => [...text.matchAll(/(?<![\d.,])\d{1,2}[ ,.'’]\d{3}(?!\d)(?:[.,]\d{1,2}(?!\d))?|(?<![\d.,])\d{2,}(?:[.,]\d{1,2}(?!\d))?/g)].map((one) => {
+const amountsIn = (text) => [...plainDigits(text).matchAll(/(?<![\d.,])\d{1,2}[ ,.'’]\d{3}(?!\d)(?:[.,]\d{1,2}(?!\d))?|(?<![\d.,])\d{2,}(?:[.,]\d{1,2}(?!\d))?/g)].map((one) => {
   const plain = one[0].replace(/^(\d{1,2})[ ,.'’](?=\d{3})/, "$1").replace(",", ".");
   return { amount: Number(plain), start: one.index, end: one.index + one[0].length };
 });
@@ -27,7 +29,7 @@ function unitOf({ start, end }, text) {
 }
 
 /** True when a text tells a rent by the week. */
-export const isWeekly = (text) => amountsIn(text).some((one) => unitOf(one, text).unit === "week");
+export const isWeekly = (text) => { const said = text.normalize("NFC"); return amountsIn(said).some((one) => unitOf(one, said).unit === "week"); };
 
 /** " (£98 a week)" for the £425 a month that came out of these words, and otherwise nothing. */
 export function inWeeks(rent, words) {
@@ -40,7 +42,7 @@ export function inWeeks(rent, words) {
  *
  * @param {number|undefined} value what the reader filed
  * @param {string} words the words it filed with it, which stand in the source
- * @param {string} source everything that this person has written
+ * @param {string} source everything that this person has written, normalized to NFC
  * @returns {{value:number, quote:string}|null|undefined} the rent and the words with their "a
  *   week", null when the value is none of the amounts in the words, or undefined when there is none
  */

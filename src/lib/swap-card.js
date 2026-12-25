@@ -4,6 +4,8 @@
 // never holds a name, an address or a reason. A field that nobody has stated is null, and
 // null is never treated as a yes. The written specification is docs/SWAP_CARD.md.
 
+import { plainDigits } from "./numbers.js";
+
 export const CARD_VERSION = "0.1";
 
 /** What a home can have outside its own front door. */
@@ -177,7 +179,7 @@ function toDate(text) {
 export function parseValue(name, raw, areas = {}) {
   const field = FIELDS[name];
   if (!field || raw === null || raw === undefined) return undefined;
-  const text = (Array.isArray(raw) ? raw.join(",") : String(raw)).trim();
+  const text = plainDigits(Array.isArray(raw) ? raw.join(",") : String(raw)).trim();
   const lower = text.toLowerCase();
   const known = new Map();
   for (const [slug, label] of Object.entries(areas)) {

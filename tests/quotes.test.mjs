@@ -182,3 +182,12 @@ test("the pattern check flags every risky card on the board and no honest one", 
     for (const { quote } of plainWarnings(note)) assert.ok(findWords(quote, note), id);
   }
 });
+
+test("digits of other scripts are digits", () => {
+  const source = "أدفع ٤٢٨ جنيها في الشهر، الطابق ٣";
+  const { kept, dropped } = checkFacts([{ field: "home_rent", value: "428", quote: "428 جنيها" }, { field: "home_stairs", value: "٣", quote: "الطابق ٣" }], source);
+  assert.deepEqual([kept.map(({ value, quote }) => [value, quote]), dropped], [[[428, "٤٢٨ جنيها"], [3, "الطابق ٣"]], []]);
+  assert.deepEqual(checkFacts([{ field: "home_rent", value: "482", quote: "٤٢٨" }], source).kept.map(({ value }) => value), [428], "the words correct the value");
+  assert.equal(findWords("2", "٢"), "٢");
+  assert.equal(findWords("२ बेडरूम", "मुझे २ बेडरूम चाहिए"), "२ बेडरूम");
+});

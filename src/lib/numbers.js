@@ -1,4 +1,4 @@
-// How the pages write a small number.
+// How the pages write a small number, and read the digits of other scripts.
 
 const WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
 
@@ -7,3 +7,11 @@ export const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}
 
 /** A small number as a word, such as "four". */
 export const countWord = (n) => WORDS[n] ?? String(n);
+
+/** The nought of Arabic, Persian, Hindi, Bengali, Punjabi, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam, Thai and Burmese, and of wide digits. Nine more follow each. */
+const NOUGHTS = [0x660, 0x6f0, 0x966, 0x9e6, 0xa66, 0xae6, 0xb66, 0xbe6, 0xc66, 0xce6, 0xd66, 0xe50, 0x1040, 0xff10];
+/** The same text with digits that code can count with: "٤٢٨" is 428. Every sign keeps its place. */
+export const plainDigits = (text) => text.replace(/\p{Nd}/gu, (digit) => {
+  const nought = NOUGHTS.find((first) => digit.codePointAt(0) >= first && digit.codePointAt(0) < first + 10);
+  return nought ? String(digit.codePointAt(0) - nought) : digit;
+});

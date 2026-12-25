@@ -4,8 +4,8 @@ A small open format for one household that wants to swap its rented home. Anybod
 landlord, a tenants' group or a council can publish a file of these cards, and any site's agent can
 read it.
 
-The code that reads and checks cards is [`src/lib/swap-card.js`](../src/lib/swap-card.js). It has no
-dependencies.
+The code that reads and checks cards is [`src/lib/swap-card.js`](../src/lib/swap-card.js). It needs no
+packages.
 
 ## Three promises
 

@@ -53,8 +53,9 @@ A swap desk is a small website with your list, your rules and one agent that any
 demo come out of this kit. What comes out is a complete agentic site: it passes the
 [conformance check](https://github.com/cognizant-ai-labs/agentic-web/tree/main/conformance) of the Open Agentic Web Challenge as it is.
 
-**In the browser:** [Make a desk](https://gyulbbe.github.io/open-agentic-web-challenge/make-a-desk.html). Open a CSV file and press a button. The desk runs
-at once, in your own browser: put its door on the ring road and see which rings it opens. With the example, a fifth landlord with four homes, Maya gets a
+**In the browser:** [Make a desk](https://gyulbbe.github.io/open-agentic-web-challenge/make-a-desk.html). Open a CSV file and press a button. The sheet that you
+have already will do: the page knows the usual column names, and says which columns stay out. The desk runs at once, in your own browser: put its door on
+the ring road and see which rings it opens. With the example, a fifth landlord with four homes, Maya gets a
 ring that the four lists alone do not have. Then download the desk as a ZIP file for any web host. Nothing is uploaded.
 
 **On the command line:**
@@ -79,7 +80,7 @@ a system of its own, and the desk checks every signature again. The format behin
 
 ## Take a part
 
-Each of these can be used without the rest. The two libraries need nothing but the swap card's own file.
+Each of these can be used without the rest. The two libraries need no packages, only the few small files that they import.
 
 | Part | What it does |
 | --- | --- |

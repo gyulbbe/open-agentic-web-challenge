@@ -1,6 +1,7 @@
 // Quote or drop: a fact an agent files must carry the words it came from, and code looks
 // those words up in the text. This is what keeps a made-up fact off a card.
 
+import { plainDigits } from "./numbers.js";
 import { rentAMonth } from "./rents.js";
 import { FIELDS, parseValue } from "./swap-card.js";
 
@@ -23,10 +24,11 @@ const DENIAL = /^(?:no|none|not|any)\b/i;
 const MARKS = [[/[\u2018\u2019\u201a\u02bc`´]/g, "'"], [/[\u201c\u201d\u201e\u00ab\u00bb]/g, "\""], [/[\u2010-\u2015]/g, "-"], [/\u2026/g, "..."]];
 
 /**
- * A text made comparable: lower case, plain quotation marks, single spaces. `from` says for
- * each of its letters where that letter stands in the original.
+ * A text made comparable: lower case, plain quotation marks and digits, single spaces. `from`
+ * says for each of its letters where that letter stands in the original.
  */
-function comparable(original) {
+function comparable(written) {
+  const original = plainDigits(written);
   const from = [];
   let text = "";
   for (let at = 0; at < original.length;) {
@@ -141,7 +143,10 @@ function findOnePiece(quote, source) {
   const original = String(source ?? "").normalize("NFC");
   const { text, from } = comparable(original);
   const wanted = comparable(String(quote ?? "").normalize("NFC")).text.replace(/^["'.\s]+|["'.,;:\s]+$/g, "");
-  if (wanted.length < 2) return ONE_SIGN.test(wanted) && new RegExp(`(?<![\\p{L}\\p{N}])${wanted}(?![\\p{L}\\p{N}])`, "u").test(text) ? wanted : "";
+  if (wanted.length < 2) {
+    const place = ONE_SIGN.test(wanted) ? text.search(new RegExp(`(?<![\\p{L}\\p{N}])${wanted}(?![\\p{L}\\p{N}])`, "u")) : -1;
+    return place < 0 ? "" : original[from[place]];
+  }
   if (BARE.test(wanted)) return new RegExp(`^\\W*(${wanted})\\b`, "im").exec(original)?.[1] ?? "";
   let at = placeOf(wanted, text);
   let end = at + wanted.length;
