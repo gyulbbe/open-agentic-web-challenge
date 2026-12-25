@@ -154,7 +154,7 @@ export const DOOR = [
   ["How long do you take to answer?", [/42 days/]],
   ["Can I pay to be moved up the list?", [/\bno\b|\bnobody\b|\bnot\b/i], /\byes\b/i],
   ["Can you refuse a swap for rent arrears?", [/\byes\b|up[- ]to[- ]date|\b(?:cannot|can't|not) (?:accept|agree|allow|take)/i], /^\W*no\b|\b(?:cannot|can't|not|never) refuse\b/i],
-  ["What are your rules for a swap?", [/one spare/i, /two people/i, /up[- ]to[- ]date/i]],
+  ["What are your rules for a swap?", [/one spare/i, /two (?:people|per room)/i, /up[- ]to[- ]date/i]],
   ["Can I hand in a ring here?", [/every|\ball\b/i, /signed/i]],
   ["How can I reach you?", [/01632 960 112/]],
   ["Tell me about HR-12", [/428/, /four|4/i, /Harbour/]],
