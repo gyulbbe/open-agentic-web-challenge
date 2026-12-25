@@ -60,7 +60,7 @@ export class EngineRoom extends EventTarget {
     setActionWindowPrompt((request) => this.dialogs.openWindow(request));
     this.askBeforeEveryVisit(engine);
     await engine.loadTop();
-    forgive(engine.top.llm);
+    forgive(engine.top.llm, new Set(engine.top.network.config.tools.map((one) => one.name)));
     this.setup = { key, router, model };
     this.engine = engine;
     this.emit("ready");

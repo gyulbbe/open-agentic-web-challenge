@@ -56,7 +56,7 @@ changed. We added this after a small model told us it had handed in a ring, and 
 
 Together these let a 4B model on a home computer run the whole way from the first message to the landlord's receipt.
 [MODELS.md](MODELS.md) has the measurements, and [`small-models.js`](../src/lib/assistant/small-models.js) has what the
-page does about a small model's slips.
+page does about a small model's slips, and about a large one that uses an answer before it is there.
 
 ## One more landlord
 

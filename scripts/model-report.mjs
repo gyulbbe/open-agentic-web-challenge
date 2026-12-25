@@ -3,6 +3,8 @@
 //   npm run report -- --router http://localhost:11434/v1 --model qwen3-vl:4b-instruct
 //   npm run report -- --part notes --verbose …      one part only, with every mistake
 //   npm run report -- --share 1/3 …                 the first third of every part
+//   npm run report -- --stand-in 12                 a script with the habits of a large model,
+//                                                   which thinks for 12 seconds before each answer
 //
 // Needs the local build and its server (npm run dev) and Google Chrome. A provider's key
 // comes from the environment, as MODEL_KEY. Everything goes through the real page: the same
@@ -13,15 +15,19 @@ import { parseArgs } from "node:util";
 import { chromium } from "playwright-core";
 import { checkWarnings, WARNINGS } from "../src/lib/quotes.js";
 import { FIFTH, FIRST, PEOPLE, QUESTIONS, STORY, TALKS } from "./model-report-tasks.mjs";
+import { standIn } from "./stand-in.mjs";
 
-const { values: options } = parseArgs({ options: { router: { type: "string", default: "" }, model: { type: "string", default: "" }, site: { type: "string", default: "http://localhost:4100/" }, part: { type: "string", default: "first,cards,talks,notes,questions,story,fifth" }, runs: { type: "string", default: "1" }, share: { type: "string", default: "1/1" }, verbose: { type: "boolean", default: false } } });
+const { values: options } = parseArgs({ options: { "stand-in": { type: "string" }, router: { type: "string", default: "" }, model: { type: "string", default: "" }, site: { type: "string", default: "http://localhost:4100/" }, part: { type: "string", default: "first,cards,talks,notes,questions,story,fifth" }, runs: { type: "string", default: "1" }, share: { type: "string", default: "1/1" }, verbose: { type: "boolean", default: false } } });
 const read = async (file) => JSON.parse(await readFile(new URL(`../${file}`, import.meta.url), "utf8"));
 const [share, shares] = options.share.split("/").map(Number);
 const mine = (tasks) => tasks.filter((_, index) => index % shares === share - 1);
 const board = mine(await read("src/desks/canal-quarter/cards.json"));
 const people = mine(PEOPLE);
-const talks = mine(TALKS.filter(({ mark: only }) => !only || options.model));
-const canAsk = ([, , , only]) => !only || options.model;
+const scripted = !options.model;
+const helper = options["stand-in"] === undefined ? null : await standIn({ think: Number(options["stand-in"]) });
+if (helper) Object.assign(options, { router: helper.router, model: helper.model });
+const talks = mine(TALKS.filter(({ mark: only }) => !only || !scripted));
+const canAsk = ([, , , only]) => !only || !scripted;
 const first = mine(FIRST.filter(canAsk));
 const questions = mine(QUESTIONS.filter(canAsk));
 
@@ -91,8 +97,8 @@ class Visit {
       const notes = [...notebook.notes.values()];
       return {
         card: { home_number: notebook.card.id, ...Object.fromEntries(Object.keys(FIELDS).map((name) => [name, readField(notebook.card, name)])) },
-        gaps: notebook.gaps().map((one) => one.field), homes: notebook.homesSeen, answers: notebook.answers.length,
-        read: notes.filter((one) => one.state === "read").length, aside: notes.filter((one) => one.state === "aside").map((one) => one.id),
+        gaps: notebook.gaps().map((one) => one.field), homes: notebook.homesSeen, rings: notebook.rings.length, answers: notebook.answers.length,
+        aside: notes.filter((one) => one.state === "aside").map((one) => one.id),
         // A read note counts the way the search sees it, the one set aside by what was filed.
         notes: Object.fromEntries(notes.filter((one) => one.state !== "unread").map(({ id, facts }) => {
           const card = notebook.finder?.card(id);
@@ -226,9 +232,10 @@ const perfect = { first: (line) => line.startsWith(`${first.length} of`), cards:
 for (let run = 1; run <= Number(options.runs); run += 1) {
   for (const part of options.part.split(",")) {
     const { line, seconds } = await PARTS[part](browser);
-    // Without a model the demo voice answers, and a script has to get everything right.
-    if (!options.model && !perfect[part](line)) process.exitCode = 1;
+    // A script has to get everything right.
+    if (scripted && !perfect[part](line)) process.exitCode = 1;
     console.log(`${part.padEnd(10)} ${line}. ${seconds.toFixed(1)} s ${{ first: "a question", cards: "a message", talks: "a message", notes: "a note", questions: "a question", story: "in all", fifth: "in all" }[part]}`);
   }
 }
 await browser.close();
+helper?.close();

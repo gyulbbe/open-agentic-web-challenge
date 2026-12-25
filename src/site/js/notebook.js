@@ -15,6 +15,8 @@ import { learnDesk, namesOwnHome, readBetter, readValue, saysAlso, speaksOfNext 
 
 /** The runtime lets one message reach this many other sites. */
 const DOORS_AT_ONCE = 4;
+/** It stops a message after 90 seconds. The last ones are for saying what came out. */
+const TIME_FOR_ONE_MESSAGE = 85_000;
 const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
 export class Notebook extends EventTarget {
@@ -225,13 +227,22 @@ export class Notebook extends EventTarget {
   /** Put the notes worth reading on a pile, for a reader who takes them one by one. */
   pileNotes() {
     this.pile = this.notesToRead();
+    this.pileFrom = Date.now();
   }
 
-  /** The next note from the pile, how many are left, and the ones already read. */
+  /**
+   * The next note from the pile, how many are left, and the ones already read. A large model
+   * can need a quarter of a minute for one note. When the next one might not fit into this
+   * message any more, the pile is put down, and the page offers the rest as the next step.
+   */
   takeNote() {
-    const waiting = this.pile.filter((note) => note.state === "unread");
+    const done = this.pile.filter((note) => note.state !== "unread");
+    const now = Date.now();
+    const each = (now - this.pileFrom) / done.length;
+    const late = done.length > 0 && now - this.messageFrom + 2 * each > TIME_FOR_ONE_MESSAGE;
+    const waiting = late ? [] : this.pile.filter((note) => note.state === "unread");
     if (waiting.length) this.changed("reading", { id: waiting[0].id });
-    return { note: waiting[0], left: waiting.length, done: this.pile.filter((note) => note.state !== "unread") };
+    return { note: waiting[0], left: waiting.length, done };
   }
 
   /**
@@ -521,6 +532,7 @@ export class Notebook extends EventTarget {
 
   /** The line that the page adds under a visitor's message for the front agent. */
   async stepForAgents(message = "") {
+    this.messageFrom = Date.now();
     return pageLine(message, await this.next(), this.foreign);
   }
 

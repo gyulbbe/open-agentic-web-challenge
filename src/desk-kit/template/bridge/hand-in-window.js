@@ -139,6 +139,8 @@ export class HandInWindow {
       answer_by: receipt.reply_by ?? "Each home's own landlord answers.",
       // Finished sentences, because a model that words this itself may turn "taken in" into "accepted".
       say: `${mailed ? `Your email brings ring ${receipt.code} to ${receipt.name}` : `${receipt.name} has ring ${receipt.code} now`}. The reference is ${receipt.reference}. It has not agreed to it yet: ${receipt.reply_by ? `it answers by ${dayWords(receipt.reply_by)}` : "each home's own landlord decides"}.`,
+      // A site that knows this word passes "say" on as it stands, without asking a model to repeat it.
+      final: true,
       sly_data: { ring_receipt: receipt },
     });
   }

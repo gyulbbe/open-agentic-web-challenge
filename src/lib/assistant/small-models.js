@@ -1,5 +1,5 @@
-// What the page does about the slips of small models. Each of them used to end a visitor's
-// step. None of this changes what a model decides.
+// What the page does about the slips of small models, and about one habit of large ones. Each
+// of them used to end a visitor's step. None of this changes what a model decides.
 
 const scalar = (value) => ["number", "boolean"].includes(typeof value);
 
@@ -36,6 +36,20 @@ function fitCalls(toolCalls = [], tools = []) {
     const given = schema && parsed(call.arguments);
     if (given && typeof given === "object") call.arguments = JSON.stringify(fit(schema, given));
   }
+}
+
+/**
+ * The calls of one step that can run side by side. Large models like to plan ahead: they ask a
+ * partner site and use its answer in one breath. But what a partner brings reaches the page's
+ * own tools only when all calls of a step have ended, and one helper builds on what the one
+ * before it left on the table. So whatever depends on an earlier call waits, and the model
+ * makes that call in its next step.
+ */
+export function sideBySide(toolCalls, helpers) {
+  const kind = ({ function: { name } }) => (name.startsWith("website_") ? "tool" : helpers.has(name) ? "helper" : "partner");
+  const first = toolCalls.findIndex((one) => kind(one) !== "tool");
+  if (first < 0) return toolCalls;
+  return toolCalls.filter((one, at) => at <= first || (kind(toolCalls[first]) === "partner" && kind(one) === "partner"));
 }
 
 const LONGEST_LOOP = 300;
@@ -98,6 +112,7 @@ function freshEyes(messages) {
 /**
  * Help all agents that share a runtime's model client:
  * - values of the wrong type in a tool call are put right;
+ * - a call that needs the answer of another one in the same step waits for the next step;
  * - an answer that goes round in circles ends after the first round;
  * - after a server error the page asks once more, because a tool call with a bracket too
  *   many makes a local model's own server fail;
@@ -105,7 +120,7 @@ function freshEyes(messages) {
  * - a job marked "fresh" is seen without the ones before it;
  * - a result marked "final" is the agent's answer as it stands, so nobody is asked to say it again.
  */
-export function forgive(llm) {
+export function forgive(llm, helpers = new Set()) {
   const chat = llm.chat.bind(llm);
   const ask = (call) => listen(chat, call).catch((error) => {
     if (!(error.status >= 500) || call.signal?.aborted) throw error;
@@ -118,6 +133,6 @@ export function forgive(llm) {
     let answer = await ask(call);
     if (job && !answer.toolCalls?.length) answer = await ask({ ...call, messages: [...call.messages, { role: "user", content: `You are not done yet. ${job}` }] });
     fitCalls(answer.toolCalls, call.tools);
-    return answer;
+    return { ...answer, toolCalls: sideBySide(answer.toolCalls ?? [], helpers) };
   };
 }

@@ -243,6 +243,25 @@ test("the second pile of notes is offered as more notes", async () => {
   assert.match((await notebook.next()).say, /^\d more handwritten notes could|^One more handwritten note could/);
 });
 
+test("a slow reader puts the pile down in time, and the page offers the rest", async (t) => {
+  const notebook = open();
+  await tell(notebook, VISITORS.maya.says);
+  knock(notebook);
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-25") });
+  await notebook.stepForAgents("Read the notes.");
+  let result = await use(notebook, "take_note");
+  let read = 0;
+  while (result.note) {
+    // The runtime stops a message after 90 seconds, and the last words need some of them.
+    t.mock.timers.tick(16_000);
+    read += 1;
+    result = await use(notebook, "file_note", { card: result.note.card, ...asWholeNote([]) });
+  }
+  assert.equal(read, 4);
+  assert.equal(result.final, true);
+  assert.match(result.say, /^I read 4 notes\. .*\d more handwritten notes could open a ring for you\./);
+});
+
 test("a lift to the door means no stairs, whatever floor it is", async () => {
   const notebook = open();
   await tell(notebook, "I live on the third floor with a lift.");

@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fit, forgive, loopAt } from "../src/lib/assistant/small-models.js";
+import { fit, forgive, loopAt, sideBySide } from "../src/lib/assistant/small-models.js";
 import { validateData } from "../vendor/agentic-web/runtime/actions.js";
 
 const text = { type: "string" };
@@ -47,6 +47,17 @@ test("calls are fitted to the tools that were offered", async () => {
   const llm = scripted(calls(["file", '{"card":7,"beds":{"words":"a","value":true}}'], ["unknown", '{"a":1}'], ["file", "{broken"]));
   const { toolCalls } = await llm.chat({ messages: [], tools });
   assert.deepEqual(toolCalls.map((one) => one.function.arguments), ['{"card":"7","beds":{"words":"a","value":"true"}}', '{"a":1}', "{broken"]);
+});
+
+test("a call that needs another one's answer waits for the next step", () => {
+  const helpers = new Set(["door_knocker", "card_reader"]);
+  const kept = (...names) => sideBySide(names.map((name) => ({ function: { name } })), helpers).map((one) => one.function.name).join(" ");
+  // Several partners are asked at once, and the page's own tool sees their lists in the step after.
+  assert.equal(kept("harbour_row", "millrace", "website_find_rings"), "harbour_row millrace");
+  // The card comes before the search, and the notes come after it.
+  assert.equal(kept("website_save_card", "door_knocker", "card_reader", "website_read_table"), "website_save_card door_knocker");
+  assert.equal(kept("website_look_up_rights", "website_look_up_rights"), "website_look_up_rights website_look_up_rights");
+  assert.equal(kept(), "");
 });
 
 test("a server error is tried once more, a refused key is not", async () => {

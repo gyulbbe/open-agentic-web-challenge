@@ -102,7 +102,8 @@ export const QUESTIONS = [
 export const STORY = [
   ["the card", VISITORS.maya.says, (now) => now.gaps.length === 0],
   ["four lists", "Yes, go ahead and ask them.", (now) => now.homes > 150],
-  ["the notes", "Please do.", (now) => now.read >= 5 && now.aside.join() === "CQ-11"],
+  // A slow model gets through four of the six notes in time, and that is enough for this ring.
+  ["the notes", "Please do.", (now) => now.rings > 0 && now.aside.join() === "CQ-11"],
   ["ring proposed", "Yes, put it to everyone.", (now) => now.proposed],
   ["one question", "Yes, ask them that.", (now) => now.answers > 0],
   ["ring mended", "Go on then.", (now) => now.sealed],

@@ -1,7 +1,8 @@
 // The agents' hands on this page. Each action is small and says in its description when to
 // use it. Its result tells an agent what to pass on: "say" is what happened, with the offer
 // that comes next, and "now" is the tool to call before answering. Code writes both, so a
-// small model never has to count, plan or guess.
+// small model never has to count, plan or guess. When a helper's job ends with a result, that
+// result is "final": its "say" goes to the front agent as it stands.
 
 import { count } from "./lib/numbers.js";
 import { FIELDS, isHomeNumber } from "./lib/swap-card.js";
@@ -124,7 +125,7 @@ export function actionsFor(notebook, laws) {
         const { rings } = notebook;
         const pairs = rings.filter((ring) => ring.homes.length === 2).length;
         const found = rings.length ? `${count(rings.length, "ring is possible", "rings are possible")}${pairs ? "" : ", and none of them is a plain two-way swap"}.` : "Nobody in town can swap with you one to one, and no ring is possible on what the lists say.";
-        return { ok: true, say: await say(`${homes} came in from ${came.length === 1 ? came[0].name : count(came.length, "desk")}.${silent.length ? ` ${joined(silent)} did not answer.` : ""} ${found}`), ...await ringReport() };
+        return { ok: true, say: await say(`${homes} came in from ${came.length === 1 ? came[0].name : count(came.length, "desk")}.${silent.length ? ` ${joined(silent)} did not answer.` : ""} ${found}`), ...await ringReport(), final: true };
       },
     },
     {
@@ -169,7 +170,7 @@ export function actionsFor(notebook, laws) {
       execute: async (_, { slyData = {} } = {}) => {
         const answer = notebook.useAnswer(slyData.desk_answer);
         if (!answer) return refuse("No answer came in from a landlord.");
-        return { ok: true, say: await say(`${answer.home} says: “${answer.says}”`), answer: answer.answer.replace("_", " ") };
+        return { ok: true, say: await say(`${answer.home} says: “${answer.says}”`), answer: answer.answer.replace("_", " "), final: true };
       },
     },
     {
@@ -182,7 +183,7 @@ export function actionsFor(notebook, laws) {
         if (!ring) return refuse(`Ring ${code} is not possible now.`);
         const papers = await notebook.propose(ring);
         const no = [...papers.answers].filter(([, one]) => one.state === "no").map(([home, one]) => `${one.name} (${home}) says no: “${one.says}”`);
-        return { ok: true, say: await say(papers.sealed ? `Ring ${papers.code} is complete.` : `${no.join(" ")} That breaks this ring. The others have said yes.`), everybody_said_yes: papers.sealed };
+        return { ok: true, say: await say(papers.sealed ? `Ring ${papers.code} is complete.` : `${no.join(" ")} That breaks this ring. The others have said yes.`), everybody_said_yes: papers.sealed, final: true };
       },
     },
     {

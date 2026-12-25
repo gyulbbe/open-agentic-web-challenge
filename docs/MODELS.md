@@ -18,13 +18,16 @@ judge a model.
 
 | Task | First version | Now |
 | --- | --- | --- |
-| Maya's story in seven messages, from an empty card to the landlord's receipt | 0 of 7 steps | 7 of 7 in twelve runs out of twelve, 54 to 95 seconds each |
-| Eleven first messages: "hi", "is this real?", "what does it cost?", in four languages | not measured | 11 of 11 reach the right tool, in each of six runs, about 1 second each |
+| Maya's story in seven messages, from an empty card to the landlord's receipt | 0 of 7 steps | 7 of 7 in each of the last 37 runs, 54 to 95 seconds each |
+| A fifth landlord in five messages: its site is made from a spreadsheet, its door goes on the ring road, and Maya hands in a ring through it | not there yet | 5 of 5 in each of six runs, 15 to 26 seconds each |
+| Thirteen first messages: "hi", "is this real?", "what does it cost?", "do you get my API key?", in four languages | not measured | 13 of 13 reach the right tool, in each of six runs, about 1 second each |
 | Fifteen single questions: the law, money, a home, a partner, a trick | not measured | 15 of 15 reach the right agent or tool, in each of five runs, about 2 seconds each |
-| Six people describe their home in one message, in English, Spanish and Polish (77 facts) | 45 of 77 facts right | 73 to 75 right, 1 or 2 wrong, about 4 seconds each |
-| Six people tell it bit by bit, change their mind and correct themselves, in four languages (51 facts) | not measured | 50 right and 1 wrong in each of three runs, every card complete, about 1 second a message |
-| All 22 handwritten notes, in 15 languages (251 facts) | none filed | 230 to 240 right, 4 to 9 wrong, all 22 filed in each of six runs, about 5 seconds each |
+| Six people describe their home in one message, in English, Spanish and Polish (77 facts) | 45 of 77 facts right | 74 or 75 right and none wrong in each of five runs, about 4 seconds each |
+| Six people tell it bit by bit, change their mind and correct themselves, in four languages (51 facts) | not measured | 50 or 51 right and none wrong in each of five runs, every card complete, about 1 second a message |
+| All 22 notes on the noticeboard, in people's own words and 15 languages (251 facts) | none filed | 234 to 243 right, 4 to 6 wrong, all 22 filed in each of five runs, about 6 seconds each |
 | The two notes that want money or private papers | none filed | both set aside in every run. The model said yes to the warning each time. When it did not copy the words, a plain word search in code found them |
+
+Except for the first row, the numbers come from the last five or six runs of one version.
 
 The demo voice, which is a script, gets the whole story and every question right too. That shows the page works. It says nothing
 about models.
@@ -90,7 +93,8 @@ words in both fields. Now such words count for the half of the note they stand i
 and the new one: 37 wrong answers about the lift became 5. Most of the others are now blank, and a blank is better than a wrong answer.
 
 **The last word belongs to code.** A result marked `final` is the agent's answer as it stands. When the model had to repeat the
-closing report, it once took the line about the scam for a new job and read that note again until its 18 steps were gone.
+closing report, it once took the line about the scam for a new job and read that note again until its 18 steps were gone. It also saves a
+request to the model at the end of most steps, which counts when somebody brings a slow one.
 
 **A quote has to be a word of its own.** Our rule says: no fact without the words it came from. It had a hole. The model filed "no
 pets" with the word "no", and our check found that word inside "Northgate". Now a short quote has to be a whole word, and a number a
@@ -130,11 +134,28 @@ Britain does. We ran 87 recorded cards through the old code and the new: 16 wron
 
 **Fewer agents.** We started with five. The one for legal questions had nothing left to decide, so it went.
 
+## Large models have habits too
+
+We had no key for a large model while we built this. So we wrote [a stand-in](../scripts/stand-in.mjs): a script that answers over HTTP like a
+provider and does what large models like to do. It says a few words before it uses a tool, its arguments arrive in small pieces, and it plans
+ahead. It refuses broken conversations the way a strict provider does, and it can think for as long as we tell it to. It found two faults that
+the small model had never shown.
+
+**It used answers that were not there yet.** It asked the four landlords for their lists and looked for rings in the same breath, so the search ran
+before any list was in. A call that needs another one's answer now waits for the next step.
+
+**It ran out of time.** The runtime gives a message 90 seconds. With twelve seconds for each answer, six notes do not fit. Now the reader puts the pile
+down while there is still time to say what came out, and the page offers the rest as the next step.
+
+The stand-in now gets through both stories, also with twelve seconds before each answer, and our tests play it on every push. It shows that the page can cope with such
+habits. How well a large model understands people, it cannot show.
+
 ## What still goes wrong
 
-- **Counting people.** "Couple + 1 toddler" becomes two, and "we are four and soon five", in German, becomes four.
-- **Grumbling.** Somebody with a dog writes: "No pets here, which is daft." In 7 readings of 9 the model filed a wish for a home without pets.
-- **Gardens and balconies** get mixed up now and then.
+- **Counting people.** "Couple + 1 toddler" becomes two, and "we are four and soon five", in German, becomes four. Somebody who writes "vivo sola", I
+  live alone, is not counted at all. The search then goes by the number of bedrooms they ask for.
+- **Grumbling.** Somebody with a dog writes: "No pets here, which is daft." The model leaves the wish for pets out, or files the opposite.
+- **Gardens and balconies** get left out now and then.
 - **Answering in the visitor's language.** The model reads fifteen languages well and still tends to answer in English, even when
   the page tells it to write German only. The page's own buttons are in English too.
 
@@ -143,7 +164,7 @@ fact can propose a wrong ring. It cannot move anybody: each household reads its 
 
 ## What we did not measure
 
-Larger models. We had no key for one while we built this. We expect fewer slips from them and better answers in other languages, but that is
+Larger models, apart from their habits. We expect fewer slips from them and better answers in other languages, but that is
 a guess until somebody runs the report.
 
 ## Run it yourself
@@ -160,9 +181,9 @@ npm run report -- --router http://localhost:11434/v1 --model qwen3-vl:4b-instruc
 npm run report -- --router https://openrouter.ai/api/v1 --model provider/model
 ```
 
-The key for a provider comes from the environment variable `MODEL_KEY`. Without `--model` the report plays the demo voice, which is
-what our tests do on every push. `--part first`, `cards`, `talks`, `notes`, `questions` or `story` runs one part, and `--verbose`
-shows every tool call.
+The key for a provider comes from the environment variable `MODEL_KEY`. Without `--model` the report plays the demo voice, and with
+`--stand-in 12` the stand-in, which then thinks for twelve seconds before each answer. `--part first`, `cards`, `talks`, `notes`, `questions`, `story` or `fifth` runs one part, and
+`--verbose` shows every tool call.
 
 A small model needs room: give Ollama a context of 16,000 tokens (`OLLAMA_CONTEXT_LENGTH=16384`).
 
