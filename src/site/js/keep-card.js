@@ -7,6 +7,8 @@
 import { NO_NUMBER } from "../lib/swap-card.js";
 
 const PLACE = "round-the-houses-card";
+/** A browser that is told to keep nothing at all does not even name its storage. */
+const ofThisTab = () => { try { return globalThis.sessionStorage; } catch { return undefined; } };
 const saysNothing = ({ facts, card }) => !facts.length && card.id === NO_NUMBER;
 
 /**
@@ -17,7 +19,7 @@ const saysNothing = ({ facts, card }) => !facts.length && card.id === NO_NUMBER;
  * @returns {{isBack:boolean, doors:string[]}} whether a card came back, and the addresses of
  *   the landlords' doors that have to be added again
  */
-export function keepCard(notebook, store = globalThis.sessionStorage) {
+export function keepCard(notebook, store = ofThisTab()) {
   let isBack = false;
   let doors = [];
   try {

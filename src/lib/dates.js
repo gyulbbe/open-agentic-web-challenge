@@ -33,8 +33,8 @@ export function today(now = new Date(), later = 0) {
  */
 export function dayWords(date, options = {}) {
   if (!date) return "any day";
-  // Noon keeps the day the same in the visitor's own time zone, in summer and winter.
-  return new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", ...options });
+  // A date without an hour is the same day everywhere, also in New Zealand.
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC", ...options });
 }
 
 /** When a ring can move: "between 1 February 2027 and 31 March 2027", or less when nobody in it has said a first or a last day. */

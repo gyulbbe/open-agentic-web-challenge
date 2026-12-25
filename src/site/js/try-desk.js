@@ -8,8 +8,8 @@ const typeOf = (path) => `${TYPES[path.split(".").at(-1)] ?? "text/plain"}; char
 /** How long the worker may take, in milliseconds. */
 const PATIENCE = 8000;
 
-/** Some browsers have no service workers, or none in a private window. */
-export const canTry = () => Boolean(navigator.serviceWorker && globalThis.caches);
+/** Some browsers have no service workers, or none in a private window, and some refuse the question. */
+export const canTry = () => { try { return Boolean(navigator.serviceWorker && globalThis.caches); } catch { return false; } };
 
 /** Tell the worker something, and wait until it is done. From then on it serves this page too. */
 async function tell(message) {

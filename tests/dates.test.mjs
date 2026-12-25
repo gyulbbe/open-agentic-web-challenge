@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dayFirst, spanWords, toDate, today } from "../src/lib/dates.js";
+import { dayFirst, dayWords, spanWords, toDate, today } from "../src/lib/dates.js";
 
 test("only a real day counts as a date", () => {
   assert.deepEqual(["2027-03-01", "2027-03-01T10:00:00Z", "2028-02-29", "2027-02-31", "2027-13-01", "1 March", "", null].map(toDate), ["2027-03-01", "2027-03-01", "2028-02-29", undefined, undefined, undefined, undefined, undefined]);
@@ -17,6 +17,16 @@ test("a British date has the day first", () => {
 test("a ring moves between two days, or whenever it suits everybody", () => {
   const [from, to] = ["2027-02-01", "2027-03-31"];
   assert.deepEqual([{ from, to }, { from }, { to, from: null }, {}].map(spanWords), ["between 1 February 2027 and 31 March 2027", "on any day from 1 February 2027", "on any day until 31 March 2027", "on any day that suits everybody"]);
+});
+
+test("a date is the same day in every time zone", () => {
+  const here = process.env.TZ;
+  for (const zone of ["Pacific/Auckland", "America/Los_Angeles", "Asia/Tehran"]) {
+    process.env.TZ = zone;
+    assert.equal(dayWords("2027-02-01"), "1 February 2027", zone);
+  }
+  if (here === undefined) delete process.env.TZ;
+  else process.env.TZ = here;
 });
 
 test("a receipt carries the day of the place where it is given", () => {

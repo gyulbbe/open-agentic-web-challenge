@@ -139,8 +139,8 @@ const QUESTIONS = {
     ["send it to my landlord", ["go_between"], /^Hand the ring in\.$/],
   ],
   handed: [
-    ["What happens now?", [TABLE], /^Harbour Row Homes has your ring under HR-2026-\w+ and answers by .* 2027\. The others hand the same ring in to their own landlords\./],
-    ["Did Harbour Row check the signatures?", [TABLE], /^Yes\. Harbour Row Homes checked every signature again, in its own window, before it gave you the reference HR-2026-\w+\.$/],
+    ["What happens now?", [TABLE], /^Harbour Row Homes has your ring under HR-20\d\d-\w+ and answers by .* 20\d\d\. The others hand the same ring in to their own landlords\./],
+    ["Did Harbour Row check the signatures?", [TABLE], /^Yes\. Harbour Row Homes checked every signature again, in its own window, before it gave you the reference HR-20\d\d-\w+\.$/],
     ["What was sent?", [PAGE], /^So far 6 messages have left this page: 2 to Harbour Row Homes, 1 to Millrace Housing Co-op, 2 to Saint Brigid's Trust and 1 to Canal Quarter Tenants' Union\. Your card stays in this tab/],
     ["Who made this?", [PAGE], /[^?]$/],
   ],

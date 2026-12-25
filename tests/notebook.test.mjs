@@ -342,6 +342,9 @@ test("a reload brings back the visitor's card, and nothing that others have said
     assert.equal((await other.next()).do, "card", text);
   }
   assert.equal(keepCard(open(), undefined).isBack, false, "a browser without storage");
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, get() { throw new Error("Access is denied for this document."); } });
+  assert.equal(keepCard(open()).isBack, false, "a browser that keeps nothing at all");
+  delete globalThis.sessionStorage;
 });
 
 /** Another landlord's desk, as a visitor adds it. */
