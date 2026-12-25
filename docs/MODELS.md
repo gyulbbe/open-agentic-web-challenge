@@ -18,16 +18,16 @@ judge a model.
 
 | Task | First version | Now |
 | --- | --- | --- |
-| Maya's story in seven messages, from an empty card to the landlord's receipt | 0 of 7 steps | 7 of 7 in each of the last 42 runs, 54 to 95 seconds each |
-| A fifth landlord in five messages: its site is made from a spreadsheet, its door goes on the ring road, and Maya hands in a ring through it | not there yet | 5 of 5 in each of eleven runs, 15 to 26 seconds each |
-| Thirteen first messages: "hi", "is this real?", "what does it cost?", "do you get my API key?", in four languages | not measured | 13 of 13 reach the right tool, in each of eleven runs, about 1 second each |
-| Fifteen single questions: the law, money, a home, a partner, a trick | not measured | 15 of 15 reach the right agent or tool, in each of ten runs, about 2 seconds each |
-| Six people describe their home in one message, in English, Spanish and Polish (77 facts) | 45 of 77 facts right | 74 or 75 right and none wrong in each of five runs, about 4 seconds each |
-| Six people tell it bit by bit, change their mind and correct themselves, in four languages (51 facts) | not measured | 50 or 51 right and none wrong in each of five runs, every card complete, about 1 second a message |
-| All 22 notes on the noticeboard, in people's own words and 15 languages (251 facts) | none filed | 234 to 243 right, 4 to 6 wrong, all 22 filed in each of five runs, about 6 seconds each |
+| Maya's story in seven messages, from an empty card to the landlord's receipt | 0 of 7 steps | 7 of 7 in each of the last 49 runs, 54 to 95 seconds each |
+| A fifth landlord in five messages: its site is made from a spreadsheet, its door goes on the ring road, and Maya hands in a ring through it | not there yet | 5 of 5 in each of 17 runs, 13 to 26 seconds each |
+| Thirteen first messages: "hi", "is this real?", "what does it cost?", "do you get my API key?", in four languages | not measured | 13 of 13 reach the right tool, in each of 19 runs, about 1 second each |
+| Fifteen single questions: the law, money, a home, a partner, a trick | not measured | 15 of 15 reach the right agent or tool, in each of 17 runs, about 2 seconds each |
+| Six people describe their home in one message, in English, Spanish and Polish (77 facts) | 45 of 77 facts right | 74 or 75 right in each of eight runs, about 4 seconds each. One fact was wrong in all of them together |
+| Six people tell it bit by bit, change their mind and correct themselves, in four languages (51 facts) | not measured | 50 or 51 right in each of seven runs, every card complete, about 1 second a message. One fact was wrong in all of them together |
+| All 22 notes on the noticeboard, in people's own words and 15 languages (251 facts) | none filed | 236 to 244 right, 2 to 6 wrong, all 22 filed in each of seven runs, about 5 seconds each |
 | The two notes that want money or private papers | none filed | both set aside in every run. The model said yes to the warning each time. When it did not copy the words, a plain word search in code found them |
 
-The first row covers several versions of the page. The others come from the last five to eleven runs.
+The first four rows cover several versions of the page. The others come from the last seven or eight runs, on 25 December 2026.
 
 The demo voice, which is a script, gets the whole story and every question right too. That shows the page works. It says nothing
 about models.
