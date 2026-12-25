@@ -3,7 +3,9 @@
 Visitors bring their own model, or none at all. Many people who swap homes will not pay for a large one. So we wanted to
 know what a small open model can do here, and we changed the site until it could do the whole job.
 
-This page says what we measured, what helped, and what still goes wrong. Everything on it can be run again.
+This page says what we measured, what helped, and what still goes wrong. One command makes the table of results again. The counts
+under "What made the difference" are from our notes while we built the page: each compares two ways of doing one thing, and the way
+that lost is no longer in the code.
 
 ## The model
 
@@ -106,6 +108,10 @@ whole number. A bare "no" counts only as an answer. In the middle of a story it 
 Saltmere is made up. Now it only picks one of 22 topics, and code words the answer: what this is, what is real, why it needs agents,
 what it does about scams, where your words go, what it costs.
 
+**The landlords' pages had the same weakness.** Each has one agent, which words its answers itself. Asked "Are you a real landlord?", the
+model said: "Yes, I am a real council landlord." The rules that it had just read call the desk made up, but only in their last line. Now a
+plain "No." stands first, and the desk's page also names the tool that knows.
+
 **An answer that goes round in circles is cut off.** Once the model asked the same question in Italian more than a hundred times, and in a
 Hindi answer it wrote one word 443 times. The page stops listening when a model has said the same thing four times in a row, and keeps
 the first. When a server sends the whole answer in one piece, the page cuts it there afterwards.
@@ -133,7 +139,9 @@ of 126 now.
 
 **Counting is for code.** The model copies "2 bed" as "two bed", and it files "drugie piętro", the second floor, as one flight of
 stairs. Now "two" is a quote of "2", and code reads the floor from the words that the model chose, in languages that count floors as
-Britain does. We ran 87 recorded cards through the old code and the new: 16 wrong facts became 2, and 35 missing ones became 28.
+Britain does. We ran 87 recorded cards through the old code and the new: 16 wrong facts became 2, and 35 missing ones became 28. Later
+the model filed "najwyżej jedno piętro", one floor at most, as no stairs at all, in 8 of 42 readings of the same Polish card. Code reads
+such words now as well. And when the model files "secondo piano" and leaves out "con ascensore", code finds the lift beside the floor.
 
 **Fewer agents.** We started with five. The one for legal questions had nothing left to decide, so it went.
 
@@ -208,7 +216,8 @@ npm run report -- --router https://openrouter.ai/api/v1 --model provider/model
 ```
 
 The key for a provider comes from the environment variable `MODEL_KEY`. Without `--model` the report plays the demo voice, and with
-`--stand-in 12` the stand-in, which then thinks for twelve seconds before each answer. `--part first`, `cards`, `talks`, `notes`, `questions`, `story` or `fifth` runs one part, and
+`--stand-in 12` the stand-in, which then thinks for twelve seconds before each answer. `--part first`, `cards`, `talks`, `notes`,
+`questions`, `story`, `fifth` or `door` runs one part. `--part world` asks forty more questions in nineteen languages, for real models only.
 `--verbose` shows every tool call.
 
 A small model needs room: give Ollama a context of 16,000 tokens (`OLLAMA_CONTEXT_LENGTH=16384`).

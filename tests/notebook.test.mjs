@@ -356,6 +356,13 @@ test("a slow reader puts the pile down in time, and the page offers the rest", a
   assert.match(result.say, /^I read 4 notes\. .*\d more handwritten notes could open a ring for you\./);
 });
 
+test("a small model that files only the floor of a note loses no lift", () => {
+  const notebook = open();
+  notebook.takeList("canal_quarter", landlords.canal_quarter.publicList());
+  notebook.fileNote("CQ-15", [{ field: "home_stairs", value: "2", quote: "Secondo piano" }], []);
+  assert.deepEqual(notebook.notes.get("CQ-15").facts.map(({ field, value, quote }) => [field, value, quote]), [["home_stairs", 0, "Secondo piano"], ["home_lift", true, "Secondo piano con ascensore"]]);
+});
+
 test("a lift to the door means no stairs, whatever floor it is", async () => {
   const notebook = open();
   await tell(notebook, "I live on the third floor with a lift.");

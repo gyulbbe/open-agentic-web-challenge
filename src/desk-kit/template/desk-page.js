@@ -10,7 +10,7 @@ import { ChatPanel } from "./lib/assistant/chat-panel.js";
 import { Dialogs } from "./lib/assistant/dialogs.js";
 import { EngineRoom } from "./lib/assistant/engine-room.js";
 import { SettingsDialog } from "./lib/assistant/settings-dialog.js";
-import { deskRole } from "./lib/assistant/desk-role.js";
+import { deskLine, deskRole } from "./lib/assistant/desk-role.js";
 
 const day = (date) => dayWords(date, { month: "short" });
 
@@ -131,7 +131,7 @@ class DeskPage {
     const { name, short } = this.about;
     const panel = h("section", { class: "panel flex h-[36rem] flex-col gap-3 p-4", "aria-labelledby": "ask-title" }, h("h2", { id: "ask-title", class: "font-display text-2xl" }, `Ask ${short}`));
     const dialogs = new Dialogs();
-    const room = new EngineRoom({ base: new URL("./", document.baseURI).href, dialogs, roles: [deskRole(this.about.areas)] });
+    const room = new EngineRoom({ base: new URL("./", document.baseURI).href, dialogs, roles: [deskRole(this.about.areas)], note: deskLine });
     const settings = new SettingsDialog(room, { siteName: name });
     const chat = new ChatPanel(panel, {
       room, name,

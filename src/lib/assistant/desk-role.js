@@ -49,15 +49,29 @@ const REACH = /\b(?:phone|call you|contact|reach|email|address)\b/i;
 const HAND_IN = /\b(?:hand|bring|take|send)(?:ing|s)?\b.*\brings?\b/i;
 const ANY_RULE = /\b(?:rules?|allowed to|refus\w+|reject\w*|say no|permission|conditions?|wait)\b/i;
 const ABOUT_RULES = [IS_REAL, HOW_LONG, REACH, HAND_IN, ANY_RULE, ...RULES.map(([asks]) => asks)];
+const asksRules = (text) => ABOUT_RULES.some((asks) => asks.test(text)) && !/£\s?\d/.test(text);
+const homeIn = (text) => /\b[A-Z]{1,4}-\d{1,3}\b/.exec(text)?.[0];
+const WOULD_THEY = /would|could|can |take|accept|manage|mind/i;
+
+/**
+ * The line that the desk's page adds under a visitor's message when code can tell which tool
+ * fits. A small model now and then answers such questions from memory, and gets them wrong.
+ */
+export function deskLine(text) {
+  const home = homeIn(text);
+  if (home && WOULD_THEY.test(text)) return `The visitor asks what ${home} would agree to: call website_ask_household with that number and the facts they give. Then repeat "says", all of it.`;
+  if (home) return `The visitor asks about ${home}: call website_find_homes with that number alone.`;
+  return asksRules(text) ? "The visitor asks about this desk or its rules: call website_read_house_rules. Then answer only what they asked, and add nothing." : "";
+}
 
 /** The part of the rules that answers a question, or all of them. */
-function rulesWords({ landlord, rules, answer_within_days: days, contact, handing_in: handing, made_up: madeUp }, request) {
+function rulesWords({ landlord, rules, answer_within_days: days, contact, handing_in: handing, are_you_real: unreal }, request) {
   const answers = typeof days === "number" ? `We answer a swap within ${days} days.` : days;
   const reach = contact.phone ? `You can reach us on ${contact.phone}.` : "";
-  if (IS_REAL.test(request)) return madeUp ?? `This is the swap desk of ${landlord}.`;
+  if (IS_REAL.test(request)) return unreal ?? `This is the swap desk of ${landlord}.`;
   if (HAND_IN.test(request)) return handing;
   if (HOW_LONG.test(request)) return answers;
-  if (REACH.test(request)) return `${reach || "This desk has not said how to reach it."}${madeUp ? ` ${madeUp}` : ""}`;
+  if (REACH.test(request)) return `${reach || "This desk has not said how to reach it."}${unreal ? unreal.replace("No.", "") : ""}`;
   const about = RULES.filter(([asks]) => asks.test(request)).map(([, says]) => says);
   const named = rules.filter((rule) => about.some((says) => says.test(rule)));
   return named.length ? named.join(" ") : `${rules.map((rule) => `- ${rule}`).join("\n")}\n\n${[answers, reach].filter(Boolean).join(" ")}`;
@@ -94,11 +108,11 @@ export const deskRole = (areas) => ({
     if (last) return { text: report(last, request) };
     const code = /\b[2-9A-Z]{4}-[2-9A-Z]{4}\b/.exec(request)?.[0];
     if (code && /ring|hand|take in/i.test(request)) return { calls: [["website_hand_in_ring", { code }]] };
-    const home = /\b[A-Z]{1,4}-\d{1,3}\b/.exec(request)?.[0];
-    if (home && /would|could|can |take|accept|manage|mind/i.test(request)) return { calls: [["website_ask_household", { home, ...factsIn(request.replace(home, ""), areas) }]] };
+    const home = homeIn(request);
+    if (home && WOULD_THEY.test(request)) return { calls: [["website_ask_household", { home, ...factsIn(request.replace(home, ""), areas) }]] };
     if (/swap list|knock|whole list|your list/i.test(request)) return { calls: [["website_read_swap_list", {}]] };
     if (home) return { calls: [["website_find_homes", { home }]] };
-    if (ABOUT_RULES.some((asks) => asks.test(request)) && !/£\s?\d/.test(request)) return { calls: [["website_read_house_rules", {}]] };
+    if (asksRules(request)) return { calls: [["website_read_house_rules", {}]] };
     const facts = factsIn(request, areas);
     const wishes = {};
     if (facts.beds) wishes.beds = facts.beds;

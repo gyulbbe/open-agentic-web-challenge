@@ -279,6 +279,17 @@ const FLOOR_NAMES = [
   "fourth|4th|vierte[nrs]?|quatrième|4e|cuart[oa]|quarto|vierde|czwart\\p{L}+",
   "fifth|5th|fünfte[nrs]?|cinquième|5e|quint[oa]|vijfde|piąt\\p{L}+",
 ].map((names) => new RegExp(`(?<!\\p{L})(?:${names})(?!\\p{L})`, "iu"));
+/** "One flight", "un piso de escaleras", "jedno piętro": how many floors somebody could climb. */
+const FLOOR_COUNTS = [
+  "one|1|ein(?:e[nrms]?)?|une?|uno|uma?|jedn\\p{L}+|één|een",
+  "two|2|zwei|deux|dos|due|dois|duas|dwa|dwie|twee",
+  "three|3|drei|trois|tres|tre|três|trzy|drie",
+  "four|4|vier|quatre|cuatro|quattro|quatro|cztery",
+].map((names) => new RegExp(`(?<![\\p{L}\\d])(?:${names}) (?:flights?|floors?|treppen?|stockwerke?|etagen?|étages?|pisos?|tramos?|lances?|andar(?:es)?|pian[io]|ramp[ae]|pi[eę]tr\\p{L}+|verdieping(?:en)?|trap(?:pen)?)(?!\\p{L})`, "iu"));
+const NO_STAIRS = /(?<!\p{L})(?:no|without|keine?|ohne|sin|sans|senza|sem|bez|geen|zonder) (?:stairs|steps|treppen?|stufen|escaleras|escaliers?|scale|escadas|schod\p{L}+|trap(?:pen)?)(?!\p{L})/iu;
+const ANY_LIFT = /(?<!\p{L})(?:lift|elevator|aufzug|fahrstuhl|ascens\p{L}+|elevador|wind[aąy])(?!\p{L})/iu;
+/** Words that tell of a lift and of nothing else, such as "there's a lift". */
+const ONLY_A_LIFT = /^\W*(?:(?:yes|but|and|aber|und|pero|ma|mais|mas|ale),? )?(?:(?:there(?:['’]s| is)|it has|we have|with|mit|es gibt|con|hay|avec|com|tem|jest|z) )?(?:(?:an?|the|einen?|einem|une?|una?|um) )?(?:lift|elevator|aufzug|fahrstuhl|ascens\p{L}+|elevador|wind[aąy])(?: to the (?:front )?door)?\W*$/iu;
 /** Words that count the stairs themselves, whatever floor it is. */
 const FLIGHTS = /\bflights?\b|trepp|tramos?\b|lances?\b/i;
 /** Nobody but the writer, and perhaps a pet. */
@@ -286,8 +297,8 @@ const ALONE = /^(?:it'?s )?just me(?: now)?(?:(?: and|,| with) (?:the|my|our|a) 
 
 /**
  * What code reads better than a small model in the words that the model chose: which floor
- * they name, that "just me and the cat" is one person, and which day "before October" is.
- * Undefined when it is not sure.
+ * they name, how many somebody can climb, that "just me and the cat" is one person, and which
+ * day "before October" is. Undefined when it is not sure.
  */
 export function readBetter(field, words, value) {
   if (field === "people") return ALONE.test(words.trim()) ? 1 : undefined;
@@ -295,10 +306,27 @@ export function readBetter(field, words, value) {
     const before = new RegExp(BEFORE, "i").exec(words);
     return before ? endBefore(before) : undefined;
   }
+  if (!/_stairs/.test(field)) return undefined;
+  const only = (names) => { const found = names.flatMap((name, at) => (name.test(words) ? [at + 1] : [])); return found.length === 1 ? found[0] : undefined; };
+  const named = only(FLOOR_NAMES);
+  if (field === "want_stairs_max") {
+    if (NO_STAIRS.test(words)) return 0;
+    const most = ANY_LIFT.test(words) ? undefined : only(FLOOR_COUNTS);
+    if (most) return most;
+  } else if (ONLY_A_LIFT.test(words)) return 0;
   // No stairs at all: then it is the ground floor, or there is a lift.
-  if (!/_stairs/.test(field) || !(value > 0) || FLIGHTS.test(words)) return undefined;
-  const named = FLOOR_NAMES.flatMap((names, at) => (names.test(words) ? [at + 1] : []));
-  return named.length === 1 ? named[0] : undefined;
+  return value === 0 || FLIGHTS.test(words) ? undefined : named;
+}
+
+/**
+ * "Secondo piano con ascensore" tells of a lift too, also when a small model files the floor
+ * only. Returns the words that say so, or "". A new sentence or a comma ends the search.
+ */
+export function liftBeside(words, text) {
+  if (ONLY_A_LIFT.test(words)) return words;
+  const at = text.indexOf(words);
+  const [rest] = at < 0 ? [""] : /^[^.,;!?\n]*/.exec(text.slice(at + words.length));
+  return ONLY_A_LIFT.test(rest) ? words + rest : "";
 }
 
 /** The value of one field in a few English words about it, or undefined. */

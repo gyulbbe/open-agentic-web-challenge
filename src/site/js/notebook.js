@@ -12,7 +12,7 @@ import { nowOrNext } from "../lib/now-or-next.js";
 import { plainAnswer } from "../lib/yes-no.js";
 import { makeSigner, moveTerms, ringCode, signYes, checkPapers } from "../lib/ring-terms.js";
 import { pageLine } from "./page-line.js";
-import { learnDesk, namesOwnHome, readBetter, readValue, saysAlso, speaksOfNext } from "./plain-reader.js";
+import { learnDesk, liftBeside, namesOwnHome, readBetter, readValue, saysAlso, speaksOfNext } from "./plain-reader.js";
 
 /** The runtime lets one message reach this many other sites. */
 const DOORS_AT_ONCE = 4;
@@ -24,6 +24,14 @@ const LONGEST_LIST = 2000;
 const MOST_NOTES = 300;
 /** Words of somebody who wants to know something. */
 const ASKS = /[?？؟]\s*$|^\W*(?:how|what|why|who|where|when|which|is|are|can|could|do|does|did|will|would|tell|show|explain)\b/i;
+/** With a lift to the door there are no stairs to climb, whatever floor it is. Some readers file the floor only. */
+function withLift(facts, text) {
+  const stairs = facts.find((one) => one.field === "home_stairs");
+  const quote = stairs && !facts.some((one) => one.field === "home_lift") ? liftBeside(stairs.quote, text) : "";
+  const all = quote ? [...facts, { field: "home_lift", value: true, quote }] : facts;
+  if (stairs && all.some((one) => one.field === "home_lift" && one.value)) stairs.value = 0;
+  return all;
+}
 const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
 const either = new Intl.ListFormat("en-GB", { type: "disjunction" });
 
@@ -119,7 +127,7 @@ export class Notebook extends EventTarget {
     // unless the page has just asked: "The same as now" may well point back to them.
     const half = ({ field }) => /^(?:home|want)_/.exec(field)?.[0];
     const old = (fact) => fact.field !== asked && half(fact) && !latest.includes(fact.quote) && this.facts.some((one) => half(one) && half(one) !== half(fact) && sameWords(one, fact));
-    const kept = found.filter((fact) => !old(fact));
+    const kept = withLift(found.filter((fact) => !old(fact)), source);
     if (number) {
       this.card.id = number;
       this.card.desk = Object.values(this.desks).find((desk) => number.startsWith(`${desk.prefix}-`))?.key || "";
@@ -288,18 +296,15 @@ export class Notebook extends EventTarget {
   fileNote(id, facts, warnings) {
     const note = this.notes.get(id);
     if (!note) return null;
-    const { kept, dropped } = checkFacts(facts, note.note, this.reading);
+    const { kept: found, dropped } = checkFacts(facts, note.note, this.reading);
     // A reader who wrote words where numbers and dates belong gets the same note once more.
     if (!note.again && dropped.filter((one) => one.why === NO_SENSE).length > 2) {
       note.again = true;
       return note;
     }
-    // With a lift to the door there are no stairs to climb, whatever floor it is.
-    const stairs = kept.find((one) => one.field === "home_stairs");
-    if (stairs && kept.some((one) => one.field === "home_lift" && one.value)) stairs.value = 0;
-    const found = checkWarnings(warnings, note.note);
-    for (const one of plainWarnings(note.note)) if (!found.some((other) => other.kind === one.kind)) found.push(one);
-    Object.assign(note, { facts: kept, dropped, warnings: found, state: found.length ? "aside" : "read" });
+    const warned = checkWarnings(warnings, note.note);
+    for (const one of plainWarnings(note.note)) if (!warned.some((other) => other.kind === one.kind)) warned.push(one);
+    Object.assign(note, { facts: withLift(found, note.note), dropped, warnings: warned, state: warned.length ? "aside" : "read" });
     this.refresh();
     this.changed("note", { id });
     return note;

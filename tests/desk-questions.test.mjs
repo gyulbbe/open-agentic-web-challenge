@@ -72,7 +72,7 @@ test("a desk knows its homes by number, and says what it is", async () => {
     ["Tell me about HR-12", "website_find_homes", /^\*\*HR-12\*\*: 1 bedroom, Harbour, 4 flights of stairs, £428 a month.* Looking for: 2 bedrooms/],
     ["What is the rent of HR-20?", "website_find_homes", /^\*\*HR-20\*\*: .*£489 a month/],
     ["Tell me about MC-08", "website_find_homes", /^We have no home with the number MC-08\.$/],
-    ["Are you a real landlord?", "website_read_house_rules", /^This desk is made up for a demo\./],
+    ["Are you a real landlord?", "website_read_house_rules", /^No\. This desk, its homes and its tenants are made up for a demo\./],
     ["Can I hand in a ring here?", "website_read_house_rules", /when every household in it has signed/],
     ["Can you refuse a swap for rent arrears?", "website_read_house_rules", /^Rent must be up to date before anybody moves\.$/],
     ["How long do you take to answer?", "website_read_house_rules", /^We answer a swap within 42 days\.$/],

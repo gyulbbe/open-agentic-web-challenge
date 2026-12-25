@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { readBetter, readPlainly, readValue, saysAlso } from "../src/site/js/plain-reader.js";
+import { liftBeside, readBetter, readPlainly, readValue, saysAlso } from "../src/site/js/plain-reader.js";
 import { VISITORS } from "../src/site/js/visitors.js";
 import { STORIES } from "./support/stories.mjs";
 import { checkFacts } from "../src/lib/quotes.js";
@@ -89,6 +89,21 @@ test("code counts the floors that a small model miscounts", () => {
   assert.equal(readBetter("move_to", "until the end of October", "2027-10-31"), undefined);
   for (const words of ["Just me and the cat", "it's just me now", "just me"]) assert.equal(readBetter("people", words, 2), 1, words);
   for (const words of ["just me and my son", "just me and the cat and my mum"]) assert.equal(readBetter("people", words, 2), undefined, words);
+});
+
+test("code counts the flights that somebody could climb, also when a small model says none", () => {
+  for (const [words, most] of [["najwyżej jedno piętro", 1], ["un piso de escaleras como mucho", 1], ["höchstens ein Stockwerk Treppen", 1], ["one flight at most", 1], ["até dois lances de escadas", 2], ["zwei Treppen gehen noch", 2], ["al massimo tre piani di scale", 3], ["sin escaleras o con ascensor", 0], ["bez schodów", 0], ["no stairs please", 0], ["one or two flights", 2]]) assert.equal(readBetter("want_stairs_max", words, 0), most, words);
+  for (const words of ["any floor", "any floor is fine", "one floor or a lift", "pot urca oricâte etaje", "계단은 세 층까지"]) assert.equal(readBetter("want_stairs_max", words, 9), undefined, words);
+});
+
+test("a lift beside the floor is read too, and a missing one is not", () => {
+  for (const [words, text, quote] of [
+    ["Secondo piano", "Secondo piano con ascensore, niente animali.", "Secondo piano con ascensore"], ["third floor", "We are on the third floor with a lift.", "third floor with a lift"],
+    ["There's a lift", "There's a lift", "There's a lift"], ["terceiro andar", "Vivo no terceiro andar com elevador", "terceiro andar com elevador"], ["first floor", "first floor but there is a lift", "first floor but there is a lift"],
+    ["segundo piso", "segundo piso sin ascensor", ""], ["etajul doi", "etajul doi, fără lift", ""], ["drugie piętro", "drugie piętro bez windy", ""], ["second floor", "second floor and the lift is always broken", ""],
+  ]) assert.equal(liftBeside(words, text), quote, text);
+  assert.equal(readBetter("home_stairs", "There's a lift", 1), 0);
+  assert.equal(readBetter("home_stairs", "etajul doi, fără lift", 2), undefined);
 });
 
 const read = (file) => JSON.parse(readFileSync(new URL(`../src/desks/${file}`, import.meta.url), "utf8"));

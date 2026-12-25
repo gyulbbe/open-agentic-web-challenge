@@ -14,6 +14,7 @@ const ASKS = [
   ["reuse", any(
     /\b(?:reuse|re-use|library|libraries|npm|sdk|building blocks?|swap cards?|(?:open|standard|data) formats?)\b/,
     /\b(?:developers?|builders|other (?:projects|sites)|parts?|pieces?)\b.*\b(?:use|copy|borrow|build on|fork)\b|\bothers? (?:people )?use (?:this|it)\b|\b(?:use|copy|fork) (?:the |your |this |some )?(?:code|parts?)\b/,
+    /\buse[- ]cases?\b|\b(?:shifts?|allotments?|schools?|nurser(?:y|ies)|kidneys?|jobs|parking (?:spaces?|spots?)|holiday (?:homes?|lets?))\b.*\b(?:swaps?|rings?|too|as well|this)\b|\b(?:works?|helps?|used?|useful|appl(?:y|ied|ies)|good|suit(?:s|ed|able)?|extend(?:ed)?|swaps?)\b.*\b(?:schools?|shifts?|allotments?|nurser(?:y|ies)|kidneys?|jobs|parking|holiday (?:homes?|lets?)|(?:something|anything) else|other (?:things|goods|domains|areas of life|fields|uses|purposes|problems|industries|sectors))\b/,
   )],
   ["scams", any(
     /\bscams\b|\bscammers?\b|\bfraudsters?\b|\binjections?\b|\bmalicious\b|\bhonest\b|\b(?:rogue|hostile|evil|compromised)\b.*\b(?:landlords?|(?:web)?sites?|desks?|agents?|partners?)\b|\b(?:sites?|websites?|desks?|agents?|partners?|landlords?)\b.*\b(?:rogue|hostile|evil|compromised|hacked)\b|\b(?:fake|dishonest|false) (?:notes?|adverts?|listings?|homes?|cards?)\b/,
@@ -22,6 +23,7 @@ const ASKS = [
   ["numbers", any(
     /\b(?:statistics?|stats|figures|(?<!home )numbers|evidence|(?<!open )sources?(?! code))\b.*\b(?:from|right|true|correct|real|checked|accurate|reliable|made up)\b/,
     /\b(?:what|where)\b.*\b(?:statistics|figures|evidence|(?<!open )sources?(?! code))\b/,
+    /\b(?:(?:an?|any|some) (?:research |scientific |academic )?(?:paper|research|stud(?:y|ies))|(?:research|scientific|academic) papers?)\b.*\b(?:about|on|behind|for|show|prove|say)\b|\b(?:is|are) there (?:any )?(?:research|stud(?:y|ies)|literature)\b|\bpeer[- ]review/,
   )],
   ["mistakes", any(
     /\b(?:hallucinat\w*|makes? (?:things |it |stuff )?up|makes? (?:a |any )?(?:mistakes?|errors?))\b/,
@@ -88,6 +90,7 @@ const ASKS = [
     /\b(?:speak|understand|read|write in|talk) (?:any )?(?:other languages?|\p{Lu}\p{L}+(?:ish|an|ese|ench|utch|ic|ki|i))\b|\b(?:what|which|how many|other|any) languages?\b/,
   )],
   ["real", any(
+    /\bsimulat(?:e[ds]?|ing|ions?)\b/,
     /\b(?:is|are|was|were)\b.*\b(?:real|fake|fictional|invented|made up|true)\b|\bfor real\b|\breal life\b|\b(?:mock-?up|scripted|simulated|staged|hard-?coded|prototype)\b/,
     /\b(?:has|have|did)\b.*\b(?:tested|tried|used|piloted)\b.*\b(?:tenants?|people|users?|landlords?)\b|\b(?:people|tenants?|anybody|anyone|landlords?|users)\b.*\b(?:tested|tried|used) (?:it|this)\b/,
   )],

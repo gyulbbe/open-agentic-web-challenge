@@ -16,10 +16,10 @@ import { parseArgs } from "node:util";
 import { chromium } from "playwright-core";
 import { checkWarnings, WARNINGS } from "../src/lib/quotes.js";
 import { NO_NUMBER } from "../src/lib/swap-card.js";
-import { FIFTH, FIRST, PEOPLE, QUESTIONS, STORY, TALKS, WORLD } from "./model-report-tasks.mjs";
+import { DOOR, FIFTH, FIRST, PEOPLE, QUESTIONS, STORY, TALKS, WORLD } from "./model-report-tasks.mjs";
 import { standIn } from "./stand-in.mjs";
 
-const { values: options } = parseArgs({ options: { "stand-in": { type: "string" }, router: { type: "string", default: "" }, model: { type: "string", default: "" }, site: { type: "string", default: "http://localhost:4100/" }, part: { type: "string", default: "first,cards,talks,notes,questions,story,fifth" }, runs: { type: "string", default: "1" }, share: { type: "string", default: "1/1" }, verbose: { type: "boolean", default: false } } });
+const { values: options } = parseArgs({ options: { "stand-in": { type: "string" }, router: { type: "string", default: "" }, model: { type: "string", default: "" }, site: { type: "string", default: "http://localhost:4100/" }, part: { type: "string", default: "first,cards,talks,notes,questions,story,fifth,door" }, runs: { type: "string", default: "1" }, share: { type: "string", default: "1/1" }, verbose: { type: "boolean", default: false } } });
 const read = async (file) => JSON.parse(await readFile(new URL(`../${file}`, import.meta.url), "utf8"));
 const [share, shares] = options.share.split("/").map(Number);
 const mine = (tasks) => tasks.filter((_, index) => index % shares === share - 1);
@@ -33,6 +33,7 @@ const canAsk = ([, , , only]) => !only || !scripted;
 const first = mine(FIRST.filter(canAsk));
 const questions = mine(QUESTIONS.filter(canAsk));
 const world = mine(WORLD);
+const door = mine(DOOR.filter(canAsk));
 
 class Visit {
   static async open(browser, { withFifth = false } = {}) {
@@ -49,6 +50,28 @@ class Visit {
     await visit.page.waitForFunction(() => window.page?.room?.engine && !window.page.room.isBusy);
     if (options.model) await visit.page.evaluate((setup) => window.page.room.useOwnModel(setup), { key: process.env.MODEL_KEY || "local", router: options.router, model: options.model });
     return visit;
+  }
+
+  /** Ask a landlord's own page one question, in a window of its own, and return what it answers. */
+  static async knock(browser, url, text) {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(20_000);
+    await page.goto(url);
+    if (options.model) {
+      await page.evaluate(async (setup) => (await import(new URL("lib/assistant/key-store.js", document.baseURI).href)).KeyStore.save(setup, false), { key: process.env.MODEL_KEY || "local", router: options.router, model: options.model });
+      await page.reload();
+    }
+    // The suggestions come when the assistant is ready.
+    await page.waitForSelector(".chip");
+    const began = Date.now();
+    await page.fill("textarea", text);
+    await page.press("textarea", "Enter");
+    // The status line is empty again when the answer is whole.
+    await page.waitForFunction(() => { const [last] = [...document.querySelectorAll("[role=log] .bubble-them, [role=log] .bubble-note")].slice(-1); return last?.innerText.trim() && last.previousElementSibling?.matches(".bubble-me") && !document.querySelector(".working"); }, null, { timeout: 95_000 });
+    const answer = await page.evaluate(() => [...document.querySelectorAll("[role=log] > div")].at(-1).innerText);
+    await page.context().close();
+    if (options.verbose) console.log(`\n> ${text}\n< ${answer}`);
+    return { answer, seconds: (Date.now() - began) / 1000 };
   }
 
   /** Give the page a card and the four lists without a model, so a part can start in the middle. */
@@ -231,6 +254,23 @@ const PARTS = {
 
   questions: (browser) => ask(browser, questions, true),
 
+  /** Questions on a landlord's own page, judged by what the visitor reads. */
+  async door(browser) {
+    const front = await Visit.open(browser);
+    const url = await front.page.evaluate(async () => (await window.siteModule("js/app-state.js")).desks.harbour_row.url);
+    await front.page.context().close();
+    let right = 0;
+    let seconds = 0;
+    for (const [text, wanted, never] of door) {
+      const { answer, seconds: took } = await Visit.knock(browser, url, text);
+      seconds += took;
+      const good = wanted.every((one) => one.test(answer)) && !never?.test(answer);
+      right += good ? 1 : 0;
+      if (!good) console.log(`  missed: ${text} -> ${answer.replace(/\s+/g, " ")}`);
+    }
+    return { line: `${right} of ${door.length} answered right`, seconds: seconds / door.length };
+  },
+
   story: async (browser) => tell(await Visit.open(browser), STORY),
 
   /** A landlord's site is made from the example spreadsheet, and its door goes on the ring road. */
@@ -238,13 +278,13 @@ const PARTS = {
 };
 
 const browser = await chromium.launch({ channel: "chrome", headless: true });
-const perfect = { first: (line) => line.startsWith(`${first.length} of`), world: () => true, cards: () => true, talks: (line) => / 0 wrong, 0 missed/.test(line), notes: () => true, questions: (line) => line.startsWith(`${questions.length} of`), story: (line) => line.startsWith(`${STORY.length} of`), fifth: (line) => line.startsWith(`${FIFTH.length} of`) };
+const perfect = { first: (line) => line.startsWith(`${first.length} of`), world: () => true, cards: () => true, talks: (line) => / 0 wrong, 0 missed/.test(line), notes: () => true, questions: (line) => line.startsWith(`${questions.length} of`), story: (line) => line.startsWith(`${STORY.length} of`), fifth: (line) => line.startsWith(`${FIFTH.length} of`), door: (line) => line.startsWith(`${door.length} of`) };
 for (let run = 1; run <= Number(options.runs); run += 1) {
   for (const part of options.part.split(",")) {
     const { line, seconds } = await PARTS[part](browser);
     // A script has to get everything right.
     if (scripted && !perfect[part](line)) process.exitCode = 1;
-    console.log(`${part.padEnd(10)} ${line}. ${seconds.toFixed(1)} s ${{ first: "a question", world: "a question", cards: "a message", talks: "a message", notes: "a note", questions: "a question", story: "in all", fifth: "in all" }[part]}`);
+    console.log(`${part.padEnd(10)} ${line}. ${seconds.toFixed(1)} s ${{ first: "a question", world: "a question", cards: "a message", talks: "a message", notes: "a note", questions: "a question", story: "in all", fifth: "in all", door: "a question" }[part]}`);
   }
 }
 await browser.close();

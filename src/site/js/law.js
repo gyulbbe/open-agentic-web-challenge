@@ -52,7 +52,7 @@ const ASKS = {
     /\bhow (?:long|much time|many (?:days|weeks|months))\b.*\b(?:landlord|council|answer|reply|decide|refuse)\b/i,
     /^(?!.*\b(?:web)?sites?\b).*\b(?:landlord|council)\b.*(?:n't|\bnot|\bnever)\b.*\b(?:answer|reply|answers|replies|answered|replied)\b/i,
     /(?:n't|\bnot|\bnever)\b.*\b(?:answered|replied)\b.*\blaw\b/i,
-    /\btime limit\b/i,
+    /\btime limit\b|\bwhen (?:will|do|would) (?:i|we) (?:hear|get (?:an answer|a reply|a decision))\b/i,
     /\bhow long\b.*\btakes?\b(?!.*\b(?:find|search|read)\b)/i,
   ],
   permission: [

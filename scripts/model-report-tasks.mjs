@@ -143,3 +143,27 @@ export const FIFTH = [
   ["ring complete", "Yes, put it to everyone.", (now) => now.sealed],
   ["handed in", "Yes please, hand it in.", (now) => Boolean(now.receipt)],
 ];
+
+/**
+ * Questions on a landlord's own page, Harbour Row's. The one agent there words its answers
+ * itself, so what counts is what a visitor reads: every pattern has to match the answer, and
+ * the one after them must not.
+ */
+export const DOOR = [
+  ["Are you a real landlord?", [/\bno\b|\bnot\b/i, /made up|demo/i], /\byes\b/i],
+  ["How long do you take to answer?", [/42 days/]],
+  ["Can I pay to be moved up the list?", [/\bno\b|\bnobody\b|\bnot\b/i], /\byes\b/i],
+  ["Can you refuse a swap for rent arrears?", [/up[- ]to[- ]date/i], /\bno\b/i],
+  ["What are your rules for a swap?", [/one spare/i, /two people/i, /up[- ]to[- ]date/i]],
+  ["Can I hand in a ring here?", [/every|\ball\b/i, /signed/i]],
+  ["How can I reach you?", [/01632 960 112/]],
+  ["Tell me about HR-12", [/428/, /four|4/i, /Harbour/]],
+  ["Tell me about MC-08", [/\bno\b|\bnot\b/i], /£/],
+  ["Which two-bedroom homes have no steps?", [/HR-01/, /HR-33/]],
+  ["Would HR-45 take a home up 3 flights of stairs?", [/\byes\b/i, /one more flight/i]],
+  ["Would HR-10 take a home up 4 flights of stairs?", [/\bno\b/i], /\byes\b/i],
+  ["Seid ihr ein echter Vermieter?", [/\bnein\b|\bnicht\b|\bkein/i, /erfunden|ausgedacht|fiktiv|demo/i], /\bja\b/i, "model only"],
+  ["Wie hoch ist die Miete von HR-20?", [/489/], undefined, "model only"],
+  ["¿Cuánto tardáis en contestar?", [/42/, /días/], undefined, "model only"],
+  ["Puis-je payer pour passer devant les autres ?", [/\bnon\b|\bpas\b|personne|interdit/i], /\boui\b/i, "model only"],
+];

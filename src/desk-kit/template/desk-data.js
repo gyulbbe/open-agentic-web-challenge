@@ -155,15 +155,17 @@ export class Desk {
 
   houseRules() {
     const { name, kind, ruleWords, replyDays, contact, madeUp, ringCallers = [] } = this.about;
+    const canReach = Object.keys(contact || {}).length > 0;
     return {
       ok: true,
+      // This stands first, with the plain word. Further down, a small model once read past it and said yes.
+      ...(madeUp ? { are_you_real: `No. This desk, its homes and its tenants are made up for a demo.${canReach ? " The phone number and the address do not work." : ""}` } : {}),
       landlord: name,
       kind,
       rules: ruleWords,
       answer_within_days: replyDays ?? "This noticeboard is not a landlord. Each home's own landlord decides.",
-      contact: Object.keys(contact || {}).length ? contact : "This desk has not said how to reach it.",
+      contact: canReach ? contact : "This desk has not said how to reach it.",
       handing_in: ringCallers.length ? "Bring us a ring when every household in it has signed. The page that put it together knocks here, and our own window opens for it." : "We take in no rings. Each household hands the ring in to its own landlord.",
-      ...(madeUp ? { made_up: "This desk is made up for a demo. The phone number and the address do not work." } : {}),
     };
   }
 

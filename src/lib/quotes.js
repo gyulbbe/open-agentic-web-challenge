@@ -171,9 +171,10 @@ export function checkFacts(facts, source, { areas = {}, fields = Object.keys(FIE
       const numbers = longNumbers(words);
       if (numbers.length && !numbers.includes(String(value))) value = numbers.length === 1 ? parseValue(field, numbers[0], areas) : undefined;
     }
+    value = correct(field, words, value) ?? value;
     if (value === undefined) { drop(NO_SENSE); continue; }
     seen.add(field);
-    kept.push({ field, value: correct(field, words, value) ?? value, quote: words });
+    kept.push({ field, value, quote: words });
   }
   const doubled = [];
   for (const find of about ? [neverTold, toldForBoth, mixedUpDays] : [toldForBoth, mixedUpDays]) for (const fact of find(kept, source, about, sure)) doubled.push(...kept.splice(kept.indexOf(fact), 1));

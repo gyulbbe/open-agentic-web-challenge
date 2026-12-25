@@ -47,7 +47,8 @@ stayed the same still hold. The desk checks every signature again before it take
 agent passes it on in the visitor's language. The page also adds one line under each message, which tells the front
 agent which tool fits, what a plain "yes" would mean and which language to write. Code picks that line by what it can see: a
 question, a whole story, an answer to the page's own question, or a fact that comes unasked. The same offer stands above the
-page's main button, so a visitor without any model can press it.
+page's main button, so a visitor without any model can press it. A desk's page adds such a line too, when somebody asks about its
+rules or about one of its homes.
 
 **7. The table remembers, not the model.** The front agent sees only the last question and its answer. Everything else is on
 the table, one tool call away. An answer that used no tool is thrown away once and asked for again, without the earlier
