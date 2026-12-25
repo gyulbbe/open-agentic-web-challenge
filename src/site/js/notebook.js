@@ -11,9 +11,9 @@ import { nowOrNext } from "../lib/now-or-next.js";
 import { plainAnswer } from "../lib/yes-no.js";
 import { makeSigner, moveTerms, ringCode, signYes, checkPapers } from "../lib/ring-terms.js";
 import { pageLine } from "./page-line.js";
-import { readValue, saysAlso, speaksOfNext } from "./plain-reader.js";
+import { namesOwnHome, readBetter, readValue, saysAlso, speaksOfNext } from "./plain-reader.js";
 
-const READING = { areas: AREA_ALIASES, reread: readValue };
+const READING = { areas: AREA_ALIASES, reread: readValue, correct: readBetter };
 const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
 export class Notebook extends EventTarget {
@@ -70,13 +70,13 @@ export class Notebook extends EventTarget {
 
   /**
    * File facts on the visitor's card. A fact without the visitor's own words is dropped, and
-   * so is a home number that they never wrote.
+   * so is a home number that they never wrote, or only asked about.
    */
   saveCard(facts = [], homeNumber = "") {
     const source = this.said.join("\n");
     const latest = this.said.at(-1) ?? "";
     const written = String(homeNumber).trim().toUpperCase();
-    const number = isHomeNumber(written) && new RegExp(`\\b${written.replace("-", "[ -]?")}\\b`, "i").test(source) ? written : "";
+    const number = isHomeNumber(written) && this.said.some((text) => namesOwnHome(text, written)) ? written : "";
     // The words tell which home is meant. If they do not, the question they answer does.
     const says = nowOrNext(latest);
     const asked = this.gaps()[0]?.field ?? "";

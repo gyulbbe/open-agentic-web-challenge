@@ -10,6 +10,21 @@ const FEW = "(?<![\\d£])([1-9]|one|two|three|four|five|six)(?!\\d)";
 const AREA = "(harbour|ropewalks|canalside|millrace|northgate|hill)";
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
 const FLOORS = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5 };
+/**
+ * The first to the fifth floor in languages that count from the one above the ground, as
+ * people do in Britain. In Ukrainian or Korean the first floor is the ground, so they are not here.
+ */
+const FLOOR_NAMES = [
+  "first|1st|erste[nrs]?|premier|1er|primer[oa]?|primeiro|primo|eerste|pierwsz\\p{L}+",
+  "second|2nd|zweite[nrs]?|deuxième|2e|segund[oa]|secondo|tweede|drugi\\p{L}*",
+  "third|3rd|dritte[nrs]?|troisième|3e|tercer[oa]?|terceiro|terzo|derde|trzeci\\p{L}*",
+  "fourth|4th|vierte[nrs]?|quatrième|4e|cuart[oa]|quarto|vierde|czwart\\p{L}+",
+  "fifth|5th|fünfte[nrs]?|cinquième|5e|quint[oa]|vijfde|piąt\\p{L}+",
+].map((names) => new RegExp(`(?<!\\p{L})(?:${names})(?!\\p{L})`, "iu"));
+/** Words that count the stairs themselves, whatever floor it is. */
+const FLIGHTS = /\bflights?\b|trepp|tramos?\b|lances?\b/i;
+/** Nobody but the writer, and perhaps a pet. */
+const ALONE = /^(?:it'?s )?just me(?: now)?(?:(?: and|,| with) (?:the|my|our|a) (?:cat|dog|pet)s?)?$/i;
 const number = (text) => COUNT[text.toLowerCase()] ?? Number(text);
 const rule = (field, pattern, value) => ({ field, pattern: new RegExp(pattern, "i"), value: typeof value === "function" ? value : () => value });
 
@@ -20,8 +35,21 @@ function dayOf(day, month, end) {
   return `2027-${String(at).padStart(2, "0")}-${String(day ? Number(day) : end ? last : 1).padStart(2, "0")}`;
 }
 
+const HOME_NUMBER = /\b(?:HR|MC|SB|CQ)-\d{2}\b/i;
+/** Words that ask for a home. "Tell me about MC-08" does not say where the writer lives. */
+const ASKS_FOR = new RegExp([
+  "\\b(?:tell|show|give) (?:me|us)\\b", "\\babout (?:home |flat )?[A-Z]{2}-\\d", "^\\W*(?:please |(?:can|could|would) you (?:please )?)?ask\\b",
+  "(?<!\\p{L})(?:zeig|sag|erzähl|muéstr|enséñ|cuént|montr|mostr|pokaż|powiedz|vertel)\\p{L}*", "(?<!\\p{L})(?:dime|dimmi|dis-moi|dites-moi|diga-me|toon|laat)(?!\\p{L})",
+].join("|"), "iu");
+const clauses = (text) => text.split(/[.!?,;\n]/);
+
+/** True when a text says that the writer lives in this home. "HR 12" is HR-12. */
+export function namesOwnHome(text, number) {
+  const named = new RegExp(`\\b${number.replace("-", "[ -]?")}\\b`, "i");
+  return clauses(text).some((part) => named.test(part) && !ASKS_FOR.test(part));
+}
+
 const ALWAYS = [
-  rule("home_number", "\\b((?:HR|MC|SB|CQ)-\\d{2})\\b", (m) => m[1].toUpperCase()),
   rule("people", `${N} of us|${N} people`, (m) => number(m[1] || m[2])),
   rule("people", `${N} adults?(?:,? (?:and |with )?${N} (?:children|child|kids?))?`, (m) => number(m[1]) + (m[2] ? number(m[2]) : 0)),
   rule("people", "\\b(?:it's |its )?just me\\b|on my own|\\bi live alone", 1),
@@ -105,6 +133,8 @@ export function readPlainly(text, question = "") {
   const asked = Object.keys(FIELDS).find((field) => FIELDS[field].ask && question.includes(FIELDS[field].ask)) || "";
   let wanting = asked.startsWith("want_");
   for (const sentence of String(text).split(/(?<=[.!?])\s+|\n+/)) {
+    const own = clauses(sentence).find((part) => HOME_NUMBER.test(part) && !ASKS_FOR.test(part));
+    if (own) file("home_number", HOME_NUMBER.exec(own)[0].toUpperCase(), HOME_NUMBER.exec(own)[0]);
     apply(ALWAYS, sentence);
     const turn = TURN.exec(sentence);
     // "Up to £590" is a wish, also in a sentence that does not say "want".
@@ -136,6 +166,18 @@ export const asArguments = (facts) => Object.fromEntries(facts.map(({ field, val
 
 /** The same facts the way website_file_note takes them: every field, empty when not stated. */
 export const asWholeNote = (facts) => ({ ...Object.fromEntries(Object.keys(FIELDS).map((name) => [name, { words: "", value: "" }])), ...asArguments(facts) });
+
+/**
+ * What code reads better than a small model in the words that the model chose: which floor
+ * they name, and that "just me and the cat" is one person. Undefined when it is not sure.
+ */
+export function readBetter(field, words, value) {
+  if (field === "people") return ALONE.test(words.trim()) ? 1 : undefined;
+  // No stairs at all: then it is the ground floor, or there is a lift.
+  if (!/_stairs/.test(field) || !(value > 0) || FLIGHTS.test(words)) return undefined;
+  const named = FLOOR_NAMES.flatMap((names, at) => (names.test(words) ? [at + 1] : []));
+  return named.length === 1 ? named[0] : undefined;
+}
 
 /** The value of one field in a few English words about it, or undefined. */
 export function readValue(field, words) {

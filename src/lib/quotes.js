@@ -73,13 +73,18 @@ function placeOf(wanted, text, from = 0) {
   return at;
 }
 
+/** English numbers in both spellings. Small models copy "2 bed" as "two bed". A number alone proves too little for that. */
+const SPELLINGS = Object.entries({ one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", first: "1st", second: "2nd", third: "3rd", fourth: "4th", fifth: "5th" });
+const OTHER_SPELLING = new Map(SPELLINGS.flatMap(([word, sign]) => [[word, sign], [sign, word]]));
+const respelled = (quote) => (/\S\s+\S/.test(quote) ? quote.replace(/[\p{L}\p{N}]+/gu, (word) => OTHER_SPELLING.get(word.toLowerCase()) ?? word) : "");
+
 /**
  * Look a quote up in its source and return the source's own words, or "" when they are not
  * there. Small models copy a foreign word with a wrong ending now and then, so one letter
- * in six may differ. Numbers may not.
+ * in six may differ. Numbers may not, but "two" and "2" are the same number.
  */
 export function findWords(quote, source) {
-  return findOnePiece(quote, source) || findPieces(quote, source);
+  return findOnePiece(quote, source) || findOnePiece(respelled(quote), source) || findPieces(quote, source);
 }
 
 /**
@@ -129,15 +134,16 @@ const longNumbers = (text) => [...text.replace(/(\d)[ ,.](?=\d{3}\b)/g, "$1").ma
  *
  * @param {{field:string, value:unknown, quote:string}[]} facts what the agent filed
  * @param {string} source the text it read
- * @param {{areas?:object, fields?:string[], reread?:(field:string, words:string)=>unknown, about?:""|"home"|"want", sure?:boolean}} options
- *   the area names, the fields allowed, a reader for values that came as plain words, and
- *   `about` for the visitor's own words, who may tell one thing at a time: is it about the
- *   home now, or the home next? `sure` when the text has the words of only one of them.
- *   A note on a noticeboard tells both, so it needs neither
+ * @param {{areas?:object, fields?:string[], reread?:(field:string, words:string)=>unknown, correct?:(field:string, words:string, value:unknown)=>unknown, about?:""|"home"|"want", sure?:boolean}} options
+ *   the area names, the fields allowed, `reread` for values that came as plain words, and
+ *   `correct` for what code reads better in the words. `about` is for the visitor's own
+ *   words, who may tell one thing at a time: is it about the home now, or the home next?
+ *   `sure` when the text has the words of only one of them. A note on a noticeboard tells
+ *   both, so it needs neither
  * @returns {{kept:{field,value,quote}[], dropped:{field,value,quote,why}[], doubled:{field,value,quote}[]}}
  *   `doubled` are facts whose words already count for another field, so nothing is lost
  */
-export function checkFacts(facts, source, { areas = {}, fields = Object.keys(FIELDS), reread = () => undefined, about = "", sure = false } = {}) {
+export function checkFacts(facts, source, { areas = {}, fields = Object.keys(FIELDS), reread = () => undefined, correct = () => undefined, about = "", sure = false } = {}) {
   const kept = [];
   const dropped = [];
   const seen = new Set();
@@ -160,7 +166,7 @@ export function checkFacts(facts, source, { areas = {}, fields = Object.keys(FIE
     }
     if (value === undefined) { drop("The value does not make sense for this field."); continue; }
     seen.add(field);
-    kept.push({ field, value, quote: words });
+    kept.push({ field, value: correct(field, words, value) ?? value, quote: words });
   }
   const doubled = [];
   for (const find of about ? [neverTold, toldForBoth, mixedUpDays] : [toldForBoth, mixedUpDays]) for (const fact of find(kept, source, about, sure)) doubled.push(...kept.splice(kept.indexOf(fact), 1));

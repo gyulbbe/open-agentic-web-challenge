@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { readPlainly, readValue, saysAlso } from "../src/site/js/plain-reader.js";
+import { readBetter, readPlainly, readValue, saysAlso } from "../src/site/js/plain-reader.js";
 import { VISITORS } from "../src/site/js/visitors.js";
 import { checkFacts } from "../src/lib/quotes.js";
 import { AREA_ALIASES, readBoardCard } from "../src/lib/town-story.js";
@@ -28,7 +28,11 @@ for (const [question, answer, expected] of [
   ["How many flights of stairs could you manage?", "none", { want_stairs_max: "0" }],
   ["Which areas would you move to?", "Hill or Harbour", { want_areas: "hill, harbour" }],
   ["What is the most rent you could pay?", "600", { want_rent_max: "600" }],
-  ["How many bedrooms does your home have now?", "Tell me about MC-08 and SB-19", { home_number: "MC-08" }],
+  ["How many bedrooms does your home have now?", "Tell me about MC-08 and SB-19", {}],
+  ["How many bedrooms does your home have now?", "I'm in MC-08", { home_number: "MC-08" }],
+  ["", "I'm in HR-12, can you tell me about MC-08?", { home_number: "HR-12" }],
+  ["", "Hello, I want to ask about swapping HR-12.", { home_number: "HR-12" }],
+  ["", "Zeig mir bitte CQ-05.", {}],
   // Something else than what was asked.
   ["What is the most rent you could pay?", "Actually my rent is £451.", { home_rent: "451" }],
   ["What is the most rent you could pay?", "We'd take the Hill too.", { want_areas: "hill" }],
@@ -43,7 +47,21 @@ test("words that add something, in several languages", () => {
   for (const text of ["It is too expensive in Ropewalks, so Millrace", "Only Millrace.", "Nur Millrace"]) assert.ok(!saysAlso(text), text);
 });
 
+test("code counts the floors that a small model miscounts", () => {
+  for (const [words, floor] of [["en un segundo sin ascensor", 2], ["tercera planta", 3], ["drugie piętro bez windy", 2], ["trzecim piętrze", 3], ["im dritten Stock", 3], ["au deuxième étage", 2], ["terceiro andar", 3], ["quarto piano", 4], ["tweede verdieping", 2], ["2nd floor", 2]]) assert.equal(readBetter("home_stairs", words, 1), floor, words);
+  // Not sure: two floors, flights that are counted, a lift, and languages where the first floor is the ground.
+  for (const [words, value] of [["second or third floor", 2], ["third floor, two flights", 2], ["zweiter Stock, drei Treppen", 3], ["segundo con ascensor", 0], ["третій поверх", 2], ["najwyżej jedno piętro", 1], ["dos cuartos", 1]]) assert.equal(readBetter("home_stairs", words, value), undefined, words);
+  assert.equal(readBetter("home_beds", "second bedroom", 1), undefined);
+  for (const words of ["Just me and the cat", "it's just me now", "just me"]) assert.equal(readBetter("people", words, 2), 1, words);
+  for (const words of ["just me and my son", "just me and the cat and my mum"]) assert.equal(readBetter("people", words, 2), undefined, words);
+});
+
 const read = (file) => JSON.parse(readFileSync(new URL(`../src/desks/${file}`, import.meta.url), "utf8"));
+
+test("code reads no floor on the noticeboard otherwise than its key", () => {
+  for (const { id, facts } of read("canal-quarter/cards.json")) for (const [field, value, words] of facts) if (["home_stairs", "want_stairs_max", "people"].includes(field)) assert.ok([undefined, Number(value)].includes(readBetter(field, words, Number(value))), `${id} ${field}: ${words}`);
+});
+
 const published = [...["harbour-row", "millrace", "saint-brigids"].flatMap((name) => read(`${name}/homes.json`)), ...read("canal-quarter/cards.json").map(readBoardCard)];
 
 for (const [key, { home, says }] of Object.entries(VISITORS)) {

@@ -12,6 +12,9 @@ const SAVE = "call website_save_card with";
 const TABLE = "call website_read_table";
 /** Questions about the rent, which a small model takes for one about the law. */
 const RENT = /(?<!what if .*)\bpay (?:more|less)\b|\bhow much\b.*\b(?:rent|pay)\b/i;
+const HOME = /\b[A-Z]{2}-\d{2}\b/;
+/** "Ask Saint Brigid's whether SB-19 takes four flights" wants a landlord asked, not the table read. */
+const ASK_THEM = /(?:^|[,;] |\bplease |\byou (?:please )?)(?:ask|find out from|check with)\b|(?<!\p{L})(?:frage?n?|pregunt\p{L}+|demande[rz]?|chied\p{L}+|pergunt\p{L}+|zapyta\p{L}+|vra(?:ag|gen))(?!\p{L})/iu;
 
 /**
  * @param {string} message what the visitor wrote
@@ -46,7 +49,10 @@ export function pageLine(message, { do: now, say, field, call }, foreign = "") {
   if (call && answer) return `The visitor says ${answer} to the last question: call ${answer === "yes" ? step : "website_read_table."} ${then}`;
   if (cardIsOpen && message.length > 60 && !onlyAsks) return story;
   if (asks && RENT.test(message)) return `The visitor asks about a rent: ${TABLE}. ${then}`;
-  if (onlyAsks && /\b[A-Z]{2}-\d{2}\b/.test(message)) return `The visitor asks about a home: ${TABLE}, or go_between if they want a landlord asked. ${then}`;
+  if (HOME.test(message) && facts.length < 3) {
+    if (ASK_THEM.test(message)) return `The visitor wants a landlord asked about a home: call go_between with their question. ${then}`;
+    if (onlyAsks || !facts.length) return `The visitor asks about a home: ${TABLE}, or go_between if they want a landlord asked. ${then}`;
+  }
   // No word about the next step here: a small model takes it for the answer to any question.
   if (onlyAsks || (asks && !facts.length)) return `Do not answer from memory. Call the one tool that knows. ${then}`;
   if (!cardIsOpen) {

@@ -116,6 +116,14 @@ test("a slightly wrong copy becomes the source's own words", () => {
   assert.equal(findWords("Mieszkamy z jedna sypialnia", "Mieszkamy z jedną sypialnią na Canalside"), "Mieszkamy z jedną sypialnią");
 });
 
+test("a number counts in both spellings, when it does not stand alone", () => {
+  const text = "theres 4 of us in a 2 bed on the third floor, 505 a month. One bedroom is a box room.";
+  assert.equal(findWords("two bed", text), "2 bed");
+  assert.equal(findWords("Four of us", text), "4 of us");
+  assert.equal(findWords("3rd floor", text), "third floor");
+  for (const wrong of ["three bed", "3 of us", "2nd floor", "1", "four"]) assert.equal(findWords(wrong, text), "", wrong);
+});
+
 test("the pattern check flags every risky card on the board and no honest one", () => {
   for (const { id, note, warnings = [] } of board) {
     const kinds = plainWarnings(note).map((one) => one.kind);
