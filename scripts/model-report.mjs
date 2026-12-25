@@ -8,6 +8,8 @@
 //                                                   format is that of docs/evidence/fresh-messages.json
 //   npm run report -- --stand-in 12                 a script with the habits of a large model,
 //                                                   which thinks for 12 seconds before each answer
+//   npm run report -- --browser firefox             or webkit, the engine of Safari. Playwright brings
+//                                                   them: npx playwright-core install firefox webkit
 //
 // Needs the local build and its server (npm run dev) and Google Chrome. A provider's key
 // comes from the environment, as MODEL_KEY. Everything goes through the real page: the same
@@ -15,13 +17,13 @@
 
 import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
-import { chromium } from "playwright-core";
+import * as playwright from "playwright-core";
 import { checkWarnings, WARNINGS } from "../src/lib/quotes.js";
 import { NO_NUMBER } from "../src/lib/swap-card.js";
 import { DOOR, FIFTH, FIRST, PEOPLE, QUESTIONS, STORY, TALKS, WORLD } from "./model-report-tasks.mjs";
 import { standIn } from "./stand-in.mjs";
 
-const { values: options } = parseArgs({ options: { "stand-in": { type: "string" }, router: { type: "string", default: "" }, model: { type: "string", default: "" }, site: { type: "string", default: "http://localhost:4100/" }, part: { type: "string", default: "first,cards,talks,notes,questions,story,fifth,door" }, runs: { type: "string", default: "1" }, share: { type: "string", default: "1/1" }, tasks: { type: "string", default: "" }, verbose: { type: "boolean", default: false } } });
+const { values: options } = parseArgs({ options: { "stand-in": { type: "string" }, router: { type: "string", default: "" }, model: { type: "string", default: "" }, site: { type: "string", default: "http://localhost:4100/" }, part: { type: "string", default: "first,cards,talks,notes,questions,story,fifth,door" }, runs: { type: "string", default: "1" }, share: { type: "string", default: "1/1" }, tasks: { type: "string", default: "" }, browser: { type: "string", default: "chrome" }, verbose: { type: "boolean", default: false } } });
 if (!options.site.endsWith("/")) options.site += "/";
 const read = async (file) => JSON.parse(await readFile(new URL(`../${file}`, import.meta.url), "utf8"));
 const [share, shares] = options.share.split("/").map(Number);
@@ -44,8 +46,8 @@ class Visit {
   static async open(browser, { withFifth = false } = {}) {
     const visit = new Visit();
     const context = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
-    // A public site may only call a model on this computer when the visitor allows it.
-    await context.grantPermissions(["local-network-access"], { origin: new URL(options.site).origin }).catch(() => {});
+    // In Chrome a public site may only call a model on this computer when the visitor allows it.
+    if (options.browser === "chrome") await context.grantPermissions(["local-network-access"], { origin: new URL(options.site).origin }).catch(() => {});
     // The site may live in a folder, as it does on GitHub Pages.
     await context.addInitScript(() => { window.siteModule = (path) => import(new URL(path, document.baseURI).href); });
     visit.page = await context.newPage();
@@ -283,7 +285,7 @@ const PARTS = {
   fifth: async (browser) => tell(await Visit.open(browser, { withFifth: true }), FIFTH),
 };
 
-const browser = await chromium.launch({ channel: "chrome", headless: true });
+const browser = await (options.browser === "chrome" ? playwright.chromium.launch({ channel: "chrome" }) : playwright[options.browser].launch());
 const perfect = { first: (line) => line.startsWith(`${first.length} of`), world: () => true, cards: () => true, talks: (line) => / 0 wrong, 0 missed/.test(line), notes: () => true, questions: (line) => line.startsWith(`${questions.length} of`), story: (line) => line.startsWith(`${STORY.length} of`), fifth: (line) => line.startsWith(`${FIFTH.length} of`), door: (line) => line.startsWith(`${door.length} of`) };
 for (let run = 1; run <= Number(options.runs); run += 1) {
   for (const part of options.part.split(",")) {

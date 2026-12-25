@@ -36,6 +36,10 @@ for (const [says, topic] of [
   ["Does my landlord have to agree?", ""], ["Do landlords have to say yes?", ""], ["Will the landlord take my cat?", ""], ["What does my landlord want from me?", ""], ["Would the landlord like to see the papers?", ""], ["Which council is Harbour Row?", ""],
   ["What if a landlord's site is hostile?", "scams"], ["Who is liable if something goes wrong?", "limits"], ["How do sites find each other?", "tech"], ["Is there a registry of agents?", "tech"], ["How do you make money?", "cost"], ["Who funds this?", "cost"], ["Who pays for the removal van?", ""], ["Can I cancel?", "yes"], ["What if somebody dies before the move?", "yes"],
   ["We have a housing system with 20,000 homes. How do we integrate?", "join"], ["Is this ring legally binding now?", "yes"],
+  ["Did the AI read the notes?", "ai"], ["Which model read the notes?", "ai"], ["Do you read the notes yourself?", "ai"], ["How did you read the Portuguese note?", "ai"], ["How long does a model take?", "ai"], ["How long does the story take?", "ai"],
+  ["What did the notes say?", ""], ["What did you read in the note?", ""], ["How many notes did you read?", ""], ["Can we read the notes too?", ""],
+  ["We can move at the last minute", ""], ["What if somebody drops out at the last minute?", "limits"], ["We are left out in the cold, need a bigger home", ""], ["Who gets left out?", "fair"],
+  ["Do they live at the same address?", ""], ["Are landlords allowed to use my data?", "privacy"], ["Does a landlord want pets?", ""], ["Would a housing association want references?", ""], ["Do landlords want this?", "landlords"],
   ["Hello, I live in a one bedroom flat.", ""], ["What's the flat MC-08 like?", ""], ["What comes next?", ""], ["Yes, please.", ""], ["Can you help me find a ring?", ""], ["Who has said yes so far?", ""],
   ["When do I get the key to the new flat?", ""], ["Does my landlord keep the key?", ""], ["Do I need the keys on the day?", ""],
 ]) test(`"${says}" is about ${topic || "something else"}`, () => assert.equal(aboutTopic(says), topic));

@@ -53,7 +53,7 @@ const ASKS = {
     /^(?!.*\b(?:web)?sites?\b).*\b(?:landlord|council)\b.*(?:n't|\bnot|\bnever)\b.*\b(?:answer|reply|answers|replies|answered|replied)\b/i,
     /(?:n't|\bnot|\bnever)\b.*\b(?:answered|replied)\b.*\blaw\b/i,
     /\btime limit\b|\bwhen (?:will|do|would) (?:i|we) (?:hear|get (?:an answer|a reply|a decision))\b/i,
-    /\bhow long\b.*\btakes?\b(?!.*\b(?:find|search|read|models?|ai|agents?|demo|story)\b)/i,
+    /^(?!.*\b(?:find|search|read(?:ing)?|models?|ai|agents?|demo|story)\b).*\bhow long\b.*\btakes?\b/i,
   ],
   permission: [
     /\b(?:landlords?|councils?)\b.*\b(?:refus(?:e[sd]?|al)|says? (?:no|yes)|said (?:no|yes)|agree[sd]?|object(?:s|ed)?|reject(?:s|ed)?|stops?|den(?:y|ies|ied)|blocks?|approves?)\b/i,

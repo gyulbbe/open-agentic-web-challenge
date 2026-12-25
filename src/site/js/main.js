@@ -43,7 +43,7 @@ class Page {
   async start() {
     this.activity = new Activity(at("#activity"), { desks });
     this.table = new RingTable(at("#ring"), { areas });
-    this.reading = new Reading(at("#ring"), { areas });
+    this.reading = new Reading(at("#ring"), { areas, onEnd: () => this.draw() });
     this.steps = new Steps(at("#steps"), { notebook, areas, isDemo: () => this.room?.isDemo, onPaste: (field) => this.paste(field), onDoor: (address) => this.addDoor(address), linkFor: (ring) => this.ringLink(ring) });
     this.dialogs = new Dialogs({ explainVisit: (info) => this.explainVisit(info), describe: (item) => this.describe(item) });
     const askVisits = this.dialogs.askVisits.bind(this.dialogs);
@@ -199,6 +199,8 @@ class Page {
   /** The next step in a sentence, with its button. `papers` is the link to a signed ring that the visitor hands in themselves. */
   drawNext(next, papers) {
     const busy = this.room.isBusy;
+    // Nobody can begin as somebody else while the agents work for the one before.
+    for (const button of document.querySelectorAll("#people button, [data-be]")) button.disabled = busy;
     const { refusals } = notebook;
     const no = refusals.length ? `${list.format(refusals)} said no. ` : "";
     const work = this.reading.isOn ? "An agent reads the notes, one at a time. It cannot send anything, whatever a note says." : "The agents are at work. The chat shows what they are doing.";

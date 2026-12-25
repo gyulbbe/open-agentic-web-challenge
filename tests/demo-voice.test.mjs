@@ -25,6 +25,9 @@ test("everybody from Saltmere starts with their card", () => {
 for (const [says, tool] of [
   ["Knock on the doors and look for a ring.", "door_knocker"],
   ["Read the handwritten notes that could open a ring.", "card_reader"],
+  ["Can you read the notes?", "card_reader"],
+  ["Did the AI read the notes?", "website_explain_page"],
+  ["I can only move at the last minute in June", "website_save_card"],
   ["What if I gave a little? Which small change would open rings?", "website_what_if"],
   ["Am I allowed to swap my council home in a ring of four?", "website_look_up_rights"],
   ["What are my rights in Sweden?", "website_look_up_rights"],

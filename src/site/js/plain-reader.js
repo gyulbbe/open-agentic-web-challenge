@@ -146,7 +146,7 @@ const ALWAYS = [
   rule("move_to", `${MONTH} ?(?:to|until|till|and|-|–) ?(?:the )?(end of )?${DAY}${MONTH}`, (m) => dayOf(m[3], m[4], !m[3])),
   rule("move_from", `from ${DAY}${MONTH}`, (m) => dayOf(m[1], m[2], false)),
   rule("move_to", `(?:until|till|to) (?:the )?(end of )?${DAY}${MONTH}`, (m) => dayOf(m[2], m[3], !m[2])),
-  ...["move_from", "move_to"].map((field, last) => rule(field, `\\bmove (?:out |home )?in ${MONTH}`, (m) => dayOf("", m[1], last))),
+  ...["move_from", "move_to"].map((field, last) => rule(field, `\\bmove (?:out |home |at (?:the )?(?:last (?:minute|moment)|short notice) )?in ${MONTH}`, (m) => dayOf("", m[1], last))),
   rule("move_to", BEFORE, endBefore),
 ];
 

@@ -18,7 +18,7 @@ const ASKS = [
   )],
   ["landlords", any(
     // Why any of them would, and not what the visitor's own one has to do.
-    /^(?!.*\b(?:my|our|your|their|his|her|the) (?:landlord|council)\b).*\b(?:why|would|will|do|does|should|has|have|is|are)\b.*\b(?:landlords?|councils?|housing associations?)\b.*\b(?:uses?|used|adopt(?:ed)?|wants?|join(?:ed)?|publish|share|open up|benefit|gain|bother|care|interested|take part|taken part|sign(?:ed)? up)\b/,
+    /^(?!.*\b(?:my|our|your|their|his|her|the) (?:landlord|council)\b).*\b(?:why|would|will|do|does|should|has|have|is|are)\b.*\b(?:landlords?|councils?|housing associations?)\b.*\b(?:(?:uses?|used|wants?)(?= (?:this|it|that|such|agents?)\b|\W*$)|adopt(?:ed)?|join(?:ed)?|publish|share(?!.*\b(?:my|our) )|open up|benefit|gain|bother|care|interested|take part|taken part|sign(?:ed)? up)\b/,
     /\bin it for\b.*\b(?:landlords?|councils?|housing associations?|them)\b|\bincentives?\b|\b(?:convince|persuade)\b.*\b(?:landlords?|councils?|housing associations?)\b|\b(?:landlords?|councils?|housing associations?)\b.*\b(?:gets?|benefits?|gains?)\b.*\b(?:out of|from) (?:this|it)\b|\b(?:nobody|no one|no landlords?)\b.*\bjoins?\b/,
   )],
   ["scams", any(
@@ -43,15 +43,17 @@ const ASKS = [
     /\bhow well (?:does|do|did)\b.*\bwork\b|\bhow (?:do|did|have) you (?:test|measure|evaluate)\w*\b|\b(?:benchmark|evaluat|success rate|test result)\w*\b/,
   )],
   ["fair", any(
-    /^(?=.*(?:\?|\b(?:how|is|are|does|do|what|why|who)\b))(?!.*\b(?:rents?|prices?)\b).*(?:\b(?:un)?fair(?:ness|er|ly)?\b(?! enough)|\bdiscriminat\w*|\bbias(?:ed|es)?\b|\bprejudic\w*|\bfavou?r(?:s|ed|itism)\b|\bdisabled (?:people|tenants?|residents?|users?|households?)\b|\b(?:left behind|left out)\b)/,
+    // A question, and not "We are left out in the cold".
+    /^(?=.*\?|\W*(?:how|is|are|isn['’]t|aren['’]t|does|do|what|why|who|which)\b)(?!.*\b(?:rents?|prices?)\b).*(?:\b(?:un)?fair(?:ness|er|ly)?\b(?! enough)|\bdiscriminat\w*|\bbias(?:ed|es)?\b|\bprejudic\w*|\bfavou?r(?:s|ed|itism)\b|\bdisabled (?:people|tenants?|residents?|users?|households?)\b|\b(?:left behind|left out)\b)/,
     /\bwho (?:decides|chooses|picks)\b.*\bwho\b|\bwho (?:gets|comes|goes) first\b|\b(?:which|what) rings?\b.*\b(?:come|comes|shown?|offered) first\b/,
   )],
   ["separate", any(
     /\b(?:web)?sites?\b.*\b(?:really|truly|actually|genuinely)? ?(?:separate|independent)\b|\b(?:separate|independent)\b.*\b(?:web)?sites?\b.*\?|\breally (?:four|five|\d|several|separate|different|independent)\b.*\b(?:web)?sites?\b/,
-    /\b(?:sites?|websites?|landlords?|desks?|agents?|they|all|everything)\b.*\bsame (?:web )?(?:address|origin|domain|host|server|url|repo(?:sitory)?)\b|\b(?:one|single|same) (?:origin|domain|url|repo(?:sitory)?)\b|\bgithub pages\b|\bcross-?origin\b/,
+    /^(?!.*\b(?:live[sd]?|living|mov(?:e[sd]?|ing)|stay(?:s|ed|ing)?|homes?|flats?|parents|mum|dad)\b).*\b(?:sites?|websites?|landlords?|desks?|agents?|they|all|everything)\b.*\bsame (?:web )?(?:address|origin|domain|host|server|url|repo(?:sitory)?)\b|\b(?:one|single|same) (?:origin|domain|url|repo(?:sitory)?)\b|\bgithub pages\b|\bcross-?origin\b/,
   )],
   ["limits", any(
-    /\b(?:on (?:the )?moving day|(?:at the )?last (?:minute|moment))\b/,
+    // "What if somebody drops out at the last minute?", and not "We can move at the last minute".
+    /^(?=.*\?|\W*(?:(?:but|and|so) )?(?:what|why|how|who)\b).*\b(?:moving day|last (?:minute|moment))\b/,
     /\bsign(?:s|ed|ing)?\b.*\b(?:for (?:somebody|someone|others?|another|everybody|everyone)|(?:one|same) (?:browser|computer|person|phone)|twice)\b|\bpretend\w*\b|\bimpersonat\w*\b|\b(?:one person|somebody|someone|anybody|anyone)\b.*\bsign\b.*\bfor\b/,
     /\b(?:limits|limitations?|drawbacks?|downsides?|weakness(?:es)?|disadvantages?)\b|\bwhat\b.*\b(?:can(?:['’]t|not| not)|could|might)\b.*\b(?:it|this|you|the page) do\b|\bgo(?:es)? wrong\b/,
     /\bwho(?:['’]s| is| are| would be| will be)?\b.*\b(?:liable|responsible|accountable|to blame)\b(?!.*\brepairs?\b)|\bliability\b/,
@@ -109,6 +111,9 @@ const ASKS = [
     /\b(?:make|makes|making|earn|earns) (?:any |your |some )?money\b|\bbusiness (?:model|plan|case)\b|\bmoneti[sz]\w*|\brevenue\b|\bprofit\w*|\bfund(?:ed|ing)\b|\bsustainab\w+/,
   )],
   ["ai", any(
+    // "Did a model read the notes?", and not what they say or what happens after that.
+    /^(?!.*\b(?:many|all|every|out|after|before|once|if|why|should|i|we|read in)\b).*\b(?:who|which|what|how|did|do|does)\b.*\bread(?:s|ing)?\b.*\b(?:notes?|cards?|adverts?|(?:notice)?board)\b/,
+    /\bhow (?:long|fast|quick(?:ly)?|slow(?:ly)?)\b.*\b(?:models?|ai|agents?|demo|story)\b/,
     /\b(?:is|are) (?:this|it|that|you|there)\b.*\b(?:ai|bot|robot|chatbot|human|machine|person)\b|\bam i (?:talking|speaking|writing|chatting) (?:to|with)\b/,
     /\b(?:what|which)(?: (?:kind|sort) of)?(?: language)? (?:ai|models?|llms?)\b|\b(?:use|connect|add|plug in|switch|change)\b(?: \w+)? (?:ai|(?:ai |language |real )?models?|llms?)\b/,
     /\b(?:own|real) (?:ai|(?:language )?models?|llms?)\b|\bown key\b|\b(?:local|small(?:er)?|big(?:ger)?|large(?:r)?|other|open) (?:models?|llms?)\b|\b(?:chat)?gpt\b|\b(?:openai|claude|gemini|llama|mistral|qwen|ollama|openrouter|otari)\b/,

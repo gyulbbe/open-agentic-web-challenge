@@ -157,8 +157,8 @@ export class Steps {
     const notes = [...notebook.notes.values()].filter((note) => note.state !== "unread" || notebook.adverts.some((card) => card.id === note.id));
     const best = notebook.best;
     const read = notes.filter((note) => note.state !== "unread").length;
-    // What was set aside comes first, then what made a ring possible: somebody may want to see why.
-    const rank = (note) => (note.state === "aside" ? 0 : note.closes ? 1 : 2);
+    // What was set aside comes first, then what stands in the best ring: somebody may want to see why.
+    const rank = (note) => (note.state === "aside" ? 0 : best?.homes.includes(note.id) ? 1 : 2);
     const order = [...notes].sort((a, b) => rank(a) - rank(b));
     line.textContent = notebook.homesSeen ? `${notebook.rings.length} ${notebook.rings.length === 1 ? "ring" : "rings"} possible${notebook.aside.length ? `, ${notebook.aside.length} set aside` : ""}, ${read} ${read === 1 ? "note" : "notes"} read` : "";
     fill(body,
@@ -166,7 +166,7 @@ export class Steps {
       notebook.aside.length ? h("div", { class: "flex flex-wrap items-center gap-3" }, `You set ${notebook.aside.length === 1 ? "a ring" : `${notebook.aside.length} rings`} aside.`, notebook.aside.map((ring) => h("button", { type: "button", class: "button-quiet", onclick: () => notebook.takeBack(ring) }, `Offer ${ring.code} again`))) : null,
       notebook.unasked.map((ring) => h("div", { class: "flex flex-wrap items-center gap-3" }, `You did not want to ask ${notebook.desks[ring.question.desk].name} about ${ring.question.home}.`, h("button", { type: "button", class: "button-quiet", onclick: () => notebook.takeBack(ring) }, "Offer the question again"))),
       notes.length ? [h("h3", { id: "notes", class: "scroll-mt-3 pt-2 font-bold outline-none", tabindex: "-1" }, "What the notes say"),
-        this.isDemo() && notebook.lists.size ? h("p", { class: "text-sm" }, "The demo voice is a script and cannot read. For each card it repeats what Qwen3-VL 4B, a small open model, filed when it read the cards on 25 December 2026, mistakes and all. A model of your own reads each card itself.") : null,
+        this.isDemo() && notebook.lists.size ? h("p", { class: "text-sm" }, "The demo voice is a script and cannot read. For each card from the union's board it repeats what Qwen3-VL 4B, a small open model, filed when it read them on 25 December 2026, mistakes and all. In an advert that you paste it finds only simple English. A model of your own reads everything itself.") : null,
         h("ul", { class: "grid gap-5 sm:grid-cols-2" }, order.map((note) => this.note(note))),
         h("a", { class: "button-quiet mt-2 self-start no-underline", href: "#table" }, "Back to the ring")] : null);
   }
@@ -198,7 +198,7 @@ export class Steps {
     const against = note.dropped.filter(({ why }) => why === LISTED).length;
     const unsaid = note.dropped.length - against;
     return h("li", { class: `relative border border-line bg-panel p-4 shadow-md ${note.state === "aside" ? "border-2 border-warn" : ""}` },
-      h("p", { class: "flex flex-wrap items-center justify-between gap-2 font-mono text-sm" }, noteTitle(note), note.state === "aside" ? h("strong", { class: "bg-warn px-1.5 text-panel" }, "Set aside") : note.closes ? h("strong", { class: "bg-good px-1.5 text-panel" }, "Closes a ring") : h("span", { class: "text-soft" }, note.state === "unread" ? "not read yet" : `${note.facts.length} facts`)),
+      h("p", { class: "flex flex-wrap items-center justify-between gap-2 font-mono text-sm" }, noteTitle(note), note.state === "aside" ? h("strong", { class: "bg-warn px-1.5 text-panel" }, "Set aside") : this.notebook.best?.homes.includes(note.id) ? h("strong", { class: "bg-good px-1.5 text-panel" }, "In your ring") : h("span", { class: "text-soft" }, note.state === "unread" ? "not read yet" : `${note.facts.length} facts`)),
       h("div", { class: "mt-2" }, noteWords(note, this.areas)),
       note.warnings.length ? h("ul", { class: "mt-3 space-y-1 border-t border-line pt-2 text-sm" }, note.warnings.map((one) => h("li", { class: "font-bold text-warn" }, WARNINGS[one.kind].label))) : null,
       unsaid ? h("p", { class: "mt-2 text-sm text-soft" }, `${unsaid} left out: the note does not say so.`) : null,

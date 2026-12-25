@@ -45,6 +45,12 @@ const RINGS = new RegExp([
   "\\b(?:can|could|would|does|will|is there) (?:any|some)(?:body|one)\\b.*\\b(?:swap|wants?|takes?)\\b", "\\b(?:can|could|may)\\b.*\\b(?:i|we)\\b.*\\b(?:swap|move|exchange)\\b",
 ].join("|"), "i");
 
+/** The best ring in a sentence or two. */
+function ringLine(facts) {
+  const [best] = facts.best_rings ?? [];
+  return best ? `**${best.ring}** joins ${best.homes} homes. ${best.moves}. Everybody moves once, ${dates(best.dates)}.` : noRing(facts);
+}
+
 /** What the visitor's card says now. */
 const cardLine = ({ visitor: { home, is, wants, dates: days } }) => {
   if (![is, wants, days].some((words) => /\d|[A-Z]|studio|no steps|pets/.test(words))) return "Your card is still empty. Tell me about your home in your own words, and I fill it in.";
@@ -68,11 +74,12 @@ const TALK = [
   [MY_CARD, cardLine],
   [/\bwhy\b.*\b(?:this|that|the first) (?:one|ring|choice|order)\b|\bwhy (?:me|us|them|these)\b/i, ({ best_rings: [best] = [] }) => (best ? "Because every home in it suits the household that moves in, on all of the facts that people gave. When several rings are possible, I put first the one in which the least lucky household still does best, and then the shorter one." : "")],
   [/\bwhen\b.*\b(?:move|start|happen|keys?)\b|\b(?:what|which) (?:date|day|month)s?\b|\bhow soon\b/i, ({ best_rings: [best] = [] }) => (best ? `You would move ${dates(best.dates)}, if ${best.said ? "" : "everybody says yes and "}every landlord agrees in writing. Those are the days that suit all ${best.homes} households in the ring.` : "There is no ring yet, so there is no date. The days that suit every household in a ring come from their cards.")],
-  [/\bnotes?\b|\badverts?\b|\bwho wrote\b|\bwhy\b.*\bread them\b/i, ({ lists }) => { const board = lists.find(({ landlord }) => /Canal Quarter/.test(landlord)); return `People pinned up notes in their own words, in 15 languages, on [the board of ${board.landlord}](${board.link}). I read those that could close a ring for you, if they say the right thing. Every note that I have read stands under “Notes and rings”, with the words I used marked.`; }],
+  [/\bnotes?\b|\badverts?\b|\bwho wrote\b|\bwhy\b.*\bread them\b/i, ({ lists }) => { const board = lists.find(({ landlord }) => /Canal Quarter/.test(landlord)); return `People pinned up notes in their own words, in 15 languages, on [the board of ${board.landlord}](${board.link}). Only those that could close a ring for you are read, if they say the right thing. Every note that has been read stands under “Notes and rings”, with the words that count marked.`; }],
   [/\bcheck\w*\b.*\bsignatures?\b|\bsignatures?\b.*\bcheck/i, ({ handed_in: to }) => (to ? `Yes. ${to.to} checked every signature again, in its own window, before it gave you the reference ${to.reference}.` : "This page checks every signature as soon as it is there. Your landlord checks them all again when you hand the ring in.")],
-  [/\bhow many (?:homes|flats|houses|cards|households|people)\b|\bhow big is (?:the|this) town\b|\b(?:most|fewest|biggest|largest|longest|smallest|shortest)\b.*\b(?:homes|flats|list|landlord)\b|\b(?:landlord|list|desk|door)s?\b.*\b(?:most|fewest|biggest|largest|longest|smallest)\b/i, (facts) => { const came = cameIn(facts); return came.length ? `${came.reduce((sum, { homes }) => sum + homes, 0)} homes are on the lists that came in: ${came.map(({ landlord, homes }) => `${homes} from ${landlord}`).join(", ")}.` : "No list has come in yet, so I know of no homes."; }],
+  [/\bhow many (?:homes|flats|houses|cards|households|people)\b(?!.*\brings?\b(?! road))|\bhow big is (?:the|this) town\b|\b(?:most|fewest|biggest|largest|longest|smallest|shortest)\b.*\b(?:homes|flats|list|landlord)\b|\b(?:landlord|list|desk|door)s?\b.*\b(?:most|fewest|biggest|largest|longest|smallest)\b/i, (facts) => { const came = cameIn(facts); return came.length ? `${came.reduce((sum, { homes }) => sum + homes, 0)} homes are on the lists that came in: ${came.map(({ landlord, homes }) => `${homes} from ${landlord}`).join(", ")}.` : "No list has come in yet, so I know of no homes."; }],
   // A code that is on nobody's table, such as the one of a ring that has fallen apart.
   [/\b[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}\b/, ({ best_rings: best = [] }, request) => { const [code] = /\b[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}\b/.exec(request); const ring = best.find((one) => one.ring === code); return ring ? ringLines([ring]) : `There is no ring ${code} on the table now.`; }],
+  [/\bhow many (?:homes|flats|houses|cards|households|families|people|moves)\b.*\brings?\b(?! road)/i, ringLine],
   [RINGS, (facts) => {
     const { possible_rings: count = 0, best_rings: best = [] } = facts;
     if (!best.length) return noRing(facts);
@@ -80,12 +87,13 @@ const TALK = [
     return `${count === 1 ? "One ring is" : `${count} rings are`} possible. ${best.length > 1 ? "These suit you best" : "It goes like this"}:\n${ringLines(best)}`;
   }],
   // "Why did he say no?"
-  [/\bwhy\b.*\b(?:say|said|answer(?:ed)?|refused?|drop(?:ped)?|out)\b/i, ({ answers }) => (Array.isArray(answers) ? answers : []).filter(({ said }) => said === "no").map(({ home, name, words }) => `${name} (${home}) said no: “${words}”`).join(" ")],
+  [/\bwhy\b.*\b(?:say|said|answer(?:ed)?|refused?|drop(?:ped)?|out|br[eo]a?ke?n?|fail(?:ed)?|f[ae]ll(?:en)? apart)\b|\bwhat(?:['’]s| is| has| went| happened| did| broke)?\b.*\b(?:wrong|happened|broke)\b/i, ({ answers }) => (Array.isArray(answers) ? answers : []).filter(({ said }) => said === "no").map(({ home, name, words }) => `${name} (${home}) said no: “${words}”`).join(" ")],
   [/\bwhy\b.*\b(?:no|not|none|nothing|nobody|didn't|doesn't|isn't|can't)\b/i, ({ best_rings: best }) => (best && !best.length ? "In a ring every home has to fit the household that moves in: bedrooms, stairs, area, rent, pets and dates, and the landlords' house rules. With what is known so far, no ring closes." : "")],
   // The rent of "that home" is on its card. Without a ring there is no such home.
   [/\b(?:how much|what)\b.*\b(?:rent|pay)\b/i, ({ best_rings: best = [] }) => (best.length ? "" : "That depends on the ring. When one closes for you, I can tell you the rent of the home that you would get.")],
   [/\bhand(?:ing)?\b.*\bin\b|\bsubmit\b/i, () => "The ring goes to your own landlord's website once everybody has said yes. Their assistant opens their own window, and there you check the ring and say how they can reach you. What you type there goes to them and never reaches me."],
-  [/\b(?:the|this|that|my|our|your|a) ring\b(?! road)/i, (facts) => { const [best] = facts.best_rings ?? []; return best ? `**${best.ring}** joins ${best.homes} homes. ${best.moves}. Everybody moves once, ${dates(best.dates)}.` : noRing(facts); }],
+  [/\b(?:the|this|that|my|our|your|a) ring\b(?! road)/i, ringLine],
+  [/\bwhat (?:just |has )?happened\b/i, ({ best_rings: [best] = [] }) => (best?.said ? `Everybody has said yes to this ring:\n${ringLines([best])}` : "")],
   [/^(?!.*\b(?:my|our) (?:\w+ )?(?:homes?|flats?|houses?)\b|.*\bwhat if\b|.*\bhouse rules\b).*\b(?:any|which|what|find|show|list|are there|do you have|see)\b.*\b(?:homes?|flats?|houses?|bed(?:room)?s?)\b/i, ({ lists }) => `I look for rings, not for single homes, because a home here is only free when its household gets another one. Each website can search its own list: ${links(lists)}.`],
   [/./, ({ lists }, request) => {
     const named = landlordsIn(request, lists);

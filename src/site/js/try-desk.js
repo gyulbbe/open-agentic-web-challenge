@@ -4,16 +4,31 @@
 
 const SITE = new URL("../", import.meta.url).href;
 const TYPES = { html: "text/html", js: "text/javascript", mjs: "text/javascript", json: "application/json", css: "text/css", svg: "image/svg+xml", woff2: "font/woff2" };
+const typeOf = (path) => `${TYPES[path.split(".").at(-1)] ?? "text/plain"}; charset=utf-8`;
+/** How long the worker may take, in milliseconds. */
+const PATIENCE = 8000;
 
 /** Some browsers have no service workers, or none in a private window. */
 export const canTry = () => Boolean(navigator.serviceWorker && globalThis.caches);
 
-/** Make sure that the worker serves this page too. */
-async function awake() {
+/** Tell the worker something, and wait until it is done. From then on it serves this page too. */
+async function tell(message) {
   const { serviceWorker } = navigator;
   const { active } = await serviceWorker.ready;
-  if (serviceWorker.controller) return;
-  await new Promise((resolve) => { serviceWorker.addEventListener("controllerchange", resolve, { once: true }); active.postMessage("serve me"); });
+  await new Promise((resolve, reject) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = resolve;
+    setTimeout(reject, PATIENCE, new Error("The browser does not answer."));
+    active.postMessage(message, [port2]);
+  });
+  if (!serviceWorker.controller) await new Promise((resolve) => { serviceWorker.addEventListener("controllerchange", resolve, { once: true }); });
+}
+
+/** The worker of this version, once it is at work. An older one does not know what to store. */
+async function newest() {
+  const registration = await navigator.serviceWorker.register(`${SITE}sw.js`);
+  const next = registration.installing ?? registration.waiting;
+  if (next) await new Promise((resolve) => { next.addEventListener("statechange", () => { if (/^(?:activated|redundant)$/.test(next.state)) resolve(); }); });
 }
 
 /**
@@ -23,16 +38,13 @@ async function awake() {
  * @param {Map<string, string|Uint8Array>} files path to content
  */
 export async function tryDesk(prefix, files) {
-  await navigator.serviceWorker.register(`${SITE}sw.js`);
-  await awake();
+  await newest();
   const folder = `${SITE}try/${prefix.toLowerCase()}/`;
-  const shelf = await caches.open("desks-to-try");
-  for (const { url } of await shelf.keys()) if (url.startsWith(folder)) await shelf.delete(url);
-  await Promise.all([...files].map(([path, content]) => shelf.put(folder + path, new Response(content, { headers: { "content-type": `${TYPES[path.split(".").at(-1)] ?? "text/plain"}; charset=utf-8` } }))));
+  await tell({ folder, files: [...files].map(([path, content]) => [path, typeOf(path), content]) });
   return folder;
 }
 
-/** Before the page reads an address under try/, the worker has to be awake. */
+/** Before the page reads an address under try/, the worker has to serve this page. */
 export async function wakeFor(address) {
-  if (address.startsWith(`${SITE}try/`) && canTry() && await navigator.serviceWorker.getRegistration(SITE)) await awake();
+  if (address.startsWith(`${SITE}try/`) && canTry() && await navigator.serviceWorker.getRegistration(SITE) && !navigator.serviceWorker.controller) await tell({});
 }

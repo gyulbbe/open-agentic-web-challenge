@@ -92,6 +92,9 @@ What the [minimum specification](https://github.com/cognizant-ai-labs/agentic-we
 `node conformance/check_site.mjs` from the organisers' repository passes for all five addresses. It also passes for a desk fresh from the
 kit, made in the browser from the example spreadsheet and unpacked on another host.
 
+Every push plays Maya's story and the one with a fifth landlord to the end in Chrome, Firefox and WebKit, the engine of Safari
+([`pages.yml`](../.github/workflows/pages.yml), [`browsers.yml`](../.github/workflows/browsers.yml)).
+
 ## When a note gives orders
 
 Strangers write the notes, so a note is the obvious place for an attack. One card on the demo's noticeboard tries it.
@@ -165,9 +168,9 @@ file, like the list itself. A landlord who wants to keep them private needs a se
 streaming format as a provider ([`demo-voice.js`](../src/lib/assistant/demo-voice.js)). The network, the tools, the
 questions to the visitor and the calls to the other sites are all real. What a model would do is scripted: which tool to call, and
 what a text says. The script finds plain English patterns only, and it cannot read a note. So for the noticeboard's 22 cards it files what
-Qwen3-VL 4B filed in one of our test runs, on 25 December 2026 ([`readings.json`](../src/desks/canal-quarter/readings.json)): 242 of 251
-facts right, 5 wrong, 4 missed, and both scams noticed. Nothing was put right by hand. The page checks these facts like those of any model,
-and says where they come from.
+Qwen3-VL 4B filed in one of our test runs, on 25 December 2026 ([`readings.json`](../src/desks/canal-quarter/readings.json)). Nothing was put right by hand.
+The page checks these facts like those of any model, fills in what a note's own words make plain, and says where they come from. Then 242 of
+251 facts are right, 5 are wrong and 4 are missing, and both scams are noticed.
 
 With a key from any OpenAI-compatible provider, or a model on the visitor's own computer, the same network runs on that
 model. The key goes straight from the browser to the provider whose address stands in the settings, and to nobody else. When the page

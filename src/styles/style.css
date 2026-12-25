@@ -79,7 +79,7 @@
 @utility field { @apply block w-full rounded-sm border-2 border-ink bg-panel px-3 py-2 font-normal text-ink placeholder:text-soft; }
 @utility tag { @apply inline-block rounded-sm bg-ink px-1.5 text-sm font-bold text-panel; }
 @utility panel { @apply rounded-sm border-2 border-ink bg-panel; }
-@utility chip { @apply cursor-pointer rounded-full border-2 border-line bg-panel px-3 py-1 text-left text-sm font-semibold hover:border-ink; }
+@utility chip { @apply cursor-pointer rounded-full border-2 border-line bg-panel px-3 py-1 text-left text-sm font-semibold hover:border-ink disabled:cursor-not-allowed disabled:opacity-50; }
 @utility sheet {
   @apply w-[calc(100%-2rem)] rounded-sm border-2 border-ink bg-panel p-6 text-ink shadow-2xl;
   &::backdrop { background: rgb(8 18 28 / 0.6); }

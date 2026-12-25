@@ -1,6 +1,6 @@
 // Builds the five sites for one target:
 //
-//   node scripts/build.mjs [local|github]      into dist/<target>
+//   node scripts/build.mjs [local|github|own]      into dist/<target>
 //
 // Then it runs the agentify-website skill's own build script over every site, so the files
 // other agents read are checked by the same rules as everybody else's.

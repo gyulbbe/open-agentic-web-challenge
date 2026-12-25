@@ -2,14 +2,18 @@
 // into every network, manifest and page.
 
 const DESKS = ["harbour-row", "millrace", "saint-brigids", "canal-quarter"];
-const under = (base) => Object.fromEntries(DESKS.map((name) => [name, `${base}/desks/${name}`]));
 const GITHUB = "https://gyulbbe.github.io/open-agentic-web-challenge";
+const { SITE_AT = GITHUB, DESKS_AT = `${GITHUB}/desks/{desk}` } = process.env;
+/** One address for each desk, from a pattern such as "https://{desk}.example.org". */
+const each = (pattern) => Object.fromEntries(DESKS.map((name) => [name, pattern.replace("{desk}", name)]));
 
 export const TARGETS = {
   // Five ports are five origins, as strict as five real domains.
   local: { site: "http://localhost:4100", desks: Object.fromEntries(DESKS.map((name, i) => [name, `http://localhost:${4101 + i}`])) },
   // One account on GitHub Pages is one origin, so the desks live in folders of their own.
-  github: { site: GITHUB, desks: under(GITHUB) },
+  github: { site: GITHUB, desks: each(`${GITHUB}/desks/{desk}`) },
+  // Any other hosts: SITE_AT="https://example.org" DESKS_AT="https://{desk}.example.org" node scripts/build.mjs own
+  own: { site: SITE_AT, desks: each(DESKS_AT) },
 };
 
 export { DESKS };

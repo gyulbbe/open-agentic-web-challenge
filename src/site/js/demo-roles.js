@@ -73,7 +73,7 @@ const SMALL_TALK = [
   [/\b(?:print|download|save|share|send|copy)\b (?:it|this|that|the ring|my ring|the link|my card)\b(?!.*\b(?:landlord|council)\b)/i,
     "A ring travels as a link. When there is one, you find “Copy the ring as a link” under “Everyone's answer”. Whoever opens the link sees the exact moves, and can sign, save or print them. Your card alone stays here and is gone when you close the tab."],
   [/\b(?:paste|add|use)\b.*\b(?:advert|listing|post)s?\b|\badverts? (?:from|on)\b/i,
-    "Yes, paste it under “The doors”, at “Add adverts from anywhere”. I read it like a note on the board, and look for rings through that home."],
+    "Yes, paste it under “The doors”, at “Add adverts from anywhere”. It is read like a note on the board, by a model of your own in any language, and by this script only in simple English. Then the page looks for rings through that home."],
   [/\bwhy\b.*\b(?:need|ask(?:ing)?|want|know|tell|say|give)\b.*\b(?:bedrooms?|rent|stairs|area|dates?|pets?|how many|all (?:this|that)|so much)\b|\bwhy do you (?:need|have) to (?:ask|know)\b/i,
     "A ring closes only when every home suits the household that moves in. So I need to know what yours is like, and what you need next. Nothing of it leaves this page before you say yes."],
   [/^(?!.*\bwhy\b).*\b(?:(?:swap|exchange|move)\b.*\b(?:directly|direct|one[- ]to[- ]one|with (?:just |only )?one (?:other )?(?:person|household|family|tenant))|two[- ]way swaps?)\b/i,
@@ -104,7 +104,7 @@ const SMALL_TALK = [
     "That is what a ring is for: you get the size you need, and so does somebody else. Tell me about your home, step by step."],
   [/\b(?:start (?:over|again|from (?:the )?(?:start|scratch))|restart|reset|clear (?:my|the) card)\b/i,
     "To start again with an empty card, press “myself” above the picture, or pick somebody from Saltmere there. Nothing was kept anywhere else."],
-  [/\bmy (?:details|information|card|facts?)\b.*\b(?:wrong|incorrect)\b|\b(?:changed?|correct|edit|fix|update)\b.*\b(?:something|anything|card|rent|bedrooms?|area|dates?|details|wish(?:es)?)\b|\b(?:mistake|wrong|incorrect|not right|not true)\b/i,
+  [/\bmy (?:details|information|card|facts?)\b.*\b(?:wrong|incorrect)\b|\b(?:changed?|correct|edit|fix|update)\b.*\b(?:something|anything|card|rent|bedrooms?|area|dates?|details|wish(?:es)?)\b|\b(?:mistake|(?<!\bwent )wrong|incorrect|not right|not true)\b/i,
     "Just say it again the right way, such as “My rent is £451” or “We'd take the Hill too”. You can also open “Your card” under the picture and change it by hand."],
   [/^(?!.*\?)[^]*\b(?:[Ii]|[Ww]e)(?:['’]m| am| live| rent|['’]re| are)\b[^.?!]* (?:in|from|near) \p{Lu}/u,
     "This demo knows one town only, the made-up Saltmere. Imagine that you live there, or be Maya, Walter, the Duartes or Noor: their names are above the picture."],
@@ -157,7 +157,9 @@ const frontDoor = role("You are the assistant of Round the Houses.", ({ request,
   // Three facts or more: the visitor describes a home, whatever other words are in there.
   if (facts.length > 2 && states) return { calls: [["website_save_card", asArguments(facts)]] };
   if (/\bknock|\b(?:look|search) for (?:a |my )?rings?|\bfind (?:me )?(?:a |my )?ring|^\W*search\b/i.test(request) && !asks) return { calls: [["door_knocker", { request: "Fetch the lists and look for rings." }]] };
-  if (/\bread\b.*\b(note|card|advert)s?\b(?<!my card)/i.test(request) || (!asks && /handwritten|adverts/i.test(request))) return { calls: [["card_reader", { request: "Read the notes." }]] };
+  // "Can you read the notes?" asks for it. "Did the AI read the notes?" only wants to know.
+  const orders = !asks || /^\W*(?:(?:ok|yes|and|please),? )*(?:can|could|would|will) you\b/i.test(request);
+  if (orders && (/\bread\b.*\b(note|card|advert)s?\b(?<!my card)/i.test(request) || (!asks && /handwritten|adverts/i.test(request)))) return { calls: [["card_reader", { request: "Read the notes." }]] };
   const topic = aboutTopic(request);
   if (/what if (?:i|we)\b|gave a little|small change/i.test(request) && !topic) return { calls: [["website_what_if", {}]] };
   const country = COUNTRIES.exec(request)?.[0];
