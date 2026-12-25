@@ -1,11 +1,13 @@
-// Two honest lists. "What has left this page" shows every word that went to another site.
-// "Behind the doors" shows which agent did what, as it happens.
+// Two honest lists. "What has left this page" shows every word that went to another site, and
+// where the chat goes when the visitor has connected a model. "Behind the doors" shows which
+// agent did what, as it happens.
 
 import { h, fill } from "../lib/dom.js";
+import { count } from "../lib/numbers.js";
 
 const PEOPLE = { front_door: "The front door", door_knocker: "The door knocker", card_reader: "The card reader", go_between: "The go-between" };
 const DEEDS = {
-  save_card: "wrote on your card", read_table: "looked at the table", what_if: "worked out what a small change would open", find_rings: "looked for rings", take_note: "took the first note from the pile", file_note: "filed a note", use_answer: "used the answer", propose_ring: "put a ring to everyone", ready_papers: "got the papers ready", explain_page: "explained this page", look_up_rights: "looked up the law",
+  save_card: "wrote on your card", read_table: "looked at the table", read_doors: "looked up the landlords' links", what_if: "worked out what a small change would open", find_rings: "looked for rings", take_note: "took the first note from the pile", file_note: "filed a note", use_answer: "used the answer", propose_ring: "put a ring to everyone", ready_papers: "got the papers ready", explain_page: "explained this page", look_up_rights: "looked up the law",
   read_swap_list: "fetched its public list", ask_household: "checked what the household said", hand_in_ring: "opened its own window", find_homes: "looked through its homes", read_house_rules: "read its house rules",
 };
 // What a partner hands to the page itself, past the language model.
@@ -18,10 +20,12 @@ const PAST_THE_MODEL = {
 export class Activity {
   constructor(root, { desks }) {
     this.desks = desks;
+    this.model = h("p", { class: "mb-3 border-l-4 border-mine pl-3 empty:hidden" });
     this.left = h("ol", { class: "max-h-80 space-y-2 overflow-y-auto" });
-    this.leftCount = h("span", { class: "text-sm font-normal text-soft" }, "nothing yet");
+    this.leftCount = h("span", { class: "text-sm font-normal text-soft" });
     this.steps = h("ol", { class: "max-h-80 space-y-1 overflow-y-auto text-sm" });
     this.count = 0;
+    this.showCount();
     // An opened list may lie below the edge of its column. Bring it into sight, with what is new.
     const show = ({ target }) => {
       if (!target.open) return;
@@ -30,7 +34,7 @@ export class Activity {
       target.scrollIntoView({ block: "nearest" });
     };
     const box = (title, note, body) => h("details", { class: "panel", ontoggle: show }, h("summary", { class: "flex cursor-pointer flex-wrap items-baseline gap-x-3 px-4 py-2.5 font-display text-lg" }, title, note), h("div", { class: "px-4 pb-4" }, body));
-    fill(root, h("div", { class: "space-y-3" }, box("What has left this page", this.leftCount, this.left), box("Behind the doors", null, this.steps)));
+    fill(root, h("div", { class: "space-y-3" }, box("What has left this page", this.leftCount, [this.model, this.left]), box("Behind the doors", null, this.steps)));
   }
 
   /** Who an agent is, in the page's words. */
@@ -52,8 +56,23 @@ export class Activity {
     return `${this.who(event.source?.agent)} ${deed}${card}`;
   }
 
+  /** Say where the chat goes, because the visitor's own model is not on this page. */
+  showModel({ isDemo, setup }) {
+    const { host, hostname } = isDemo ? {} : new URL(setup.router);
+    const here = /^(?:localhost|127\.0\.0\.1|\[::1\])$/.test(hostname);
+    fill(this.model, isDemo ? null : [h("strong", {}, `Your model, at ${host}`), h("span", { class: "block" }, `It gets this chat and what the agents read for it, such as your card and the notes. All of it goes straight from this browser${here ? " to a program on this computer" : " to the provider that you chose"}.`)]);
+    this.showCount();
+  }
+
+  showCount() {
+    const messages = this.count && count(this.count, "message");
+    const chat = this.model.childElementCount ? "this chat, to your model" : "";
+    this.leftCount.textContent = [chat, messages].filter(Boolean).join(", and ") || "nothing yet";
+  }
+
   /** Follow one engine's trace. Called again for every new engine. */
   follow(room) {
+    this.showModel(room);
     room.engine.trace.addEventListener("event", ({ detail: event }) => {
       if (event.phase === "start" && event.kind === "tool") {
         const line = this.words({ type: "tool.started", tool: { name: event.tool }, source: { agent: room.span(event.parent)?.agent } }, event);
@@ -74,14 +93,14 @@ export class Activity {
   /** Write down something that goes to another site. */
   sent(to, words, along = "") {
     this.count += 1;
-    this.leftCount.textContent = `${this.count} ${this.count === 1 ? "message" : "messages"}`;
+    this.showCount();
     this.left.append(h("li", { class: "border-l-4 border-line pl-3" }, h("strong", {}, to), h("span", { class: "block" }, `“${words}”`), along ? h("span", { class: "block text-sm text-soft" }, `Along with it: ${along}`) : null));
     this.left.scrollTop = this.left.scrollHeight;
   }
 
   clear() {
     this.count = 0;
-    this.leftCount.textContent = "nothing yet";
+    this.showCount();
     fill(this.left);
     fill(this.steps);
   }

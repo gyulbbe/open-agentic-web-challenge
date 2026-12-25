@@ -9,7 +9,7 @@ dependencies.
 
 ## Three promises
 
-1. **No people on it.** A card has a home number, never a name, an address or a reason.
+1. **No people on it.** A card has a home number, never a name or an address. It never asks for a reason.
 2. **Nothing assumed.** What nobody stated is `null`, and `null` never counts as a yes. Where a move needs the fact, ask for
    it. Where it does not, show the household that it is open before it agrees.
 3. **The words win.** When a card came from somebody's own note, the note stays on it. Every value that

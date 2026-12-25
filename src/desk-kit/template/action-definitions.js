@@ -20,7 +20,7 @@ export class DeskActions {
       },
       {
         name: "ask_household",
-        description: "Ask what one household on this list told us it could live with. Give its home number and the facts of the home on offer. Returns answer (yes, no or no_answer) and says, its words to pass on. Call it when somebody asks whether a home would take or accept something.",
+        description: "Ask what one household on this list told us it could live with. Give its home number and the facts of the home on offer. Returns answer (yes, no or no_answer) and says, the words to pass on. Call it when somebody asks whether a home would take or accept something.",
         effect: "read",
         inputSchema: {
           type: "object",
@@ -43,7 +43,7 @@ export class DeskActions {
       },
       {
         name: "find_homes",
-        description: "Find homes on this desk's list. Give only the wishes the visitor named. Returns the number found and up to eight homes.",
+        description: "Find homes on this desk's list. Give only the wishes the visitor named. Returns the number found and up to eight homes, and which cards do not say enough.",
         effect: "read",
         inputSchema: {
           type: "object",
@@ -54,7 +54,9 @@ export class DeskActions {
             area: text("Area name, such as Harbour.", 40),
             rent_max: { type: "integer", minimum: 1, maximum: 5000, description: "Highest monthly rent in pounds." },
             pets: { type: "boolean", description: "True when pets must be allowed." },
-            outside: { type: "boolean", description: "True when a balcony or garden is needed." },
+            garden: { type: "boolean", description: "True when they ask for a garden." },
+            balcony: { type: "boolean", description: "True when they ask for a balcony." },
+            outside: { type: "boolean", description: "True when any outside space will do." },
           },
         },
         execute: async (args) => {

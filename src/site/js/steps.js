@@ -208,7 +208,7 @@ export class Steps {
       said.length ? h("ul", { class: "divide-y divide-line border-y border-line" }, said.map(([id, one]) => h("li", { class: "flex gap-3 py-2" },
         h("span", { class: `mt-0.5 font-display text-xl ${one.state === "no" ? "text-warn" : one.state === "yes" ? "text-good" : "text-soft"}` }, { yes: "Yes", no: "No", waiting: "…" }[one.state]),
         h("span", {}, h("strong", {}, id === card.id ? "You" : one.name || id), one.name && id !== card.id ? h("span", { class: "font-mono text-sm text-soft" }, ` ${id}`) : null, h("span", { class: "block" }, one.says || (one.state === "waiting" ? "Asked. No answer yet." : "")))))) : null,
-      answers.length ? h("div", {}, h("h3", { class: "font-bold" }, "Asked through a landlord"), h("ul", {}, answers.map((one) => h("li", {}, h("span", { class: "font-mono font-bold" }, one.home), `: “${one.says}”`)))) : null,
+      answers.length ? h("div", {}, h("h3", { class: "font-bold" }, "Asked through a landlord"), h("ul", {}, answers.map((one) => h("li", {}, h("span", { class: "font-mono font-bold" }, one.home), `${one.who === one.home ? "" : `, ${one.who} says`}: “${one.says}”`)))) : null,
       h("p", { class: "text-sm text-soft" }, "In this demo the page plays the other households. It gives each its own signing key, and says so here."),
       best?.state === "ready" || papers ? h("div", { class: "space-y-2 border-t border-line pt-4" }, h("h3", { class: "font-bold" }, "For real households"), h("p", {}, "Send the ring round as a link instead. Each household opens it, signs its own move in its own browser, and passes it on."), this.linkButtons(papers && !papers.broken ? papers.ring : best)) : null);
   }

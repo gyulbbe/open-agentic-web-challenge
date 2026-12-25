@@ -9,12 +9,12 @@ run in the visitor's own tab, on the [agentic-web runtime](https://github.com/co
 
 The network is [`src/site/network.hocon`](../src/site/network.hocon). Each agent has few tools and one job.
 
-| Agent | Its job | It can not |
+| Agent | Its job | It cannot |
 | --- | --- | --- |
 | `front_door` | Talks with the visitor, keeps the card, looks up the law, explains the page | reach any other site |
-| `door_knocker` | Asks the desks for their lists, starts the search | see the visitor's card |
+| `door_knocker` | Asks the desks for their lists, starts the search | read the visitor's card or a note |
 | `card_reader` | Reads strangers' notes in any language, files facts and warnings | call anybody, or change anything but a note's file |
-| `go_between` | Asks one desk one question, puts a ring to everyone, hands it in | see a stranger's note |
+| `go_between` | Asks one desk one question, puts a ring to everyone, hands it in | read the visitor's card or a note |
 
 Every desk has one agent of its own ([`network.hocon`](../src/desk-kit/template/network.hocon)). It answers people
 on the desk's page and agents that knock from elsewhere.

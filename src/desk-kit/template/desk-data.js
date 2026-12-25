@@ -1,11 +1,13 @@
 // Everything a swap desk knows and may do. The desk's page and the hidden bridge page that
 // other sites load both use this one class, so they follow the same rules.
 
+import { count } from "./lib/numbers.js";
 import { checkMove } from "./lib/ring-finder.js";
 import { checkPapers, ringCode } from "./lib/ring-terms.js";
 import { blankCard, CARD_VERSION, homeLine, toTable, wantsLine } from "./lib/swap-card.js";
 
 const DAY = 86_400_000;
+const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
 export class Desk {
   /** Load the desk's three files once. They sit next to this module. */
@@ -50,21 +52,34 @@ export class Desk {
     };
   }
 
-  /** Homes that fit a few simple wishes. Something not stated on a card does not match. */
-  findHomes({ beds, no_steps, area, rent_max, pets, outside } = {}) {
+  /**
+   * Homes that fit a few simple wishes. A card that leaves something open is no match, but
+   * the answer names it: "not stated" is not the same as "no".
+   */
+  findHomes({ beds, no_steps, area, rent_max, pets, outside, garden, balcony } = {}) {
     const slug = this.areaSlug(area);
     if (area && !slug) return { ok: false, reason: `There is no area called ${area}. We have ${Object.values(this.about.areas).join(", ")}.` };
-    const found = this.homes.filter(({ home }) => (beds === undefined || home.beds === beds)
-      && (!no_steps || home.stairs === 0)
-      && (!slug || home.area === slug)
-      && (rent_max === undefined || (home.rent !== null && home.rent <= rent_max))
-      && (!pets || home.pets === true)
-      && (!outside || (home.outdoor !== null && home.outdoor !== "none")));
+    const spaces = [garden && "garden", balcony && "balcony"].filter(Boolean);
+    const wishes = [
+      ["beds", beds !== undefined, (value) => value === beds, "how many bedrooms there are"],
+      ["stairs", no_steps, (value) => value === 0, "how you get in"],
+      ["area", slug, (value) => value === slug, "where the home is"],
+      ["rent", rent_max !== undefined, (value) => value <= rent_max, "what the rent is"],
+      ["pets", pets, (value) => value, "whether pets are allowed"],
+      ["outdoor", outside || spaces.length, (value) => (spaces.length ? spaces.includes(value) : value !== "none"), "what is outside"],
+    ].filter(([, asked]) => asked);
+    const open = ({ home }) => wishes.filter(([fact]) => home[fact] === null);
+    const fits = this.homes.filter(({ home }) => wishes.every(([fact, , ok]) => home[fact] === null || ok(home[fact])));
+    const found = fits.filter((card) => !open(card).length);
+    const unsure = fits.filter((card) => open(card).length);
+    const unsaid = new Set(unsure.flatMap(open).map(([, , , words]) => words));
+    const more = unsure.length > 8 ? ` and ${unsure.length - 8} more` : "";
     return {
       ok: true,
       found: found.length,
       homes: found.slice(0, 8).map((card) => ({ home: card.id, is: homeLine(card, this.about.areas), wants: wantsLine(card, this.about.areas) })),
-      ids: found.map((card) => card.id),
+      ...(unsure.length ? { not_stated: `${count(unsure.length, found.length ? "more card" : "card")} may fit, but ${unsure.length === 1 ? "does" : "do"} not say ${list.format(unsaid)}: ${unsure.slice(0, 8).map((card) => card.id).join(", ")}${more}.` } : {}),
+      ids: (found.length ? found : unsure).map((card) => card.id),
     };
   }
 
@@ -83,9 +98,11 @@ export class Desk {
     const card = this.home(home);
     if (!card) return { ok: false, reason: `We have no home with the number ${home}.` };
     const offered = { beds, stairs, lift, area: area === null ? null : this.areaSlug(area) ?? area, rent, pets, outdoor };
+    if (Object.values(offered).every((fact) => fact === null)) return { ok: false, reason: `What is the home on offer to ${card.id} like? Say how many bedrooms or stairs it has, its area or its rent.` };
     const other = blankCard("OTHER", "");
     Object.assign(other.home, offered);
-    const topics = checkMove(card, other).filter((check) => check.ok === false && check.topic !== "rules").map((check) => check.topic);
+    // What the card says no to, and what it leaves open although the question is about it.
+    const topics = checkMove(card, other).filter(({ topic, ok }) => topic !== "rules" && (ok === false || (ok === null && offered[topic] !== null))).map(({ topic }) => topic);
     const found = !topics.length ? { answer: "yes", says: "Yes. That already fits the card." }
       : this.about.answers ? await this.askOffice({ home: card.id, topics, offered }) : this.standingAnswers(card, topics, offered);
     const result = { home: card.id, ...found };
@@ -109,7 +126,7 @@ export class Desk {
   /** What the household has told its landlord about these topics, as one answer. */
   standingAnswers(card, topics, offered) {
     const answers = topics.map((topic) => this.standingAnswer(card, topic, offered));
-    if (answers.some((one) => !one)) return { answer: "no_answer", says: "We have no standing answer on that. We would have to phone them." };
+    if (answers.some((one) => !one)) return { answer: "no_answer", says: this.about.replyDays ? "We have no standing answer on that. We would have to phone them." : "The card does not say, and a noticeboard cannot ask. The note itself may tell you more." };
     const no = answers.find((one) => !one.yes);
     return no ? { answer: "no", says: no.says } : { answer: "yes", says: answers.map((one) => one.says).join(" ") };
   }
@@ -139,7 +156,7 @@ export class Desk {
       rules: ruleWords,
       answer_within_days: replyDays ?? "This noticeboard is not a landlord. Each home's own landlord decides.",
       contact: Object.keys(contact || {}).length ? contact : "This desk has not said how to reach it.",
-      ...(madeUp ? { note: "This landlord is made up for a demo. The phone number and the address do not work." } : {}),
+      ...(madeUp ? { note: "This desk is made up for a demo. The phone number and the address do not work." } : {}),
     };
   }
 

@@ -62,9 +62,9 @@ export class ChatPanel {
     this.status.replaceChildren(...(text ? [h("span", { class: "working", "aria-hidden": "true" }), text] : []));
   }
 
-  /** Offer ready-made messages as buttons. `states` is the one that says something about the visitor. */
-  suggest(list, states = "") {
-    this.hints.replaceChildren(...list.map((text) => h("button", { type: "button", class: "chip", onclick: () => { this.focus(); this.send(text, { own: false, states: text === states }); } }, text)));
+  /** Offer ready-made messages as buttons. `states` are the ones that say something about the visitor. */
+  suggest(list, states = []) {
+    this.hints.replaceChildren(...list.map((text) => h("button", { type: "button", class: "chip", onclick: () => { this.focus(); this.send(text, { own: false, states: states.includes(text) }); } }, text)));
   }
 
   /** Go to the conversation. A pressed suggestion disappears, and would take the keyboard's place on the page with it. */

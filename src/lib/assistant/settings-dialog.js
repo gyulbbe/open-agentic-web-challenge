@@ -41,6 +41,8 @@ export class SettingsDialog {
       tell(provider ? `This looks like a key from ${provider.name}.` : "");
     });
     const label = (text, input) => h("label", { class: "block" }, h("span", { class: "block font-bold mb-1" }, text), input);
+    // An Otari account belongs to one region, and each region has its own sign-in.
+    const otari = (region) => { KeyStore.choose(keep.checked); OtariConnect.connect(tell, region); };
     const connect = (name, note, start) => h("button", { type: "button", class: "button-quiet text-left", onclick: start }, h("span", { class: "block font-bold" }, `Connect with ${name}`), h("span", { class: "block text-sm font-normal" }, note));
     const place = h("details", { class: "space-y-3", open: Boolean(router) },
       h("summary", { class: "cursor-pointer font-bold" }, "Provider address and model"),
@@ -70,11 +72,12 @@ export class SettingsDialog {
           h("h2", { id: "settings-title", class: "font-display text-2xl", tabindex: "-1" }, "AI model settings"),
           h("button", { type: "button", class: "button-quiet", onclick: () => this.dialog.close() }, "Close")),
         h("p", {}, this.room.isDemo
-          ? "The demo voice answers now. It is a script that uses the real tools, so you can try everything for free. For free conversation, bring a model."
+          ? "The demo voice answers now. It is a script that uses the real tools, so you can try everything without a key. To talk freely, bring a model."
           : "Your own model answers now."),
         h("div", { class: "grid sm:grid-cols-2 gap-3" },
           connect("OpenRouter", "Has free models. No key to paste.", () => { KeyStore.choose(keep.checked); OpenRouterConnect.connect(this.siteName, tell); }),
-          connect("Otari", "By Mozilla.ai. No key to paste.", () => { KeyStore.choose(keep.checked); OtariConnect.connect(tell); })),
+          connect("Otari", "By Mozilla.ai. No key to paste.", () => otari("us"))),
+        h("p", { class: "text-sm" }, "Is your Otari account in the EU? ", h("span", { class: "whitespace-nowrap" }, h("button", { type: "button", class: "link", onclick: () => otari("eu") }, "Connect there"), ".")),
         label("Or paste a key", keyField),
         h("p", { class: "text-sm" }, "Get a key: ", API_KEY_PROVIDERS.filter((one) => one.button !== false).flatMap((one, i) => [i ? ", " : "", h("a", { class: "link", href: one.keyUrl, target: "_blank", rel: "noopener noreferrer" }, one.name)]), "."),
         place,

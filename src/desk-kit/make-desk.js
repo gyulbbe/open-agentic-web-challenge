@@ -2,6 +2,7 @@
 // agent other sites can talk to. It is pure text in, text out, so the same code runs in the
 // command line tool (kit.mjs), in this project's build and on the "Make a desk" page.
 
+import { countWord } from "../lib/numbers.js";
 import { cardProblems, RESERVED } from "../lib/swap-card.js";
 import { fillText, networkFiles } from "./network-files.js";
 
@@ -27,13 +28,31 @@ export function aboutProblems(about, ringCallers = []) {
   return problems;
 }
 
-/** A question for the page's example, about something a household has answered. */
-function exampleQuestion(homes, flex) {
+/** The value that most cards share. */
+function commonest(values) {
+  const times = new Map();
+  for (const value of values) times.set(value, (times.get(value) ?? 0) + 1);
+  return [...times].sort(([, a], [, b]) => b - a)[0]?.[0];
+}
+
+/** A search for the page to suggest. It finds something on every list, also on one that says little. */
+function searchQuestion(homes) {
+  const known = homes.filter(({ home }) => home.beds !== null);
+  const flat = known.filter(({ home }) => home.stairs === 0);
+  const beds = (some) => (some.some(({ home }) => home.beds === 2) ? 2 : commonest(some.map(({ home }) => home.beds)));
+  if (flat.length) return `Which ${countWord(beds(flat))}-bedroom homes have no steps?`;
+  if (!known.length) return "Which homes are on your list?";
+  return `Which homes have ${countWord(beds(known))} ${beds(known) === 1 ? "bedroom" : "bedrooms"}?`;
+}
+
+/** Another question to suggest: about something a household has answered, or else about an area. */
+function exampleQuestion(homes, flex, areas) {
   for (const [home, answers] of Object.entries(flex)) {
     const stairs = answers.find((one) => one.topic === "stairs" && one.stairsMax);
     if (stairs) return `Would ${home} take a home up ${stairs.stairsMax} flight${stairs.stairsMax === 1 ? "" : "s"} of stairs, pets allowed?`;
   }
-  return `Would ${homes[0]?.id || "A-01"} take a home up 2 flights of stairs?`;
+  const area = commonest(homes.map(({ home }) => home.area).filter(Boolean));
+  return area ? `Which homes are in ${areas[area] ?? area}?` : "Which homes are on your list?";
 }
 
 /**
@@ -60,10 +79,10 @@ export function makeDesk({ about, homes, flex = {}, ringCallers = [], webring = 
   if (problems.length) return { files: new Map(), problems };
 
   const accent = ACCENTS[about.theme];
-  const example = exampleQuestion(homes, flex);
+  const [search, example] = [searchQuestion(homes), exampleQuestion(homes, flex, about.areas)];
   const kind = about.kind || "a landlord";
   const who = `${/^[aeiou]/i.test(kind) ? "an" : "a"} ${kind.toLowerCase()}${about.place ? ` in ${about.place}` : ""}`;
-  const words = { ...about, accent, example, protocol: about.key.replace(/_+/g, "-"), who };
+  const words = { ...about, accent, search, example, protocol: about.key.replace(/_+/g, "-"), who };
   const files = networkFiles({
     name: about.key,
     hocon: fillText(template["network.hocon"], words),
@@ -74,7 +93,7 @@ export function makeDesk({ about, homes, flex = {}, ringCallers = [], webring = 
   });
   files.set("index.html", fillText(template["index.html"], words, { html: true }));
   files.set("icon.svg", fillText(template["icon.svg"], words, { html: true }));
-  files.set("desk.json", `${JSON.stringify({ ...about, example, ringCallers, webring }, null, 2)}\n`);
+  files.set("desk.json", `${JSON.stringify({ ...about, ringCallers, webring }, null, 2)}\n`);
   files.set("homes.json", `[\n${homes.map((card) => `  ${JSON.stringify(card)}`).join(",\n")}\n]\n`);
   // A landlord whose own system answers does not want the answers to lie in a public file.
   files.set("flex.json", `${JSON.stringify(about.answers ? {} : flex, null, 2)}\n`);

@@ -79,9 +79,9 @@ a system of its own, and the desk checks every signature again. The format behin
 ## Swap Day
 
 What if a whole town moved on one day? Rings compete for the same homes, so the question is which rings to pick.
-[Swap Day](https://gyulbbe.github.io/open-agentic-web-challenge/swap-day.html) evolves a plan while you watch. On 3 May, two-way swaps inside each landlord's own list would move 6 of
-152 households. Swaps across all lists would move 22. Rings of up to five move 74, and an exact solver confirms that no plan can do
-better. (The town has 154 cards. Two are scams and are left out.)
+[Swap Day](https://gyulbbe.github.io/open-agentic-web-challenge/swap-day.html) evolves a plan while you watch. On 3 May, two-way
+swaps inside each landlord's own list would move 6 of 152 households. Two-way swaps across all lists would move 22. Rings of up to
+five move 74, and an exact solver confirms that no such plan can do better. (The town has 154 cards. Two are scams and are left out.)
 
 ## Run it yourself
 
@@ -111,8 +111,8 @@ npm test
 
 ## Limits, plainly
 
-- Rings are not our idea. Some swap services look for them among their own members. New here is that it works across
-  separate sites, in the tenant's own browser, with nobody in the middle.
+- Rings are not our idea. Some swap services look for them among their own members. We found none that looks across
+  separate websites, in the tenant's own browser, with nobody in the middle.
 - A ring falls apart if one household or one landlord says no. That is why mending matters.
 - Rings do not build homes. If a town has too few big homes, some families stay stuck.
 - A signature shows that a browser agreed, not who held it. The landlord still checks its own tenant.

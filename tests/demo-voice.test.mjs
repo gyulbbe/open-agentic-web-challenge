@@ -60,7 +60,7 @@ test("somebody may ask a landlord in their own words", () => {
 test("a desk's script reads the facts about a home on offer", () => {
   const desk = (request) => DemoVoice.reply(roles, { messages: [{ role: "system", content: "You are the swap desk of Saint Brigid's Trust, a charity landlord." }, { role: "user", content: request }], tools: [] }).calls[0];
   assert.deepEqual(desk("Would SB-19 take HR-12: 4 flights of stairs, no lift, 1 bedroom, Harbour, £428, pets allowed?"), ["website_ask_household", { home: "SB-19", beds: 1, stairs: 4, lift: false, rent: 428, pets: true, area: "Harbour" }]);
-  assert.deepEqual(desk("Do you have a two bed on the Hill?"), ["website_find_homes", { area: "St Brigid's Hill" }]);
+  assert.deepEqual(desk("Do you have a two bed on the Hill?"), ["website_find_homes", { beds: 2, area: "St Brigid's Hill" }]);
 });
 
 test("the page's line comes off again", () => {

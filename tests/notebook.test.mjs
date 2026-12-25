@@ -72,6 +72,9 @@ test("a landlord answers for its own households only, and a strange answer does 
   const odd = notebook.useAnswer({ ...given, answer: "no", topics: 5, offered: { rent: "all of it", area: ["hill"] }, says: null });
   assert.deepEqual([odd.topics, odd.offered.rent, odd.offered.area, odd.says], [[], undefined, undefined, "They did not say why."]);
   assert.match(notebook.useAnswer({ ...given, says: `line one\n\n${"x".repeat(900)}` }).says, /^line one x{291}$/);
+  assert.equal(odd.who, home);
+  const silent = await use(notebook, "use_answer", {}, { slyData: { desk_answer: { ...given, answer: "no_answer", says: "We would have to phone them." } } });
+  assert.match(silent.say, /^Saint Brigid's Trust says: “We would have to phone them\.”/, "nobody in the home has said that");
   assert.equal((await notebook.next()).do, "propose", "the good answer still counts");
 });
 
@@ -85,9 +88,20 @@ test("a list with odd rules, an unknown language or far too many homes is no tro
   notebook.toRead = [{ id }];
   assert.match((await use(notebook, "take_note")).now, /Copy its words in its own language\./);
   for (const rules of ["none", { spareRooms: "many" }, 7]) assert.ok(notebook.takeList("harbour_row", { ...landlords.harbour_row.publicList(), rules }));
-  const many = { columns: ["id"], rows: Array.from({ length: 30_000 }, (_, i) => [`MC-${i}`]) };
-  assert.ok(notebook.takeList("millrace", { ...landlords.millrace.publicList(), table: many }));
-  assert.equal(notebook.lists.get("millrace").homes.length, 2000);
+});
+
+test("neither a landlord with thousands of homes nor a useless list keeps the visitor waiting", async () => {
+  const notebook = await upTo.lists();
+  const { table: { columns, rows }, ...list } = landlords.millrace.publicList();
+  const [id, note, lang] = ["id", "note", "lang"].map((name) => columns.indexOf(name));
+  const at = performance.now();
+  const taken = (table) => { assert.ok(notebook.takeList("millrace", { ...list, table })); return notebook.lists.get("millrace").homes.length; };
+  assert.equal(taken({ columns, rows: Array.from({ length: 30_000 }, (_, i) => rows[i % rows.length].with(id, `MC-${i}`)) }), 2000);
+  assert.ok(notebook.rings.length + notebook.toRead.length > 0);
+  assert.equal(taken({ columns: ["id"], rows: Array.from({ length: 30_000 }, (_, i) => [`MC-${i}`]) }), 0, "a number alone is no card");
+  const blank = columns.map(() => null);
+  assert.equal(taken({ columns, rows: Array.from({ length: 30_000 }, (_, i) => blank.with(id, `MC-${i}`).with(note, "Anything, anywhere.").with(lang, "en")) }), 300);
+  assert.ok(performance.now() - at < 15_000, `It took ${Math.round(performance.now() - at)} ms.`);
 });
 
 test("one more landlord closes a ring for Maya that the four lists do not have", async () => {

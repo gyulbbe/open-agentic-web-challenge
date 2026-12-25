@@ -55,7 +55,7 @@ class DeskPage {
 
   header() {
     const { name, kind, tagline, about, madeUp, layout } = this.about;
-    const strip = madeUp ? h("p", { class: "bg-ink px-4 py-1.5 text-center text-sm text-panel" }, "This landlord, its homes and its tenants are made up for a demo. The software is real.") : null;
+    const strip = madeUp ? h("p", { class: "bg-ink px-4 py-1.5 text-center text-sm text-panel" }, `This ${layout === "board" ? "noticeboard" : "landlord"}, its homes and its tenants are made up for a demo. The software is real.`) : null;
     const title = h("h1", { class: "font-display text-4xl leading-none text-balance sm:text-5xl" }, name);
     if (layout === "table") {
       return h("header", {}, strip, h("div", { class: "bg-accent text-on-accent" }, h("div", { class: "mx-auto max-w-7xl px-4 py-7" }, h("p", { class: "mb-2 font-bold" }, kind), title, h("p", { class: "mt-3 max-w-2xl text-lg" }, tagline))), h("p", { class: "mx-auto max-w-7xl px-4 pt-6" }, about));
@@ -128,7 +128,7 @@ class DeskPage {
   }
 
   assistant() {
-    const { name, short, example } = this.about;
+    const { name, short } = this.about;
     const panel = h("section", { class: "panel flex h-[36rem] flex-col gap-3 p-4", "aria-labelledby": "ask-title" }, h("h2", { id: "ask-title", class: "font-display text-2xl" }, `Ask ${short}`));
     const dialogs = new Dialogs();
     const room = new EngineRoom({ base: new URL("./", document.baseURI).href, dialogs, roles: [deskRole(this.about.areas)] });
@@ -136,7 +136,7 @@ class DeskPage {
     const chat = new ChatPanel(panel, {
       room, name,
       greeting: () => `Hello, this is the desk's assistant. I can look for homes on our list, explain our rules, and tell you whether a household would bend on something.`,
-      placeholder: example,
+      placeholder: "Ask about a home or our rules",
       say: (event) => (event.type === "tool.started" ? { website_find_homes: "Looking through our homes", website_ask_household: "Checking what the household told us", website_read_house_rules: "Reading our rules", website_read_swap_list: "Fetching our list" }[event.tool.name] || "" : event.type === "turn.started" ? "Thinking" : ""),
       onSettings: () => settings.open(),
     });

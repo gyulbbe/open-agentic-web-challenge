@@ -37,63 +37,6 @@ const KINDS = {
   unclear: ["ready", "unclear"],
 };
 
-/**
- * Check one move, topic by topic: would `mover` take `target`'s home, and would its
- * landlord take them?
- *
- * `ok` is true, false or null. Null means a fact is missing on either side, and it is
- * never counted as a yes.
- *
- * @param mover the card of the household that would move
- * @param target the card of the home it would move into
- * @param rules the target landlord's rules: {spareRooms, perRoom, stepFreeForNeed}
- * @returns {{topic:string, ok:boolean|null, need:*, offer:*, gap?:object}[]}
- */
-export function checkMove(mover, target, rules = {}) {
-  const { wants, household } = mover;
-  const { home } = target;
-  const checks = [];
-  const add = (topic, ok, need, offer, gap) => checks.push(gap && ok === false ? { topic, ok, need, offer, gap } : { topic, ok, need, offer });
-
-  const low = wants.bedsMin ?? wants.bedsMax;
-  const high = wants.bedsMax ?? wants.bedsMin;
-  if (home.beds === null || low === null) add("beds", null, [low, high], home.beds);
-  else {
-    const ok = home.beds >= low && home.beds <= high;
-    // One bedroom more or fewer than hoped for is worth a question. Two is not.
-    const near = home.beds === high + 1 || home.beds === low - 1;
-    add("beds", ok, [low, high], home.beds, near ? { beds: home.beds } : undefined);
-  }
-
-  if (home.stairs === null || wants.stairsMax === null) {
-    add("stairs", home.stairs === 0 && !home.lift ? true : null, wants, { stairs: home.stairs, lift: home.lift });
-  } else {
-    const liftFine = !home.lift || wants.liftOk !== false;
-    const ok = home.stairs <= wants.stairsMax && liftFine;
-    const near = home.stairs <= wants.stairsMax + 1;
-    add("stairs", ok, { stairsMax: wants.stairsMax, liftOk: wants.liftOk }, { stairs: home.stairs, lift: home.lift },
-      near ? { stairs: home.stairs, lift: Boolean(home.lift) } : undefined);
-  }
-
-  if (home.area === null || wants.areas === null) add("area", null, wants.areas, home.area);
-  else add("area", !wants.areas.length || wants.areas.includes(home.area), wants.areas, home.area, { area: home.area });
-
-  if (home.rent === null || wants.rentMax === null) add("rent", null, wants.rentMax, home.rent);
-  else {
-    const over = home.rent - wants.rentMax;
-    add("rent", over <= 0, wants.rentMax, home.rent, over <= 60 ? { rent: home.rent } : undefined);
-  }
-
-  if (!wants.pets) add("pets", true, false, home.pets);
-  else add("pets", home.pets, true, home.pets, { pets: false });
-
-  if (!wants.outdoor) add("outdoor", true, false, home.outdoor);
-  else add("outdoor", home.outdoor === null ? null : home.outdoor !== "none", true, home.outdoor, { outdoor: "none" });
-
-  add("rules", ...houseRules(mover, home, rules));
-  return checks;
-}
-
 /** What a landlord's rules for a swap usually are, in numbers. */
 const USUAL = { spareRooms: 1, perRoom: 2, stepFreeForNeed: false };
 const whole = (value, low, high, usual) => (Number.isInteger(value) && value >= low && value <= high ? value : usual);
@@ -101,18 +44,63 @@ const whole = (value, low, high, usual) => (Number.isInteger(value) && value >= 
 /** A stranger's rules. Whatever does not have the right shape gets the usual value. */
 export const checkRules = (rules) => ({ spareRooms: whole(rules?.spareRooms, 0, 8, USUAL.spareRooms), perRoom: whole(rules?.perRoom, 1, 8, USUAL.perRoom), stepFreeForNeed: rules?.stepFreeForNeed === true });
 
-/** Would the landlord of this home accept this household? Null when nobody stated enough. */
-function houseRules(mover, home, rules) {
-  const { people, rooms } = mover.household;
-  const limits = { ...USUAL, ...rules };
-  const { spareRooms, perRoom, stepFreeForNeed } = limits;
-  if (home.beds === null) return [null, { people, rooms }, limits];
-  // Some landlords keep homes with no steps for people who cannot manage steps.
-  if (stepFreeForNeed && home.stairs === 0 && !home.lift && mover.wants.stairsMax > 0) return [false, { people, rooms }, limits];
-  if (people !== null && people > home.beds * perRoom) return [false, { people, rooms }, limits];
-  if (rooms !== null && home.beds - rooms > spareRooms) return [false, { people, rooms }, limits];
-  if (rooms !== null && rooms > home.beds) return [false, { people, rooms }, limits];
-  return [people === null && rooms === null ? null : true, { people, rooms }, limits];
+/** The fewest and the most bedrooms that a household would take. */
+const fewest = (wants) => wants.bedsMin ?? wants.bedsMax;
+const most = (wants) => wants.bedsMax ?? wants.bedsMin;
+
+/**
+ * Would this household take that home, and would its landlord take them? One question for
+ * each topic. The answer is true or false, or null when a fact is missing on either side,
+ * and null is never counted as a yes.
+ */
+const FITS = {
+  beds: ({ wants }, home) => (home.beds === null || fewest(wants) === null ? null : home.beds >= fewest(wants) && home.beds <= most(wants)),
+  stairs({ wants }, home) {
+    if (home.stairs === null || wants.stairsMax === null) return home.stairs === 0 && !home.lift ? true : null;
+    return home.stairs <= wants.stairsMax && (!home.lift || wants.liftOk !== false);
+  },
+  area: ({ wants }, home) => (home.area === null || wants.areas === null ? null : !wants.areas.length || wants.areas.includes(home.area)),
+  rent: ({ wants }, home) => (home.rent === null || wants.rentMax === null ? null : home.rent <= wants.rentMax),
+  pets: ({ wants }, home) => !wants.pets || home.pets,
+  outdoor: ({ wants }, home) => !wants.outdoor || (home.outdoor === null ? null : home.outdoor !== "none"),
+  rules({ wants, household: { people, rooms } }, home, { spareRooms, perRoom, stepFreeForNeed }) {
+    if (home.beds === null) return null;
+    // Some landlords keep homes with no steps for people who cannot manage steps.
+    if (stepFreeForNeed && home.stairs === 0 && !home.lift && wants.stairsMax > 0) return false;
+    if (people !== null && people > home.beds * perRoom) return false;
+    if (rooms !== null && (rooms > home.beds || home.beds - rooms > spareRooms)) return false;
+    return people === null && rooms === null ? null : true;
+  },
+};
+const TOPICS = Object.keys(FITS);
+
+/** What the household needs on one topic, what the home offers, and the step between them when it is worth a question. */
+const DETAILS = {
+  // One bedroom more or fewer than hoped for is worth a question. Two is not.
+  beds: ({ wants }, { beds }) => ({ need: [fewest(wants), most(wants)], offer: beds, gap: beds === most(wants) + 1 || beds === fewest(wants) - 1 ? { beds } : undefined }),
+  stairs: ({ wants: { stairsMax, liftOk } }, { stairs, lift }) => ({ need: { stairsMax, liftOk }, offer: { stairs, lift }, gap: stairs <= stairsMax + 1 ? { stairs, lift: Boolean(lift) } : undefined }),
+  area: ({ wants }, { area }) => ({ need: wants.areas, offer: area, gap: { area } }),
+  rent: ({ wants }, { rent }) => ({ need: wants.rentMax, offer: rent, gap: rent - wants.rentMax <= 60 ? { rent } : undefined }),
+  pets: ({ wants }, { pets }) => ({ need: Boolean(wants.pets), offer: pets, gap: { pets: false } }),
+  outdoor: ({ wants }, { outdoor }) => ({ need: Boolean(wants.outdoor), offer: outdoor, gap: { outdoor: "none" } }),
+  rules: ({ household }, home, rules) => ({ need: household, offer: rules }),
+};
+
+/**
+ * Check one move, topic by topic, with the reasons.
+ *
+ * @param mover the card of the household that would move
+ * @param target the card of the home it would move into
+ * @param rules the target landlord's rules: {spareRooms, perRoom, stepFreeForNeed}
+ * @returns {{topic:string, ok:boolean|null, need:*, offer:*, gap?:object}[]}
+ */
+export function checkMove(mover, { home }, rules) {
+  const limits = checkRules(rules);
+  return TOPICS.map((topic) => {
+    const ok = FITS[topic](mover, home, limits);
+    const { need, offer, gap } = DETAILS[topic](mover, home, limits);
+    return gap && ok === false ? { topic, ok, need, offer, gap } : { topic, ok, need, offer };
+  });
 }
 
 /**
@@ -136,11 +124,11 @@ export function scoreMove(mover, target) {
 function later(a, b) { return a > b ? a : b; }
 function earlier(a, b) { return a < b ? a : b; }
 
+/** A date as the number of a day, so that code can count with it. */
+const dayNumber = (date) => Math.round(Date.parse(`${date}T00:00:00Z`) / DAY);
+
 /** Days from the first date to the last, counting both. */
-export function daysBetween(from, to) {
-  if (from <= OPEN_START || to >= OPEN_END) return Infinity;
-  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY) + 1;
-}
+export const daysBetween = (from, to) => (from <= OPEN_START || to >= OPEN_END ? Infinity : dayNumber(to) - dayNumber(from) + 1);
 
 /** The days in which every one of these households could move. */
 export function sharedWindow(cards) {
@@ -172,6 +160,9 @@ export class RingFinder {
     this.unread = unread;
     this.index = new Map(cards.map((card, i) => [card.id, i]));
     this.moves = new Array(cards.length);
+    // Each household's first and last day as numbers. A big town has millions of pairs to compare.
+    this.first = cards.map(({ from }) => (from ? dayNumber(from) : -Infinity));
+    this.last = cards.map(({ to }) => (to ? dayNumber(to) : Infinity));
   }
 
   /** The card with this id, or undefined. */
@@ -186,31 +177,33 @@ export class RingFinder {
   movesOf(i) {
     if (this.moves[i]) return this.moves[i];
     const mover = this.cards[i];
+    const soft = SOFT_TOPICS.filter((topic) => this.canAsk(mover, topic));
     const found = [];
     for (let j = 0; j < this.cards.length; j += 1) {
-      if (i === j) continue;
+      if (i === j || Math.min(this.last[i], this.last[j]) - Math.max(this.first[i], this.first[j]) + 1 < MIN_SHARED_DAYS) continue;
       const target = this.cards[j];
-      const window = sharedWindow([mover, target]);
-      if (window.days < MIN_SHARED_DAYS) continue;
-      const checks = checkMove(mover, target, this.rules[target.desk]);
-      let wrong = null;
-      let wrongs = 0;
+      const rules = this.rules[target.desk] ?? USUAL;
+      let wrong = "";
       let missing = 0;
-      for (const check of checks) {
-        if (check.ok === false) { wrongs += 1; wrong = check; }
-        if (check.ok === null) missing += 1;
+      let out = false;
+      // Most homes drop out early: at the second thing wrong, or at one that nobody can be asked about.
+      for (let t = 0; t < TOPICS.length && !out; t += 1) {
+        const ok = FITS[TOPICS[t]](mover, target.home, rules);
+        if (ok === null) missing += 1;
+        else if (!ok) { out = wrong !== "" || !soft.includes(TOPICS[t]); wrong = TOPICS[t]; }
+        out ||= wrong !== "" && missing > 0;
       }
-      if (wrongs > 1) continue;
-      if (wrongs === 1) {
-        if (!missing && wrong.gap && SOFT_TOPICS.includes(wrong.topic) && this.canAsk(mover, wrong.topic)) {
-          found.push({ to: j, kind: "nearly", checks, wrong, score: scoreMove(mover, target) });
-        }
+      if (out) continue;
+      const move = { to: j, kind: "ready", score: scoreMove(mover, target) };
+      if (wrong) {
+        move.wrong = checkMove(mover, target, rules).find(({ topic }) => topic === wrong);
+        if (!move.wrong.gap) continue;
+        move.kind = "nearly";
       } else if (missing) {
-        const kind = this.unread.has(mover.id) || this.unread.has(target.id) ? "unread" : "unclear";
-        found.push({ to: j, kind, checks, missing, score: scoreMove(mover, target) });
-      } else {
-        found.push({ to: j, kind: "ready", checks, score: scoreMove(mover, target) });
+        move.kind = this.unread.has(mover.id) || this.unread.has(target.id) ? "unread" : "unclear";
+        move.missing = missing;
       }
+      found.push(move);
     }
     this.moves[i] = found;
     return found;
@@ -236,6 +229,8 @@ export class RingFinder {
     const start = this.index.get(id);
     if (start === undefined) return [];
     const kinds = KINDS[state];
+    // Reading notes cannot settle what two other homes leave open. The visitor can still tell what their own card leaves open.
+    const hopeless = (move, from) => state === "unread" && move.kind === "unclear" && from !== start && move.to !== start;
     const reach = this.stepsHome(start, max, without, kinds);
     // Once the one "nearly" move is used up, only plain moves can lead home.
     const reachPlain = state === "nearly" ? this.stepsHome(start, max, without, ["ready"]) : reach;
@@ -247,18 +242,17 @@ export class RingFinder {
       for (const move of this.movesOf(path.at(-1))) {
         if (rings.length >= limit) return;
         const next = kinds.includes(move.kind) && joinKinds(kind, move.kind);
-        if (!next) continue;
+        if (!next || hopeless(move, path.at(-1))) continue;
         if (path.length === length) {
           if (move.to === start && next === state) rings.push(this.describe(path, [...steps, move], state));
           continue;
         }
         const left = next === "nearly" ? reachPlain : reach;
         if ((left.get(move.to) ?? Infinity) > length - path.length || path.includes(move.to)) continue;
-        const card = this.cards[move.to];
-        if (without.has(card.id)) continue;
-        const newFrom = later(from, card.from ?? OPEN_START);
-        const newTo = earlier(to, card.to ?? OPEN_END);
-        if (newFrom > newTo || daysBetween(newFrom, newTo) < MIN_SHARED_DAYS) continue;
+        if (without.has(this.cards[move.to].id)) continue;
+        const newFrom = Math.max(from, this.first[move.to]);
+        const newTo = Math.min(to, this.last[move.to]);
+        if (newTo - newFrom + 1 < MIN_SHARED_DAYS) continue;
         path.push(move.to);
         steps.push(move);
         walk(next, newFrom, newTo);
@@ -266,8 +260,7 @@ export class RingFinder {
         steps.pop();
       }
     };
-    const me = this.cards[start];
-    for (; length <= max && rings.length < limit; length += 1) walk("ready", me.from ?? OPEN_START, me.to ?? OPEN_END);
+    for (; length <= max && rings.length < limit; length += 1) walk("ready", this.first[start], this.last[start]);
     return rings.sort(betterRing);
   }
 
@@ -304,7 +297,7 @@ export class RingFinder {
     const moves = steps.map((step, n) => {
       const move = { from: cards[n].id, to: this.cards[step.to].id, kind: step.kind, score: round(step.score) };
       if (step.wrong) move.wrong = { topic: step.wrong.topic, need: step.wrong.need, offer: step.wrong.offer, gap: step.wrong.gap };
-      if (step.missing) move.missing = step.checks.filter((check) => check.ok === null).map((check) => check.topic);
+      if (step.missing) move.missing = checkMove(cards[n], this.cards[step.to], this.rules[this.cards[step.to].desk]).filter(({ ok }) => ok === null).map(({ topic }) => topic);
       return move;
     });
     const ring = {

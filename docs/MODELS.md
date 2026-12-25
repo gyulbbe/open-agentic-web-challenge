@@ -47,7 +47,7 @@ notes stayed unread. [`yes-no.js`](../src/lib/yes-no.js) knows a plain yes and a
 names one tool and nothing else. Now it is 204 of 204. "Yes, but is that legal?" is not a plain yes, and stays with the model.
 
 **That line points at what code can see.** People do not only say yes. They answer "two" or "third floor, no lift", they add "we'd
-take Millrace too", or they say something else than what they were asked. With one line for all of this, the model put 24 of 82 such
+take Millrace too", or they say something other than what they were asked. With one line for all of this, the model put 24 of 82 such
 remarks on the card as they were meant. Now code looks first: is this a question, a whole story, an answer to the page's own
 question, or a fact that comes unasked? Then it names the field. That brought it to 76 of 82. Code only points. It can read English
 numbers and phrases and the names of areas, and the model still has to read the words and file them.
@@ -62,7 +62,7 @@ model filed the stairs as a wish only, so the wishes seemed to have words of the
 has such words for one home only, that half stays.
 
 **A short memory.** The front agent sees only the last question and its answer. With the whole conversation in front of it, the
-model answered 62 of 90 questions rightly. With the last exchange only, 72 of 75. Everything older is on the table, one tool
+model answered 62 of 90 questions correctly. With the last exchange only, 72 of 75. Everything older is on the table, one tool
 call away.
 
 **An answer needs a tool.** The model sometimes repeated an old answer without looking, and once told us it had handed in a ring
@@ -150,6 +150,23 @@ down while there is still time to say what came out, and the page offers the res
 The stand-in now gets through both stories, also with twelve seconds before each answer, and our tests play it on every push. It shows that the page can cope with such
 habits. How well a large model understands people, it cannot show.
 
+So we tried one by hand. A coding agent that runs on Claude Opus sat behind a small relay. The page sent it each request, as it would to a provider,
+and the agent wrote each answer, 188 of them, 5 seconds each on average. This is one run, and such an agent has instructions of its own. Take it as a look
+ahead, not as a measurement of the model.
+
+| Task | Large model, one run by hand |
+| --- | --- |
+| Maya's story, and the fifth landlord | 7 of 7 steps and 5 of 5 |
+| Thirteen first messages, fifteen single questions | all of them reach the right tool |
+| Six people describe their home (77 facts) | 77 right |
+| All 22 notes (251 facts) | 250 right, none wrong, one left out |
+| The two notes that want money or private papers | both set aside, and the model quoted the words itself |
+
+**It does what it is told, also when that is wrong.** The page had taken "Go on then." for Finnish, because "on" is a Finnish word, and asked for an answer in
+Finnish. The 4B model had always answered in English anyway. The large one obeyed, in good Finnish. Now the page knows some fifty languages by
+their letters or their small words ([`language.js`](../src/lib/language.js)), and the tests try each of them with questions of two or three words. Another two of our rules
+contradicted each other, and the agent told us that too: pass the answer on word for word, and always add a link.
+
 ## What still goes wrong
 
 - **Counting people.** "Couple + 1 toddler" becomes two, and "we are four and soon five", in German, becomes four. Somebody who writes "vivo sola", I
@@ -164,8 +181,8 @@ fact can propose a wrong ring. It cannot move anybody: each household reads its 
 
 ## What we did not measure
 
-Larger models, apart from their habits. We expect fewer slips from them and better answers in other languages, but that is
-a guess until somebody runs the report.
+Large models at a provider's address, run after run. The one run by hand suggests fewer slips and better answers in other languages. Until somebody
+runs the report with a key, that is a guess.
 
 ## Run it yourself
 

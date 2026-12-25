@@ -20,6 +20,8 @@ const DOORS_AT_ONCE = 4;
 const TIME_FOR_ONE_MESSAGE = 85_000;
 /** A list of this many homes is long enough for a whole town. A longer one would only stop the page. */
 const LONGEST_LIST = 2000;
+/** As many notes. Each of them could still fit any home, so every one makes the search longer. */
+const MOST_NOTES = 300;
 const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
 const either = new Intl.ListFormat("en-GB", { type: "disjunction" });
 
@@ -192,8 +194,10 @@ export class Notebook extends EventTarget {
     const desk = this.desks[key];
     const cards = data?.desk === key && fromTable(data.table, key);
     if (!desk || !cards) return false;
-    // A desk speaks for its own homes only, so a number that belongs to somebody else is left out.
-    const homes = cards.filter((card) => this.speaksFor(desk, card.id)).slice(0, LONGEST_LIST);
+    // A desk speaks for its own homes only, so a number that belongs to somebody else is left
+    // out. So is a card that says too little for any ring, unless its note may still say it.
+    const notes = cards.some((card) => card.lang);
+    const homes = cards.filter((card) => this.speaksFor(desk, card.id) && (notes || !cardProblems(card).length)).slice(0, notes ? MOST_NOTES : LONGEST_LIST);
     const place = (slug) => desk.slugs?.[slug] ?? slug;
     for (const card of homes) {
       card.home.area = place(card.home.area);
@@ -202,7 +206,7 @@ export class Notebook extends EventTarget {
     }
     this.asked.add(key);
     this.lists.set(key, { desk: key, rules: data.rules, homes });
-    if (homes.some((card) => card.lang)) {
+    if (notes) {
       for (const card of homes) if (!this.notes.has(card.id)) this.notes.set(card.id, { id: card.id, lang: card.lang, note: String(card.note), state: "unread", facts: [], dropped: [], warnings: [] });
     }
     this.refresh();
@@ -365,6 +369,8 @@ export class Notebook extends EventTarget {
     const number = (value) => (Number.isInteger(value) && value >= 0 ? value : undefined);
     const taken = {
       desk: key, home, answer,
+      // Without an answer from the household, the words are its landlord's.
+      who: answer === "no_answer" ? desk.name : home,
       says: String(says ?? "").replace(/\s+/g, " ").trim().slice(0, 300) || "They did not say why.",
       topics: SOFT_TOPICS.filter((topic) => Array.isArray(given.topics) && given.topics.includes(topic)),
       offered: { stairs: number(stairs), lift: lift === true, area: typeof area === "string" ? desk.slugs?.[area] ?? area : undefined, rent: number(rent), beds: number(beds) },

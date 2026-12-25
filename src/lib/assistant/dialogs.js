@@ -6,13 +6,13 @@ import { inline } from "./words.js";
 
 export class Dialogs {
   /**
-   * @param {{explainVisit?:(info:object)=>{goes:string, stays:string}, describe?:(item:object)=>object}} options
-   *   `explainVisit` says what goes along with a visit and what stays here. `describe` turns
+   * @param {{explainVisit?:(info:object)=>{goes:string, not:string}, describe?:(item:object)=>object}} options
+   *   `explainVisit` says what a visited site gets and what it does not. `describe` turns
    *   an action into {title, text, details, yes, no}, or {refusal} when it cannot run. It
    *   may return a promise.
    */
   constructor({ explainVisit, describe } = {}) {
-    this.explainVisit = explainVisit || (() => ({ goes: "These words, and nothing else.", stays: "Everything else in this chat." }));
+    this.explainVisit = explainVisit || (() => ({ goes: "These words, and nothing else.", not: "Anything else in this chat." }));
     this.describe = describe || (() => null);
   }
 
@@ -47,10 +47,10 @@ export class Dialogs {
   async askVisits(visits) {
     const boxes = new Map();
     const explained = visits.map((visit) => this.explainVisit(visit));
-    const alike = explained.every(({ goes, stays }) => goes === explained[0].goes && stays === explained[0].stays);
-    const terms = ({ goes, stays }) => h("dl", { class: "grid grid-cols-[auto_1fr] gap-x-4 gap-y-1" },
+    const alike = explained.every(({ goes, not }) => goes === explained[0].goes && not === explained[0].not);
+    const terms = ({ goes, not }) => h("dl", { class: "grid grid-cols-[auto_1fr] gap-x-4 gap-y-1" },
       h("dt", { class: "font-bold" }, "They get"), h("dd", {}, goes),
-      h("dt", { class: "font-bold" }, "Stays here"), h("dd", {}, stays));
+      h("dt", { class: "font-bold" }, "They do not get"), h("dd", {}, not));
     const list = h("ul", { class: "divide-y divide-line border-y-2 border-ink" }, visits.map((visit, i) => {
       const box = h("input", { type: "checkbox", checked: true, class: "size-5 mt-1 shrink-0 accent-accent" });
       boxes.set(visit, box);

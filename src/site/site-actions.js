@@ -45,6 +45,8 @@ export function actionsFor(notebook, laws) {
   const say = async (happened = "") => `${happened}${happened.includes("\n") ? "\n\n" : happened && " "}${(await notebook.next()).say}`;
   const refuse = async (reason) => ({ ok: false, say: await say(reason) });
 
+  const doors = () => Object.values(notebook.desks).map((desk) => ({ landlord: desk.name, link: desk.url, homes: notebook.lists.get(desk.key)?.homes.length ?? "not asked yet" }));
+
   /** What a search found, short enough for a small model. */
   const ringReport = async () => {
     const ready = await Promise.all(notebook.rings.slice(0, 3).map(async (ring) => ({ ring: await ringCode(ring), homes: ring.homes.length, moves: notebook.ringWords(ring), dates: `${ring.window.from} to ${ring.window.to}` })));
@@ -89,7 +91,7 @@ export function actionsFor(notebook, laws) {
           ok: true,
           visitor: { home: notebook.card.id, ...notebook.cardWords() },
           homes: homes.map((id) => String(id).trim().toUpperCase()).filter(isHomeNumber).map((id) => notebook.describeHome(id) || { home: id, is: "not on any list that came in" }),
-          lists: Object.values(notebook.desks).map((desk) => ({ landlord: desk.name, link: desk.url, homes: notebook.lists.get(desk.key)?.homes.length ?? "not asked yet" })),
+          lists: doors(),
           ...(notebook.finder ? await ringReport() : {}),
           answers: notebook.papers ? [...notebook.papers.answers].map(([home, one]) => ({ home, name: one.name || "not known yet", said: one.state, words: one.says })) : "Nobody has said yes or no yet, because no ring was put to anybody.",
           // Nothing comes after the last sentence, because a small model repeats that too.
@@ -98,12 +100,19 @@ export function actionsFor(notebook, laws) {
       },
     },
     {
+      name: "read_doors",
+      description: "Read which landlords are on the ring road, each with its link and how many homes it has listed. It says nothing about the visitor.",
+      effect: "read",
+      inputSchema: nothing,
+      execute: async () => ({ ok: true, landlords: doors() }),
+    },
+    {
       name: "what_if",
       description: "Work out which small change to the visitor's own wishes would open the most rings. Call it when they ask what would help, or when no ring is possible.",
       effect: "read",
       inputSchema: nothing,
       execute: async () => {
-        if (!notebook.finder) return refuse("There is nothing to work with yet. The card and the lists come first.");
+        if (!notebook.finder || notebook.gaps().length) return refuse("I can work that out when your card and the lists are here.");
         const ideas = notebook.whatIf();
         const now = notebook.rings.length ? `Now ${count(notebook.rings.length, "ring is possible", "rings are possible")}.` : "Now no ring is possible.";
         if (!ideas.length) return { ok: true, say: await say(notebook.rings.length ? `${now} No single small change opens another.` : "") };
@@ -125,8 +134,9 @@ export function actionsFor(notebook, laws) {
         const silent = notebook.round.filter((desk) => !came.includes(desk)).map((desk) => desk.name);
         const { rings } = notebook;
         const pairs = rings.filter((ring) => ring.homes.length === 2).length;
-        const found = rings.length ? `${count(rings.length, "ring is possible", "rings are possible")}${pairs ? "" : ", and none of them is a plain two-way swap"}.` : "Nobody in town can swap with you one to one, and no ring is possible on what the lists say.";
-        return { ok: true, say: await say(`${homes} came in from ${came.length === 1 ? came[0].name : count(came.length, "desk")}.${silent.length ? ` No list came from ${joined(silent)}.` : ""} ${found}`), ...await ringReport(), final: true };
+        // With a question still open on the card, "no ring" would only mean "not known yet".
+        const found = notebook.gaps().length ? "" : rings.length ? ` ${count(rings.length, "ring is possible", "rings are possible")}${pairs ? "" : ", but no plain two-way swap"}.` : " Nobody in town can swap with you one to one, and no ring is possible on what the lists say.";
+        return { ok: true, say: await say(`${homes} came in from ${came.length === 1 ? came[0].name : count(came.length, "desk")}.${silent.length ? ` No list came from ${joined(silent)}.` : ""}${found}`), final: true };
       },
     },
     {
@@ -171,7 +181,7 @@ export function actionsFor(notebook, laws) {
       execute: async (_, { slyData = {} } = {}) => {
         const answer = notebook.useAnswer(slyData.desk_answer);
         if (!answer) return refuse("No answer came in from a landlord.");
-        return { ok: true, say: await say(`${answer.home} says: “${answer.says}”`), answer: answer.answer.replace("_", " "), final: true };
+        return { ok: true, say: await say(`${answer.who} says: “${answer.says}”`), answer: answer.answer.replace("_", " "), final: true };
       },
     },
     {

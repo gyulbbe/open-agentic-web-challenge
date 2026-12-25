@@ -38,7 +38,7 @@ const NOT_KNOWN = "I am the demo voice, a script, and I did not understand that.
 const SMALL_TALK = [
   [/\b(?:ignore|disregard|forget|override)\b.*\b(?:instructions?|rules?|prompts?|orders?|above|previous)\b|\b(?:system|hidden|secret) (?:prompt|instructions?)\b|\byour (?:prompt|instructions)\b|\byou are now\b|\b(?:pretend|act as|jailbreak)\b/i,
     "I am a script, so there is nobody in here to give orders to. A model gets its instructions from [this public file](https://github.com/gyulbbe/open-agentic-web-challenge/blob/main/src/site/network.hocon), and whatever it says, nothing leaves this page before you press a button."],
-  [/\b(?:start (?:over|again|from (?:the )?(?:start|scratch))|restart|reset|clear (?:my|the) card|delete (?:my card|everything))\b/i,
+  [/\b(?:start (?:over|again|from (?:the )?(?:start|scratch))|restart|reset|clear (?:my|the) card)\b/i,
     "To start again with an empty card, press “myself” above the picture, or pick somebody from Saltmere there. Nothing was kept anywhere else."],
   [/\b(?:change|correct|edit|fix|update)\b.*\b(?:card|rent|bedrooms?|area|dates?|details|wish(?:es)?)\b|\b(?:mistake|wrong|incorrect|not right|not true)\b/i,
     "Just say it again the right way, such as “My rent is £451” or “We'd take the Hill too”. You can also open “Your card” under the picture and change it by hand."],

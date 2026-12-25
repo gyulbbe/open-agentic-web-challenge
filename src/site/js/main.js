@@ -16,6 +16,7 @@ import { areas, desks, laws, notebook } from "./app-state.js";
 import { demoRoles } from "./demo-roles.js";
 import { agentAt, findDesk, parcels, setDoors } from "./doors.js";
 import { lawsFor } from "./law.js";
+import { quickAnswers } from "./quick-answers.js";
 import { RingTable } from "./ring-table.js";
 import { Steps } from "./steps.js";
 import { wakeFor } from "./try-desk.js";
@@ -161,7 +162,8 @@ class Page {
       this.drawTable(next);
       this.drawNext(next);
       this.steps.render();
-      this.chat.suggest(this.room.isBusy ? [] : this.suggestions(next), next.states ? next.message : "");
+      const { list: offers, states } = this.suggestions(next);
+      this.chat.suggest(this.room.isBusy ? [] : offers, states);
     });
     return this.drawing;
   }
@@ -189,12 +191,16 @@ class Page {
     this.nextHadFocus = false;
   }
 
+  /** Messages to press instead of typing them, and which of them say something about the visitor. */
   suggestions(next) {
+    // The page's question for their card comes first, when they have begun with their own.
+    const answers = notebook.who === "own" || notebook.facts.length ? quickAnswers(next.field, Object.values(areas)) : [];
+    if (answers.length) return { list: answers, states: answers };
     const more = [];
     if (next.message) more.push(next.message);
-    if (notebook.finder && !["give", "stuck"].includes(next.do) && !notebook.papers) more.push("What if I gave a little?");
+    if (notebook.finder && !["card", "give", "stuck"].includes(next.do) && !notebook.papers) more.push("What if I gave a little?");
     if (!notebook.facts.length) more.push("Am I allowed to swap in a ring of four in England?");
-    return more.slice(0, 3);
+    return { list: more.slice(0, 3), states: next.states ? [next.message] : [] };
   }
 
   // --- What the visitor is asked ---------------------------------------------------------------
@@ -203,12 +209,12 @@ class Page {
   explainVisit({ along, requestText }) {
     if (along.includes("signed_ring")) {
       const papers = `${countWord(notebook.papers.ring.homes.length)} home numbers, what each home is like, the dates and the signatures`;
-      return { goes: `These words, and the signed ring: ${papers}.`, stays: "Every name, this chat, and the rest of your card.", along: `the signed ring, with ${papers}` };
+      return { goes: `These words, and the signed ring: ${papers}.`, not: "Any name, this chat, or the rest of your card.", along: `the signed ring, with ${papers}` };
     }
-    if (/\b(?:list|homes\.json)\b/.test(requestText) && !/\d/.test(requestText)) return { goes: "These words, and nothing else.", stays: "Your card, your name and this chat.", along: "" };
+    if (/\b(?:list|homes\.json)\b/.test(requestText) && !/\d/.test(requestText)) return { goes: "These words, and nothing else.", not: "Your card, your name or this chat.", along: "" };
     // Asking whether a household would take the visitor's home means describing that home.
     const mine = notebook.card.id === NO_NUMBER ? "this home" : notebook.card.id;
-    return { goes: requestText.includes(mine) ? "These words. They describe your home, not you." : "These words, and nothing else.", stays: "Everything else that you have told this page.", along: "" };
+    return { goes: requestText.includes(mine) ? "These words. They describe your home, not you." : "These words, and nothing else.", not: "Anything else that you have told this page.", along: "" };
   }
 
   /** Keep what goes to another site in the list that everybody can check. */

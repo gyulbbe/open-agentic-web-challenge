@@ -86,7 +86,8 @@ export function lookUpLaw(laws, country, about = "ring") {
   if (other && ![answer, "not checked"].includes(other)) parts.push(`${second.country}: ${other}`);
   const quote = words.quoteEn || words.quote;
   if (quote) parts.push(`The words: “${quote}”${words.quoteEn ? " (our translation)" : ""}`);
-  parts.push(words.url ? `[${words.cite}](${words.url}), read on ${dayWords(law.readOn)}.` : `Read on ${dayWords(law.readOn)}.`);
+  if (words.url) parts.push(`[${words.cite}](${words.url}), read on ${dayWords(law.readOn)}.`);
+  else if (answer !== "not checked") parts.push(`Read on ${dayWords(law.readOn)}.`);
   // A model that picks the wrong topic must not leave somebody thinking that paying is fine.
   if (about !== "money" && law.money.banned) parts.push(`Money: ${law.money.status}`);
   parts.push("This is information, not legal advice.");

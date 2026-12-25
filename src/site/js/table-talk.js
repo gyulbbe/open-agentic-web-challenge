@@ -4,6 +4,7 @@
 
 import { dayWords } from "../lib/dates.js";
 import { NO_NUMBER } from "../lib/swap-card.js";
+import { VISITORS } from "./visitors.js";
 
 const homeLine = ({ home, landlord, is, wants, note_state: note }) => `- **${home}**${landlord ? ` (${landlord})` : ""}: ${is}${wants ? `. Looking for: ${wants}` : ""}${note ? `. The note was ${note}` : ""}.`;
 const dates = (text) => text.split(" to ").map((day) => dayWords(day)).join(" and ");
@@ -17,10 +18,17 @@ export function meantHome(request, { homes, best_rings: [best] = [] }) {
   return !homes.length && best && !/\brings?\b/i.test(request) && THAT_HOME.test(request) && A_FACT.test(request) ? /^You would get (\S+?):/.exec(best.moves)?.[1] ?? "" : "";
 }
 
+/** True when a request names somebody. "The Duartes" are also "the Duarte family". */
+const names = (request, name) => new RegExp(`\\b${name.replace(/^The |s$/g, "")}`, "i").test(request);
+/** What the people whom a request names have answered. They give their names only with an answer. */
+const theirAnswers = ({ answers }, request) => (Array.isArray(answers) ? answers : []).filter(({ name }) => name !== "not known yet" && name !== "You" && names(request, name)).map(({ home, name, said, words }) => `${name} (${home}) said ${said}: “${words}”`);
+
 /** Each question with the answer that the table's facts give, or "" when they give none. */
 const TALK = [
-  // "Why did Tomasz say no?" People give their names only with their answer.
-  [/./, ({ answers }, request) => (Array.isArray(answers) ? answers : []).filter(({ name }) => name !== "not known yet" && name !== "You" && request.toLowerCase().includes(name.toLowerCase().replace(/^the /, ""))).map(({ home, name, said, words }) => `${name} (${home}) said ${said}: “${words}”`).join(" ")],
+  // "Who is Noor?" The page introduces four people by itself.
+  [/\bwho(?:['’]s| is| are| was| were)\b/i, (facts, request) => [...Object.values(VISITORS).filter(({ name }) => names(request, name)).map(({ name, home, line }) => `${name} (${home}): ${line}`), ...theirAnswers(facts, request)].join("\n")],
+  // "Why did Tomasz say no?"
+  [/./, (facts, request) => theirAnswers(facts, request).join(" ")],
   [/\b(?:who|what)\b.*\b(?:said|answered|signed|say yes|say no)\b|\banswers\b/i, ({ answers }) => (Array.isArray(answers) ? answers.map(({ home, name, said }) => `- **${name === "not known yet" ? home : name}**: ${said === "waiting" ? "no answer yet" : said}`).join("\n") : answers)],
   [/\bwhat\b.*\b(?:you|have you|did you) (?:saved?|wr[io]te|written|note[d]?|know|got|understand|understood|remember)\b|\b(?:show|read|what(?:'s| is) on|see|check) (?:me )?my card\b|\babout (?:me|us)\b/i, ({ visitor: { home, is, wants, dates: days } }) => `Your card${home === NO_NUMBER ? "" : `, ${home},`} says: ${is}. You are looking for: ${wants}. Dates: ${days.replace(/\d{4}-\d\d-\d\d/g, (day) => dayWords(day))}. If something is wrong, just say it again, or change it by hand under “Your card”.`],
   [/\bwhen\b.*\b(?:move|start|happen|keys?)\b|\b(?:what|which) (?:date|day|month)s?\b|\bhow soon\b/i, ({ best_rings: [best] = [] }) => (best ? `Between ${dates(best.dates)}, if everybody says yes and every landlord agrees in writing. Those are the days that suit all ${best.homes} households in the ring.` : "There is no ring yet, so there is no date. The days that suit every household in a ring come from their cards.")],

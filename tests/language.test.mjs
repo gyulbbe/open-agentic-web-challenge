@@ -16,8 +16,27 @@ test("so does what visitors write", () => {
   assert.deepEqual(PEOPLE.map(([says]) => languageOf(says)), ["en", "en", "en", "en", "es", "pl"]);
   for (const [says, lang] of [
     ["Kannst du bitte bei den Vermietern nachfragen, ob es einen Ring gibt?", "de"], ["Sí, por favor.", "es"], ["Oui, vas-y, s'il vous plaît.", "fr"], ["Tak, poproszę. Nie mam nic przeciwko.", "pl"],
-    ["네, 해 주세요.", "ko"], ["Дуже дякую, так.", "uk"], ["Да, пожалуйста.", "ru"], ["Да, моля.", "bg"], ["Yes, go ahead and ask them.", "en"], ["What's the flat MC-08 like?", "en"], ["2 bed Harbour, 4th floor, £430", "en"], ["Asun yksiössä neljännessä kerroksessa eikä hissiä ole, ja haluan pois.", "fi"], ["Naninirahan ako sa isang maliit na bahay.", "und"], ["Actually my rent is £431.", "en"],
+    ["네, 해 주세요.", "ko"], ["Дуже дякую, так.", "uk"], ["Да, пожалуйста.", "ru"], ["Да, моля.", "bg"], ["Yes, go ahead and ask them.", "en"], ["What's the flat MC-08 like?", "en"], ["2 bed Harbour, 4th floor, £430", "en"], ["Asun yksiössä neljännessä kerroksessa eikä hissiä ole, ja haluan pois.", "fi"], ["Actually my rent is £431.", "en"],
   ]) assert.equal(languageOf(says), lang, says);
+});
+
+test("two or three words are enough, in any language that the site knows", () => {
+  for (const [lang, ...questions] of [
+    ["en", "Go on then.", "Do it", "Knock on them", "On the hill", "At most two", "So?", "Who is Maya?", "Maya", "Show me", "Me too", "Is a deposit due?", "Is it legal in Sweden?", "My son is six", "Van?", "Ta"],
+    ["de", "Was ist das?", "Kostet das was?", "Und jetzt?", "Mach das", "Super, danke"], ["fr", "C'est quoi ?", "Ca coute combien", "Et après ?"], ["es", "¿Esto cuesta algo?", "Que es esto", "Cuanto cuesta", "Si claro", "Es legal?"],
+    ["pt", "O que é isto?", "Quanto custa?", "Nao quero"], ["it", "Che cos'è?", "Quanto costa?", "È gratis?"], ["nl", "Wat is dit?", "Hoe werkt dit?", "En nu?"], ["pl", "Co to jest?", "Ile to kosztuje?", "jak to dziala", "Kim jesteś?"],
+    ["ro", "Ce este asta?", "Cat costa?", "Este gratis?"], ["tr", "Bu nedir?", "nasil calisiyor", "Şimdi ne olacak?"], ["fi", "Mikä tämä on?", "Miten tämä toimii?", "Maksaako tämä jotain?", "Hei!", "En halua"], ["da", "Hvad er det her?", "Hvad koster det?", "Er det gratis?", "Ja tak"],
+    ["sv", "Vad är det här?", "Vad kostar det?"], ["no", "Hva er dette?", "Hva koster det?"], ["cs", "Co je to?", "Kolik to stojí?"], ["sk", "Čo je to?", "Koľko to stojí?"], ["hr", "Što je ovo?", "Koliko košta?"], ["hu", "Mi ez?", "Mennyibe kerül?"],
+    ["lt", "Kas tai?", "Kiek tai kainuoja?"], ["lv", "Kas tas ir?", "Cik tas maksā?"], ["sq", "Çfarë është kjo?", "Sa kushton?"], ["cy", "Beth yw hwn?", "Faint mae'n costio?"], ["so", "Waa maxay kani?", "Sidee u shaqeeya?"], ["tl", "Ano ito?", "Magkano ito?"], ["vi", "Cái này là gì?", "Đây là gì?"],
+    ["uk", "Що це?", "Як це працює?"], ["ru", "Что это?", "Сколько стоит?"], ["bg", "Какво е това?", "Колко струва?"], ["sr", "Шта је ово?"], ["el", "Τι είναι αυτό;"], ["he", "מה זה?"],
+    ["ar", "ما هذا؟", "كم يكلف؟"], ["fa", "این چیست؟", "سلام", "بله، لطفا"], ["ur", "یہ کیا ہے؟"], ["hi", "यह क्या है?"], ["mr", "हे काय आहे?"], ["ko", "이게 뭐예요?"], ["ja", "これは何ですか？"], ["zh", "这是什么？"], ["te", "ఇది ఏమిటి?"],
+    ["bn", "এটা কী?"], ["pa", "ਇਹ ਕੀ ਹੈ?"], ["gu", "આ શું છે?"], ["ta", "இது என்ன?"], ["kn", "ಇದು ಏನು?"], ["ml", "ഇത് എന്താണ്?"], ["si", "මේ මොකක්ද?"], ["am", "ይህ ምንድን ነው?"], ["th", "นี่คืออะไร"], ["ka", "ეს რა არის?"], ["hy", "Սա ի՞նչ է:"], ["mk", "Ќе ми помогнете ли?"],
+  ]) for (const says of questions) assert.equal(languageOf(says), lang, says);
+});
+
+test("a language that is not on the list is not taken for another one", () => {
+  for (const says of ["Saya tinggal di lantai empat tanpa lift dan mencari dua kamar tidur.", "Laugarren solairuan bizi naiz igogailurik gabe eta bi logela nahi ditut.", "Živim v četrtem nadstropju brez dvigala in iščem dve spalnici."]) assert.equal(languageOf(says), "und", says);
+  assert.equal(languageOf("ဒါဘာလဲ"), "und", "nor is it English when its letters are not");
 });
 
 test("a short answer keeps the language that was spoken before", () => {
