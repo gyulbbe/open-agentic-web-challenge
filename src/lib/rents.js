@@ -22,7 +22,7 @@ const LINKS = [
 /** "£98 a week", "98 Pfund in der Woche": the unit stands right behind the amount. */
 const BEHIND = new RegExp(`^(?:${LINKS}){0,12}?(?:(?<week>${WEEK})|(?<month>${MONTH}))\\p{L}*`.normalize("NFC"), "iu");
 /** Nobody pays less than this by the month. So any words may stand between a smaller amount and its week, as in "£98 with all the bills a week". What comes after a comma tells something else. */
-const SMALL = 200;
+export const SMALL = 200;
 const LOOSELY = new RegExp(`^(?:,(?= ?(?:weekly|(?:every|each|per) week|(?:is )?due|paid))|[^\\d.,;!?、。，；！？\\n]|(?<=approx|ca|in[ck]l?|excl?)\\.|\\.(?!\\s)){0,40}?(?:${WEEK})\\p{L}*`.normalize("NFC"), "iu");
 /** "£430 in a week" and "£430 in the week" do not say how often the rent is paid. "£88 in week" does, for whoever learned English late. */
 const WHEN = /\b(?:in|on) (?:(?:a |the |one )weeks?|weeks)\b/i;

@@ -4,12 +4,14 @@
 const DESKS = ["harbour-row", "millrace", "saint-brigids", "canal-quarter"];
 const GITHUB = "https://gyulbbe.github.io/open-agentic-web-challenge";
 const { SITE_AT = GITHUB, DESKS_AT = `${GITHUB}/desks/{desk}` } = process.env;
+/** The first of five ports in a row. PORT=5000 npm run dev takes 5000 to 5004. */
+const PORT = Number(process.env.PORT) || 4100;
 /** One address for each desk, from a pattern such as "https://{desk}.example.org". */
 const each = (pattern) => Object.fromEntries(DESKS.map((name) => [name, pattern.replace("{desk}", name)]));
 
 export const TARGETS = {
   // Five ports are five origins, as strict as five real domains.
-  local: { site: "http://localhost:4100", desks: Object.fromEntries(DESKS.map((name, i) => [name, `http://localhost:${4101 + i}`])) },
+  local: { site: `http://localhost:${PORT}`, desks: Object.fromEntries(DESKS.map((name, i) => [name, `http://localhost:${PORT + 1 + i}`])) },
   // One account on GitHub Pages is one origin, so the desks live in folders of their own.
   github: { site: GITHUB, desks: each(`${GITHUB}/desks/{desk}`) },
   // Any other hosts: SITE_AT="https://example.org" DESKS_AT="https://{desk}.example.org" node scripts/build.mjs own

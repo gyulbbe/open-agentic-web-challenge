@@ -98,13 +98,16 @@ function rulesWords({ landlord, rules, answer_within_days: days, contact, handin
   return named.length ? named.join(" ") : `${rules.map((rule) => `- ${rule}`).join("\n")}\n\n${[answers, reach].filter(Boolean).join(" ")}`;
 }
 
+const CHEAPEST = /\bcheap(?:est|er)?\b|\b(?:lowest|least|smallest) (?:monthly )?rent\b|\bleast expensive\b/i;
+
 /** The homes that a search found, and the cards that leave it open. */
-function foundWords({ found, homes, not_stated: open = "", note = "" }, wishes) {
+function foundWords({ found, homes, not_stated: open = "", note = "" }, wishes, request) {
   if (wishes.home) return `${homes.map((one) => `**${one.home}**: ${one.is}. Looking for: ${one.wants}.`).join("\n")}${note && ` ${note}`}`;
   if (!found) return open || "Nothing on our list fits that. Try fewer wishes.";
+  if (CHEAPEST.test(request) && /£/.test(homes[0].is)) return `The cheapest is **${homes[0].home}**: ${homes[0].is}.${found > 1 ? `\n\nAfter that come ${homes.slice(1, 4).map((one) => `**${one.home}** (${/£\d+/.exec(one.is)?.[0] ?? "rent not stated"})`).join(", ")}.` : ""}${open && `\n\n${open}`}`;
   const lines = homes.slice(0, 5).map((one) => `- **${one.home}**: ${one.is}`).join("\n");
   const all = Object.keys(wishes).length ? `${found === 1 ? "One home fits" : `${found} homes fit`}` : `We have ${count(found, "home")} on our list`;
-  return `${all}:\n${lines}${found > 5 ? "\n\nThe page shows them all." : ""}${open && `\n\n${open}`}`;
+  return `${all}${found > 5 && /£/.test(homes[0].is) ? ", the cheapest first" : ""}:\n${lines}${found > 5 ? "\n\nThe page shows them all." : ""}${open && `\n\n${open}`}`;
 }
 
 /** Put one tool's answer into a sentence or two. */
@@ -119,7 +122,7 @@ function report({ tool, args, data, text }, request) {
   if (tool === "website_ask_household") return data.answer === "no_answer" ? data.says : `${data.home} says: "${data.says}"`;
   if (tool === "website_hand_in_ring") return data.say;
   if (tool === "website_read_house_rules") return rulesWords(data, request);
-  return foundWords(data, args);
+  return foundWords(data, args, request);
 }
 
 /** The script of a desk's agent. `areas` are the desk's own: the short word and the printed name of each. */
@@ -144,11 +147,11 @@ export const deskRole = (areas) => ({
     if (facts.area) wishes.area = facts.area;
     if (facts.rent) wishes.rent_max = facts.rent;
     const pets = request.replace(HAS_NONE, "");
-    if (NO_PETS.test(pets)) return { text: "I can only look for homes where pets are allowed. Every home on our list says whether they are." };
+    if (NO_PETS.test(pets)) return { text: "I can only look for homes where pets are allowed. Ask me about one home by its number, and I tell you what its card says." };
     if (/\bpets?\b|\bdog|\bcat\b/i.test(pets)) wishes.pets = true;
     if (facts.outdoor) wishes[facts.outdoor] = true;
     else if (/\b(?:outside|outdoors?) space|sit outside/i.test(request)) wishes.outside = true;
-    if (Object.keys(wishes).length || /home|house|flat/i.test(request)) return { calls: [["website_find_homes", wishes]] };
+    if (Object.keys(wishes).length || CHEAPEST.test(request) || /home|house|flat/i.test(request)) return { calls: [["website_find_homes", wishes]] };
     return { text: "I can look for homes on our list, read you our rules, or check whether one of our households would take a certain home. What would you like?" };
   },
 });

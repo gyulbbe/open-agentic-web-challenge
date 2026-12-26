@@ -1,7 +1,8 @@
 // Serves the five sites of the local build, each on a port of its own, so that they are as
 // separate from each other as on five domains.
 //
-//   node scripts/serve.mjs
+//   node scripts/serve.mjs            after npm run build:local, or both at once: npm run dev
+//   PORT=5000 npm run dev             on five other ports
 
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
@@ -29,8 +30,12 @@ function serve(name, address) {
       response.writeHead(404, { ...headers, "content-type": "text/plain; charset=utf-8" }).end("Not found");
     }
   });
-  server.on("error", (error) => { console.error(`${name}: ${error.message}`); process.exitCode = 1; });
-  server.listen(Number(new URL(address).port), "127.0.0.1", () => console.log(`${name.padEnd(14)} ${address}/`));
+  const { port } = new URL(address);
+  server.on("error", ({ code, message }) => {
+    console.error(code === "EADDRINUSE" ? `Port ${port} is taken by another program. Set PORT to the first of five free ports in a row, such as 5000, and run "npm run dev" again.` : `${name}: ${message}`);
+    process.exit(1);
+  });
+  server.listen(Number(port), "127.0.0.1", () => console.log(`${name.padEnd(14)} ${address}/`));
 }
 
 serve("site", TARGETS.local.site);

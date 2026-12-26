@@ -96,10 +96,20 @@ named like those of the table above. An empty cell means "not stated". A cell th
 
 A sheet that a landlord has already will do as well. The kit knows the usual names for each column, such as `Property Ref`, `Bedrooms`,
 `Floor`, `Weekly rent` or `Areas wanted`. The [Make a desk](https://gyulbbe.github.io/open-agentic-web-challenge/make-a-desk.html) page
-lists them all, and they stand in [`src/lib/csv.js`](../src/lib/csv.js). A rent by the week becomes one by the month. A date may
-stand there as `1/2/2027` or `1 February 2027`, always with the day first, and a floor as `Ground` or `2nd floor`. Every other
-column stays out of the desk, and the kit says which ones do. So does a row whose `ref` is an address instead of a number.
-`Comments` stays out on purpose, because nobody writes those for the public.
+lists them all, and they stand in [`src/lib/csv.js`](../src/lib/csv.js). The cells may stand there as people write them:
+
+| Cell | What the kit makes of it |
+| --- | --- |
+| `£98 pw`, or any amount under `Weekly rent` | A rent by the month. When one rent column says "week" and another does not say, the amounts decide, and the kit tells you |
+| `2-3`, `2 or 3`, `2+` or `at least 2` bedrooms needed | The fewest and the most. `Min bedrooms` without a column for the most means "or more" |
+| `2 adults 1 child` | Three people |
+| `Ground`, `2nd floor` | Flights of stairs |
+| `1/2/2027`, `1 February 2027` | A date, always with the day first |
+
+Every other column stays out of the desk, and the kit says which ones do. `Comments` stays out on purpose, because nobody writes those
+for the public. A row whose `ref` is an address, or a number of more than five digits, stays out too. And when somebody's own words
+hold a phone number, an email or a street address, the kit names the row and leaves the words out. It cannot tell a name from
+any other word, so read the notes before you publish them.
 
 Many people would take a little more than they write down, if somebody asks. That is what these columns are for:
 
@@ -137,6 +147,7 @@ What happens with a `null`:
 
 - **A's wish is known and B's home does not say.** The move is not certain, so the ring is not offered as one that closes.
 - **A never said how many bedrooms, which area, how many stairs or how much rent.** Not certain either.
+- **A can climb no stairs, and never said whether a lift would do.** A home with a lift is not certain, because a lift can break down.
 - **A never said anything about pets, outside space or dates.** That is no condition, as on any advert. But Round the Houses says so
   before it searches, and names a home that forbids pets before anybody agrees to it.
 

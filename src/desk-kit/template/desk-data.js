@@ -58,11 +58,13 @@ export class Desk {
   }
 
   /**
-   * One home by its number, or homes that fit a few simple wishes. A card that leaves
-   * something open is no match, but the answer names it: "not stated" is not the same as "no".
+   * One home by its number, or homes that fit a few simple wishes, the cheapest first. A card that
+   * leaves something open is no match, but the answer names it: "not stated" is not the same as "no".
    */
   findHomes({ home, beds, no_steps, area, rent_max, pets, outside, garden, balcony } = {}) {
-    const words = (card) => ({ home: card.id, is: homeLine(card, this.about.areas), wants: wantsLine(card, this.about.areas) });
+    const words = (card) => ({ home: card.id, is: `${homeLine(card, this.about.areas)}${card.home.beds !== null && card.home.pets === null ? ", pets not stated" : ""}`, wants: wantsLine(card, this.about.areas) });
+    // A card without a rent comes last.
+    const byRent = (a, b) => (a.home.rent ?? 1e9) - (b.home.rent ?? 1e9);
     if (home !== undefined) {
       const card = this.home(home);
       if (!card) return { ok: false, reason: `We have no home with the number ${home}.` };
@@ -88,7 +90,8 @@ export class Desk {
     return {
       ok: true,
       found: found.length,
-      homes: found.slice(0, 8).map(words),
+      homes: [...found].sort(byRent).slice(0, 8).map(words),
+      ...(found.length > 1 ? { order: "cheapest first" } : {}),
       ...(unsure.length ? { not_stated: `${count(unsure.length, found.length ? "more card" : "card")} may fit, but ${unsure.length === 1 ? "does" : "do"} not say ${list.format(unsaid)}: ${unsure.slice(0, 8).map((card) => card.id).join(", ")}${more}.` } : {}),
       ids: (found.length ? found : unsure).map((card) => card.id),
     };

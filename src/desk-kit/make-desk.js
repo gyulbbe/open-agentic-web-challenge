@@ -13,6 +13,24 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ADDRESS = /^https:\/\/|^http:\/\/(?:localhost|127\.0\.0\.1)[:/]/;
 const ACCENTS = { council: "#1c5d8f", coop: "#2f7048", trust: "#7a3c78", board: "#8f4a00" };
 const isSite = (text) => { try { return new URL(text).origin === text; } catch { return false; } };
+/** What desk.json may hold, besides ringCallers and webring. */
+const DETAILS = "key folder name short prefix kind place tagline about theme layout areas rules ruleWords replyDays contact updated madeUp finder inbox answers".split(" ");
+/** The lowest and the highest number that each of a landlord's limits may be. */
+const LIMITS = { spareRooms: [0, 8], perRoom: [1, 8] };
+const isText = (value) => typeof value === "string";
+
+/** What is wrong with a landlord's rules. A limit that is spelt wrong would be passed over without a word. */
+function ruleProblems({ rules = {}, ruleWords = [], replyDays = null }) {
+  const problems = Object.entries(rules).flatMap(([name, value]) => {
+    if (name === "stepFreeForNeed") return typeof value === "boolean" ? [] : [`The rule "${name}" is true or false.`];
+    if (!Object.hasOwn(LIMITS, name)) return [`There is no rule called "${name}". There are ${Object.keys(LIMITS).join(", ")} and stepFreeForNeed. Any other rule goes into "ruleWords", in words.`];
+    const [low, high] = LIMITS[name];
+    return Number.isInteger(value) && value >= low && value <= high ? [] : [`The rule "${name}" is a whole number from ${low} to ${high}.`];
+  });
+  if (!Array.isArray(ruleWords) || !ruleWords.every(isText)) problems.push("\"ruleWords\" is a list of sentences.");
+  if (replyDays !== null && !(Number.isInteger(replyDays) && replyDays > 0)) problems.push("\"replyDays\" is a number of days, or null.");
+  return problems;
+}
 
 /** What is wrong with a desk's own details, in plain words. */
 export function aboutProblems(about, ringCallers = []) {
@@ -22,6 +40,9 @@ export function aboutProblems(about, ringCallers = []) {
   if (!/^[A-Z]{1,4}$/.test(about.prefix || "")) problems.push("The prefix needs one to four capital letters.");
   if (RESERVED.includes(about.prefix)) problems.push(`The prefix ${about.prefix} means something else already. Take another one.`);
   if (!Object.keys(about.areas || {}).length) problems.push("Name at least one area.");
+  else if (Array.isArray(about.areas) || !Object.values(about.areas).every(isText)) problems.push("\"areas\" gives each area a short word and its name, such as { \"harbour\": \"Harbour\" }.");
+  for (const name of Object.keys(about).filter((one) => !DETAILS.includes(one))) problems.push(`"${name}" in desk.json means nothing to the kit. Is it spelt right?`);
+  problems.push(...ruleProblems(about));
   if (!Object.hasOwn(ACCENTS, about.theme)) problems.push(`The theme is one of ${Object.keys(ACCENTS).join(", ")}.`);
   // A tenant who has handed in a ring must be able to rely on it (see template/bridge/delivery.js).
   for (const name of ["inbox", "answers"]) if (about[name] && !ADDRESS.test(about[name])) problems.push(`"${name}" needs an address that begins with https://.`);

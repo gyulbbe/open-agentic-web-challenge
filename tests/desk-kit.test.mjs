@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { inflateRawSync } from "node:zlib";
 import { gapWords, lengthWords } from "../src/lib/count-swaps.js";
-import { ALSO, cardsFromCsv, sheetSays, sheetText } from "../src/lib/csv.js";
+import { ALSO, cardsFromCsv, leftWords, sheetSays, sheetText } from "../src/lib/csv.js";
 import { FIELDS, readField } from "../src/lib/swap-card.js";
 import { zip } from "../src/lib/zip.js";
 import { ABOUT, SHEET } from "../src/desk-kit/example.js";
@@ -62,7 +62,7 @@ QH 2;B. Jones;13 Quay Street;2;Canalside;Second;yes;498,50;;3;3;any;;600;
     ["QH-2", 2, 0, true, 499, 3, 3, [], null, 600],
     ["QH-3", 1, 0, false, 400, 1, 2, ["harbour", "canalside"], 0, 500],
   ]);
-  assert.equal(gapWords(cards), "1 home can join no ring yet, because its card does not say: most flights of stairs (want_stairs_max).");
+  assert.equal(gapWords(cards), "1 home can join no ring yet, because its card does not say: most flights of stairs (want_stairs_max). 1 household can take no stairs, and its card does not say whether a lift would do (want_lift_ok). Until then, homes with a lift are left out for it.");
   assert.equal(gapWords(homes), "");
   assert.equal(lengthWords({ length: 2000 }), "");
   assert.equal(lengthWords({ length: 5000 }), "A page that asks for this list looks through its first 2,000 homes only. Make one desk for each area, so that the other 3,000 homes can be found too.");
@@ -70,7 +70,7 @@ QH 2;B. Jones;13 Quay Street;2;Canalside;Second;yes;498,50;;3;3;any;;600;
 
 test("a damaged sheet is refused with the place of the damage, and never half read", () => {
   const head = "ref,bedrooms,bedrooms needed,note";
-  assert.deepEqual(cardsFromCsv(`${head}\nA-1,1,2,\nA-2,1,2,"Near the park\nA-3,1,2,\nA-4,1,2,`), { cards: [], flex: {}, left: [], problems: [{ row: 3, why: "A quotation mark opens here and never closes, so the rest of the sheet runs into one cell. Close it, or take it out." }] });
+  assert.deepEqual(cardsFromCsv(`${head}\nA-1,1,2,\nA-2,1,2,"Near the park\nA-3,1,2,\nA-4,1,2,`), { cards: [], flex: {}, left: [], notes: [], rows: 0, problems: [{ row: 3, why: "A quotation mark opens here and never closes, so the rest of the sheet runs into one cell. Close it, or take it out." }] });
   assert.deepEqual(cardsFromCsv(`${head}\nA-1,1,2,"Near the ""old"" park"`).problems, []);
   assert.deepEqual(cardsFromCsv(`${head}\n`).problems, [{ row: 2, why: "There are headings, but no homes below them." }]);
 });
@@ -93,6 +93,58 @@ test("an address in the place of a home number never gets onto a public list, an
   assert.deepEqual(cardsFromCsv("Ref;Rent;Bedrooms;Bedrooms needed\nHR-7;£98 pw;1;2\nHR-8;£428 pcm;1;2").cards.map(({ home }) => home.rent), [425, 428]);
   assert.match(problems[0].why, /^The ref "12 Quay Street" is no home number\. Write one such as HR-12, or only 12\. An address has no place on a public list\.$/);
   assert.deepEqual(sheetSays("Ref,Area\nqh1,12 Quay Street\nQH2,Harbour"), { areas: [], prefix: "QH" });
+});
+
+test("a rent column that does not say so is by the week when its amounts are", () => {
+  const read = (head, ...rows) => { const { cards, notes, problems } = cardsFromCsv(`Ref,Bedrooms,Bedrooms needed,${head}\n${rows.map((cells, i) => `QH${i + 1},1,2,${cells}`).join("\n")}`, { prefix: "QH" }); assert.deepEqual(problems, []); return { rents: cards.map(({ home, wants }) => [home.rent, wants.rentMax]), notes }; };
+  const too = read("Weekly rent,Max rent", "98,120", "£104.20,£130", ",£520 pcm");
+  assert.deepEqual(too.rents, [[425, 520], [452, 563], [null, 520]], "what a cell says of itself counts");
+  assert.deepEqual(too.notes, ["The amounts under \"Max rent\" count as rents by the week, like those under \"Weekly rent\"."]);
+  assert.deepEqual(read("Rent,Max rent p/w", "98,120", "104,130").rents, [[425, 520], [451, 563]]);
+  assert.deepEqual(read("Weekly rent,Max rent", "98,520", "104,560"), { rents: [[425, 520], [451, 560]], notes: [] }, "£520 is no rent by the week here");
+  assert.deepEqual(read("Rent £ pcm,Max rent (£ per month)", "428,560"), { rents: [[428, 560]], notes: [] });
+  const none = read("Rent,Max rent", "98,120", "104,130");
+  assert.deepEqual(none.rents, [[98, 120], [104, 130]]);
+  assert.deepEqual(none.notes, ["Rent", "Max rent"].map((title) => `The amounts under "${title}" count as rents by the month. If they are by the week, call the column "${title} per week".`));
+  assert.deepEqual(read("Rent per week,Max rent per week", "98,120").rents, [[425, 520]], "the name that the note gives is one that the kit reads");
+});
+
+test("two numbers in a cell are a range, a sum, or something that the kit does not guess", () => {
+  const wants = (head, ...cells) => cardsFromCsv(`Ref,Bedrooms,${head}\n${cells.map((cell, i) => `QH${i + 1},1,${cell}`).join("\n")}`, { prefix: "QH" });
+  const ends = (...given) => wants(...given).cards.map((card) => [card.wants.bedsMin, card.wants.bedsMax]);
+  assert.deepEqual(ends("Bedrooms needed", "2", "2-3", "2 or 3 bed", "3/2", "2+", "at least 2", "Studio or 1", "any", "2 bedrooms"), [[2, null], [2, 3], [2, 3], [2, 3], [2, 8], [2, 8], [0, 1], [0, 8], [2, null]]);
+  const min = wants("Min bedrooms", "2", "2-3");
+  assert.deepEqual([min.cards.map((card) => [card.wants.bedsMin, card.wants.bedsMax]), min.notes], [[[2, 8], [2, 3]], ["A number under \"Min bedrooms\" counts as \"or more\", because no column says the most."]]);
+  assert.deepEqual(ends("Min bedrooms,Max bedrooms", "2,3", "2,", ",3"), [[2, 3], [2, null], [null, 3]]);
+  // Excel makes a day of "2-3".
+  for (const cell of ["02-Mar", "2 (3 if possible)", "up to 3", "1 double and 1 single"]) assert.deepEqual(wants("Bedrooms needed", cell).problems, [{ row: 2, why: `QH-1: "${cell}" does not fit the column "Bedrooms needed". Write it like 2, "2 or 3" or 2+.` }], cell);
+
+  const { cards, problems } = cardsFromCsv("Ref,Bedrooms,Bedrooms needed,Household size\nQH1,2B4P,2,2 adults 1 child\nQH2,2 bed flat,2,2+1\nQH3,3 (1 double),2,\"4 (2 adults, 2 children)\"\nQH4,2-3,2,1\nQH5,2,2,\"2 adults, child 5\"", { prefix: "QH" });
+  assert.deepEqual(cards.map(({ id, home, household }) => [id, home.beds, household.people]), [["QH-1", 2, 3], ["QH-2", 2, 3], ["QH-3", 3, 4], ["QH-5", 2, null]]);
+  assert.deepEqual(problems.map(({ row, why }) => `${row} ${why}`), ["5 QH-4: \"2-3\" does not fit the column \"Bedrooms\".", "6 QH-5: \"2 adults, child 5\" does not fit the column \"Household size\"."]);
+});
+
+test("a phone number, an address or an email in somebody's own words stays off the list", () => {
+  const sheet = (...notes) => cardsFromCsv(`Ref,Bedrooms,Bedrooms needed,Own words,would_rent_max,would_say\n${notes.map((note, i) => `QH${i + 1},1,2,${note}`).join("\n")}`, { prefix: "QH" });
+  const { cards, flex, problems } = sheet("Call Anna on 07700 900123,,", "\"Write to anna@example.org, please\",,", "We are at 12 Rose Lane,,", "Our flat in NE1 4XF is warm,,", "\"Third floor, 2 cats, £1,050 until 01/06/2027\",600,Ring 01632 960 112 first");
+  assert.deepEqual(cards.map(({ note }) => note), ["", "", "", "", "Third floor, 2 cats, £1,050 until 01/06/2027"]);
+  assert.deepEqual(problems.map(({ row, why }) => `${row} ${why}`), [["Own words", "a phone number"], ["Own words", "an email address"], ["Own words", "an address"], ["Own words", "a postcode"], ["would_say", "a phone number"]].map(([title, what], i) => `${i + 2} QH-${i + 1}: the words under "${title}" hold ${what}, and anybody can read the list. Take it out.`));
+  assert.equal(flex["QH-5"][0].says, "Yes, up to £600 a month.");
+});
+
+test("a long reference is no home number, and the kit says what to do", () => {
+  const read = (head, ...refs) => cardsFromCsv(`${head},Bedrooms,Bedrooms needed\n${refs.map((ref) => `${ref},1,2`).join("\n")}`, { prefix: "QH" });
+  for (const ref of ["100012345678", "RV/0012/A", "QH-123456"]) assert.match(read("Ref", ref).problems[0].why, /is no home number\. Write one such as QH-12, or only 12\. If your own references are longer, give each home a short number in a column called "ref"\.$/, ref);
+  assert.deepEqual(read("Property Ref,Ref", "RV/0012/A,1", "RV/0013/A,2").cards.map(({ id }) => id), ["QH-1", "QH-2"], "the column with the kit's own name counts");
+  assert.match(read("UPRN", "100012345678").problems[0].why, /^No column says the number of each home/, "such a number leads to an address");
+});
+
+test("the kit reads names with their unit, and says which columns it does not know", () => {
+  const { cards, left } = cardsFromCsv("Ref,Bedrooms,Bedrooms needed,Pets allowed Y/N,Lift (yes/no),Tenant,Needs\nQH1,1,2,Y,N,A. Smith,wet room", { prefix: "QH" });
+  assert.deepEqual([cards[0].home.pets, cards[0].home.lift, left], [true, false, ["Tenant", "Needs"]]);
+  assert.equal(leftWords(left), "Columns that stay out of the desk: Tenant, Needs. The kit does not know what \"Needs\" means. If a swap needs it, take a name from its list.");
+  assert.equal(leftWords(["Tenant"]), "Columns that stay out of the desk: Tenant.");
+  assert.equal(leftWords([]), "");
 });
 
 test("a cell with the rent by the month and by the week has both", () => {

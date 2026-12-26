@@ -30,14 +30,20 @@ export function joinLists(desks) {
 
 /**
  * Which homes can join no ring yet, because their cards leave open what every match needs, and
- * what that is. The most frequent gap comes first. "" when there is none.
+ * what that is. The most frequent gap comes first. Then the households that may or may not take
+ * a lift. "" when nothing of that is open.
  */
 export function gapWords(homes) {
   const open = homes.map((card) => openQuestions(card)).filter(({ length }) => length);
   const times = new Map();
   for (const { field } of open.flat()) times.set(field, (times.get(field) ?? 0) + 1);
   const names = [...times].sort(([, a], [, b]) => b - a).map(([field]) => `${FIELDS[field].label.toLowerCase()} (${field})`);
-  return open.length ? `${count(open.length, "home")} can join no ring yet, because ${open.length === 1 ? "its card does" : "their cards do"} not say: ${names.join("; ")}.` : "";
+  const cards = (n) => (n === 1 ? "its card does" : "their cards do");
+  const lifts = homes.filter(({ wants }) => wants.stairsMax === 0 && wants.liftOk === null).length;
+  return [
+    open.length ? `${count(open.length, "home")} can join no ring yet, because ${cards(open.length)} not say: ${names.join("; ")}.` : "",
+    lifts ? `${count(lifts, "household")} can take no stairs, and ${cards(lifts)} not say whether a lift would do (want_lift_ok). Until then, homes with a lift are left out for ${lifts === 1 ? "it" : "them"}.` : "",
+  ].filter(Boolean).join(" ");
 }
 
 /** What a landlord with a very long list should know. "" when every home on it will be found. */

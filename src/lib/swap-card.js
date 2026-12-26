@@ -244,17 +244,18 @@ export function homeWords({ home }, areas) {
 export function reachWords(wants) {
   if (wants.stairsMax === null || wants.stairsMax === undefined) return "stairs not stated";
   if (wants.stairsMax >= ANY_STAIRS) return "any number of stairs";
-  if (wants.stairsMax === 0) return wants.liftOk ? "no steps, or a lift" : "no steps and no lift";
+  if (wants.stairsMax === 0) return wants.liftOk ? "no steps, or a lift" : wants.liftOk === null ? "no steps, lift not stated" : "no steps and no lift";
   const flights = wants.stairsMax === 1 ? "one flight" : `${wants.stairsMax} flights`;
   return `${flights} at most${wants.liftOk === false ? ", no lift" : ""}`;
 }
 
-/** Say how many bedrooms, such as "2 bedrooms", "2 to 3 bedrooms" or "a studio". */
+/** Say how many bedrooms, such as "2 bedrooms", "2 to 3 bedrooms", "2 or more bedrooms" or "a studio". */
 export function bedWords(min, max = min) {
   if (min === null && max === null) return "bedrooms not stated";
   const low = min ?? max;
   const high = max ?? min;
   const most = high === 1 ? "1 bedroom" : `${high} bedrooms`;
+  if (low < high && high === FIELDS.want_beds_max.max) return low === 0 ? "any number of bedrooms" : `${low} or more bedrooms`;
   if (low === 0) return high === 0 ? "a studio" : `a studio or ${high === 1 ? "" : "up to "}${most}`;
   return low === high ? most : `${low} to ${most}`;
 }

@@ -3,11 +3,11 @@
 
 import { h, fill } from "../lib/dom.js";
 import { countSwaps, gapWords, joinLists, lengthWords } from "../lib/count-swaps.js";
-import { ALSO, cardsFromCsv, sheetSays, sheetText } from "../lib/csv.js";
+import { ALSO, cardsFromCsv, leftWords, sheetSays, sheetText } from "../lib/csv.js";
 import { today } from "../lib/dates.js";
 import { get } from "../lib/get.js";
 import { count } from "../lib/numbers.js";
-import { bedWords, FIELDS, LONGEST_LIST } from "../lib/swap-card.js";
+import { FIELDS, homeLine, LONGEST_LIST, wantsLine } from "../lib/swap-card.js";
 import { TOWN_AREAS, TOWN_RULES } from "../lib/town-story.js";
 import { zip } from "../lib/zip.js";
 import { ABOUT, SHEET } from "../kit/example.js";
@@ -78,19 +78,26 @@ function about() {
 
 const text = async (path) => (await get(here(path))).text();
 
+/** The rows of the sheet that need a look: the first few, and the rest behind a click. */
+function rowsToMend(problems) {
+  const rows = (some) => h("ul", { class: "list-disc pl-5 text-warn" }, some.map(({ row, why }) => h("li", {}, `Row ${row}. ${why}`)));
+  return [rows(problems.slice(0, 6)), problems.length > 6 ? h("details", {}, h("summary", { class: "cursor-pointer text-warn" }, `${problems.length - 6} more`), h("div", { class: "mt-1 max-h-72 overflow-y-auto" }, rows(problems.slice(6)))) : null];
+}
+
 /** Read the sheet and show what the kit makes of it. */
 function check() {
   const { key, areas, prefix } = about();
-  const { cards, flex, problems, left } = cardsFromCsv(value("csv"), { areas, desk: key, prefix });
+  const { cards, flex, problems, left, notes, rows } = cardsFromCsv(value("csv"), { areas, desk: key, prefix });
   const answers = Object.keys(flex).length;
-  const notes = [gapWords(cards), lengthWords(cards)].filter(Boolean);
-  fill(document.querySelector("#check"),
-    h("p", { class: "font-bold" }, `${count(cards.length, "home")} ready.${problems.length ? ` ${count(problems.length, "thing")} to look at:` : ""}`),
-    problems.length ? h("ul", { class: "list-disc pl-5 text-warn" }, problems.slice(0, 8).map(({ row, why }) => h("li", {}, `Row ${row}. ${why}`)), problems.length > 8 ? h("li", {}, `and ${problems.length - 8} more`) : null) : null,
-    notes.map((words) => h("p", {}, words)),
-    left.length ? h("p", { class: "text-sm" }, `Columns that stay out of the desk, because no swap needs them: ${left.join(", ")}.`) : null,
-    cards.length ? h("p", { class: "text-sm text-soft" }, `The first one: ${cards[0].id}, ${bedWords(cards[0].home.beds)}.${answers ? ` ${count(answers, "household says", "households say")} what they would also take.` : ""}`) : null);
-  return { cards, flex };
+  const [first] = cards;
+  const out = rows - cards.length;
+  fill(document.querySelector("#check"), h("div", { class: "space-y-2" },
+    h("p", { class: "font-bold" }, out ? `${cards.length.toLocaleString("en-GB")} of ${count(rows, "home")} ready. ${count(out, "home stays", "homes stay")} out until the sheet is mended:` : `${count(cards.length, "home")} ready.${problems.length ? ` ${count(problems.length, "thing")} to look at:` : ""}`),
+    problems.length ? rowsToMend(problems) : null,
+    [...notes, gapWords(cards), lengthWords(cards)].filter(Boolean).map((words) => h("p", {}, words)),
+    left.length ? h("p", { class: "text-sm" }, leftWords(left)) : null,
+    first ? h("p", { class: "text-sm text-soft" }, `The first one, as the desk will show it: ${first.id}, ${homeLine(first, areas)}. Wants ${wantsLine(first, areas)}.${answers ? ` ${count(answers, "household says", "households say")} what they would also take.` : ""}`) : null));
+  return { cards, flex, out };
 }
 
 /** Everything a desk needs besides its own files: shared code, the runtime, fonts, style. */
@@ -127,7 +134,7 @@ async function tryIt(details, files) {
 
 async function make(event) {
   event.preventDefault();
-  const { cards, flex } = check();
+  const { cards, flex, out } = check();
   const stop = (problems) => fill(made, h("ul", { class: "list-disc pl-5 text-warn" }, problems.slice(0, 8).map((why) => h("li", {}, why))));
   if (!cards.length) { stop(["The desk needs at least one home."]); return; }
   const callers = value("ringCallers").split(/[\s,]+/).filter(Boolean);
@@ -143,7 +150,8 @@ async function make(event) {
     const all = new Map([...files, ...await sharedFiles()]);
     const blob = await zip(new Map([...all].map(([name, content]) => [`${details.key}/${name}`, content])));
     const [size, counted, now] = [`${all.size} files, ${Math.round(blob.size / 1024)} KB`, await whoCouldSwap(details, cards), await tryIt(details, all)];
-    fill(made, h("div", { class: "space-y-3" }, h("p", { class: "font-display text-2xl", tabindex: "-1", id: "ready" }, `${details.name} has a desk.`), counted,
+    fill(made, h("div", { class: "space-y-3" }, h("p", { class: "font-display text-2xl", tabindex: "-1", id: "ready" }, `${details.name} has a desk.`),
+      out ? h("p", { class: "text-warn" }, `It has ${count(cards.length, "home")}. The ${out === 1 ? "one" : `${out.toLocaleString("en-GB")}`} above ${out === 1 ? "is" : "are"} not on it yet.`) : null, counted,
       now ?? h("p", {}, "In this window it cannot run before it is on a web host. That is usual in private windows."),
       h("p", {}, h("a", { class: now ? "link" : "button", href: URL.createObjectURL(blob), download: `${details.key}-swap-desk.zip` }, "Download it as a ZIP file"), ` (${size}). Put the folder on any web host, and every site's agents can ask it.`)));
     made.querySelector("#ready").focus();

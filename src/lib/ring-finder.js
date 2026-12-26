@@ -60,7 +60,9 @@ const FITS = {
   beds: ({ wants }, home) => (home.beds === null || fewest(wants) === null ? null : home.beds >= fewest(wants) && home.beds <= most(wants)),
   stairs({ wants }, home) {
     if (home.stairs === null || wants.stairsMax === null) return home.stairs === 0 && !home.lift ? true : null;
-    return home.stairs <= wants.stairsMax && (!home.lift || wants.liftOk !== false);
+    if (home.stairs > wants.stairsMax || (home.lift && wants.liftOk === false)) return false;
+    // Whoever can climb no stairs is stuck when a lift breaks down, so they have to say that it would do.
+    return home.lift && wants.stairsMax === 0 && wants.liftOk === null ? null : true;
   },
   area: ({ wants }, home) => (home.area === null || wants.areas === null ? null : !wants.areas.length || wants.areas.includes(home.area)),
   rent: ({ wants }, home) => (home.rent === null || wants.rentMax === null ? null : home.rent <= wants.rentMax),

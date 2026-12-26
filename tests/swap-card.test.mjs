@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { boardCard, TOWN_AREAS } from "../src/lib/town-story.js";
-import { bedWords, COLUMNS, fromTable, homeNumbersIn, isHomeNumber, toTable, parseValue } from "../src/lib/swap-card.js";
+import { bedWords, reachWords, COLUMNS, fromTable, homeNumbersIn, isHomeNumber, toTable, parseValue } from "../src/lib/swap-card.js";
 
 const read = (file) => JSON.parse(readFileSync(new URL(`../src/desks/${file}`, import.meta.url), "utf8"));
 const lists = { harbour_row: read("harbour-row/homes.json"), millrace: read("millrace/homes.json"), saint_brigids: read("saint-brigids/homes.json"), canal_quarter: read("canal-quarter/cards.json").map((entry) => boardCard(entry)) };
@@ -39,6 +39,11 @@ test("a studio is a home without a bedroom, and not one that nobody described", 
   const [card] = fromTable({ columns: ["id", "home_beds", "want_beds_min"], rows: [["HR-01", 0, 1]] }, "harbour_row");
   assert.deepEqual([card.home.beds, card.wants.bedsMin], [0, 1]);
   assert.deepEqual([bedWords(0), bedWords(0, 1), bedWords(0, 2), bedWords(1), bedWords(1, 2), bedWords(null)], ["a studio", "a studio or 1 bedroom", "a studio or up to 2 bedrooms", "1 bedroom", "1 to 2 bedrooms", "bedrooms not stated"]);
+  assert.deepEqual([bedWords(2, 8), bedWords(0, 8), bedWords(8, 8)], ["2 or more bedrooms", "any number of bedrooms", "8 bedrooms"]);
+});
+
+test("what a household can climb is said with what it leaves open", () => {
+  assert.deepEqual([[0, true], [0, false], [0, null], [1, null], [2, false], [9, true], [null, null]].map(([stairsMax, liftOk]) => reachWords({ stairsMax, liftOk })), ["no steps, or a lift", "no steps and no lift", "no steps, lift not stated", "one flight at most", "2 flights at most, no lift", "any number of stairs", "stairs not stated"]);
 });
 
 test("a home has up to five digits, and neither a receipt nor a ring's code is a home", () => {

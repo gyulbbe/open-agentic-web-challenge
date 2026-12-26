@@ -29,7 +29,7 @@ does the talking.
    Her words become a card, and each fact shows the words it came from.
 2. **Knock on the four doors.** Three landlords and a tenants' union share their public lists, each from its own website. Her card stays on the page. Nobody in town can
    swap with her one to one.
-3. **Read the notes that matter.** The Canal Quarter has no list, only a noticeboard: 22 cards in people's own words, in 15
+3. **Read the notes that matter.** The Canal Quarter's list is a noticeboard: 22 cards in people's own words, in 15
    languages. An agent reads six of them. One is a scam and is set aside. One is from a family of five, in Portuguese, and it
    closes a ring of four.
 4. **Put the ring to everyone.** Tomasz says no. His job changed. The page finds a way to mend the ring that needs one
@@ -117,7 +117,7 @@ You need Node 22 or newer.
 
 ```
 npm install --ignore-scripts
-npm run dev        # five sites on ports 4100 to 4104
+npm run dev        # five sites on ports 4100 to 4104, or on five others with PORT=5000
 npm test
 ```
 

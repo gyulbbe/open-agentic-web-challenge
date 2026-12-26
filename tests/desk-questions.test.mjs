@@ -53,10 +53,11 @@ for (const [name, make] of [["Harbour Row", () => landlord("harbour-row")], ["Mi
     // The first one is a search. What it finds is all that is there, and nothing else.
     const beds = { one: 1, two: 2, three: 3 }[/\b(one|two|three)\b/.exec(suggested[0])[1]];
     const flat = /no steps/.test(suggested[0]);
-    const right = desk.homes.filter(({ home }) => home.beds === beds && (!flat || home.stairs === 0)).map(({ id }) => id);
+    const right = desk.homes.filter(({ home }) => home.beds === beds && (!flat || home.stairs === 0));
     assert.ok(right.length > 0, `${suggested[0]} finds nothing`);
-    assert.deepEqual(search.result.ids, right, suggested[0]);
-    for (const id of right.slice(0, 5)) assert.match(search.text, new RegExp(id));
+    assert.deepEqual(search.result.ids, right.map(({ id }) => id), suggested[0]);
+    const named = [...search.text.matchAll(/^- \*\*([A-Z]+-\d+)/gm)].map(([, id]) => id);
+    assert.deepEqual(named, [...right].sort((a, b) => a.home.rent - b.home.rent).slice(0, 5).map(({ id }) => id), "the cheapest first");
 
     for (const rule of desk.about.ruleWords) assert.ok(rules.text.includes(rule), rule);
     // Somebody who asks about money wants to hear about money.
@@ -81,6 +82,8 @@ test("a desk knows its homes by number, and says what it is", async () => {
     ["How long do you take to answer?", "website_read_house_rules", /^We answer a swap within 42 days\.$/],
     ["How can I reach you?", "website_read_house_rules", /01632 960 112/],
     ["Which homes have a rent under £450?", "website_find_homes", /^\d+ homes fit/],
+    ["What is the cheapest 3 bed?", "website_find_homes", /^The cheapest is \*\*HR-37\*\*: 3 bedrooms, .*£537 a month.*\.\n\nAfter that come \*\*HR-\d\d\*\* \(£5\d\d\)/],
+    ["Which home has the lowest rent?", "website_find_homes", /^The cheapest is \*\*HR-\d\d\*\*: /],
   ]) {
     const heard = await ask(words);
     assert.equal(heard.name, name, words);

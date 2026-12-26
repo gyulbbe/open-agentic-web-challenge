@@ -68,7 +68,7 @@ function page(tab, { isOnline = true, sheet = { cssRules: ["body {}"] } } = {}) 
   Object.defineProperty(window, "sessionStorage", { get: () => { if (!tab.store) throw new Error("blocked"); return tab.store; } });
   vm.runInNewContext(readFileSync(new URL("../src/lib/again.js", import.meta.url), "utf8"), window);
   const lose = (Kind) => { for (const hear of heard.error) hear({ target: new Kind() }); };
-  return { said, waits, script: () => lose(HTMLScriptElement), picture: () => lose(HTMLImageElement), module: () => { for (const hear of heard["file-lost"]) hear(); } };
+  return { said, waits, script: () => lose(HTMLScriptElement), picture: () => lose(HTMLImageElement), module: (detail = null) => { for (const hear of heard["file-lost"]) hear({ detail }); } };
 }
 
 const newTab = () => {
@@ -90,6 +90,14 @@ test("a page that has lost a script or its style loads itself again, three times
   t.mock.timers.tick(600_000);
   page(tab).script();
   assert.equal(tab.loads, 4);
+});
+
+test("a host that will never send a file rightly is named, and the page does not load again", () => {
+  const tab = newTab();
+  const one = page(tab);
+  one.module("This web server sends .mjs files with the wrong type.");
+  assert.equal(tab.loads, 0);
+  assert.deepEqual(one.said, [["alert", "This web server sends .mjs files with the wrong type."]]);
 });
 
 test("a lost picture is no reason to begin", () => {

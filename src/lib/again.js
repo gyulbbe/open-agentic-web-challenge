@@ -19,11 +19,11 @@
     } catch { return null; }
   };
 
-  const tell = () => {
+  const tell = (why = "A part of this page did not arrive. Please load the page again in a minute.") => {
     const words = document.createElement("p");
     words.setAttribute("role", "alert");
     words.className = "bg-ink px-4 py-3 text-center font-bold text-panel";
-    words.textContent = "A part of this page did not arrive. Please load the page again in a minute.";
+    words.textContent = why;
     document.body.prepend(words);
   };
 
@@ -33,7 +33,7 @@
     const wait = nextWait();
     if (wait) setTimeout(() => location.reload(), wait);
     else if (document.body) tell();
-    else addEventListener("DOMContentLoaded", tell);
+    else addEventListener("DOMContentLoaded", () => tell());
   };
 
   // A script waits for the style sheet before it, so by now that is here or lost. A lost one has no rules.
@@ -41,6 +41,6 @@
   if (![...document.querySelectorAll("link[rel=stylesheet]")].every(hasRules)) again();
   // The error of a script goes to its element only, so the window listens on the way down.
   addEventListener("error", ({ target }) => { if (target instanceof HTMLScriptElement) again(); }, true);
-  // A module that could not import another one says so itself.
-  addEventListener("file-lost", again);
+  // A module that could not import another one says so itself, with the reason when it knows one.
+  addEventListener("file-lost", ({ detail }) => (detail ? tell(detail) : again()));
 })();

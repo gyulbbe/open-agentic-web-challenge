@@ -75,6 +75,17 @@ test("a fact nobody stated is never counted as a yes", () => {
   assert.equal(checkMove(mover, target, {}).find((check) => check.topic === "pets").ok, null);
 });
 
+test("whoever can climb no stairs takes a lift only when they say so", () => {
+  const mover = blankCard("H-01", "desk");
+  const target = blankCard("H-02", "desk");
+  const stairs = (stairsMax, liftOk, home) => { Object.assign(mover.wants, { stairsMax, liftOk }); Object.assign(target.home, home); return checkMove(mover, target, {}).find(({ topic }) => topic === "stairs").ok; };
+  const lift = { stairs: 0, lift: true };
+  assert.deepEqual([true, false, null].map((liftOk) => stairs(0, liftOk, lift)), [true, false, null]);
+  assert.deepEqual([true, false, null].map((liftOk) => stairs(2, liftOk, lift)), [true, false, true], "whoever can climb two flights is not stuck without it");
+  assert.equal(stairs(0, null, { stairs: 0, lift: false }), true);
+  assert.equal(stairs(0, null, { stairs: 1, lift: true }), false);
+});
+
 test("a landlord's house rules can refuse a move that the household would like", () => {
   const [mover, target] = randomTown(5, 2);
   Object.assign(mover, { household: { people: 1, rooms: 1 } });
