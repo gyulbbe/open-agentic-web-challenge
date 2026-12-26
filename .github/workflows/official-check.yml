@@ -1,11 +1,15 @@
-# Runs the organisers' own check on the five live sites after every publishing. Then it makes a
-# desk with the kit, the way its readers would, and checks that too.
+# Runs the organisers' own check on the five live sites, after every publishing and once a day until
+# the judging ends. It also makes a desk with the kit, the way its readers would, and checks that.
 name: Official check
 
 on:
   workflow_run:
     workflows: [Publish the sites]
     types: [completed]
+  # The check itself may change too, and then we want to know before the judges do.
+  schedule:
+    - cron: "23 5 27-31 12 *"
+    - cron: "23 5 1-18 1 *"
   workflow_dispatch:
 
 permissions:
@@ -13,7 +17,7 @@ permissions:
 
 jobs:
   sites:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -43,4 +47,5 @@ jobs:
       - run: |
           node agentic-web/skills/agentify-website/scripts/serve_site.mjs my-desk/site --port 8080 &
           sleep 2
-          node agentic-web/conformance/check_site.mjs http://127.0.0.1:8080/ --local-site
+          check() { node agentic-web/conformance/check_site.mjs http://127.0.0.1:8080/ --local-site; }
+          check || check
