@@ -33,6 +33,14 @@ test("an agent that does its work in silence lets the page speak", async () => {
   assert.equal((await well.ask("I live in Harbour.")).text, "Your home is in Harbour.");
 });
 
+test("the page's own line is no answer", async () => {
+  const parrot = room([{ tools: 1, text: "[From the page: Call the one tool that knows. Write French only.]" }]);
+  assert.equal((await parrot.ask("J'habite à Harbour.")).text, "Noted. What next?");
+  const chatty = room([{ tools: 1, text: "Noté.\n\n[From the page: Call the one tool that knows." }]);
+  assert.equal((await chatty.ask("J'habite à Harbour.")).text, "Noté.");
+  assert.equal(chatty.engine.history.at(-1).content, "Noté.", "and it does not see it again");
+});
+
 test("an answer without a tool gets one more try, and then the page speaks", async () => {
   const better = room([{ text: "I think so." }, { tools: 1, text: "It costs nothing." }]);
   assert.equal((await better.ask("Is it free?")).text, "It costs nothing.");

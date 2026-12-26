@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { answersIt, flightsTo, holdsNumber, isAbout, theirWords } from "../src/lib/their-words.js";
+import { answersIt, flightsTo, holdsNumber, isAbout, isAboutAnother, onlyNoLift, theirWords } from "../src/lib/their-words.js";
 import { countPattern } from "../src/lib/counts.js";
 
 test("a value finds the words that say it", () => {
@@ -19,11 +19,12 @@ test("a value finds the words that say it", () => {
     ["home_rent", 494, "Haftada 114 sterlin", "114"], ["want_rent_max", 620, "Pago 540 y puedo pagar hasta 620", "620"],
     ["home_pets", false, "Şimdiki evimde evcil hayvana izin yok", "Şimdiki evimde evcil hayvana izin yok"], ["want_pets", true, "Mamy starego kota", "Mamy starego kota"], ["want_pets", false, "Nous n'avons pas d'animaux", "Nous n'avons pas d'animaux"],
     ["want_areas", "any", "Barrio me da igual", "Barrio me da igual"], ["move_from", "2027-03-01", "Dopiero od marca", "Dopiero od marca"], ["move_to", "2027-05-31", "bis Ende Mai", "bis Ende Mai"], ["move_to", "2027-08-31", "avant septembre", "avant septembre"],
+    ["home_beds", 2, "یک خانهٔ دوخوابه", "یک خانهٔ دوخوابه"], ["home_beds", 2, "Avem trei camere", "Avem trei camere"], ["home_beds", 3, "Avem trei camere de dormit", "trei camere"], ["want_lift_ok", false, "Лифт? Чтобы ни от какого лифта не зависеть", "Чтобы ни от какого лифта не зависеть"],
   ]) assert.equal(theirWords(field, value, text), words, `${field} ${value}: ${text}`);
 });
 
 test("a value that the words do not say finds none", () => {
-  for (const [field, value, text] of [["home_beds", 2, "Drei Schlafzimmer"], ["home_lift", true, "ohne Aufzug"], ["people", 2, "zwei Schlafzimmer"], ["home_rent", 500, "Wir zahlen 480 Pfund"], ["want_pets", true, "Zwei Schlafzimmer, bitte"]]) {
+  for (const [field, value, text] of [["home_beds", 2, "Drei Schlafzimmer"], ["home_lift", true, "ohne Aufzug"], ["people", 2, "zwei Schlafzimmer"], ["home_rent", 500, "Wir zahlen 480 Pfund"], ["want_pets", true, "Zwei Schlafzimmer, bitte"], ["move_to", "2027-05-01", "ab 1. Mai"], ["move_from", "2027-06-01", "avant juin"], ["want_stairs_max", 0, "Hay que subir dos pisos por la escalera y no hay ascensor"], ["want_pets", true, "ہم 600 پاؤنڈ دے سکتے ہیں"]]) {
     assert.equal(theirWords(field, value, text), "", `${field} ${value}: ${text}`);
   }
 });
@@ -45,6 +46,14 @@ test("code knows what a few words are about, and what they are not about", () =>
     ["home_lift", "üçüncü kat", "Üçüncü kat, asansör yok.", true], ["want_pets", "keine", "Haustiere sind erlaubt, wir haben aber keine.", true], ["home_beds", "2", "2, dritter Stock", true], ["people", "4", "Mieszkamy w Harbour, 4 osoby", true],
     ["people", "one", "I have one with two bedrooms", false], ["want_outdoor", "600 Pfund", "Höchstens 600 Pfund im Monat", false], ["move_from", "seit August", "Wir wohnen hier seit August", false], ["home_pets", "Hallo", "Hallo, wir suchen eine Wohnung", false],
   ]) assert.equal(isAbout(field, words, text), right, `${field}: “${words}” in “${text}”`);
+});
+
+test("words may name another topic than that of a field", () => {
+  for (const [field, words] of [["home_beds", "one flight up"], ["want_rent_max", "legfeljebb egy emelet"], ["want_areas", "un jardín"], ["home_beds", "двама с кучето"]]) assert.equal(isAboutAnother(field, words), true, `${field}: ${words}`);
+  // Its own topic, or none that code knows.
+  for (const [field, words] of [["home_beds", "a bedsit"], ["home_beds", "um T2"], ["home_beds", "vyumba viwili"], ["want_areas", "near my mum"], ["want_areas", "n'importe quel quartier"], ["home_rent", "480"], ["home_stairs", "one flight up"]]) assert.equal(isAboutAnother(field, words), false, `${field}: ${words}`);
+  for (const words of ["bez windy", "kein Aufzug", "sin ascensor"]) assert.equal(onlyNoLift(words), true, words);
+  for (const words of ["bez windy i bez schodów", "mit Aufzug", "im Erdgeschoss, kein Aufzug", "ohne Garten"]) assert.equal(onlyNoLift(words), false, words);
 });
 
 test("a number, a floor or a sum alone answers the question for it", () => {

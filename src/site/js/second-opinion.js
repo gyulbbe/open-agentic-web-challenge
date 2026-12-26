@@ -3,6 +3,7 @@
 // English in plain-reader.js, and here with a few for other languages.
 
 import { areaPattern } from "../lib/areas.js";
+import { bare, LIFT } from "../lib/home-words.js";
 import { householdOf } from "../lib/household.js";
 import { languageOf } from "../lib/language.js";
 import { dayBefore, monthDay, namesOneMonth } from "../lib/months.js";
@@ -86,6 +87,8 @@ export function readBetter(field, said, value) {
     if (/\btoo (?:many|much|high|far)\b|\b(?:or|and) (?:higher|above|up(?:wards)?|more)\b/i.test(words)) return undefined;
     if (NO_STAIRS.test(words)) return 0;
     if (ANY_FLOOR.test(words) && !ANY_LIFT.test(words)) return 9;
+    // "Mai sus dacă e lift": somebody who takes any floor with a lift climbs no stairs.
+    if (value === 9 && LIFT.test(bare(words)) && !saysNot(words) && !FLOOR_COUNTS.some((count) => count.test(words))) return 0;
     const most = ANY_LIFT.test(words) ? undefined : only(FLOOR_COUNTS);
     if (most) return most;
   } else if (ONLY_A_LIFT.test(words)) return 0;

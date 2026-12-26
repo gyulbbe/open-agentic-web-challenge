@@ -3,14 +3,14 @@
 // in the languages that this site knows. What it cannot find there is still dropped.
 
 import { countPattern } from "./counts.js";
-import { ABOVE, ANYWHERE, AREA, BALCONY, bare, BEDROOM, BEDROOM_SIGNS, CLOSED, FAMILY, FLIGHT, FLIGHT_SIGNS, FLOORS_FROM_THE_GROUND, GARDEN, GROUND, LIFT, NO_MATTER, OPEN, ORDINALS, OUTSIDE, PERSON, PERSON_SIGNS, ROOM, STAIRS_AT_ALL, STOREY, STOREYS, TIME } from "./home-words.js";
+import { ABOVE, ANYWHERE, AREA, BALCONY, bare, BEDROOM, BEDROOM_SIGNS, CLOSED, FAMILY, FLIGHT, FLIGHT_SIGNS, FLOORS_FROM_THE_GROUND, GARDEN, GROUND, LIFT, NO_MATTER, OPEN, ORDINALS, OUTSIDE, PERSON, PERSON_SIGNS, RELIES, ROOM, STAIRS_AT_ALL, STOREY, STOREYS, TIME } from "./home-words.js";
 import { languageOf } from "./language.js";
-import { dayBefore, monthDay } from "./months.js";
+import { dayBefore, fromOrUntil, monthDay, namesOneMonth } from "./months.js";
 import { saysNot } from "./not.js";
 import { plainDigits } from "./numbers.js";
 import { aboutPermission, forbids, petsIn } from "./pets.js";
 import { rentsIn } from "./rents.js";
-import { bedroomsIn } from "./rooms.js";
+import { bedroomsIn, namesBedrooms } from "./rooms.js";
 import { around, halvesOf, partsOf } from "./sentences.js";
 
 /** Scripts that write without spaces. There the whole part has to do. */
@@ -118,7 +118,8 @@ function stairsIn(part) {
   if (STAIRS_AT_ALL.test(bare(part)) && NO_MATTER.test(part) && saysNot(part) && !LIFT.test(bare(part)) && !counts.length) return [whole(part, 9)];
   // In "nie dam rady chodzić po schodach" the "not" stands far away. It can be about nothing else, unless there is a lift too.
   const never = STAIRS_AT_ALL.test(bare(part)) && !LIFT.test(bare(part)) && saysNot(part) && !NO_MATTER.test(part);
-  const none = never ? [whole(part, 0)] : thereOrNot(STAIRS_AT_ALL, part, null, 0).filter(({ value }) => value === 0);
+  // "Dos pisos por la escalera y no hay ascensor": where somebody counts the flights, the "not" is about the lift.
+  const none = never ? [whole(part, 0)] : counts.length ? [] : thereOrNot(STAIRS_AT_ALL, part, null, 0).filter(({ value }) => value === 0);
   return [...floorsIn(part), ...counts, ...none];
 }
 
@@ -130,18 +131,22 @@ function petsOf(part, half) {
   return half === "home" ? (rule ? [whole(part, !no)] : []) : no && rule ? [] : [{ ...whole(part, !no), rule }];
 }
 
+/** "from" or "until" for a part with one day in it: "ab Mai" names no last day. "Ab Mai bis Juli" names both. */
+const oneEnd = (part) => (namesOneMonth(part) ? fromOrUntil(part) : "");
+
 /** What a part of a sentence says about each topic. */
 const SAID = {
-  beds: (part) => [...countsIn("bedrooms", part), ...bedroomsIn(part).map((n) => whole(part, n))],
+  // "Trei camere" are three rooms, and two of them are bedrooms.
+  beds: (part) => { const rooms = bedroomsIn(part); return [...countsIn("bedrooms", part).filter(({ value }) => !rooms.length || rooms.includes(value)), ...rooms.map((n) => whole(part, n))]; },
   people: (part) => countsIn("people", part),
   stairs: stairsIn,
-  lift: (part) => thereOrNot(LIFT, part, true, false),
+  lift: (part) => (LIFT.test(bare(part)) && RELIES.test(bare(part)) && saysNot(part) ? [whole(part, false)] : thereOrNot(LIFT, part, true, false)),
   pets: petsOf,
   outdoor: (part) => [...thereOrNot(GARDEN, part, "garden", "none"), ...thereOrNot(BALCONY, part, "balcony", "none")],
   rent: (part) => rentsIn(part).flatMap(({ rent, amount, start, end }) => [rent, Math.round(amount)].map((value) => ({ value, start, end }))),
   areas: (part) => (AREA.test(part) && ANYWHERE.test(bare(part)) ? [whole(part, "any")] : []),
-  move_from: (part) => [monthDay(part)].filter(Boolean).map((day) => whole(part, day)),
-  move_to: (part) => [monthDay(part, true), dayBefore(part)].filter(Boolean).map((day) => whole(part, day)),
+  move_from: (part) => (oneEnd(part) === "until" ? [] : [monthDay(part)]).filter(Boolean).map((day) => whole(part, day)),
+  move_to: (part) => (oneEnd(part) === "from" ? [] : [monthDay(part, true), dayBefore(part)]).filter(Boolean).map((day) => whole(part, day)),
 };
 /** Topics with a yes and a no. There the words must not say both. */
 const YES_OR_NO = ["lift", "pets", "outdoor"];
@@ -176,24 +181,34 @@ const SINCE = /(?<!\p{L})(?:since|seit|depuis|sinds|sedan|siden) /iu;
 const says = (...patterns) => (part) => { const plain = bare(plainDigits(part)); return patterns.some((one) => stands(one, plain)); };
 /** Whether the words of a part of a sentence name a topic at all. */
 const NAMES = {
-  beds: (part) => says(COUNTED.bedrooms.things, ROOM)(part) || bedroomsIn(part).length > 0,
+  beds: (part) => says(COUNTED.bedrooms.things, ROOM)(part) || namesBedrooms(part) || bedroomsIn(part).length > 0,
   people: says(COUNTED.people.things, FAMILY),
   stairs: says(FLOOR, GROUND, STAIRS_AT_ALL, LIFT, ...FLOORS_FROM_THE_GROUND),
   lift: says(LIFT),
   outdoor: says(GARDEN, BALCONY, OUTSIDE),
   pets: (part) => petsIn(part) !== undefined,
   rent: (part) => rentsIn(part).length > 0,
-  areas: says(AREA),
+  areas: says(AREA, ANYWHERE),
   // "Haftada 120" is a rent by the week.
   date: (part) => (monthDay(part) !== undefined || (says(TIME, /(?<!\d)\d{1,2}[./]\d{1,2}(?!\d)|\d{4}-\d\d/)(part) && !rentsIn(part).length)) && !SINCE.test(part),
 };
 /** Topics with a number. */
 const HOW_MANY = ["beds", "stairs", "people"];
+/** "Bez windy" tells that there is no lift, and not how many stairs there are or may be. */
+export const onlyNoLift = (words) => NAMES.lift(words) && saysNot(words) && !says(FLOOR, GROUND, STAIRS_AT_ALL, ...FLOORS_FROM_THE_GROUND)(words);
 
 /** Whether some words hold what a question about a field asks for, in any language: "Bir" tells how many bedrooms, and "£96 la semana" what the rent is. */
 export function answersIt(field, words) {
   const topic = field.replace(/^(?:home|want)_|_(?:min|max|ok)$/g, "");
   return HOW_MANY.includes(topic) ? numbersIn(words) > 0 || NAMES[topic](words) : topic === "rent" && rentsIn(words).length > 0;
+}
+
+const topicOf = (field) => (field.startsWith("move_") ? "date" : field.replace(/^(?:home|want)_|_(?:min|max|ok)$/g, "").replace(/^area$/, "areas"));
+
+/** Do these words name another topic than that of the field, and not its own? "One flight at most" is neither a rent nor a number of bedrooms. */
+export function isAboutAnother(field, words) {
+  const topic = topicOf(field);
+  return Object.hasOwn(NAMES, topic) && !NAMES[topic](words) && Object.keys(NAMES).some((other) => ![topic, "people"].includes(other) && NAMES[other](words));
 }
 
 /**
@@ -206,8 +221,10 @@ export function answersIt(field, words) {
  * @param {string} text what somebody has written
  */
 export function isAbout(field, quote, text) {
-  const topic = field.startsWith("move_") ? "date" : field.replace(/^(?:home|want)_|_(?:min|max|ok)$/g, "");
-  if (!Object.hasOwn(NAMES, topic) || topic === "rent" || topic === "areas") return true;
+  const topic = topicOf(field);
+  if (!Object.hasOwn(NAMES, topic)) return true;
+  // Any words may tell of an area, "near my mother", or of money.
+  if (topic === "rent" || topic === "areas") return !isAboutAnother(field, quote);
   const source = String(text).normalize("NFC");
   const parts = partsOf(source);
   // How many live there stands in the words themselves. The "one" of "I have one with two bedrooms" is a home.

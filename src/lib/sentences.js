@@ -55,7 +55,7 @@ export function around(words, text, parts = partsOf(text)) {
 /** Whether some words stand before the first sentence that speaks of the next home. People tell what they have, and then what they look for. */
 export function beforeTheWish(words, text) {
   const parts = halvesOf(text);
-  const wish = parts.find(({ half }) => half)?.half === "want" ? parts.find(({ half }) => half).sentence : 0;
+  const wish = parts.find(({ half }) => half === "want")?.sentence ?? 0;
   const places = around(words, text, parts).flat();
   return places.length > 0 && places.every(({ sentence }) => sentence < wish);
 }

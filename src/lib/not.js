@@ -22,7 +22,7 @@ const NOT = new RegExp(`${words(`
   nemám, nemáme, nechci, nechceme, nemůžu, nemůžeme, není, žádný, žádné, nemam, nemamo, neću, nećemo, nema, nimam, nimamo, nočem, nočemo, neturiu, neturime, nenoriu, nenorime, nėra
   nuk, s'ka, s'kam, s'kemi, asnjë, dim, ddim, tune, nîne, ma haysto, ma haysanno, ma haysno, ma leh, ma laha, malaha, nahi, nahin, nako, nathi, nei, illa, illai, ledu, mish, mesh, mafi, mafish, nadaram, nadarim, nist, nyet, nav, nevar~
   hatuna, hakuna, hapana, hatutaki, sitaki, wala (?:kaming?|akong?|kong|po|na|pang|namang), hindi (?:kami|ako|namin|pwede|po)
-  не, нет, немає, нема, ні, ни, нету, нямам, нямаме, όχι, δεν, δε, μη, ούτε, κανένα~, καμία, לא, אין, [وف]?(?:لا|ليس|ليست|لن|لم), م[اف]?في?ش, ما ?في, نه, نیست, ندار~, نمی~, نمی‌~, نہیں
+  не, нет, немає, нема, ні, ни, нету, нямам, нямаме, όχι, δεν, δε, μη, ούτε, κανένα~, καμία, לא, אין, [وف]?(?:لا|ليس|ليست|لن|لم), م[اف]?في?ش, ما ?في, نه, نیست, ندار~, نمی~, نمی‌~, نہیں, نہ
   नहीं, नही, না(?! হয়), নেই, নয়, ਨਹੀਂ, નથી, નહીં, இல்லை, வேண்டாம், முடியாது, లేదు, వద్దు, አይ, የለ~, نییە, نیە, không, chưa`)}|\\p{L}m[ıiuü]yor|아니|없|않|(?<!\\p{L})(?:안|못) |싫|嫌|いや|ない|なく|なし|ません|[不没沒无無]|ไม่`, "iu");
 
 /** "Without" is a not about something else: "Harbour ohne Aufzug". */
@@ -54,6 +54,9 @@ export const isOnlyNot = (text) => HAS_NOT.test(evenly(text)) && !/\p{L}/u.test(
  * Harbourissa", "Harbour, trop cher pour nous". A "not too dear" says that something is all right.
  */
 export const turnsDown = (text) => HAS_NOT.test(evenly(text)) !== TOO.test(evenly(text)) && !ROUND.test(evenly(text)) && !HAS_WITHOUT.test(evenly(text));
+
+/** True when something in a text could turn down the place that it names, be it a "not", a "too" or a "leave". */
+export const mayTurnDown = (text) => HAS_NOT.test(evenly(text)) || TOO.test(evenly(text)) || ROUND.test(evenly(text));
 
 /** True when a text with a "not" speaks for the place that it names: "No queremos irnos de Harbour". */
 export const isForIt = (text) => HAS_NOT.test(evenly(text)) && ROUND.test(evenly(text));

@@ -17,7 +17,7 @@ test("the last day on which they can", () => {
 });
 
 test("a text without a month has no day", () => {
-  for (const text of ["", "ab sofort", "Maisonette", "640 Pfund", "listopad", "wir können jederzeit", "13月"]) assert.equal(monthDay(text), undefined, text);
+  for (const text of ["", "ab sofort", "Maisonette", "640 Pfund", "listopad", "wir können jederzeit", "13月", "aucune marche", "sans une seule marche", "mai sus dacă e lift", "ceva mai mare", "non ho mai avuto un gatto"]) assert.equal(monthDay(text), undefined, text);
   // Before May is not until May. Code leaves that to the model.
   for (const text of ["vor Mai", "przed majem", "avant mai", "mayıstan önce", "5월 전에"]) assert.equal(monthDay(text, true), undefined, text);
 });
@@ -28,8 +28,8 @@ test("before a month ends with the one before it", () => {
 });
 
 test("a day is the first or the last one when the words say one of them", () => {
-  for (const text of ["ab März", "dopiero od marca", "à partir de mars", "from April", "nicht vor April", "not before April"]) assert.equal(fromOrUntil(text), "from", text);
-  for (const text of ["bis Ende Mai", "do końca maja", "hasta mayo", "until May", "avant septembre"]) assert.equal(fromOrUntil(text), "until", text);
+  for (const text of ["ab März", "dopiero od marca", "à partir de mars", "from April", "nicht vor April", "not before April", "frühestens im April", "най-рано на 1 април", "au plus tôt en mai"]) assert.equal(fromOrUntil(text), "from", text);
+  for (const text of ["bis Ende Mai", "do końca maja", "hasta mayo", "until May", "avant septembre", "deri në fund të majit", "spätestens Ende Mai", "nejpozději v květnu"]) assert.equal(fromOrUntil(text), "until", text);
   for (const text of ["März", "from April until May", "od marca do maja", ""]) assert.equal(fromOrUntil(text), "", text);
 });
 

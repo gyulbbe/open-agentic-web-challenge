@@ -38,7 +38,7 @@ function dateOf(day, name, year = "2027") {
 }
 
 /** Long words that people mistype, and what they mean. One letter may be wrong, missing or too many, or two may have changed places. */
-const LONG = "bedroom bedrooms balcony apartment elevator flight flights anywhere allowed january february september october november december landlord boyfriend girlfriend daughter daughters husband".split(" ");
+const LONG = "bedroom bedrooms balcony apartment elevator stretch flight flights anywhere allowed january february september october november december landlord boyfriend girlfriend daughter daughters husband".split(" ");
 export function mistyped(word, meant) {
   if (word[0] !== meant[0] || Math.abs(word.length - meant.length) > 1) return false;
   let at = 0;
@@ -61,7 +61,7 @@ const RULES = [
   [/(?<!\b(?:says?|said|pets?|answer(?:ed)?|is|was|,|a) )\bno\.(?= ?\d(?! ?-?(?:bed|b\/?r|double|flight))| is\b)/gi, "number"],
   // How people type.
   word("im", "I'm"), word("ive", "I've"), word("(?:id)(?= (?:like|love|need|want|prefer|take|be|pay|go))", "I'd"), word("weve", "we've"), word("theres|thers", "there's"), word("its(?! own)", "it's"), word("(do|does|did|ca|wo|is|are|have|has|could|would|should|ai)nt", (_, verb) => `${verb}n't`), word("dnt", "don't"), word("jst", "just"), word("cannot|can not", "can't"), word("dinnae", "don't"), word("willnae", "won't"), word("nae", "no"), word("(can|did|is|was|have|has|could|would|does)nae", (_, verb) => `${verb.replace(/can/i, "ca")}n't`),
-  [/(?<!\b(?:we|you|they|there|who|which|that) )\bwere (?=(?:\w+ing|in an?|on the|after)\b)/gi, "we're "],
+  [/(?<!\b(?:we|you|they|there|who|which|that) )\bwere (?=(?:\w+ing|in an?|on the|after)\b)|(?<=(?:^|[.,;!?\n]) ?(?:(?:and|but|so|as|cos|because|since) )?)\bwere (?=(?:now |all |just )?(?:[2-9]|two|three|four|five|six|seven|eight|nine)\b)/gi, "we're "],
   [/ ?& ?| \+ ?|(?<=\w)\+(?=\w)| 'n'? | n /gi, " and "], [/\bw\/o\b ?/gi, "without "], [/\bw\/ ?/gi, "with "], [/>= ?/g, "at least "], [/<= ?/g, "up to "],
   // How people talk, and how they fill in a form.
   [/\b(?:um+|er+m?|uh+|let me (?:see|think)|let's see)\b,? ?/gi, ""], [/\b(?:(?:the )?top )?floor \((\d+(?:st|nd|rd|th))(?: floor)?\)/gi, (_, which) => `${which} floor`], [/\b(max|min|approx)\.(?= ?[£\d])/gi, (_, short) => short], [/(?<=[a-z]) ?= ?(?=[a-z£])/gi, ": "], [/\n\s*[*•·–-]\s+/g, ", "],
@@ -79,7 +79,7 @@ const RULES = [
   [new RegExp(`\\b(${MONTH}) (?:the )?(\\d{1,2})(?:st|nd|rd|th)?\\b(?:,? (20[23]\\d))?(?! (?:flight|bed|people|pound|quid))`, "gi"), (_, month, day, year) => dateOf(day, month, year)],
   // "May" and "march" are also verbs. As months they have a capital, or a word of time before them.
   [new RegExp(`\\b(?:the )?(?:(?:start|beginning) of )?(?:(?!may|mar)${MONTH}|(?:May|March|Mar)\\b|(?<=\\b(?:in|from|until|till|by|before|after|to|since|and|next) )(?:may|march|mar)\\b)(?: (20[23]\\d))?`, "g"), (all, year) => { const [month] = new RegExp(MONTH, "i").exec(all.replace(/^.*\bof /i, "")); return dateOf(/\bof /i.test(all) ? "1" : "", month, year); }],
-  [new RegExp(`\\b(?!may|mar)${MONTH}(?: (20[23]\\d))?`, "gi"), (all, year) => dateOf("", all, year)],
+  [new RegExp(`\\b(?:the )?((?:start|beginning) of )?(?!may|mar)(${MONTH})(?: (20[23]\\d))?`, "gi"), (_, first, month, year) => dateOf(first ? "1" : "", month, year)],
   // Numbers. "One" is often no number: "rely on one", "one of them", "no one". And "a one- or two-bedroom flat" leaves half a word out.
   [/\b(\w+)- (?=(?:or|to) \w+[- ]?bed)/gi, (_, first) => `${first} `],
   [new RegExp(`\\b(?!one\\b)${NUMBER}\\b`, "gi"), (all) => String(countOf(all))],
@@ -104,7 +104,7 @@ const RULES = [
   word("ppl|persons|occupants?|tenants moving|movers", "people"), word("hubby", "husband"), word("missus|missis", "wife"), word("lad", "son"), word("lass", "daughter"), word("bairns|nippers|little ones|kiddies", "kids"),
   // Money.
   word("m(?:n?th|o)(?:ly)?", "month"), word("wks?", "week"), [/(?<=\d) ?(?:pounds?|quid|bucks|gbp|squid|sterling)\b/gi, "#"], [/£ ?(\d+)(?:\.\d\d?)?#?/g, (_, amount) => `£${amount}`], [/\b(\d+)(?:\.\d\d)?#/g, (_, amount) => `£${amount}`],
-  [/(?<=\d) ?(?:p\.c\.m\.|p\.m\.|p\.?\/?c?\.?m\b|(?:a|per|each|every|the) (?:calendar )?month\b|\/ ?month\b|monthly\b|month\b)/gi, " a month"], [/(?<=\d) ?(?:p\.w\.|p\.?\/?w\b|(?:a|per|each|every|the) week\b|\/ ?week\b|weekly\b|week\b)/gi, " a week"],
+  [/(?<=\d) ?(?:p\.c\.m\.|p\.m\.|p\.?\/?c?\.?m\b|(?:in |for )?(?:a|per|each|every|the) (?:calendar )?month\b|\/ ?month\b|monthly\b|(?:for )?month\b)/gi, " a month"], [/(?<=\d) ?(?:p\.w\.|p\.?\/?w\b|(?:in |for )?(?:a|per|each|every|the) week\b|for week\b|\/ ?week\b|weekly\b|week\b)/gi, " a week"],
   [/(?<![\d£-])(\d{2,4})(?= a (?:month|week)\b)/g, (_, amount) => `£${amount}`],
   // "I told you two flights up to my flat but it's three": the second number is the right one.
   [/£\d+([^.;?!\d£]{0,30}?),? but (?:it's|it is) (?:actually |really |now |only )?£?(\d{2,4})\b(?! \w+ floor)/gi, (_, thing, right) => `£${right}${thing}`],

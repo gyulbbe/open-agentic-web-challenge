@@ -149,7 +149,8 @@ test("code counts the floors that a small model miscounts", () => {
 test("code counts the flights that somebody could climb, also when a small model says none", () => {
   for (const [words, most] of [["najwyżej jedno piętro", 1], ["un piso de escaleras como mucho", 1], ["höchstens ein Stockwerk Treppen", 1], ["one flight at most", 1], ["até dois lances de escadas", 2], ["zwei Treppen gehen noch", 2], ["al massimo tre piani di scale", 3], ["sin escaleras o con ascensor", 0], ["bez schodów", 0], ["no stairs please", 0], ["one or two flights", 2], ["enintään yksi kerros", 1], ["legfeljebb egy emelet lépcső", 1], ["nejvýš jedno patro", 1], ["en fazla iki kat", 2]]) assert.equal(readBetter("want_stairs_max", words, 0), most, words);
   for (const words of ["any floor", "any floor is fine", "don't mind the stairs", "stairs are no problem"]) assert.equal(readBetter("want_stairs_max", words, 0), 9, words);
-  for (const words of ["any floor if there's a lift", "one floor or a lift", "pot urca oricâte etaje"]) assert.equal(readBetter("want_stairs_max", words, 9), undefined, words);
+  for (const words of ["any floor, lift or no lift", "one floor or a lift", "pot urca oricâte etaje"]) assert.equal(readBetter("want_stairs_max", words, 9), undefined, words);
+  for (const words of ["any floor if there's a lift", "mai sus dacă e lift"]) assert.equal(readBetter("want_stairs_max", words, 9), 0, words);
   assert.equal(readBetter("want_stairs_max", "계단은 세 층까지", 9), 3);
 });
 

@@ -107,3 +107,68 @@ test("two areas in one short answer are both a wish", async () => {
   for (const [field, value] of Object.entries({ home_beds: "2", home_stairs: "1", home_area: "hill", home_rent: "500", want_beds_min: "2", want_stairs_max: "2" })) notebook.setField(field, value);
   assert.deepEqual((await filed("Northgate या Millrace", [["want_areas", "northgate", "Northgate"]], notebook)).want_areas, ["northgate", "millrace"]);
 });
+
+test("what a reader files in two calls is sorted as one", async () => {
+  const notebook = open();
+  const says = "Mieszkam w Harbour, mam balkon. Szukam mieszkania z dwiema sypialniami.";
+  assert.deepEqual(await filed(says, [["home_area", "harbour", "w Harbour"], ["want_outdoor", "yes", "mam balkon"]], notebook), { home_area: "harbour", want_outdoor: true });
+  // The second call has the same words for the home now, and they speak of it.
+  notebook.saveCard([{ field: "home_outdoor", value: "balcony", quote: "mam balkon" }]);
+  assert.deepEqual([notebook.card.home.outdoor, notebook.card.wants.outdoor, notebook.card.home.area], ["balcony", null, "harbour"]);
+  // A new message starts afresh: what an older one has told stays.
+  await filed("Balkon jest dla mnie ważny, szukam czegoś z balkonem.", [["want_outdoor", "yes", "szukam czegoś z balkonem"]], notebook);
+  assert.deepEqual([notebook.card.home.outdoor, notebook.card.wants.outdoor], ["balcony", true]);
+});
+
+test("words about one thing are no fact about another", async () => {
+  const flat = "I'm in Millrace, one flight up. I want the Harbour or Canalside.";
+  const everything = ["home_beds", "home_rent", "people", "want_beds_min", "want_rent_max", "home_stairs"].map((field) => [field, "1", "one flight up"]);
+  assert.deepEqual(await filed(flat, everything), { home_stairs: 1 });
+  assert.deepEqual(await filed("Vivo sola en Canalside, dos plantas por encima de la planta baja.", [["home_beds", "2", "dos plantas por encima de la planta baja"], ["home_stairs", "2", "dos plantas por encima de la planta baja"]]), { home_stairs: 2 });
+  // "No lift" says nothing of how many stairs there are, or may be.
+  assert.deepEqual(await filed("Wohne in Hill, zweiter Stock, kein Aufzug. Suche zwei Schlafzimmer.", [["home_stairs", "2", "zweiter Stock"], ["want_stairs_max", "0", "kein Aufzug"]]), { home_stairs: 2 });
+  // One word for who moves is enough.
+  assert.deepEqual(await filed("Търсим две спални за двама.", [["want_beds_min", "2", "две спални"], ["people", "2", "двама"]]), { want_beds_min: 2, people: 2 });
+});
+
+test("a day goes to the end that its words name", async () => {
+  assert.deepEqual(await filed("Je peux déménager à partir du 15 février.", [["move_from", "2027-02-15", "15 février"], ["move_to", "2027-02-15", "15 février"]]), { move_from: "2027-02-15" });
+  assert.deepEqual(await filed("Musimy się wyprowadzić do końca maja.", [["move_from", "2027-05-01", "do końca maja"]]), { move_to: "2027-05-31" });
+  assert.deepEqual(await filed("Eylülden önce taşınmamız gerekiyor.", [["move_from", "2027-09-01", "Eylülden önce"]]), { move_to: "2027-08-31" });
+  assert.deepEqual(await filed("Переехать можем с 10 января по конец марта.", [["move_from", "2027-01-10", "с 10 января"], ["move_to", "2027-03-31", "до конца марта"]]), { move_from: "2027-01-10", move_to: "2027-03-31" });
+  // What happened in a month is no day for a move.
+  assert.deepEqual(await filed("My knee gave up in October. We can go from 1 May.", [["move_from", "2027-10-01", "in October"]]), {});
+  assert.deepEqual(await filed("I started using a wheelchair in October.", [["move_from", "2027-10-01", "October"]]), {});
+});
+
+test("an animal that comes along is no rule of the landlord", async () => {
+  const both = (words) => [["home_pets", "yes", words], ["want_pets", "yes", words]];
+  assert.deepEqual(await filed("Mieszkam w Hill, mam psa. Szukam dwóch sypialni.", both("mam psa")), { want_pets: true });
+  assert.deepEqual(await filed("Millrace me rehta hoon, kutta saath aayega.", [["home_pets", "yes", "kutta saath aayega"]]), { want_pets: true });
+  assert.deepEqual(await filed("Vivo en Harbour y aquí se permiten animales. Tenemos un gato.", [["home_pets", "yes", "animales"], ["want_pets", "yes", "Tenemos un gato"]]), { home_pets: true, want_pets: true });
+});
+
+test("an area needs words that name it, or words for anywhere", async () => {
+  const all = "harbour, ropewalks, canalside, millrace, hill, northgate";
+  assert.equal((await filed("Somewhere quiet is all I ask. Two bedrooms.", [["want_areas", all, "Somewhere quiet"]])).want_areas, undefined);
+  assert.equal((await filed("Two bedrooms, anywhere in town.", [["want_areas", all, "anywhere in town"]])).want_areas?.length === 0 || (await filed("Two bedrooms, anywhere in town.", [["want_areas", all, "anywhere in town"]])).want_areas?.length === 6, true);
+  // Where they live is not turned down when nobody says so.
+  const notebook = open();
+  notebook.hear("我住在 Harbour 的单间，一楼，每周90镑。想要一间独立卧室，必须带阳台。");
+  const { kept } = notebook.saveCard([{ field: "home_area", value: "harbour", quote: "Harbour" }, { field: "want_beds_min", value: "1", quote: "一间独立卧室" }], "", { words: "Harbour", value: "harbour" });
+  assert.deepEqual(kept.map(({ field }) => field), ["home_area", "want_beds_min"]);
+  notebook.hear("不要 Harbour");
+  assert.equal(notebook.saveCard([], "", { words: "Harbour", value: "harbour" }).kept.find(({ field }) => field === "want_areas")?.value.includes("harbour"), false);
+});
+
+test("a rent is what they pay now, unless the words make it a limit", async () => {
+  const both = (sum, words) => [["home_rent", sum, words], ["want_rent_max", sum, words]];
+  assert.deepEqual(await filed("Mam jedną sypialnię, 480 funtów miesięcznie. Szukam dwóch.", both("480", "480 funtów miesięcznie")), { home_rent: 480 });
+  assert.deepEqual(await filed("Szukam dwóch sypialni, najwyżej 600 funtów miesięcznie.", both("600", "600 funtów miesięcznie")), { want_rent_max: 600 });
+});
+
+test("one number of bedrooms with one place in the text belongs to one home", async () => {
+  // The home now is a studio, and the reader has given it the bedroom that they look for.
+  assert.deepEqual(await filed("Mam kawalerkę w Harbour. Potrzebuję 1 sypialni.", [["home_beds", "1", "1 sypialni"], ["want_beds_min", "1", "1 sypialni"]]), { want_beds_min: 1, home_beds: 0 });
+  assert.deepEqual(await filed("I live in Harbour and pay £725. I'd go down from 2 bedrooms to 1.", [["home_beds", "2", "from 2 bedrooms"], ["want_beds_min", "1", "down from 2 bedrooms to 1"]]), { home_beds: 2, want_beds_min: 1 });
+});

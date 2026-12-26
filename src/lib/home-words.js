@@ -66,7 +66,7 @@ export const GROUND = new RegExp(`${OPEN}(?:${words(`
   ग्राउंड फ़?्?लोर, भूतल, নিচ ?তলা${END}, নিচের তলা${END}, ਗਰਾਊਂਡ ਫਲੋਰ, ભોંયતળિ${END}, தரைத்தள${END}, tầng trệt, dabaqa (?:dhulka|hoose), kati${END} përdhes${END}, llawr gwaelod, qata erdê, نهۆمی زەمین${END}`)})${CLOSED}`, "iu");
 
 const STAIRS = words(`
-  stairs, steps, treppen?, stufen, escaliers?, marches, escaleras?, escadas?, scale, schod${END}, sch[uů]d${END}, trap(?:pen)?, trapp(?:or|er|a)?, portai${END}, lépcső${END}, stepenic${END}, stopnic${END}, laipt${END}, kāp${END}, trepp${END}, merdiven${END}, scări, scari
+  stairs, steps, treppen?, stufen, escaliers?, marches, (?<=(?<!\\p{L})(?:une?|aucune|seule|petite) )marche(?!\\p{L}), escaleras?, escadas?, scale, schod${END}, sch[uů]d${END}, trap(?:pen)?, trapp(?:or|er|a)?, portai${END}, lépcső${END}, stepenic${END}, stopnic${END}, laipt${END}, kāp${END}, trepp${END}, merdiven${END}, scări, scari
   сход${END}, лестниц${END}, ступен${END}, стълб${END}, σκάλ${END}, σκαλ${END}, מדרגות, درج, سلالم, سلم, پله${END}, سیڑھ${END}, सीढ़?ि?${END}, সিঁড়ি${END}, ਪੌੜੀ${END}, દાદર${END}, படி${END}, cầu thang, jaranjaro${END}, shkall${END}, grisiau`);
 export const STAIRS_AT_ALL = new RegExp(`${OPEN}(?:${STAIRS})|계단|階段|楼梯|樓梯|บันได`, "iu");
 
@@ -82,7 +82,7 @@ export const BALCONY = new RegExp(`${OPEN}(?:${words(`
   балкон${END}, μπαλκ${END}, מרפסת, شرف[ةه], بلكون[ةه], بالکن${END}, बा?ल्?कनी${END}, বারান্দা${END}, ਬਾਲਕ${END}, બાલ્ક${END}, பால்கனி${END}`)})${CLOSED}|발코니|베란다|ベランダ|バルコニー|阳台|陽台`, "iu");
 
 export const ANYWHERE = new RegExp(`(?:${words(`
-  any (?:area|part|where), n['’]importe (?:quel|où), peu importe, indifferent[ei]?, da igual, cualquier${END}, tanto faz, qualquer${END}, qualunque, qualsiasi, egal, wszystko jedno, orice, oriunde, fark etmez, farketmez, olursa olsun, koi bhi, bet kur${END}, bárhol, mindegy
+  any (?:area|part|where), n['’]importe (?:quel|où), peu importe, indifferent[ei]?, da igual, cualquier${END}, tanto faz, tanto (?:me|nos) faz, qualquer${END}, qualunque, qualsiasi, egal, wszystko jedno, orice, oriunde, fark etmez, farketmez, olursa olsun, koi bhi, bet kur${END}, bárhol, mindegy
   не має значення, значення не має, неважно, не важно, вс[её] равно, все одно, все едно, οπουδήποτε, οπουδηποτε, אין העדפה, לא משנה, لا يهم, أي منطقة, فرقی نمی, کوئی بھی, कोई भी, যেকোনো, যে কোনো, ਕੋਈ ਵੀ, કોઈ પણ, எந்த${END}
   مهما كان${END}, [أا]ي طابق, 상관 ?없, 아무 ?데나, 아무 ?층, 어디든, どこでも, 都可以, 都行, 无所谓, 無所謂, đâu cũng được`)})`, "iu");
 export const AREA = /area|part of|quartier|zon[ae]|barrio|bairro|viertel|gegend|stadtteil|dzielnic|okolic|cartier|mahalle|semt|rajon|kerület|alue|område|район|квартал|περιοχ|πόλη|πολη|אזור|منطقة|منطقه|محله|علاق|इलाक|এলাকা|ਇਲਾਕ|વિસ્તાર|பகுதி|지역|동네|地区|地區|区域|エリア|khu/iu;
@@ -93,6 +93,9 @@ export const ABOVE = new RegExp(words(`
   над, выше, вище, πάνω, מעל, فوق, بالاتر, اوپر, سەرووی, ऊपर, উপরে, ਉੱਪਰ, ਉਪਰ, ઉપર, மேல, పైన`), "iu");
 /** "With a lift it is no problem": this "not" is a yes. */
 export const NO_MATTER = /problem|проблем|objec|inconv|gêne|dérang|stör|macht nichts|import|matter|mind|заважа|мешает|בעיה|مشكل|مانع|مشکل|مسئل|हर्ज|दिक्कत|সমস্যা|ਦਿੱਕਤ|વાંધો|பிரச்ச|문제|상관|问题|問題|关系|關係|要紧|要緊|介意|构い|構い/iu;
+/** "Not a building where I would depend on a lift": whoever relies on something says so in the same breath, and its "not" may stand far away. */
+export const RELIES = /depend|dependr|abhang|angewiesen|verlass|afhank|aangewezen|zalez|polega|zavis|spoleh|spolieh|priklaus|pasikliau|atkar|palau|soltu|luot|lit[ai] pa|stole pa|beroende|avheng|afhængig|fugg|bizn|bazeaz|fid[ae]|bagl|bagiml|guven|завис|залеж|полаг|покла|довер|довір|разчит|εξαρτ|βασιστ|תלוי|לסמוך|اعتم|متک|وابست|بھروس|انحصار|भरोस|निर्भर|ভরস|নির্ভর|ਭਰੋਸ|ਨਿਰਭਰ|ભરોસ|નિર્ભર|நம்ப|ఆధార|phụ thuộc|의존|믿고|頼|依赖|依賴|指望/iu;
+
 /** Rooms of any kind. Many people count these and not the bedrooms: "dwa pokoje", "3 pièces". */
 export const ROOM = new RegExp(`${OPEN}(?:${words(`
   rooms?, bed, zimmer${END}, r[aä]um${END}, pièces?, cuartos?, ambientes?, c[oô]modos?, vani, kamers?, pok[oó]j${END}, poko${END}, camer${END}, oda${END}, rum${END}, rom, vaerelse${END}, huone${END}, szob${END}, izb${END}, sob${END}, kambar${END}, istab${END}, tub${END}
@@ -105,7 +108,7 @@ export const OUTSIDE = new RegExp(`${OPEN}(?:${words(`
 export const FAMILY = new RegExp(`${OPEN}(?:${words(`
   us, me, alone, famil${END}, child${END}, kids?, bab(?:y|ies), toddlers?, sons?, daughters?, wife, husband, partner${END}, mum, mom, mother, dad, father, parents?, brothers?, sisters?, flatmates?, couple, gran, nan, single
   kind(?:er|ern)?, frau, mann, sohn, tochter, mutter, vater, eltern, allein${END}, enfants?, fils, fille, mari, femme, mère, père, seule?, hij[oa]s?, niñ[oa]s?, marido, mujer, esposa, madre, padre, sol[oa], filh[oa]s?, esposo, mãe, pai, sozinh[oa], figli[oa]?, moglie, marito
-  kinderen, man, vrouw, zoon, dochter, dziec${END}, mąż${END}, męż${END}, żon${END}, syn${END}, córk${END}, copi${END}, soți${END}, băiat${END}, fiic${END}, çocuk${END}, eşim, oğl${END}, kız${END}, barn${END}, fru, make, laps${END}, vaimo${END}, mies${END}
+  kinderen, (?<=(?:mijn|m['’]n|haar|een|de|en) )man, vrouw, zoon, dochter, dziec${END}, mąż${END}, męż${END}, żon${END}, syn${END}, córk${END}, copi${END}, soți${END}, băiat${END}, fiic${END}, çocuk${END}, eşim, oğl${END}, kız${END}, barn${END}, fru, make, laps${END}, vaimo${END}, mies${END}
   manžel${END}, dět${END}, deti, dcer${END}, dcér${END}, syn${END}, rodin${END}, muž${END}, žen${END}, supru[gž]${END}, djec${END}, sin(?:a|ov${END})?, kćer${END}, otrok${END}, hčer${END}, férj${END}, feleség${END}, gyerek${END}, gyermek${END}, fia${END}, lány${END}, család${END}
   vyr(?:as|o|u|ui)?, žmon${END}, vaik${END}, sūn${END}, dukr${END}, šeim${END}, vīr${END}, siev${END}, bērn${END}, dēl(?:s|u|a|am|iem)?, meit${END}, ģimen${END}, mees${END}, naise${END}, abikaasa${END}, poja${END}, poeg${END}, tütr${END}, pere${END}
   burr${END}, grua, gruan, gruaja, fëmij${END}, femij${END}, djal${END}, vajz${END}, nën[aë]${END}, gŵr, gwr, gwraig, plant, mab, merch, teulu, xaas${END}, wiil${END}, gabadh${END}, jin${END}, zarok${END}, kur${END}, keç${END}, mêr${END}, asawa, anak${END}, isteri, suami, mke, mume, watoto, mtoto

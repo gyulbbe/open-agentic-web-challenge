@@ -8,7 +8,7 @@ import { OpenRouterConnect } from "../../runtime/openrouter-connect.js";
 import { setActionWindowPrompt } from "../../runtime/action-transport.js";
 import { DemoVoice } from "./demo-voice.js";
 import { KeyStore } from "./key-store.js";
-import { withNote } from "./page-note.js";
+import { withNote, withoutNote } from "./page-note.js";
 import { Patience } from "./provider.js";
 import { forgive } from "./small-models.js";
 import { Visits } from "./visits.js";
@@ -174,10 +174,10 @@ export class EngineRoom extends EventTarget {
 
   /** The same result, with the page's own words where an agent has none, or where its `last` try used no tool. */
   async spoken(result, note, last = false) {
-    const isSilent = result.tools > 0 && !String(result.text ?? "").trim();
-    if (!note || !this.ownWords || !(isSilent || (last && !result.tools))) return result;
+    if (!note) return result;
+    result.text = withoutNote(result.text);
+    if (this.ownWords && (result.tools ? !result.text : last)) result.text = await this.ownWords(result.tools > 0);
     const said = this.engine.history.at(-1);
-    result.text = await this.ownWords(result.tools > 0);
     if (said?.role === "assistant") said.content = result.text;
     return result;
   }

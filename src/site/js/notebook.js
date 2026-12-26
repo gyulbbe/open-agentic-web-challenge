@@ -158,7 +158,12 @@ export class Notebook extends EventTarget {
     const number = isHomeNumber(written) && this.said.some((text) => namesOwnHome(text, written)) ? written : "";
     // A small model now and then writes "Northgate" where the number belongs.
     const place = written && !number && !facts.some((one) => one.field === "home_area") ? [{ field: "home_area", value: written, quote: written }] : [];
-    const { kept, dropped, adds, translated } = new Filing(this, this.asks).sort([...facts, ...place], notAreas, Boolean(written) && !number);
+    // A reader may need two calls for one message. What the first one has told is sorted once more with the rest.
+    const before = [...this.filed.values()].filter((one) => one.value !== null && !facts.some(({ field }) => field === one.field));
+    const sorted = new Filing(this, this.asks).sort([...facts, ...place], notAreas, Boolean(written) && !number, before);
+    const { dropped, adds, translated } = sorted;
+    const same = (one) => before.some(({ field, value, quote }) => field === one.field && quote === one.quote && String(value) === String(one.value));
+    const kept = [...sorted.kept.filter((one) => !same(one)), ...before.filter(({ field }) => sorted.copies.includes(field)).map((one) => ({ ...one, value: null }))];
     if (number) this.nameHome(number);
     const { areas } = this.card.wants;
     for (const { field, value, quote } of kept) {
@@ -174,7 +179,7 @@ export class Notebook extends EventTarget {
     // A reader that translates what it should copy gets one more try.
     const again = this.askedAgain ? [] : translated;
     this.askedAgain ||= again.length > 0;
-    for (const fact of kept) this.filed.set(fact.field, fact);
+    for (const fact of kept) { if (fact.value === null && fact.field !== "want_areas") this.filed.delete(fact.field); else this.filed.set(fact.field, fact); }
     return { kept, dropped, number, again, missing: again.length ? [] : this.leftOut(new Set(this.foreign ? [] : facts.map((one) => one.field))) };
   }
 
@@ -236,9 +241,12 @@ export class Notebook extends EventTarget {
     const { wants } = this.card;
     if (wants.bedsMin === null || wants.bedsMax === null || wants.bedsMin <= wants.bedsMax) return;
     const [field, ...more] = told.filter((one) => OTHER_END[one]);
-    if (!field || more.length) return;
-    writeField(this.card, OTHER_END[field], null);
-    this.facts = this.facts.filter((one) => one.field !== OTHER_END[field]);
+    if (!field) return;
+    // Told together, the fewest count: small models take the most from the home that somebody has.
+    const other = more.length ? "want_beds_max" : OTHER_END[field];
+    writeField(this.card, other, null);
+    this.facts = this.facts.filter((one) => one.field !== other);
+    this.filed.delete(other);
   }
 
   /** What follows from the card, when the visitor left it out. */

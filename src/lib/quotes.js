@@ -159,7 +159,7 @@ function findOnePiece(quote, source) {
   const { text, from } = comparable(original);
   const wanted = comparable(String(quote ?? "").normalize("NFC")).text.replace(/^["'.\s]+|["'.,;:\s]+$/g, "");
   if (wanted.length < 2) {
-    const place = ONE_SIGN.test(wanted) ? text.search(new RegExp(`(?<![\\p{L}\\p{N}])${wanted}(?![\\p{L}\\p{N}])`, "u")) : -1;
+    const place = ONE_SIGN.test(wanted) ? text.search(new RegExp(`(?<![\\p{L}\\p{N}+])${wanted}(?![\\p{L}\\p{N}+])`, "u")) : -1;
     return place < 0 ? "" : original[from[place]];
   }
   if (BARE.test(wanted)) return new RegExp(`^\\W*(${wanted})\\b`, "im").exec(original)?.[1] ?? "";
@@ -198,7 +198,7 @@ function otherForms(quote, source) {
 
 /** Fields that readers mix up: the same thing about the home now and about the home next. */
 const NOW_AND_NEXT = [["home_pets", "want_pets"], ["home_lift", "want_lift_ok"], ["home_outdoor", "want_outdoor"], ["home_area", "want_areas"]];
-const NUMBERS = [["home_rent", "want_rent_max"], ["home_stairs", "want_stairs_max"]];
+const NUMBERS = [["home_rent", "want_rent_max"], ["home_stairs", "want_stairs_max"], ["home_beds", "want_beds_min"]];
 
 /**
  * Sort an agent's facts into the ones that hold and the ones that do not. The words are the
@@ -206,7 +206,7 @@ const NUMBERS = [["home_rent", "want_rent_max"], ["home_stairs", "want_stairs_ma
  *
  * @param {{field:string, value:unknown, quote:string}[]} facts what the agent filed
  * @param {string} source the text it read
- * @param {{areas?:object, fields?:string[], reread?:(field:string, words:string)=>unknown, correct?:(field:string, words:string, value:unknown)=>unknown, witness?:(field:string, value:unknown, source:string)=>string, isAbout?:(field:string, words:string)=>boolean, about?:""|"home"|"want", sure?:boolean, half?:(fact:object)=>string}} options
+ * @param {{areas?:object, fields?:string[], reread?:(field:string, words:string)=>unknown, correct?:(field:string, words:string, value:unknown)=>unknown, witness?:(field:string, value:unknown, source:string)=>string, isAbout?:(field:string, words:string)=>boolean, about?:""|"home"|"want", sure?:boolean, half?:(fact:object)=>string, both?:(one:object, two:object)=>boolean}} options
  *   the area names, the fields allowed, `reread` for values that came as plain words,
  *   `correct` for what code reads better in the words, or null when the value cannot be right,
  *   and `witness` for a right value with words of the agent's own: it returns the words in the
@@ -214,12 +214,14 @@ const NUMBERS = [["home_rent", "want_rent_max"], ["home_stairs", "want_stairs_ma
  *   `about` is for the visitor's own words, who may tell one thing at a time: is it about the
  *   home now, or the home next? `sure` when the text has the words of only one of them. A note
  *   on a noticeboard tells both, so it needs neither. `half` tells for the words of one fact
- *   whether they are about the "home_" or the "want_" half, or "" when it cannot say
+ *   whether they are about the "home_" or the "want_" half, or "" when it cannot say. `both` is
+ *   true for two facts that code finds in the text by itself, each at its own place: "I'm in Northgate
+ *   and won't leave it" tells of both homes
  * @returns {{kept:{field,value,quote}[], dropped:{field,value,quote,why}[], doubled:{field,value,quote}[], reworded:number}}
  *   `doubled` are facts whose words already count for another field, so nothing is lost.
  *   `reworded` counts the facts that hold although the agent put them in words of its own
  */
-export function checkFacts(facts, source, { areas = {}, fields = Object.keys(FIELDS), reread = () => undefined, correct = () => undefined, witness = () => "", isAbout = () => true, about = "", sure = false, half = () => "" } = {}) {
+export function checkFacts(facts, source, { areas = {}, fields = Object.keys(FIELDS), reread = () => undefined, correct = () => undefined, witness = () => "", isAbout = () => true, about = "", sure = false, half = () => "", both = () => false } = {}) {
   const kept = [];
   const dropped = [];
   let reworded = 0;
@@ -258,7 +260,7 @@ export function checkFacts(facts, source, { areas = {}, fields = Object.keys(FIE
     kept.push({ field, value, quote: words });
   }
   const doubled = [];
-  for (const find of about ? [borrowedNumber, neverTold, toldForBoth, mixedUpDays] : [borrowedNumber, toldForBoth, mixedUpDays]) for (const fact of find(kept, source, about, sure, half)) doubled.push(...kept.splice(kept.indexOf(fact), 1));
+  for (const find of about ? [borrowedNumber, neverTold, toldForBoth, mixedUpDays] : [borrowedNumber, toldForBoth, mixedUpDays]) for (const fact of find(kept, source, about, sure, half, both)) doubled.push(...kept.splice(kept.indexOf(fact), 1));
   return { kept, dropped, doubled, reworded };
 }
 
@@ -289,11 +291,11 @@ function borrowedNumber(facts, source) {
  * never told, so its facts go. When neither half has any, `about` says which one stays. When
  * the text itself is `sure`, most of the other half being a copy is enough.
  */
-function neverTold(facts, source, about, sure, half) {
+function neverTold(facts, source, about, sure, half, both) {
   // What a landlord allows is told of the home now, whatever the rest of the text is about.
   const [home, want] = ["home_", "want_"].map((half) => facts.filter((one) => one.field.startsWith(half) && !(one.field === "home_pets" && aboutPermission(one.quote))));
   // Words that speak of their own half are not borrowed: "with a lift it is no problem" is a wish, also when it is filed twice.
-  const borrowed = (some, other) => some.filter((one) => !one.field.startsWith(half(one) || "-") && other.some((two) => sameWords(one, two) && !saidTwice(one, two, source))).length / some.length;
+  const borrowed = (some, other) => some.filter((one) => !one.field.startsWith(half(one) || "-") && other.some((two) => sameWords(one, two) && !saidTwice(one, two, source) && !both(one, two))).length / some.length;
   const [now, next] = [borrowed(home, want), borrowed(want, home)];
   if (sure || (now === 1 && next === 1)) {
     const [other, copied] = about === "want" ? [home, now] : [want, next];
@@ -307,12 +309,14 @@ function neverTold(facts, source, about, sure, half) {
  * of the text they stand in: a lift among the wishes is a wish. In a stranger's note an area
  * is always the wish, because the list already says where the home is. Returns the wrong facts.
  */
-function toldForBoth(facts, source, about, sure, half) {
+function toldForBoth(facts, source, about, sure, half, both) {
   const { text } = comparable(String(source ?? "").normalize("NFC"));
   const place = (fact) => { const words = wordsOf(fact); const start = placeOf(words, text); return { words, start, end: start + words.length }; };
   return (about ? [...NOW_AND_NEXT, ...NUMBERS] : NOW_AND_NEXT).flatMap((pair) => {
     const [now, next] = pair.map((field) => facts.find((one) => one.field === field));
-    if (!now || !next || !sameWords(now, next)) return [];
+    if (!now || !next || !sameWords(now, next) || both(now, next)) return [];
+    // "From two bedrooms down to one" tells both.
+    if (now.field === "home_beds" && now.value !== next.value) return [];
     if (now.field === "home_pets") {
       // "They won't let me keep my dog" tells of the rule and of the dog. "Our cat comes along" tells of the cat only.
       if (now.value !== next.value) return [];

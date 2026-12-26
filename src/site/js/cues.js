@@ -30,7 +30,7 @@ const CUES = {
       [0, "\\b(?:i|we)(?:'ve| have)(?: (?:got|only|just|now|currently|already|also))*\\b(?! (?:to|been|no idea|set)\\b)"],
       [0.5, "\\bin (?:an? |the )?(?=\\d bed)"],
       [0, "\\b(?:have ?:|got\\b(?! (?:to|paid|rid|married|a pay)\\b)|\\d+ of us(?: \\w+){0,2} in(?= (?:an? |the |@|\\d)))"],
-      [0, "\\b(?:put|placed|housed|moved|settled) (?:me|us) (?:in|into|up)\\b|\\bgave (?:me|us)\\b"],
+      [0, "(?<!(?:^|[.;!?,\\n]) ?(?:(?:so|please|just) )?)\\b(?:put|placed|housed|moved|settled) (?:me|us) (?:in|into|up)\\b|\\bgave (?:me|us)\\b"],
       // "Looking for 2 bed, Harbour. Have 1 bed, Millrace."
       [0, "(?<=^|[\\n.;,!] ?)(?:have|got|offering|giving)\\b(?= (?:an? )?(?:\\w+ ){0,2}\\d bed)"],
       [0, "\\b(?:(?<!\\bif )it has|(?<!\\bif )it costs|(?:the|this) (?:flat|building|block|rent|landlord|lift) (?:is|has|goes|comes|takes|doesn't|does|was|stops))\\b"],
@@ -48,7 +48,7 @@ const CUES = {
       [0, "\\b(?:my|our) (?:present|current|existing|old) one\\b"],
       [0, "\\bwhere (?:i am|i'm|we are|we're|(?:i|we) live)(?= ?(?:[,.;!?)\\n]|$)| (?:now|at|today|and|but)\\b)"],
       [0, "(?<=[,;(\\n][^,;.(\\n]{0,30}(?:\\b(?:floor|\\d bed|£?\\d{3})|@\\w+)) now\\b(?= ?(?:[,;)\\n]|$))"],
-      [0, "\\b(?:(?<!\\b(?:anyone|anybody|someone|somebody|you|they|council|landlord)(?: can| could| to| might)? )offer(?:ed|ing|s)?|mine|current(?:ly)?|at the moment|at present)\\b"],
+      [0, "\\b(?:(?<!\\b(?:anyone|anybody|someone|somebody|you|they|council|landlord)(?: can| could| to| might)? )offer(?:ed|ing|s)?|mine|current(?:ly)?|(?:at the|this) (?:moment|minute)|at present|right now)\\b"],
       [1, "\\b(?:it's|it is|there's|there is|there isn't|now|here|these days|nowadays|today)\\b"],
     ],
   },
@@ -68,6 +68,8 @@ const CUES = {
       [0, "\\bfor (?=your\\b)|\\bmeans? (?=living\\b)", HERE],
       [0, "(?<!(?:\\b(?:pay|paying|rent|tenancy|lease|contract|costs?|charged?|that's|this is|it's|it is)\\b|£\\d+)[^,.;)]{0,50})\\bfor (?:an? |another |your )?(?=\\d bed)", HERE],
       [0, "\\b(?:need to (?:be|have|live|find|get)\\b|happy (?:to|with)|settle for|open to|not fussed|don't (?:really )?(?:mind|care)|budget)\\b"],
+      // "The Hill is out: put us in Millrace", "I want out of Canalside and into Northgate".
+      [0, "(?<=(?:^|[.;!?,\\n]) ?(?:(?:so|please|just) )?)(?:put|house|place|settle) (?:me|us) (?:in|into|on|near)\\b|(?<=\\bout of [^.;!?\\n]{1,40})\\band (?:in)?to (?=@)", HERE],
       [0, "\\b(?:mov(?:e|ing)|go|going|get|relocate|(?<!-)shift(?:ing)?(?= (?:to|with|by|before|in)\\b))\\b", HERE],
       [0, "\\b(?:add|include|consider|count in|(?:what|how) about(?! (?:me|us)\\b))\\b|\\b(?:as long as|so long as|provided(?: that)?|only if|if) (?:there(?:'s| is| are)|(?:it|they|one|that|this|the (?:flat|building|landlord)) (?:has|had|have|is|are|was|were|comes?|gets?|got|allows?))\\b"],
     ],
@@ -75,8 +77,8 @@ const CUES = {
       [0, "\\bso (?=(?:an? |now |it's )?\\d bed)", HERE],
       [0, "\\b(?:needed|(?<!\\b(?:swap|exchange) )wanted|required|pref(?:erred|erably)?|ideal(?:ly)?|(?<!^)please(?! help)|enough|plenty|sufficient|(?:any|wh(?:at|ich)ever) (?:floor|area|part)|anywhere|on the table)\\b", HERE],
       [0, "\\b(?:i|we|he|she|they)(?:'d| would| should| could| can)(?: \\w+){0,2}? (?:like|love|take|go|settle|exchange|swap|live|stay|move|be (?:happy|glad|fine|content)|consider|accept|pay|have|manage|suit|get|afford|stretch)\\b"],
-      [0, "\\b(?:would|should|could|can|will|won't)(?: \\w+)? (?:like|love|do|be|suit|take|pay|manage|go|move|afford|get|have|stretch|find|work|downsize|upsize)\\b"],
-      [0, "\\b(?:must(?: \\w+)? (?:have|be|take|allow|accept)|(?:has|have|had) to(?: \\w+)? (?:be|have|accept|allow|take)|needs to)\\b"],
+      [0, "\\b(?:would|should|could|can|will|won't)(?: \\w+)? (?:like|love|do|be|suit|take|pay|manage|go|move|stay|remain|afford|get|have|stretch|find|work|downsize|upsize)\\b"],
+      [0, "\\b(?:must(?: \\w+)? (?:have|be|take|allow|accept|live|stay)|(?:has|have|had) to(?: \\w+)? (?:be|have|accept|allow|take)|needs to)\\b"],
       [0, "\\b(?:next(?! door| to\\b)|new (?:flat|building|landlord|one))\\b"],
       [1, "\\b(?:again|instead|suits?|do nicely|do (?:me|us)|minimum|min|at least|whatever|somewhere|something|anything|as long as|provided|as well|too(?! \\w))\\b"],
     ],
@@ -89,7 +91,7 @@ const CUES = {
       [0, `\\b(?:my|his|her|their|our|the|a)(?: \\w+)? ${FAMILY}(?! and (?:me|i|myself)\\b)(?: next door)?(?: [\\w@']+){0,3}? (?:lives?|pays?|has|had|keeps?|owns?|works?|got|rents?|is in|goes?|went|starts?)\\b`],
       [0, `\\bmy ${FAMILY.replace("(?:'?s)?", "'s")} (?:in|on|at)\\b`],
       [0, "\\b(?:she|he|they)(?:(?:'s|'ve) got\\b|(?: (?:now|currently|only))* (?:has|have|lives?|pays?|rents?|occup(?:y|ies)|is (?=(?:in|on|at)\\b))\\b|'s (?=(?:in|on|at)\\b))"],
-      [0, `\\b(?:(?<!\\blift (?:that |which )?(?:\\w+ )?|\\b(?:to|near|by) (?:my |our )?)works?|working(?! lift)|cook|clean|her at|route|${WORK})\\b`],
+      [0, `\\b(?:(?<!\\blift (?:that |which )?(?:\\w+ )?|\\b(?:to|near|by) (?:my |our |the )?)works?|working(?! lift)|cook|clean|her at|route|${WORK})\\b`],
     ],
   },
 };
@@ -103,7 +105,7 @@ const FROM_TO = /(?<!\b(?:walk|walking|bus|train|drive|commute|travel|cycle|ride
 /** "Moving to Harbour from Northgate." */
 const TO_FROM = /(?<=\b(?:mov\w+|relocat\w+|go|going|swap\w*) (?:in)?to [^.;!?\n£]{1,40}?)\bfrom (?=(?:an? |my |our |the )?(?:@|\d bed|studio))/gi;
 /** "In return" turns to the other home, whichever that is. */
-const TURNS_ROUND = /\bin (?:return|exchange)\b(?! for)/gi;
+const TURNS_ROUND = /(?<!\b(?:offer\w*|give|giving)(?: \w+){0,2} )\bin (?:return|exchange)\b(?! for)/gi;
 /** Somebody may tell all of this for their mother. Then her home is the one. */
 const FOR_OTHERS = /\b(?:on behalf of|(?:writing|asking|looking|this is) for) (?:my|our|an?)\b/i;
 const OF_THEIRS = /\b(?:i|we)(?:'m|'re|'ve|'d| am| are)?(?: \w+)? (?:live|living|rent|renting|pay|paying|need|want|have|got|own|move|moving|in|on)\b|\b(?:my|our) (?:flat|rent|landlord|home|own)\b|\bmine\b/i;

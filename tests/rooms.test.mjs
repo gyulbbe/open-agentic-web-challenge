@@ -16,6 +16,9 @@ const HOMES = {
   "Finnish and Hungarian": [["kaksiossa", 1], ["kolmio", 2], ["yksiössä", 0], ["2h+k", 1], ["kaksi makuuhuonetta"], ["60 neliötä"], ["kétszobás lakás", 1], ["két hálószoba"], ["garzon", 0]],
   "Swedish, Danish and Norwegian": [["en tvåa", 1], ["2 rum och kök", 1], ["tvårumslägenhet", 1], ["två sovrum"], ["fyra"], ["2-værelses lejlighed", 1], ["to soveværelser"], ["2-roms leilighet", 1], ["to"]],
   "Greek and Korean": [["δυάρι", 1], ["δύο υπνοδωμάτια"], ["원룸", 0], ["침실 1개"]],
+  // Romanians count the living room too, unless they say that people sleep in all of them.
+  Romanian: [["două camere", 1], ["apartament cu 3 camere", 2], ["patru camere", 3], ["trei camere de dormit"], ["două dormitoare"], ["garsonieră", 0], ["o cameră"]],
+  Persian: [["یک‌خوابه", 1], ["دوخوابه", 2], ["دو خوابه"], ["سه‌خوابه", 3], ["استودیو"]],
   Arabic: [["شقة بغرفتي نوم", 2], ["غرفتا نوم", 2], ["ثلاث غرف نوم"], ["استوديو", 0]],
   English: [["studio flat", 0], ["a bedsit", 0], ["2 bedrooms"], ["one bed"], ["two-room flat"], ["a studio... sorry, a one bed"]],
 };

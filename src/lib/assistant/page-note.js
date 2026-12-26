@@ -8,6 +8,9 @@ const NOTE = /\n\n\[From the page: ([^]*)\]$/;
 /** The visitor's words with the page's line under them. */
 export const withNote = (text, note) => (note ? `${text}\n\n[From the page: ${note}]` : text);
 
+/** An answer without the page's line. A small model now and then says that again and nothing else. */
+export const withoutNote = (answer) => String(answer ?? "").replace(/\[From the page:[^\]]*\]?/g, "").trim();
+
 /** The visitor's words and the page's line, apart again. */
 export function splitNote(content) {
   const text = String(content ?? "");

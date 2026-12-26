@@ -7,11 +7,14 @@ import { plainDigits } from "./numbers.js";
 /** One room for everything. */
 const STUDIO = "studio(?! space)|bed-?sit(?:ter)?|estudio|est[úu]dio|monoambiente|kitnete?|quitinete|gar[sz]on\\p{L}*|stüdyo|kawaler\\p{L}+|hybel|студи[яюией]\\p{L}*|στούντιο|γκαρσονιέρα|원룸|스튜디오|ワンルーム|استوديو|ستوديو|स्टूडियो|স্টুডিও";
 
-/** Words that name bedrooms themselves. Then the number beside them is right as it stands. */
-const BEDROOM = /bed(?!-?sit)|schlaf|slaapk|chambre|dormitor|habitaci|recámara|quarto|camer[ae]? da letto|sypial|ložni|spál|спал|makuu|sovrum|soverom|soveværelse|háló|yatak|υπνοδωμ|침실|寝室|卧室|臥室|غرف\p{L}* نوم|خواب|बेडरूम|বেডরুম|phòng ngủ/iu;
+/** "Um T2" has two bedrooms in Lisbon. "Un T2" has one in Lyon, and a language model knows which is which. */
+const PORTUGAL = /(?<!\p{L})[tf][0-6](?![\p{L}\d])/iu;
 
-/** Arabic has a form for two of a thing, and it needs no number. */
-const TWO_BEDROOMS = /غرفت(?:ا|ي|ان|ين) نوم/;
+/** Words that name bedrooms themselves. Then the number beside them is right as it stands. */
+const BEDROOM = /bed(?!-?sit)|schlaf|slaapk|chambre|dormi[tț]|habitaci|recámara|quarto|camer[ae]? da letto|sypial|ložni|spál|спал|makuu|sovrum|soverom|soveværelse|háló|yatak|υπνοδωμ|침실|寝室|卧室|臥室|غرف\p{L}* نوم|خواب|बेडरूम|বেডরুম|phòng ngủ/iu;
+
+/** One to four bedrooms in one word. Arabic has a form for two of a thing, and it needs no number. Persian writes "two" and "bedroom" together. */
+const IN_ONE_WORD = [/(?<!\p{L})یک\u200c?خوابه/u, /غرفت(?:ا|ي|ان|ين) نوم|(?<!\p{L})دو\u200c?خوابه/u, /(?<!\p{L})سه\u200c?خوابه/u, /(?<!\p{L})چهار\u200c?خوابه/u];
 
 /** One to five as the first part of a word for a kind of home: "Zweizimmerwohnung", "dwupokojowe", "двухкомнатная". */
 const FIRST_PART = ["ein|een|jedno|одно|ett?|egy|едно", "zwei|twee|dwu|dvou|dvoj|двух|дво|to|två|két|дву|deux", "drei|drie|trzy|tř[ií]|troj|тр[её]х|три|tre|három|trois", "vier|cztero|čtyř|štvor|четыр[её]х|чотири|fire|fyra|négy|четири|quatre", "fünf|vijf|pięcio|pěti|päť|пяти|п['’]яти|fem|öt|пет|cinq"];
@@ -19,13 +22,16 @@ const FIRST_PART = ["ein|een|jedno|одно|ett?|egy|едно", "zwei|twee|dwu|d
 const JOINED = "-?(?:zimmer|raum|kamer)";
 const SECOND_PART = "(?:zimmer|raum|zi\\.?)[- ]?(?:wohnung|whg|ap+art)|kamer[- ]?(?:woning|ap+art|flat)|pokoj(?:ow|ov)|izb|комнатн|кімнатн|værelses|roms|rums|rummar|szobás|стае?н|pi[eè]ces?";
 /** Names of their own, from one room on. */
-const NAMES = ["monolocale|yksiö|en etta|однушк", "bilocale|kaksio|en tvåa|двушк|δυάρι", "trilocale|kolmio|en trea|тр[её]шк|τριάρι", "quadrilocale|en fyra|τεσσάρι"];
+const NAMES = ["monolocale|yksiö|en etta|однушк", "bilocale|kaksio|en tvåa|двушк|δυάρι|dou[ăa] camere", "trilocale|kolmio|en trea|тр[её]шк|τριάρι|trei camere", "quadrilocale|en fyra|τεσσάρι|patru camere"];
 
 const start = "(?<![\\p{L}\\d])";
 const KINDS = FIRST_PART.map((first, i) => new RegExp(`${start}(?:(?:${first})(?:${JOINED}|[- ]?(?:${SECOND_PART}))${NAMES[i] ? `|${NAMES[i]}` : ""})`, "iu"));
 /** "2-Zimmer-Wohnung", "2 bis 3 Zimmer Wohnung", "3,5-Zimmer-Whg", "2-комнатная", "2h+k", "2+kk", "un T2", "2 rum och kök". */
-const FIGURES = new RegExp(`${start}([1-6])(?:[.,]5)?-?(?: ?(?:-|–|bis|oder|à|ou|tot|of|до|или|або|eller) ?([1-6])(?:[.,]5)?)?(?:-(?:zimmer|raum|kamer)|[- ]?(?:х[- ]?)?(?:${SECOND_PART}|rum och kök|rok(?!\\p{L})|h ?\\+ ?k|\\+ ?kk))|(?<=(?<!\\p{L})(?:un|en|du|le|appartement|logement) )[tf]([1-6])(?!\\d)`, "giu");
+const FIGURES = new RegExp(`${start}([1-6])(?:[.,]5)?-?(?: ?(?:-|–|bis|oder|à|ou|tot|of|до|или|або|eller|sau) ?([1-6])(?:[.,]5)?)?(?:-(?:zimmer|raum|kamer)|(?<=(?<!\\p{L})(?:cu|de) [1-6](?: ?(?:-|–|sau) ?[1-6])?) camere(?! da letto)|[- ]?(?:х[- ]?)?(?:${SECOND_PART}|rum och kök|rok(?!\\p{L})|h ?\\+ ?k|\\+ ?kk))|(?<=(?<!\\p{L})(?:un|en|du|le|appartement|logement) )[tf]([1-6])(?!\\d)`, "giu");
 const ONE_ROOM = new RegExp(`${start}(?:${STUDIO})`, "iu");
+
+/** Whether some words speak of bedrooms at all, or of a home with one room for everything. */
+export const namesBedrooms = (words) => { const text = plainDigits(words.normalize("NFC")); return BEDROOM.test(text) || ONE_ROOM.test(text) || PORTUGAL.test(text); };
 
 /** "A studio or a one bed", "un studio": words that name a home with one room for everything. */
 export const namesStudio = (words) => ONE_ROOM.test(words.normalize("NFC"));
@@ -36,7 +42,7 @@ export const namesStudio = (words) => ONE_ROOM.test(words.normalize("NFC"));
  */
 export function bedroomsIn(words) {
   const text = plainDigits(words.normalize("NFC"));
-  if (BEDROOM.test(text)) return TWO_BEDROOMS.test(text) ? [2] : [];
+  if (BEDROOM.test(text)) return IN_ONE_WORD.flatMap((word, i) => (word.test(text) ? [i + 1] : []));
   const rooms = [...KINDS.flatMap((kind, i) => (kind.test(text) ? [i + 1] : [])), ...[...text.matchAll(FIGURES)].flatMap(([, one, two, french]) => [one, two, french].filter(Boolean).map(Number))];
   if (!rooms.length) return ONE_ROOM.test(text) ? [0] : [];
   return [...new Set(rooms)].sort((a, b) => a - b).map((n) => n - 1);

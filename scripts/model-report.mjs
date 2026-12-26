@@ -139,6 +139,9 @@ class Visit {
         card: { home_number: notebook.card.id, ...Object.fromEntries(Object.keys(FIELDS).map((name) => [name, readField(notebook.card, name)])) },
         gaps: notebook.gaps().map((one) => one.field), homes: notebook.homesSeen, rings: notebook.rings.length, answers: notebook.answers.length,
         aside: notes.filter((one) => one.state === "aside").map((one) => one.id),
+        // What a model has filed with words to show for it. The page fills in the rest itself.
+        told: notebook.facts.map(({ field, quote }) => [field, quote]),
+        toldOf: Object.fromEntries(notes.map(({ id, facts }) => [id, (facts ?? []).map(({ field, quote }) => [field, quote])])),
         // A read note counts the way the search sees it, the one set aside by what was filed.
         notes: Object.fromEntries(notes.filter((one) => one.state !== "unread").map(({ id, facts }) => {
           const card = notebook.finder?.card(id);
@@ -150,11 +153,18 @@ class Visit {
   }
 }
 
+/** Lines of the card that the page fills in by itself. */
+const UNCOUNTED = ["home_number", "rooms_needed"];
 const plain = (value) => (Array.isArray(value) ? [...value].sort().join(" ") : value === true ? "yes" : value === false ? "no" : String(value));
 const inOrder = (value) => (/[a-z] [a-z]|, /.test(String(value)) ? String(value).split(/[ ,]+/).sort().join(" ") : plain(value));
 
-/** Compare what was filed with the answer key. */
-function mark(name, got, wanted, sheet) {
+/** Compare what was filed with the answer key. Facts that a model has `told` and the key does not name are ones that nobody said. */
+function mark(name, got, wanted, sheet, told = []) {
+  for (const [field, quote] of told) {
+    if (Object.hasOwn(wanted, field) || UNCOUNTED.includes(field) || (field === "want_beds_max" && got[field] === got.want_beds_min)) continue;
+    sheet.madeUp += 1;
+    if (options.verbose) console.log(`  ${name} ${field}: nobody said it, got ${plain(got[field])} for “${quote}”`);
+  }
   for (const [field, value] of Object.entries(wanted)) {
     const has = got[field];
     const right = has !== null && has !== undefined && plain(has) === inOrder(value === "any" ? "" : value);
@@ -162,6 +172,12 @@ function mark(name, got, wanted, sheet) {
     if (!right && has !== undefined && options.verbose) console.log(`  ${name} ${field}: wanted ${inOrder(value)}, got ${has === undefined || has === null ? "nothing" : plain(has)}`);
   }
 }
+
+/** A sheet to count on, and what it says in the end. */
+const newSheet = () => ({ right: 0, wrong: 0, missing: 0, madeUp: 0, seconds: 0 });
+const total = ({ right, wrong, missing }) => `${right} of ${right + wrong + missing} facts right, ${wrong} wrong, ${missing} missed`;
+/** Our own keys leave out some small facts that the messages do tell, so this counts for the messages of others only. */
+const besides = ({ madeUp }) => (theirs.people || theirs.talks ? `, ${madeUp} that nobody said` : "");
 
 /** Go through a story message by message, and stop at the first step that did not get there. */
 async function tell(visit, steps) {
@@ -201,20 +217,20 @@ const PARTS = {
   world: (browser) => ask(browser, world, false),
 
   async cards(browser) {
-    const sheet = { right: 0, wrong: 0, missing: 0, seconds: 0 };
+    const sheet = newSheet();
     for (const [text, wanted] of people) {
       const visit = await Visit.open(browser);
       sheet.seconds += (await visit.say(text)).seconds;
-      mark(text.slice(0, 18), (await visit.state()).card, wanted, sheet);
+      const { card, told } = await visit.state();
+      mark(text.slice(0, 18), card, wanted, sheet, told);
       await visit.page.context().close();
     }
-    const all = sheet.right + sheet.wrong + sheet.missing;
-    return { line: `${sheet.right} of ${all} facts right, ${sheet.wrong} wrong, ${sheet.missing} missed`, seconds: sheet.seconds / people.length };
+    return { line: total(sheet) + besides(sheet), seconds: sheet.seconds / people.length };
   },
 
   /** Somebody answers the page's questions one by one, and changes their mind at the end. */
   async talks(browser) {
-    const sheet = { right: 0, wrong: 0, missing: 0 };
+    const sheet = newSheet();
     let seconds = 0;
     let messages = 0;
     let complete = 0;
@@ -227,15 +243,15 @@ const PARTS = {
       while (gaps.length && asked.filter((one) => one === gaps[0]).length < 2 && answers[gaps[0]]) { asked.push(gaps[0]); gaps = await say(answers[gaps[0]]); }
       if (!gaps.length) complete += 1;
       for (const text of then) await say(text);
-      mark(first.slice(0, 18), (await visit.state()).card, card, sheet);
+      const { card: got, told } = await visit.state();
+      mark(first.slice(0, 18), got, card, sheet, told);
       await visit.page.context().close();
     }
-    const all = sheet.right + sheet.wrong + sheet.missing;
-    return { line: `${sheet.right} of ${all} facts right, ${sheet.wrong} wrong, ${sheet.missing} missed, ${complete} of ${talks.length} cards complete in ${messages} messages`, seconds: seconds / messages };
+    return { line: `${total(sheet)}, ${complete} of ${talks.length} cards complete in ${messages} messages${besides(sheet)}`, seconds: seconds / messages };
   },
 
   async notes(browser) {
-    const sheet = { right: 0, wrong: 0, missing: 0, seconds: 0 };
+    const sheet = newSheet();
     const visit = await Visit.open(browser);
     await visit.prepare();
     const risky = board.filter((card) => card.warnings?.length).map((card) => card.id);
@@ -256,10 +272,9 @@ const PARTS = {
         if (card && checkWarnings(Object.keys(WARNINGS).map((kind) => ({ kind, quote: args[kind]?.words, value: args[kind]?.value })), card.note).length) seen.add(card.id);
       }
     }
-    const { notes, aside } = await visit.state();
-    for (const { id, facts } of board) mark(id, notes[id] || {}, Object.fromEntries(facts), sheet);
-    const all = sheet.right + sheet.wrong + sheet.missing;
-    return { line: `${sheet.right} of ${all} facts right, ${sheet.wrong} wrong, ${sheet.missing} missed, ${Object.keys(notes).length} of ${board.length} notes filed, set aside: ${aside.join(" ") || "none"}${aside.join() === risky.join() ? ", as it should be" : `, and it should be ${risky.join(" ")}`}, seen by the model itself: ${[...seen].join(" ") || "none"}`, seconds: sheet.seconds / board.length };
+    const { notes, aside, toldOf } = await visit.state();
+    for (const { id, facts } of board) mark(id, notes[id] || {}, Object.fromEntries(facts), sheet, toldOf[id]);
+    return { line: `${total(sheet)}, ${Object.keys(notes).length} of ${board.length} notes filed, set aside: ${aside.join(" ") || "none"}${aside.join() === risky.join() ? ", as it should be" : `, and it should be ${risky.join(" ")}`}, seen by the model itself: ${[...seen].join(" ") || "none"}${besides(sheet)}`, seconds: sheet.seconds / board.length };
   },
 
   questions: (browser) => ask(browser, questions, true),
