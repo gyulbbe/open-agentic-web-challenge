@@ -10,7 +10,7 @@ import { aboutPermission, petsIn } from "../lib/pets.js";
 import { answersIt } from "../lib/their-words.js";
 import { plainAnswer, saysMore, stepsBack } from "../lib/yes-no.js";
 import { aboutTopic } from "./about-asks.js";
-import { agreesFirst, agreesTo, refusesFirst } from "./agrees.js";
+import { agreesFirst, agreesTo, otherStep, refusesFirst } from "./agrees.js";
 import { homesIn } from "./area-names.js";
 import { asksSomething, asksWhatIf, asksWhatNext, endsAsking, onlyAsked, onlyDoubts } from "./asking.js";
 import { stated } from "./others.js";
@@ -19,6 +19,7 @@ import { lawTopic } from "./law.js";
 import { putsRight, readPlainly } from "./plain-reader.js";
 import { onlyPlaces, placesIn } from "./second-opinion.js";
 import { aboutTheStep, CLEARS, isAtOnce, isSmallTalk } from "./small-talk.js";
+import { asksOfRings } from "./ring-talk.js";
 import { asksAfterwards, asksTheTable, asksWhatGoes } from "./table-talk.js";
 
 const SAVE = "call website_save_card with";
@@ -45,21 +46,25 @@ const ASK_THEM = /(?:^|[,;] |\bplease |\byou (?:please )?)(?:ask|find out from|c
 /** True for a message that code can read in any language: a yes, a no, a number, or the names of areas. */
 export const saysItself = (message) => !/\p{L}/u.test(message) || onlyPlaces(message) || Boolean(plainAnswer(message) && !saysMore(message));
 
+/** The calls for steps that somebody may ask for while the page offers another one. */
+const STEPS = { knock: "door_knocker with this request: Fetch the lists and look for rings.", read: "card_reader with this request: Read the notes.", hand: "go_between with this request: Hand the ring in." };
+
 /** The call that a yes agrees to, in words, up to the end of the sentence. */
 export const stepWords = (call) => (call[1] ? call.join(" with this request: ").replace(/(?<![.?!])$/, ".") : `${call[0]}.`);
 
 /**
  * @param {string} message what the visitor wrote
- * @param {{do:string, say:string, field?:string, call?:string[], papers?:boolean, to?:string}} next the page's
+ * @param {{do:string, say:string, field?:string, call?:string[], papers?:boolean, to?:string, ready?:string}} next the page's
  *   next step: its question, the field that it asks for, the call that a yes agrees to,
- *   whether the visitor takes the papers to their landlord themselves, and which landlord gets
- *   the ring or has it
- * @param {{foreign?:string, language?:string, english?:string, last?:string[], turnedDown?:boolean, isKnown?:(fact:{field:string, value:string}) => boolean}} about
+ *   whether the visitor takes the papers to their landlord themselves, which landlord gets
+ *   the ring or has it, and the code of a ring that waits while the page offers one more door
+ * @param {{foreign?:string, language?:string, english?:string, last?:string[], turnedDown?:boolean, goesBack?:boolean, namesLandlord?:boolean, asksTwo?:boolean, isKnown?:(fact:{field:string, value:string}) => boolean}} about
  *   the name of the visitor's language when it is not English, its code, what their model says that
  *   the message means in English, the fields that their last words filled in, whether this
- *   message has just turned down what was on offer, and which facts the card has already
+ *   message has just turned down what was on offer, taken something back or named the visitor's
+ *   landlord, whether it asks two things that the page can answer, and which facts the card has already
  */
-export function pageLine(message, { do: now, say, field, call, papers, to = "" }, { foreign = "", language = "en", english = "", last = [], turnedDown = false, isKnown = () => false } = {}) {
+export function pageLine(message, { do: now, say, field, call, papers, to = "", ready = "" }, { foreign = "", language = "en", english = "", last = [], turnedDown = false, goesBack = false, namesLandlord = false, asksTwo = false, isKnown = () => false } = {}) {
   /** What our patterns for English can read. Without a translation they still know a number, or the name of an area. */
   const said = english || message;
   const isEnglish = !foreign || Boolean(english);
@@ -85,6 +90,9 @@ export function pageLine(message, { do: now, say, field, call, papers, to = "" }
   // "Put ring K7PQ-2MX4 to everyone" is what the button says, and what somebody says who comes back to a ring.
   const ring = PUT.test(message) && CODE.exec(message)?.[0];
   if (ring) return `The visitor wants ring ${ring} put to everyone: call go_between with this request: Put ring ${ring} to everyone. ${then}`;
+  // In "go back to the first one, Harbour is better for me" nobody states a wish.
+  if (goesBack) return `The visitor wants to see something else: ${TABLE}. ${then}`;
+  if (namesLandlord && !facts.length) return `The visitor names their landlord: ${TABLE}. ${then}`;
   if (turnedDown) {
     // "I don't like this ring, we need three bedrooms" tells a fact too. "The rent of £505 is too much" is about the ring.
     const theirs = [...new Set(facts.map((one) => one.field))].filter((name) => !name.startsWith("home_") || THEIR_HOME.test(said));
@@ -94,6 +102,7 @@ export function pageLine(message, { do: now, say, field, call, papers, to = "" }
   // "Sorry, 3" is about what they said before, whatever the page has asked since.
   const right = putsRight(said, last, cardIsOpen).filter((name) => facts.some((one) => one.field === name));
   if (right.length) return `The visitor puts right what they said last: ${SAVE} ${right.join(" and ")}. ${then}`;
+  if (asksTwo && !told.length) return `The visitor asks two things, and the page has an answer to each: ${TABLE}. ${then}`;
   // Once a landlord has the ring, "When will I hear?" is about that one, and no longer about landlords.
   // "What if they are slow?" is about the landlord too, as soon as everybody has said yes.
   const after = to && !papers && isEnglish && !told.length && !homesIn(message).length ? asksAfterwards(said, to) : "";
@@ -105,6 +114,11 @@ export function pageLine(message, { do: now, say, field, call, papers, to = "" }
   // "Please do, and translate any that aren't in English" and "Worth a shot. And someone tell Tomasz no hard feelings" agree first of all.
   const agreed = Boolean(call) && isEnglish && !news.length && !CONDITION.test(said) && (facts.length ? agreesFirst : agreesTo)(said, say);
   if (besides && (aboutTheStep(said, say, cardIsOpen) || (!agreed && (isAtOnce(said) || CLEARS.test(said))))) return known;
+  if (besides && asks && ["propose", "hand_in", "done"].includes(now) && asksOfRings(said)) return `The visitor asks about the rings on the table: ${TABLE}. ${then}`;
+  // "OK, read the notes" while a ring is on offer is no yes to the ring.
+  const order = isEnglish && !facts.length && otherStep(said, say);
+  const ordered = order === "put" ? ready && `go_between with this request: Put ring ${ready} to everyone.` : STEPS[order];
+  if (ordered) return `The visitor asks for another step than the one on offer: call ${ordered} ${then}`;
   // Three facts or more: somebody describes a home, whatever they ask besides.
   const law = after === "silence" ? "time" : facts.length < 3 && (lawTopic(said) || (to && isEnglish && asks && REFUSES.test(said) ? "grounds" : ""));
   if (law) return `The visitor asks about the law: call website_look_up_rights with about "${law}", and with the country they name, or else England. ${then}`;

@@ -5,7 +5,7 @@
 import { Desk } from "../desk-data.js";
 import { dayWords, spanWords } from "../lib/dates.js";
 import { h } from "../lib/dom.js";
-import { bedWords } from "../lib/swap-card.js";
+import { bedWords, NO_NUMBER } from "../lib/swap-card.js";
 import { checkLink, letter, post, wayOf } from "./delivery.js";
 
 /** The page that calls us waits so long for our answer. Then its runtime closes this window. */
@@ -68,7 +68,7 @@ export class HandInWindow {
       return h("li", { class: "py-2 flex gap-3 items-baseline" },
         h("span", { class: "font-mono font-bold" }, move.from), h("span", { "aria-hidden": "true" }, "→"), h("span", { class: "sr-only" }, "moves to"),
         h("span", {}, h("span", { class: "font-mono font-bold" }, move.to), facts),
-        desk.home(move.from) ? h("strong", { class: "ml-auto tag" }, "our tenant") : null);
+        check.ours.includes(move.from) ? h("strong", { class: "ml-auto tag" }, "our tenant") : null);
     };
     const way = wayOf(about);
     const error = h("p", { class: "text-warn font-bold", role: "alert", hidden: true });
@@ -107,6 +107,7 @@ export class HandInWindow {
       h("h1", { class: "font-display text-3xl leading-tight", tabindex: "-1" }, `Hand in ring ${check.code}`),
       h("p", {}, `The assistant on ${caller} brought this ring. We checked its ${check.signed} signatures again just now, and each fits its own move.`),
       h("ol", { class: "divide-y divide-line border-y border-line" }, papers.ring.moves.map(line)),
+      check.unlisted.map((id) => h("p", {}, `${id === NO_NUMBER ? `${id} is a home without a number` : `${id} is not on our public list`}. If it is yours, we find it by your tenancy number.`)),
       h("p", {}, `Everybody can move ${spanWords(papers.ring.window ?? {})}.${papers.ring.moves.every(({ from }) => desk.home(from)) ? "" : " We decide about our own homes only. The other households hand this ring in to their own landlords."}`),
       form,
       state.clock,

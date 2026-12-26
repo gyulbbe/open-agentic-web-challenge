@@ -25,7 +25,7 @@ export const landlords = Object.fromEntries(["harbour-row", "millrace", "saint-b
 export const desks = Object.fromEntries(Object.entries(landlords).map(([key, { about }]) => [key, { ...about, url: `https://${key.replaceAll("_", "-")}.example/`, tool: key, takesRings: key !== "canal_quarter" }]));
 export const areas = Object.assign({}, ...Object.values(landlords).map(({ about }) => about.areas));
 
-export const open = () => new Notebook({ desks: { ...desks }, areas: { ...areas }, cast: read("site/data/cast.json"), pause: async () => {} });
+export const open = () => new Notebook({ desks: { ...desks }, areas: { ...areas }, cast: read("site/data/cast.json"), laws: read("site/data/swap-law.json"), pause: async () => {} });
 
 /** Use one of the page's actions the way the runtime does: check the input, then run it. */
 export async function use(notebook, name, args = {}, context = {}) {

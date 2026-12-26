@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agreesFirst, agreesTo, refusesFirst } from "../src/site/js/agrees.js";
+import { agreesFirst, agreesTo, otherStep, refusesFirst } from "../src/site/js/agrees.js";
 import { plainAnswer } from "../src/lib/yes-no.js";
 import { notPassedOn } from "../src/site/js/small-talk.js";
 
@@ -50,6 +50,13 @@ test("a no that only goes on with why", () => {
 test("a yes takes no message along, and says so", () => {
   for (const text of ["Yes please, and could you let Noor know that the cat would like the top floor", "yes, and say hi to Walter", "Go on then. But tell the old gentleman there's no hurry"]) assert.match(notPassedOn(text), /did not go along/, text);
   for (const text of ["yes, let them know", "tell everyone about it", "OK tell them I'm in", "put it to everyone"]) assert.equal(notPassedOn(text), "", text);
+});
+
+test("whoever asks for another step does not agree to the one on offer", () => {
+  for (const [question, text, step] of [
+    [RING, "ok read the notes", "read"], [RING, "ok knock on the doors again", "knock"], [RING, "yes, hand it in", "hand"], [RING, "right, look for a ring", "knock"], [KNOCK, "yes, read the notes", "read"], [KNOCK, "ok put the ring to everyone", "put"], [HAND, "yes and read the other notes", "read"],
+  ]) { assert.equal(otherStep(text, question), step, text); assert.ok(!agreesTo(text, question) && !agreesFirst(text, question), text); }
+  for (const [question, text] of [[RING, "ok put it to everyone"], [KNOCK, "yes, knock on the doors"], [HAND, "yes, hand it in"], [KNOCK, "yes, fetch the lists"], [RING, "yes"], [RING, "did you read the notes?"], [RING, "don't read the notes"]]) assert.equal(otherStep(text, question), "", text);
 });
 
 test("a yes of somebody else is no yes of the visitor", () => {

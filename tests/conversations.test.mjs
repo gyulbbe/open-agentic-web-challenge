@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readField } from "../src/lib/swap-card.js";
 import { VISITORS } from "../src/site/js/visitors.js";
-import { ask, knock, open, readNotes, tell, upTo, use } from "./support/town.mjs";
+import { ask, knock, landlords, open, readNotes, tell, upTo, use } from "./support/town.mjs";
 
 /** Say one thing after the other. Each line is the words, what the answer has to say, and what the card says then. */
 async function talk(notebook, lines) {
@@ -150,6 +150,52 @@ test("a ring that somebody turns down stays away until they ask for it", async (
   assert.deepEqual([notebook.rings.length > 0, notebook.aside.length], [true, 0]);
 });
 
+test("a ring set aside comes back when somebody asks for it, and their reason is no new wish", async () => {
+  const notebook = await talk(await upTo.ring(), [
+    ["show me another one", /^All right, I set ring FNJV-K7XJ aside\. If you change your mind, say “I want that one back”\./],
+    ["nah go back to the first one, harbour is better for me. ask them all", /^All right, ring FNJV-K7XJ is back on the table\. Ring FNJV-K7XJ is possible\./, { want_areas: ["canalside", "harbour", "ropewalks"] }],
+  ]);
+  assert.equal(notebook.aside.length, 0);
+});
+
+test("somebody takes back what they have just said, and hears why a ring no longer fits", async () => {
+  await talk(await upTo.ring(), [
+    ["at most £450", /^Noted\. Your next home: up to £450 a month\. Ring FNJV-K7XJ no longer fits, because CQ-05 costs £498 a month\./, { want_rent_max: 450 }],
+    ["undo that", /^All right, I took that back\. Your next home: up to £560 a month\. Ring FNJV-K7XJ is possible\./, { want_rent_max: 560, home_rent: 428 }],
+    ["no lifts please", /^Noted\. Your next home: no lift\. Ring FNJV-K7XJ no longer fits, because CQ-05 has a lift, and you want none\./],
+    ["ok forget that, lifts are fine", /Ring FNJV-K7XJ is possible\./, { want_lift_ok: true }],
+    ["Our flat has 2 bedrooms, not one", /Ring FNJV-K7XJ no longer fits, because SB-07 would not take your home as it is now\./, { home_beds: 2 }],
+  ]);
+  // Nothing is left to take back once something has followed from it.
+  const notebook = await talk(await upTo.ring(), [["up to £570", /^Noted\./]]);
+  await notebook.propose((await notebook.next()).ring);
+  await ask(notebook, "undo that");
+  assert.equal(readField(notebook.card, "want_rent_max"), 570);
+});
+
+test("a changed limit is put right in the limit, whatever stood there before", async () => {
+  await talk(await upTo.ring(), [
+    ["make it 700 at most", /^Noted\. Your next home: up to £700 a month\./, { want_rent_max: 700 }],
+    ["ok forget that, back to 560", /^Noted\. Your next home: up to £560 a month\./, { want_rent_max: 560, home_rent: 428 }],
+    ["up to 680", /./, { want_rent_max: 680 }],
+    ["no i said 650 not 680", /^Noted\. Your next home: up to £650 a month\./, { want_rent_max: 650, home_rent: 428 }],
+  ]);
+});
+
+test("a no to one more door leaves the ring that is there, and the ring can go to everyone without it", async () => {
+  const extra = { ...landlords.millrace.about, key: "net_loft", name: "Net Loft Homes", prefix: "NL", url: "https://net-loft.example/", tool: "net_loft", takesRings: false };
+  const notebook = await upTo.ring();
+  notebook.addDesk({ ...extra });
+  assert.deepEqual([(await notebook.next()).do, (await notebook.next()).ready], ["knock", "FNJV-K7XJ"]);
+  assert.deepEqual(await ask(notebook, "put the ring to everyone"), { tools: ["go_between"], text: "Put ring FNJV-K7XJ to everyone." });
+  await talk(notebook, [["not now", /^All right, I do not ask Net Loft Homes\. If you change your mind, say “Knock on the doors again”\. Ring FNJV-K7XJ is possible\./]]);
+  assert.deepEqual([(await notebook.next()).do, notebook.doors.map(({ key }) => key)], ["propose", ["net_loft"]]);
+  // Whoever is on the way to mend a ring is not sent to a new door first.
+  const broken = await upTo.no();
+  broken.addDesk({ ...extra });
+  assert.equal((await broken.next()).do, "ask");
+});
+
 test("a mended ring that somebody set aside can still be put to everyone by its code", async () => {
   const notebook = await upTo.mended();
   const { do: step, ring, code } = await notebook.next();
@@ -205,13 +251,16 @@ test("a yes counts as long as the home and the move stay the same", async () => 
     ["two flights would be ok", /The ring still fits, so every yes still counts\./],
   ]);
   assert.ok(notebook.papers.sealed);
-  await talk(notebook, [["actually my rent is £500", /^Noted\. Your home: £500 a month\. The others said yes to what your card said before, so they have to be asked again\./]]);
+  await talk(notebook, [["actually my rent is £430", /^Noted\. Your home: £430 a month\. The others said yes to what your card said before, so they have to be asked again\./]]);
   assert.equal(notebook.papers, null);
 
-  const other = await upTo.signed();
-  await talk(other, [["not Canalside", /they have to be asked again/]]);
-  const moved = await upTo.signed();
-  await talk(moved, [["we can only move in May", /they have to be asked again/]]);
+  for (const [says, why] of [["actually my rent is £500", "SB-19 would not take your home as it is now"], ["not Canalside", "CQ-05 is in Canalside"], ["we can only move in November", "the others cannot move on your new dates"], ["at most £450", "CQ-05 costs £498 a month"]]) {
+    const other = await upTo.signed();
+    assert.ok((await ask(other, says)).text.includes(` Ring VG6W-VC3B no longer fits, because ${why}.`), says);
+    assert.equal(other.papers, null);
+  }
+  const later = await upTo.signed();
+  await talk(later, [["we can only move in May", /^Noted\. The move: from 1 May 2027, until 31 May 2027\. The others said yes to what your card said before, so they have to be asked again\. Ring \S+ is possible\./]]);
   const done = await upTo.handed();
   await talk(done, [
     ["actually up to £600", /The ring still fits, so every yes still counts\. Harbour Row Homes has your ring under HR-/],
@@ -219,25 +268,50 @@ test("a yes counts as long as the home and the move stay the same", async () => 
   ]);
 });
 
+/** Somebody's own story up to the ring that everybody has signed. */
+async function signedBy(says) {
+  const notebook = open();
+  await tell(notebook, says);
+  knock(notebook);
+  for (let turn = 0; turn < 8 && !notebook.papers?.sealed; turn += 1) {
+    const { do: step, ring } = await notebook.next();
+    if (step === "propose") await notebook.propose(ring);
+    else await readNotes(notebook);
+  }
+  return notebook;
+}
+const NO_NAMES = "My partner and I live in a 1 bed flat in Harbour, 2nd floor, no lift, 445 a month. We need two bedrooms in Canalside, Millrace or Ropewalks, one flight at most or a lift, max 580.";
+
 test("somebody whose landlord has no desk here hears how the ring gets there", async () => {
-  for (const [says, why] of [
-    ["My partner and I live in a 1 bed flat in Harbour, 2nd floor, no lift, 445 a month. We need two bedrooms in Canalside, Millrace or Ropewalks, one flight at most or a lift, max 580.", "I do not know your landlord"],
-    [VISITORS.duartes.says, "Canal Quarter Tenants' Union takes in no rings"],
+  for (const [says, asks] of [
+    [NO_NAMES, "Everybody has said yes. Who is your landlord? If it is Harbour Row Homes, Millrace Housing Co-op or Saint Brigid's Trust, I hand the ring in there. If not, open the papers and take them to your landlord yourself."],
+    [VISITORS.duartes.says, "Everybody has said yes. Canal Quarter Tenants' Union takes in no rings, so you take this one to your landlord yourself. The others hand the same ring in to theirs. Open the papers to save, print or send them."],
   ]) {
-    const notebook = open();
-    await tell(notebook, says);
-    knock(notebook);
-    for (let turn = 0; turn < 8 && !notebook.papers?.sealed; turn += 1) {
-      const { do: step, ring } = await notebook.next();
-      if (step === "propose") await notebook.propose(ring);
-      else await readNotes(notebook);
-    }
+    const notebook = await signedBy(says);
     const { do: step, say, papers, button } = await notebook.next();
-    assert.deepEqual([step, papers, button], ["done", true, undefined]);
-    assert.equal(say, `Everybody has said yes. ${why}, so you take this one to your landlord yourself. The others hand the same ring in to theirs. Open the papers to save, print or send them.`);
+    assert.deepEqual([step, papers, button, say], ["done", true, undefined, asks]);
     const { ok, say: refused } = await use(notebook, "ready_papers");
     assert.deepEqual([ok, refused], [false, say], "an agent that tries to hand it in hears the same");
   }
+});
+
+test("a home of one's own ends at the landlord's window too, once somebody says who that is", async () => {
+  for (const [says, key] of [["my landlord is millrace co-op tho. can u send it to them", "millrace"], ["Harbour Row", "harbour_row"], ["the trust", "saint_brigids"]]) {
+    const notebook = await signedBy(NO_NAMES);
+    const { about } = landlords[key];
+    assert.equal((await ask(notebook, says)).text, `All right, your landlord is ${about.name}. Everybody has said yes. Shall I hand the ring in to ${about.name}?`, says);
+    assert.deepEqual([notebook.papers.sealed, notebook.card.home.area], [true, "harbour"], "the yeses still count, and Millrace is no area here");
+    const check = await landlords[key].checkRing(notebook.signedRing(), notebook.papers.code);
+    assert.ok(check.ok && check.unlisted.includes("NEW-01"), says);
+    notebook.takeReceipt({ ...landlords[key].receiptFor(check), desk: key });
+    assert.match((await notebook.next()).say, new RegExp(`^${about.name} has your ring under ${about.prefix}-`));
+  }
+  for (const says of ["none of those", "it's the council", "my landlord is private"]) assert.match((await ask(await signedBy(NO_NAMES), says)).text, /^Then open the papers|^(?=.*\bprivate\b)/i, says);
+  // Before that, the page keeps it in mind.
+  const early = await upTo.start();
+  await talk(early, [["My landlord is Saint Brigid's Trust", /^All right, your landlord is Saint Brigid's Trust\. How many bedrooms does your home have now\?$/], ["who is my landlord?", /^Your landlord is Saint Brigid's Trust\./]]);
+  assert.equal(early.landlord.name, "Saint Brigid's Trust");
+  assert.equal((await upTo.card()).landlord.name, "Harbour Row Homes", "a number says it by itself");
 });
 
 test("a change that comes while the others are answering ends that round", async () => {

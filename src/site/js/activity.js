@@ -1,13 +1,13 @@
 // Two honest lists. "What has left this page" shows every word that went to another site, and
 // where the chat goes when the visitor has connected a model. "Behind the doors" shows which
-// agent did what, as it happens.
+// agent did what, as it happens. Each of its lines opens and shows the call and its answer.
 
 import { h, fill } from "../lib/dom.js";
 import { count, shares } from "../lib/numbers.js";
 
 const PEOPLE = { front_door: "The front door", door_knocker: "The door knocker", card_reader: "The card reader", go_between: "The go-between" };
 const DEEDS = {
-  save_card: "wrote on your card", read_table: "looked at the table", read_doors: "looked up the landlords' links", what_if: "worked out what a small change would open", find_rings: "looked for rings", take_note: "took the first note from the pile", file_note: "filed a note", use_answer: "used the answer", propose_ring: "put a ring to everyone", ready_papers: "got the papers ready", explain_page: "explained this page", look_up_rights: "looked up the law",
+  save_card: "wrote on your card", read_table: "looked at the table", read_doors: "looked up the landlords' links", what_if: "worked out what a small change would open", find_rings: "looked for rings", take_note: "took the first note from the pile", file_note: "filed a note", use_answer: "used the answer", propose_ring: "asked for your yes to a ring", ready_papers: "got the papers ready", explain_page: "explained this page", look_up_rights: "looked up the law",
   read_swap_list: "fetched its public list", ask_household: "checked what the household said", hand_in_ring: "opened its own window", find_homes: "looked through its homes", read_house_rules: "read its house rules",
 };
 // What a partner hands to the page itself, past the language model.
@@ -16,6 +16,13 @@ const PAST_THE_MODEL = {
   desk_answer: "The exact answer came straight to this page too, so no model can change it.",
   ring_receipt: "The receipt came straight to this page. No model saw it.",
 };
+/** Nothing has happened yet when the page asks the visitor first. These lines come after their answer. */
+const ANSWERED = { yes: "You said yes, so the ring went to everybody who had not agreed yet.", no: "You said no. Nobody else was asked." };
+/** The runtime's record of a call keeps this much of the answer. */
+const KEPT = 240;
+
+/** What a call was given, one line for each part. */
+const given = (args) => Object.entries(args ?? {}).map(([name, value]) => `${name}: ${typeof value === "string" ? value : JSON.stringify(value)}`).join("\n") || "nothing";
 
 export class Activity {
   constructor(root, { desks }) {
@@ -73,10 +80,15 @@ export class Activity {
   /** Follow one engine's trace. Called again for every new engine. */
   follow(room) {
     this.showModel(room);
+    const open = new Map();
     room.engine.trace.addEventListener("event", ({ detail: event }) => {
       if (event.phase === "start" && event.kind === "tool") {
         const line = this.words({ type: "tool.started", tool: { name: event.tool }, source: { agent: room.span(event.parent)?.agent } }, event);
-        if (line) this.step(line);
+        if (line) open.set(event.id, this.call(line, event.args));
+      } else if (event.phase === "end" && open.has(event.id)) {
+        open.get(event.id)(event.resultPreview, event.durationMs);
+        open.delete(event.id);
+        if (event.tool === "website_propose_ring" && event.status !== "error") this.step(ANSWERED[/"status":"cancelled"/.test(event.resultPreview) ? "no" : "yes"], true);
       } else if (event.phase === "note" && event.kind === "sly_data_accepted") {
         for (const key of event.keys) this.step(PAST_THE_MODEL[key.startsWith("swap_list_") ? "swap_list" : key] || `${key} came straight to this page.`, true);
       } else if (event.phase === "note" && event.kind === "consent") this.step("You said no. Nobody was contacted.", true);
@@ -86,8 +98,26 @@ export class Activity {
   step(text, quiet) {
     // Each list passes two agents on its way. One line about it is enough.
     if (quiet && this.steps.lastElementChild?.textContent === text) return;
-    this.steps.append(h("li", { class: quiet ? "pl-4 text-soft" : "" }, text));
-    this.steps.scrollTop = this.steps.scrollHeight;
+    this.add(h("li", { class: quiet ? "pl-4 text-soft" : "" }, text));
+  }
+
+  /** A line that opens. The call's answer comes later, through the function that this returns. */
+  call(text, args) {
+    const [asked, answered] = [given(args), "Not back yet."].map((words) => h("pre", { class: "max-h-40 overflow-y-auto bg-sunk p-2 font-mono text-xs break-words whitespace-pre-wrap", tabindex: 0 }, words));
+    const took = h("span", { class: "text-soft" });
+    this.add(h("li", {}, h("details", {}, h("summary", { class: "cursor-pointer" }, text, took), h("dl", { class: "my-1 pl-4" }, h("dt", {}, "It was given"), h("dd", {}, asked), h("dt", { class: "mt-1" }, "It gave back"), h("dd", {}, answered)))));
+    return (words = "", ms = 0) => {
+      answered.textContent = words.length < KEPT ? words || "nothing" : `${words} …`;
+      took.textContent = ` ${(ms / 1000).toFixed(1)} s`;
+    };
+  }
+
+  /** A new line pulls the list down, unless somebody reads further up. */
+  add(line) {
+    const { scrollTop, scrollHeight, clientHeight } = this.steps;
+    const isDown = scrollHeight - clientHeight - scrollTop < 30;
+    this.steps.append(line);
+    if (isDown) this.steps.scrollTop = this.steps.scrollHeight;
   }
 
   /** Say what had gone out before this page was loaded anew. Of that the tab keeps the names of the sites. */

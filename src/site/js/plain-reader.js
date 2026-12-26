@@ -90,8 +90,8 @@ const SAME = /^\W*(?:(?:i|we)(?:['’]d| would)? (?:like|want|need|prefer)(?: to
 /** True when somebody wants the next home to be like the one they have, in what the page has just asked. */
 export const sameAsNow = (text) => SAME.test(text);
 
-/** "Sorry, 3", "make that 650", "I meant the Hill": somebody puts right what they have just said. */
-const PUTS_RIGHT = /\b(?:sorry|oops|whoops|correction|typo|(?:i|we) mean(?:t)?|make (?:it|that)|change (?:it|that)(?: to)?|scratch that|should (?:be|have been))\b|^\W*no,? (?=\S{1,12}\W*$)/gi;
+/** "Sorry, 3", "make that 650", "I meant the Hill", "no, I said 650", "OK forget that, back to £560": somebody puts right what they have just said. */
+const PUTS_RIGHT = /\b(?:sorry|oops|whoops|correction|typo|(?:i|we) mean(?:t)?|make (?:it|that)|change (?:it|that)(?: to)?|scratch that|should (?:be|have been)|(?:forget (?:that|it)\W+)?(?:(?:go|let['’]s go|put (?:it|that)) )?back to (?=£? ?\d|one\b|two\b|three\b))\b|^\W*no,? (?=\S{1,12}\W*$)|^\W*(?:(?:no|wait|but)\W+)+(?:i|we) (?:said|wrote|told you) /gi;
 /** Without a question on the table these words do it too. */
 const PERHAPS = /^\W*(?:actually|rather|better|(?:it|that)(?:['’]s| is))\b/i;
 /** More facts than this at once, and nobody can tell which of them is put right. */

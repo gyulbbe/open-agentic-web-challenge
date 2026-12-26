@@ -292,6 +292,35 @@ test("the words beside a fact make sense when they stand alone on the card", () 
   assert.equal(quotes.move_from, "from February until the end of April");
 });
 
+test("an area that has lost its charm is no wish, and neither is one that somebody only compares", () => {
+  const heard = (text) => Object.fromEntries(readPlainly(text).filter(({ field }) => field.endsWith("_areas") || field === "home_area").map(({ field, value }) => [field, value]));
+  for (const [text, out] of [["Millrace is no longer interesting", "millrace"], ["We've gone off the Hill", "hill"], ["Harbour doesn't suit us any more", "harbour"], ["I've lost interest in Northgate", "northgate"], ["we're not interested in Canalside", "canalside"]]) assert.ok(!heard(text).want_areas.includes(out) && !heard(text).home_area, text);
+  for (const [text, wish] of [["Rather Harbour than the Hill", "harbour"], ["Millrace is better than Harbour", "millrace"], ["I'd rather be in Canalside than here", "canalside"], ["better the Hill than Northgate", "hill"], ["Canalside is less noisy than here", "canalside"]]) assert.deepEqual(heard(text), { want_areas: wish }, text);
+  assert.equal(heard("Harbour is louder than Millrace, we live in Harbour").home_area, "harbour");
+  assert.notEqual(heard("Harbour is louder than Millrace, we live in Harbour").want_areas, "harbour");
+});
+
+test("Easter 2027 is at the end of March", () => {
+  const dates = (text) => Object.fromEntries(readPlainly(text).filter(({ field }) => field.startsWith("move_")).map(({ field, value }) => [field, value]));
+  assert.deepEqual(dates("cant move til after easter, before the summer hols ideally. does my landlord see any of this btw"), { move_from: "2027-03-29" });
+  assert.deepEqual(dates("we have to be out by Easter"), { move_to: "2027-03-28" });
+  assert.deepEqual(dates("any time after Easter until June"), { move_from: "2027-03-29", move_to: "2027-06-30" });
+  for (const text of ["ask them after easter", "in the easter holidays"]) assert.deepEqual(dates(text), {}, text);
+});
+
+test("“more like” names the amount that somebody means", () => {
+  const rents = (text) => Object.fromEntries(readPlainly(text).filter(({ field }) => field.includes("rent")).map(({ field, value }) => [field, value]));
+  assert.deepEqual(rents("rent i could maybe stretch to 680, more like 650"), { want_rent_max: "650" });
+  assert.deepEqual(rents("2 bed, rent is 480, could stretch to 680, more like 650"), { home_rent: "480", want_rent_max: "650" });
+  assert.deepEqual(rents("my rent is more like 480 now"), { home_rent: "480" });
+});
+
+test("a landlord's name is no area", () => {
+  const areas = (text) => readPlainly(text).filter(({ field }) => field.includes("area")).map(({ field, value }) => `${field} ${value}`);
+  for (const text of ["my landlord is millrace co-op tho", "My landlord is Millrace", "our landlord's called Harbour Row", "Millrace Housing Co-op owns it"]) assert.deepEqual(areas(text), [], text);
+  assert.deepEqual(areas("My landlord is Millrace, and we live in Harbour"), ["home_area harbour"]);
+});
+
 test("a side remark is no fact, once the card is filled in", () => {
   const RING = "Ring FNJV-K7XJ is possible. You would get CQ-05: 2 bedrooms, Canalside, lift to the door, £498. Shall I put it to everyone?";
   const heard = (text) => Object.fromEntries(readPlainly(text, RING).map(({ field, value }) => [field, value]));

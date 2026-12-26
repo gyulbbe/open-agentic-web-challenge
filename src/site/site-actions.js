@@ -6,13 +6,13 @@
 
 import { count, joined, shares } from "./lib/numbers.js";
 import { languageName } from "./lib/language.js";
-import { FIELDS, isHomeNumber } from "./lib/swap-card.js";
+import { FIELDS } from "./lib/swap-card.js";
 import { NO_SENSE, WARNINGS, warningWords } from "./lib/quotes.js";
-import { ringCode } from "./lib/ring-terms.js";
 import { wholeList } from "./js/doors.js";
 import { LAW_TOPICS, lookUpLaw, namesNoCountry, placeIn } from "./js/law.js";
 import { ABOUT, ABOUT_TOPICS, whoAnswers } from "./js/about.js";
 import { noted } from "./js/noted.js";
+import { doors, tableFacts } from "./js/table-facts.js";
 
 const YEAR = 2027;
 /** The answer to one question holds up to three facts: "third floor, no lift". More are counted, not listed. */
@@ -25,22 +25,25 @@ const nothing = { type: "object", properties: {}, additionalProperties: false };
  * of every size fill this in better than a list of {field, value, quote}: each field has
  * its own line of explanation, and copying the words first leads to the right value.
  */
-const stated = (description) => ({
+const stated = (description, longest = 80) => ({
   type: "object",
   additionalProperties: false,
   required: ["words", "value"],
   description,
-  properties: { words: text("The few words that state it, copied letter for letter in their own language, never translated."), value: text("What those words mean, in the form asked for.", 80) },
+  properties: { words: text("The few words that state it, copied letter for letter in their own language, never translated."), value: text("What those words mean, in the form asked for.", longest) },
 });
+
+/** Every landlord may add areas of its own, and "anywhere but Millrace" names them all. */
+const LONGEST = { areas: 800 };
 
 /** The properties for all facts that an agent may file, or for all but some, and for more that go `after` one of them. */
 function factProperties(areas, { without = [], after = {} } = {}) {
   const more = { area: ` Areas: ${Object.keys(areas).join(", ")}.`, areas: ` Areas: ${Object.keys(areas).join(", ")}.`, date: ` The year is ${YEAR}: March starts on ${YEAR}-03-01, and May ends on ${YEAR}-05-31.` };
   return Object.fromEntries(Object.entries(FIELDS).filter(([name]) => !without.includes(name))
-    .flatMap(([name, { hint, kind }]) => [[name, stated(hint + (more[kind] || ""))], ...Object.entries(after[name] ?? {})]));
+    .flatMap(([name, { hint, kind }]) => [[name, stated(hint + (more[kind] || ""), LONGEST[kind])], ...Object.entries(after[name] ?? {})]));
 }
 /** A small model cannot work out which areas are left when somebody turns one down. It can say which one that is. */
-const NOT_AREAS = { want_areas: { not_areas: stated("Areas they do not want to live in, joined by commas.") } };
+const NOT_AREAS = { want_areas: { not_areas: stated("Areas they do not want to live in, joined by commas.", LONGEST.areas) } };
 
 /** What a line of the card needs, for somebody who wrote "we are expecting a baby". */
 const NEEDS = { count: "a number", yesno: "a yes or a no", date: "a date", area: "the name of an area", areas: "the name of an area", outdoor: "none, a balcony or a garden" };
@@ -56,49 +59,6 @@ export function actionsFor(notebook, laws) {
     return `${happened}${!next || !happened ? "" : happened.includes("\n") || happened.length > 200 ? "\n\n" : " "}${next}`;
   };
   const refuse = async (reason) => ({ ok: false, say: await say(reason) });
-
-  const doors = () => Object.values(notebook.desks).map((desk) => ({ landlord: desk.name, link: desk.url, homes: notebook.lists.get(desk.key)?.homes.length ?? "not asked yet" }));
-
-  /** In a mended ring: whose yes to the one before still counts, and who has to answer this one. */
-  const afterMending = (ring) => {
-    const still = notebook.standing(ring);
-    const named = (homes) => homes.map((id) => [notebook.nameOf(id) || id, ...(notebook.nameOf(id) && id !== notebook.card.id ? [`(${id})`] : [])].join(" "));
-    return still.length ? { yes_still_counts: named(still), have_to_answer: named(ring.homes.filter((id) => !still.includes(id))) } : {};
-  };
-
-  /** The rings on the table, short enough for a small model. Once everybody has signed one, that is the only one that counts. */
-  const ringReport = async () => {
-    const signed = notebook.papers?.sealed || notebook.isHandedIn ? { said: "everybody in it has said yes" } : {};
-    const rings = await Promise.all(notebook.talkedOf.slice(0, 3).map(async (ring) => ({ ring: await ringCode(ring), homes: ring.homes.length, moves: notebook.ringWords(ring), dates: `${ring.window.from ?? "any day"} to ${ring.window.to ?? "any day"}`, ...afterMending(ring), ...signed })));
-    const aside = notebook.aside.map(({ code }) => code);
-    return { possible_rings: notebook.talkedOf.length, best_rings: rings, ...(aside.length ? { set_aside_by_the_visitor: aside } : {}) };
-  };
-
-  /** Who said what to the last ring, and who said no to one before. */
-  const answers = () => {
-    const { papers, noes, isHandedIn } = notebook;
-    if (!papers) return isHandedIn ? "Everybody in the ring that was handed in has said yes." : "Nobody has said yes or no yet, because no ring was put to anybody.";
-    const before = noes.filter(({ home }) => !papers.answers.has(home)).map(({ home, name, says }) => ({ home, name, said: "no, to an earlier ring", words: says }));
-    // A yes that was kept has no words of its own.
-    return [...[...papers.answers].map(([home, one]) => ({ home, name: one.name || "not known yet", said: one.state, ...(one.kept ? { still_counts: "the same move on the same dates as before" } : { words: one.says }) })), ...before];
-  };
-
-  /** What a landlord said last, when somebody had a question for it. */
-  const lastQuestion = () => {
-    const { desk, home, answer, says } = notebook.answers.at(-1);
-    return { last_question: { to: notebook.desks[desk]?.name ?? desk, about: home, answer: answer.replace("_", " "), words: says } };
-  };
-
-  /** What goes to the visitor's landlord, once everybody has said yes. */
-  const PAPERS = "the home numbers, what each home is like, the moves with their dates, and the signatures, but no names";
-  const toHandIn = () => ({ to_hand_in: { to: notebook.landlord.name, gets: PAPERS, and_from_the_visitor: "The visitor types their name and tenancy number into that landlord's own window. They never reach this page." } });
-
-  /** What the visitor's landlord has, once a ring is handed in. */
-  const handedIn = async () => {
-    const { name, code, reference, reply_by: day } = notebook.receipt;
-    const now = notebook.isHandedIn ? { next: (await notebook.next()).say } : { out_of_date: "The visitor has changed their card since then, so they have to tell that landlord." };
-    return { handed_in: { ring: code, to: name, reference, ...(day ? { answers_by: day } : {}), got: PAPERS, signatures: "That landlord's own window checked every signature again before it gave out the reference.", to_step_back: notebook.toStepBack, ...now } };
-  };
 
   /** What the reader has set aside, and why. Code words it, because the note itself may say anything. */
   const warned = (notes) => notes.filter((one) => one.state === "aside").map((one) => `I set ${one.id} aside: ${warningWords(one.warnings)}.`).join(" ");
@@ -148,9 +108,12 @@ export function actionsFor(notebook, laws) {
         }
         const lost = dropped.filter(({ field }) => !notebook.filed.has(field));
         const left = lost.length ? ` I left out ${count(lost.length, "thing")} that I could not find in those words.` : "";
+        // "After Easter. Does my landlord see any of this?" wants an answer too.
+        const { say: beside, open } = await notebook.besides();
         const saved = kept.length > A_FEW ? `Saved ${count(kept.length, "fact")} from your own words.` : `Noted. ${noted(kept, notebook.card, notebook.areas)}`;
         const effect = [notebook.effect, notebook.justDown].filter(Boolean).map((one) => ` ${one}`).join("");
-        return { ok: true, say: await say(kept.length ? `${saved}${left}${effect}` : `Your home is ${known}.${effect}`), left_out: lost.map(({ field, why }) => `${field}: ${why}`) };
+        const happened = kept.length ? `${saved}${left}${effect}` : `Your home is ${known}.${effect}`;
+        return { ok: true, say: await say(beside ? `${happened}\n\n${beside}` : happened), left_out: lost.map(({ field, why }) => `${field}: ${why}`), ...(open.length && { also_asked: open }) };
       },
     },
     {
@@ -162,16 +125,10 @@ export function actionsFor(notebook, laws) {
         const short = await notebook.shortAnswer();
         if (short) return { ok: true, say: short };
         const offer = await notebook.offer();
-        const facts = {
-          visitor: { home: notebook.card.id, ...notebook.cardWords() },
-          homes: homes.map((id) => String(id).trim().toUpperCase()).filter(isHomeNumber).map((id) => notebook.describeHome(id) || { home: id, is: "not on any list that came in" }),
-          lists: doors(),
-          ...(notebook.finder || notebook.isHandedIn ? await ringReport() : {}),
-          ...(notebook.answers.length ? lastQuestion() : {}),
-          ...(notebook.receipt ? await handedIn() : notebook.papers?.sealed && notebook.landlord ? toHandIn() : {}),
-          answers: answers(),
-        };
-        const known = await notebook.ownAnswer(facts);
+        const { toEach } = notebook;
+        if (toEach && !toEach.open.length) return { ok: true, say: await say(toEach.say, offer) };
+        const facts = await tableFacts(notebook, homes);
+        const known = toEach?.say || await notebook.ownAnswer(facts);
         const no = !known && await notebook.shortAnswer(true);
         if (no) return { ok: true, say: no };
         const answer = known ? 'If "known" answers what the visitor asked, say just that. If it does not, answer from the other facts' : "Answer the visitor's question from these facts";
@@ -184,7 +141,7 @@ export function actionsFor(notebook, laws) {
       description: "Read which landlords are on the ring road, each with its link and how many homes it has listed. It says nothing about the visitor.",
       effect: "read",
       inputSchema: nothing,
-      execute: async () => ({ ok: true, landlords: doors() }),
+      execute: async () => ({ ok: true, landlords: doors(notebook) }),
     },
     {
       name: "what_if",
@@ -231,7 +188,7 @@ export function actionsFor(notebook, laws) {
       effect: "read",
       inputSchema: nothing,
       execute: async () => {
-        if (!notebook.notesToRead().length) return refuse("No note needs reading now.");
+        if (!notebook.notesToRead().length) return refuse(notebook.whyNoNotes);
         notebook.pileNotes();
         return { ok: true, ...await nextNote() };
       },
@@ -292,7 +249,7 @@ export function actionsFor(notebook, laws) {
       slyData: { reads: [], writes: ["signed_ring"] },
       execute: async () => {
         const ring = notebook.signedRing();
-        if (!ring) return refuse("There is no ring that everybody has signed.");
+        if (!ring) return refuse(notebook.isHandedIn ? "" : "A landlord takes in a ring only when everybody in it has said yes, so nothing can be handed in yet.");
         const { landlord } = notebook;
         // The page's next step says why, and what to do instead.
         if (!landlord) return refuse("");

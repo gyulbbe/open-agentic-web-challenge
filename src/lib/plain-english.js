@@ -74,6 +74,8 @@ const RULES = [
   word("r", "are"), word("u", "you"), word("wiv|wi", "with"), word("frm", "from"), word("wnt", "want"), word("ha?v", "have"), word("bf", "boyfriend"), [/(?<=^|[,;:/(|\n] ?)(?:gf|ground)(?= ?(?:[,;/)|\n]|$))/gi, "ground floor"], word("gf", "girlfriend"), word("sum(?:1|one)", "someone"), word("wanna", "want to"), word("gotta", "have to"), word("pls|plz", "please"), word("co[sz]|cuz", "because"), word("(look|liv|pay|mov|com|bring|rent|shar|leav|tak|hav|stay|hop|gett)in'?", (_, verb) => `${verb}ing`), word("getin[g']?", "getting"), [/(?<=\b(?:looking|swap|exchange|trade) )4(?= )/gi, "for"],
   [/\p{L}{6,}/gu, (one) => { const said = one.toLowerCase(); return LONG.includes(said) ? undefined : LONG.find((meant) => mistyped(said, meant)); }],
   [/\bg\w{3,6}(?= ?(?:fl(?:oo?)?rs?|level)\b)/gi, (one) => (mistyped(one.toLowerCase(), "ground") ? "ground" : undefined)],
+  // Easter Sunday 2027 is 28 March. A move after Easter begins on the Monday.
+  [/\bafter (?:the )?easter(?: (?:weekend|break|sunday))?\b(?! (?:holidays?|egg))/gi, "after 2027-03-29"], [/\b(?<=\b(?:before|by|until|till) )(?:the )?easter(?: (?:weekend|break|sunday))?\b(?! egg)/gi, "2027-03-28"],
   // Days. "The end of April" is the 30th, and "31st May 2027" is a day too.
   [new RegExp(`\\b(?:the )?(\\d{1,2})(?:st|nd|rd|th)?(?= ?(?:and|to|until|till|-) ?(?:the )?\\d{1,2}(?:st|nd|rd|th)?(?: of)? (${MONTH})(?:,? (20[23]\\d))?)`, "gi"), (_, day, month, year) => dateOf(day, month, year)],
   [new RegExp(`\\b(${MONTH}) (?:the )?(\\d{1,2})(?:st|nd|rd|th)?( ?(?:and|to|until|till|-) ?)(?:the )?(\\d{1,2})(?:st|nd|rd|th)?\\b(?! ?(?:${MONTH}|flight|bed|people|pound|quid))`, "gi"), (_, month, first, between, last) => `${dateOf(first, month)}${between}${dateOf(last, month)}`],

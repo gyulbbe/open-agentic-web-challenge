@@ -32,13 +32,19 @@ const NOT_DENIED = `(?<!${NOT} (?:(?:want|like|have|need) to |ever |just |even )
 /** "I can't move to the Hill before March" only puts it off. */
 const LATER = "(?! (?:before|until|till|yet|this|next|right now|by|for (?:now|a while|the moment)|in \\d{4})\\b)";
 const SOME = `(?:(?:in|on|to|near) )?${A}(?:(?:, ${A})*,? (?:or|and|nor) (?:(?:in|on|to|near) )?${A}(?! (?:is|are|would|could|might|sounds?|looks?|works?)\\b))?`;
+/** "Harbour is louder than Millrace" is no wish for Harbour. */
+const WORSE = "(?:(?:loud|noisi|dear|pric[ei]|busi|small|dark|cold|damp|rough|dirti|ugli|hilli|wind|steep|farth|furth)i?er|worse|less (?:nice|safe|convenient|central|green|quiet|pretty)|more (?:expensive|crowded|dangerous|remote|boring|isolated|run down))";
 /** "Not Harbour", "we don't want the Hill any more", "Millrace is too far": areas that somebody turns down. */
 const TURNED_DOWN = all(
-  `(?:(?<!\\b(?:why|if|whether) )\\b(?:not|never)|\\b(?:no longer|except|without|(?<!\\b(?:nothing|nowhere)\\b[^.,;!?]{0,20})than|instead of|no)|${NOT_DENIED}\\b(?:skip|drop|scrap|ditch|lose|delete|remove|forget|avoid|hate|dislike|(?:leave|rule|cross|take) out))(?: (?:really|want|like|need|to|live|move|go|be|back|any|anywhere))* ${SOME}(?: (?:any ?more|either))?${LATER}`,
+  `(?:(?<!\\b(?:why|if|whether) )\\b(?:not|never)|\\b(?:no longer|except|without|(?<!\\b(?:nothing|nowhere)\\b[^.,;!?]{0,20}|\\b${WORSE} )than|instead of|no)|${NOT_DENIED}\\b(?:skip|drop|scrap|ditch|lose|delete|remove|forget|avoid|hate|dislike|(?:leave|rule|cross|take) out))(?: (?:really|want|like|need|to|live|move|go|be|back|any|anywhere))* ${SOME}(?: (?:any ?more|either))?${LATER}`,
   `${NOT} (?:(?:really|even) )?(?:want|like|fancy|need|take|put|include|afford|consider|stand|bear|(?:move|go) to|care for)(?: (?:to|live|move|go|be|back|anything|anywhere|a|flat|any))* ${SOME}(?: (?:any ?more|either))?${LATER}(?! (?:off|out)\\b)`,
   `${NOT_DENIED}\\b(?:take|leave|cross|rule|strike) ${SOME} (?:off|out)\\b`,
   `(?:${A}(?: is|'s)|${A} (?:and|or) ${A} are) (?:out|off|no good|not (?:an option|for (?:me|us))|too (?:far|expensive|dear|pricey|costly|noisy|loud|busy|crowded|rough|dangerous|hilly|steep|high|windy|damp|cold|dark|dirty|boring|posh|remote|isolated|much for (?:me|us|my|our)))\\b`,
   `${A} (?:isn't|aren't|is not) (?:an option|for (?:me|us)|my (?:thing|scene|cup of tea|kind of (?:place|area))|(?:\\w+ )?enough(?: out)?)\\b`,
+  // "Millrace is no longer interesting for us", "the Hill doesn't suit us any more", "I'm not interested in Harbour", "we've gone off the Ropewalks".
+  `(?:${A} (?:and|or) )?${A}(?:(?: is| are|'s)? no longer|(?: is| are|'s) not|(?: is| are| does| do)n't| does not| do not)(?: \\w+)? (?:interest(?:ing|s)?|an option|attractive|relevant|suitable|right|possible|appeal(?:s|ing)?|suits?|tempt(?:s|ing)?|works?|on (?:my|our|the) (?:list|cards|table)|what (?:i|we)(?:'re| are)? (?:want|need|after|looking for)|of (?:any )?interest|for (?:me|us)|good for (?:me|us))\\b(?! (?:by|before|until|till|yet) )`,
+  `(?:\\b(?:not|never|no longer)|n't) (?:(?:really|even|that|at all|very|be) )*(?:interested in|keen on|fond of|happy (?:with|about)|sold on|looking (?:at|for|in)|considering|thinking (?:of|about)) ${SOME}(?: (?:any ?more|either))?`,
+  `(?<!${NOT} )\\b(?:gone off|(?:lost|losing) interest in|changed (?:my|our) minds? (?:about|on)|(?:fed up|done|finished|had enough) (?:with|of)|sick (?:and tired )?of|tired of|rather not(?: (?:\\w+ ){0,2}(?:in|to|on))?) ${SOME}`,
 );
 /** A pet that is gone or stays behind, in words where "the cat" is a pet. */
 const GONE = [
@@ -97,11 +103,13 @@ export class Story {
   /** Every area becomes one word: "@hill" for "the Hill", and "@canalside" also for "canal side" and "cannalside". */
   nameAreas() {
     // Harbour Row Homes and Millrace Housing Co-op are landlords, not places to live.
-    const landlord = "(?! (?:row|housing|street|road)\\b)";
+    const landlord = "(?! (?:row|housing|co-?op\\w*|street|road)\\b)";
+    // "My landlord is Millrace."
+    const whose = "(?<!\\blandlord(?:'s| is|:)? (?:(?:called|named|the) )?)";
     const exact = areaNames.map((name) => [name, new RegExp(`^${areaPattern(name)}$`, "i")]);
-    this.plain.rewrite(new RegExp(`\\b(?:the )?(${areaNames.map(areaPattern).join("|")})${landlord}\\b`, "gi"), (_, said) => tokenOf(exact.find(([, one]) => one.test(said))[0]));
+    this.plain.rewrite(new RegExp(`${whose}\\b(?:the )?(${areaNames.map(areaPattern).join("|")})${landlord}\\b`, "gi"), (_, said) => tokenOf(exact.find(([, one]) => one.test(said))[0]));
     const single = areaNames.filter((name) => /^\p{L}{7,}$/u.test(name));
-    this.plain.rewrite(new RegExp(`(?<![@\\p{L}])\\p{L}{3,}(?: (?:gate|side|race|walks?))?(?!\\p{L})${landlord}`, "giu"), (said) => {
+    this.plain.rewrite(new RegExp(`${whose}(?<![@\\p{L}])\\p{L}{3,}(?: (?:gate|side|race|walks?))?(?!\\p{L})${landlord}`, "giu"), (said) => {
       const one = said.toLowerCase().replace(" ", "");
       const name = one.length > 5 && single.find((meant) => one === meant || mistyped(one, meant));
       return name ? tokenOf(name) : undefined;
@@ -437,6 +445,9 @@ export class Story {
     const mentions = this.areaMentions(taken);
     // "Northgate for the hospital, or the Hill next door."
     mentions.forEach((one, i) => { const last = mentions[i - 1]; if (last?.lean === "want" && !one.lean && this.told(one) === this.told(last) && /^[^.;:]{0,40}\bor (?:else |maybe |perhaps )?$/i.test(this.text.slice(last.end, one.start))) one.lean = "want"; });
+    // "Rather Harbour than the Hill" and "Millrace is nicer than here": nobody lives in what they prefer.
+    const THAN = new RegExp(`^(?: (?:is|are|would be|sounds|looks|seems)(?: (?!(?:less|more)\\b)\\w+)?(?! ${WORSE})(?: \\w+er| more \\w+| less \\w+))?(?: rather)? than (?:(?:in|on|at) )?(?:${A}|here|this|where)`, "iu");
+    for (const one of mentions) if (THAN.test(one.after)) one.lean = "want";
     // "We live Canalside and we are staying Canalside."
     mentions.forEach((one, i) => { if (/\b(?:staying|stopping|remaining)(?: put)?(?: (?:in|on|at|by|with))? $/i.test(one.before) && mentions.slice(0, i).some(({ key }) => key === one.key)) one.lean = "want"; });
     // "Northgate, therefore we would like to live there", and "I live on it".
@@ -491,6 +502,8 @@ export class Story {
     const THEN_A_LIMIT = /^(?: a month| now)?,? ?(?:and |but |with )?(?:max(?:imum)?|up to|at most|limit|budget|(?:can|could|would) (?:go(?: up)? to|pay|stretch to))(?: of| is|:)? £?\d{3}/i;
     const BETWEEN = /\bbetween (?:about |around )?$/i;
     const TOO_MUCH = /(?:\bnot|n't) afford $/i;
+    /** "I could maybe stretch to £680, more like £650": the second amount is what they mean. */
+    const MORE_LIKE = [/^(?: a month| now)?,? ?(?:(?:but|or|well|though|and) )?(?:(?:it's|that's|is|really|maybe|probably) )*more like (?:about |around |maybe )?£?(\d{3,4})\b/i, /\d{3}(?: a month)?,?[^.;\d]{0,24}\bmore like (?:about |around |maybe )?£?$/i];
     const NO_RENT = /\b(?:earn(?:s|ing)?|get paid|make(?! (?:my|our|the|it|that)\b)|wages?|salary|income|pension|benefits?|allowance|spend(?! (?:(?:any|no|a penny|a pound) )?(?:more|over|above|at most|up to|less|max))|slip|deposit|used to be|used to pay)\b(?:(?!\b(?:pay|rent|afford)\b)[^.;£\d]){0,24}$/i;
     /** "Offer Tomasz £50 to change his mind" */
     const TO_SOMEBODY = new RegExp(`\\b(?:offer|give|slip|bung|hand|lend|owe|tip|bribe)(?:s|ing|ed)? (?:him|her|them|somebody|someone|everyone|everybody|people|(?:the )?${PEOPLE}) (?:(?:about|an extra|another|like|say) )?$`, "i");
@@ -503,7 +516,7 @@ export class Story {
     // "£98 a week now, and I could pay £120": the second one is by the week as well.
     const byWeek = /£\d+ a week\b/i.test(this.text) && !/£\d+ a month\b/i.test(this.text);
     const mentions = this.find(/£(\d+)(?: a (month|week)\b)?|(?<![\d£.,@]|(?<!\d{3})-)\b([2-9]\d\d|1[0-4]\d\d)\b(?!-| ?(?:\w{3,}s\b(?<!pounds|tops)|metres?|miles?))/gi)
-      .filter(({ hit, before, after }) => Number(hit[1] ?? hit[3]) > 49 && !RANGE.test(after) && !BETWEEN.test(before) && !NO_RENT.test(before) && !(TO_SOMEBODY.test(before) && !hit[2]) && !TOO_MUCH.test(before) && !/\bnot $/i.test(before) && !ON_TOP[0].test(before) && !ON_TOP[1].test(after) && (hit[1] || (!NUMBER_OF.test(before) && (BESIDE.test(before) || ENDS.test(after) || MOST.test(before)))))
+      .filter(({ hit, before, after }) => Number(hit[1] ?? hit[3]) > 49 && !RANGE.test(after) && !BETWEEN.test(before) && !MORE_LIKE[1].test(before) && !NO_RENT.test(before) && !(TO_SOMEBODY.test(before) && !hit[2]) && !TOO_MUCH.test(before) && !/\bnot $/i.test(before) && !ON_TOP[0].test(before) && !ON_TOP[1].test(after) && (hit[1] || (!NUMBER_OF.test(before) && (BESIDE.test(before) || ENDS.test(after) || MOST.test(before)))))
       .map((one) => {
         const amount = Number(one.hit[1] ?? one.hit[3]);
         const weekly = /week/i.test(one.hit[2] ?? "") || (!one.hit[2] && amount < 200 && (byWeek || /\b(?:weekly|(?:every|each) (?:week|\w+day))\b/i.test(this.told(one))));
@@ -512,6 +525,8 @@ export class Story {
         // The words that make it a limit belong to it: "up to £600", "£600 at the most".
         const [limit = ""] = RISEN.test(one.before) ? [] : MOST.exec(one.before) ?? [];
         const [behind = ""] = AT_MOST.exec(one.after) ?? (/\bmore than $/i.test(limit) || !/\bmore than $/i.test(one.before) ? [] : /^[^.;]{0,40}\b(?:not possible|impossible|too much)\b/i.exec(one.after) ?? []);
+        const [nearer = "", better] = (limit && MORE_LIKE[0].exec(one.after)) || [];
+        if (better) return { ...one, start: one.start - limit.length, end: one.end + nearer.length, month: Number(better), key: better, lean: "want" };
         return { ...one, start: one.start - limit.length, end: one.end + behind.length, month, key: String(month), lean: limit || behind ? "want" : RISEN.test(one.before) || OURS.test(one.before) || (PAID.test(one.before) && !TO_PAY.test(one.before)) || THEN_A_LIMIT.test(one.after) ? "home" : undefined };
       });
     const { want, placed, ...found } = this.sort(mentions, { single: true });
@@ -620,7 +635,7 @@ export class Story {
     // "In March or April" is any day of the two months, and "from March or April" is not.
     const [both] = this.find(new RegExp(`${DAY},? ?(?:to|until|till|through|thru|-|and) ?(?:the )?${DAY}|(?<=(?:\\b(?:in|during|around)|^|[.!?;,\n]) ?)${DAY} or (?:in )?${DAY}`, "gi"));
     if (both) { this.file("move_from", first(both.hit[1] ?? both.hit[3]), both); this.file("move_to", last(both.hit[2] ?? both.hit[4]), both); }
-    const [from] = this.find(new RegExp(`(?:${NOT_BEFORE}|\\b(?:from|after|starting(?: from)?|as (?:of|from|early as)|once|mov(?:e|ing)[- ]in(?: date)? ?:|(?:earliest|first)(?: \\w+){0,8}? (?:is|:)|earliest:?|first (?:possible |free |available )?(?:day|date):?)) (?:about |around |the )?${DAY}|${DAY} (?:(?:is |at )?(?:the )?(?:very )?earliest|onwards?|or later)`, "gi"));
+    const [from] = this.find(new RegExp(`(?:${NOT_BEFORE}|\\b(?:from|after|starting(?: from)?|as (?:of|from|early as)|once|mov(?:e|ing)[- ]in(?: date)? ?:|(?:earliest|first)(?: \\w+){0,8}? (?:is|:)|earliest:?|first (?:possible |free |available )?(?:day|date):?)) (?:about |around |the )?${DAY}|${DAY} (?:(?:is |at )?(?:the )?(?:very )?earliest|onwards?|or later)`, "gi")).filter(({ start }) => !/\b(?:ask|tell|call|write to) (?:them|him|her|every(?:one|body)|the \w+) $/i.test(this.text.slice(0, start)));
     if (from) this.file("move_from", first(from.hit[1] ?? from.hit[2]), from);
     const put = this.find(new RegExp(NOT_BEFORE, "gi"));
     const until = this.find(new RegExp(`\\b(until|till|by|before|no later than|latest(?: \\w+){0,6}? is|last(?: \\w+){0,6}? (?:is|to)|last (?:possible )?(?:day|date):?|latest:?|(?:ends?|expires?|runs? out|finishes)(?: on| in| at)?) (?:the )?${DAY}|${DAY} (?:(?:is |at )?(?:the )?(?:very )?latest)`, "gi")).find(({ start, end, hit }) => !put.some((one) => start >= one.start && start < one.end && end > one.start) && !/\b(?:go(?:es|ing)?|went|carr(?:y|ies|ied)|last(?:s|ed)?|drag(?:s|ged)?)(?: on)? $/i.test(this.text.slice(0, start)) && !(/^(?:end|expire|run|finish)/i.test(hit[1] ?? "") && /\b(?:before|after|until|till|once|when|since)\b[^.,;]*$/i.test(this.text.slice(0, start))));

@@ -44,10 +44,19 @@ function said({ data, text }) {
 }
 
 const declined = (one) => /^The visitor declined/.test(said(one));
-const failure = ({ data, status, text }) => (status === "cancelled" ? "All right, nothing was sent." : data?.ok === false ? data.say || data.reason : /^Error from/.test(text) ? text.replace(/^Error from tool '[^']*':\s*/, "") : "");
+/** Errors that only the makers of the runtime can do something with: "Invalid arguments.want_areas.value." */
+const TECHNICAL = /^(?:(?:Invalid|Missing|Unexpected|Unknown|Unsupported|Unsafe|Action|Website action|Policy|Failed to fetch)\b|\w*Error\b)/;
+const BROKEN = "That did not work, and nothing was sent. Please say it in other words, or fill it in by hand under “Your card”, below the picture.";
+function failure({ data, status, text }) {
+  if (status === "cancelled") return "All right, nothing was sent.";
+  if (data?.ok === false) return data.say || data.reason;
+  const error = /^Error from/.test(text) ? text.replace(/^Error from tool '[^']*':\s*/, "") : "";
+  return TECHNICAL.test(error) ? BROKEN : error;
+}
 
 const NOT_ENGLISH = "I am the demo voice, a script, and I read simple English only. A real model reads any language: open AI model settings to use one.";
 const NOT_KNOWN = "I am the demo voice, a script, and I did not understand that.";
+const NO_ANSWER = "I am only a script, and have no answer to that.";
 const TRY = "Try “Why agents?”, “Is this real?” or “Is a ring legal in England?”, or ask me about a home, a landlord, a ring or who sees your words.";
 const REAL_MODEL = "A real model understands far more: open AI model settings to use one.";
 /** Words of somebody who wants to know something, and does not answer the page's own question. */
@@ -95,11 +104,16 @@ const frontDoor = (isKnown) => role("You are the assistant of Round the Houses."
     const wrong = failure(last);
     if (wrong) return { text: wrong };
     const { data, tool } = last;
+    // What somebody asks beside a fact is not passed over in silence.
+    if (data.also_asked) return { text: `You also asked: “${data.also_asked[0]}” ${NO_ANSWER}\n\n${data.say}` };
     if (/_(?:save_card|what_if|look_up_rights|explain_page)$/.test(tool)) return { text: `${results.length > 1 ? GUESSED : ""}${data.say}` };
     if (tool === "website_read_table") {
       if (data.say) return { text: data.say };
       // Nothing is on offer after a ring was handed in, or when somebody only looks round.
       const next = data.answer.split("Then end with this: ")[1] ?? "";
+      if (/^The visitor asks two things/m.test(note)) return { text: next ? `${data.known}\n\n${next}` : data.known };
+      // A name in a French question is no reason to guess what it asks.
+      if (!data.homes.length && !saysItself(request) && !["en", "und"].includes(languageOf(request))) return { text: next ? `${NOT_ENGLISH}\n\n${next}` : NOT_ENGLISH };
       const { kind } = asksForFact(next) ?? {};
       const step = aboutTheStep(request, next, Boolean(kind));
       const meant = results.length === 1 && !step && !isAtOnce(request) && !CLEARS.test(request) && meantHome(request, data);
@@ -117,7 +131,9 @@ const frontDoor = (isKnown) => role("You are the assistant of Round the Houses."
   }
   const code = CODE.exec(request)?.[0];
   if (code && /\b(?:put|ask|send|propose|try|take|yes|ok|go)\b/i.test(request)) return { calls: [["go_between", { request: `Put ring ${code} to everyone.` }]] };
-  if (/^The visitor asks (?:about the ring that they have handed in|what comes next|what goes to their landlord)/m.test(note)) return { calls: [["website_read_table", {}]] };
+  if (/^The visitor (?:asks (?:about the rings? (?:on the table|that they have handed in)|what comes next|what goes to their landlord)|names their landlord|asks two things)/m.test(note)) return { calls: [["website_read_table", {}]] };
+  const [, helper, order] = /^The visitor asks for another step than the one on offer: call (\w+) with this request: (.+?\.) Then /m.exec(note) ?? [];
+  if (helper) return { calls: [[helper, { request: order }]] };
   const question = String(earlier.at(-1)?.content || "");
   const [, , landlord, its] = OFFERED.exec(question) ?? [];
   const asked = asksForFact(question);

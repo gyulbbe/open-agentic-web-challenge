@@ -24,7 +24,7 @@ function readRing(data) {
   const number = (value, most) => (Number.isInteger(value) && value >= 0 && value <= most ? value : null);
   const cards = new Map(ring.homes.map((id) => {
     const { desk = "", home = {} } = homes.find((one) => one?.id === id) || {};
-    return [id, { id, desk: String(desk), home: { beds: number(home.beds, 9), stairs: number(home.stairs, 40), lift: home.lift === true, area: typeof home.area === "string" ? home.area.slice(0, 40) : "", rent: number(home.rent, 9999), pets: home.pets === true, outdoor: ["balcony", "garden"].includes(home.outdoor) ? home.outdoor : "none" } }];
+    return [id, { id, desk: String(desk), home: { beds: number(home.beds, 9), stairs: number(home.stairs, 40), lift: home.lift === true, area: typeof home.area === "string" ? home.area.slice(0, 40) : "", rent: number(home.rent, 9999), pets: typeof home.pets === "boolean" ? home.pets : null, outdoor: ["balcony", "garden"].includes(home.outdoor) ? home.outdoor : "none" } }];
   }));
   // Without the names that every object has, so an area called "constructor" is an area like any other.
   const names = (value) => Object.assign(Object.create(null), Object.fromEntries(Object.entries(value && typeof value === "object" ? value : {}).slice(0, 20).map(([key, name]) => [key, String(name).slice(0, 60)])));

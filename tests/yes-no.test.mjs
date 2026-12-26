@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bareAnswer, plainAnswer, saysMore, wantsAnother } from "../src/lib/yes-no.js";
+import { bareAnswer, plainAnswer, saysMore, undoes, wantsAnother, wantsBack } from "../src/lib/yes-no.js";
 
 const all = (answer, texts) => { for (const text of texts) assert.equal(plainAnswer(text), answer, text); };
 
@@ -48,6 +48,18 @@ test("a yes or a no with a fact behind it is not taken for the word alone", () =
   for (const text of ["Ja, gerne.", "Nein danke", "Sí, claro", "Oui, volontiers", "不用了", "네, 좋아요.", "Wir haben einen Hund.", ""]) assert.ok(!saysMore(text), text);
   for (const text of ["Nein!", "Ja.", "no", "Да", "好"]) assert.ok(bareAnswer(text), text);
   for (const text of ["no pets", "Harbour", "keine Haustiere", ""]) assert.ok(!bareAnswer(text), text);
+});
+
+test("a question that begins with “wait” is no no", () => {
+  for (const text of ["wait does harbour row let me bring the cat", "hang on, is that the one with the lift?", "hold on, can they see my name"]) assert.equal(plainAnswer(text), "", text);
+  for (const text of ["wait", "hold on a second", "hang on please", "wait, not yet"]) assert.equal(plainAnswer(text), "no", text);
+});
+
+test("who goes back to an earlier ring, and who takes back what they have said", () => {
+  for (const text of ["nah go back to the first one, harbour is better for me. ask them all", "i want that one back", "I want the first one back", "the first one was better", "can we take the previous one", "bring back that ring", "ok back to the first ring", "the one before was nicer"]) assert.ok(wantsBack(text), text);
+  for (const text of ["I want my old flat back", "what was the first one?", "go back to the start", "I have been back to the doctor", "the first bedroom is small", "show me the first note"]) assert.ok(!wantsBack(text), text);
+  for (const text of ["undo that", "take that back", "Undo", "put it back to how it was", "undo my last change please", "leave it as it was"]) assert.ok(undoes(text), text);
+  for (const text of ["can I undo a swap later?", "I take the back room", "I want to go back to work", "undo the signature of Walter", "take the lift back up"]) assert.ok(!undoes(text), text);
 });
 
 test("who wants another offer turns this one down, and who asks about it does not", () => {

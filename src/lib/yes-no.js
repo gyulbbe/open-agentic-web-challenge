@@ -66,6 +66,8 @@ const PUTS_OFF = new RegExp(`^[^\\p{L}]*(?:(?:no|yes|yeah|sure|ok|okay|oh|u+m+|h
   "(?:i|we) need (?:(?:some|a|one|more|bit|little|of) )*(?:moment|minute|sec(?:ond)?|time|day|break)(?= (?:please|first|to (?:think|decide|talk))|[\\s\\p{P}]*$)",
   "(?:just )?give me (?:a|one|some) (?:day|moment|minute|sec(?:ond)?|bit|time)|(?:just )?(?:a|one) (?:moment|minute|sec(?:ond)?)(?= please|[\\s\\p{P}]*$)",
 ].join("|")})(?!\\p{L})`, "iu");
+/** "Wait, does Harbour Row let me bring the cat?" puts nothing off. */
+const ASKS_ON = /^[^\p{L}]*(?:(?:and|but|so) )?(?:does|did|is|are|can|could|will|would|has|have|should|was|were) (?!not(?!\p{L}))\p{L}/iu;
 /** "Don't tell them my name" and "please don't write to anybody" turn nothing down. They say how it may be done. */
 const KEEPS_QUIET = /^[^\p{L}]*(?:(?:no|yes|yeah|ok|okay|and|but|please|just|well|fine|sure)[^\p{L}]+)*(?:don'?t|do not|never|without) (?:ever )?(?:tell(?:ing)?|giv(?:e|ing)|mention(?:ing)?|shar(?:e|ing)|say(?:ing)?|reveal(?:ing)?|show(?:ing)?|writ(?:e|ing)|repl(?:y|ying)|pass(?:ing)? on) (?!me(?!\p{L})|us(?!\p{L}))\p{L}/iu;
 /** "I don't trust them, leave it" says so at the end. */
@@ -119,6 +121,22 @@ export function wantsAnother(text) {
   const said = evenly(text).trim();
   return said.length < 100 && !ONLY_ASKS.test(said) && (ANOTHER.test(said) || ALONE.test(said));
 }
+
+/** Small words in front of a wish to go back. */
+const GO_BACK = "^\\W*(?:(?:no|nah|nope|oh|ok|okay|yes|actually|sorry|wait|well|hm+|um+|hang on|please|and|so|but|let's|(?:can|could) (?:you|i|we)|(?:i|we)(?:'d| would)? (?:want|like) to|(?:i|we)(?:'d| would) rather)\\W+)*";
+const EARLIER = "(?:first|last|previous|old|other|earlier|original|former)";
+const BACK_TO_IT = new RegExp([
+  `${GO_BACK}(?:(?:go|come|switch|return|take me) )?back to (?:the |that )?${EARLIER}(?: ${ONE})?\\b`, `\\b(?:want|like|take|have|give me|get me|get|bring|need)\\b(?: \\w+){0,3} back\\b(?=[^.?!]*\\b(?:ring|one)\\b)`, `\\b(?:bring|get|give me|take|want|have) back (?:the |that )?(?:${EARLIER} )?${ONE}\\b`,
+  `\\b(?:want|like|take|have|give me|get|bring|need) (?:the |that )(?:${EARLIER} )?${ONE} (?:back|again|after all)\\b`, `\\b(?:the )?${EARLIER} ${ONE} (?:was|is|were|sounded|looked|suits|suited)(?: \\w+){0,2} (?:better|nicer|best|fine|good|right)\\b`, `\\b(?:prefer(?:red)?|rather (?:have|take|do|go (?:for|with)))(?: \\w+)? (?:the |that )?${EARLIER} ${ONE}\\b`,
+  `${GO_BACK}(?:(?:take|try|show me|i'll take|we'll take|give me) )?the ${EARLIER} ${ONE}(?: (?:again|then|after all|please|instead))*\\W*$`, `${GO_BACK}the one before\\b`,
+].join("|"), "i");
+/** True when an English text goes back to a ring that its writer had turned down: "Go back to the first one", "I want that one back". */
+export const wantsBack = (text) => { const said = evenly(text).trim(); return said.length < 160 && !ONLY_ASKS.test(said) && BACK_TO_IT.test(said); };
+
+const IT = "(?:that|it|this|the change|(?:my|the) last (?:change|message|answer|one|thing|bit)|what i (?:just )?(?:said|wrote|told you))";
+const UNDOES = new RegExp(`${GO_BACK}(?:(?:undo|revert|reverse|unsay)(?: ${IT})?|(?:i )?take ${IT} back|take back ${IT}|(?:put|change|set) (?:it|that|this) back(?: (?:to )?(?:how|what|as|the way) it was)?|(?:go )?back to (?:how|what|the way) it was|(?:leave|keep) it (?:as|how|the way) it was)(?: (?:before|please|again|then|now))*\\W*$`, "i");
+/** True when an English text takes back what it has just told: "undo that", "put it back to how it was". */
+export const undoes = (text) => UNDOES.test(evenly(text).trim());
 
 /** The one question that agrees. */
 const WHY_NOT = `
@@ -186,9 +204,9 @@ export function plainAnswer(text) {
   if (ASKS_NEXT.test(said)) return "next";
   // "Hold off for now, ok?" asks nothing.
   const order = said.replace(OK_AT_THE_END, "");
-  if (RATHER_NOT.test(said) || STEPS_BACK.test(said) || (order.length < 100 && [PUTS_OFF, LEAVES_IT].some((one) => one.test(order) && !SAYS_MORE.test(order.replace(one, ""))))) return "no";
+  if (RATHER_NOT.test(said) || STEPS_BACK.test(said) || (order.length < 100 && [PUTS_OFF, LEAVES_IT].some((one) => one.test(order) && ![SAYS_MORE, ASKS_ON].some((more) => more.test(order.replace(one, "")))))) return "no";
   if (KEEPS_QUIET.test(said)) return "";
   const [answer, words] = REFUSES.test(said) ? ["no", REFUSES] : ["yes", AGREES];
   const rest = said.replace(words, "");
-  return rest === said || said.length > 60 || /\d/.test(said) || BUT.test(said) || AND.test(rest) || SAYS_MORE.test(rest) || (answer === "yes" && NOT_NOW.test(rest)) ? "" : answer;
+  return rest === said || (answer === "no" && ASKS_ON.test(rest)) || said.length > 60 || /\d/.test(said) || BUT.test(said) || AND.test(rest) || SAYS_MORE.test(rest) || (answer === "yes" && NOT_NOW.test(rest)) ? "" : answer;
 }

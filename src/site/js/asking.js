@@ -4,11 +4,11 @@
 import { evenly, inOurWords } from "../lib/spelling.js";
 
 const AUXILIARY = "(?:is|are|am|was|were|can|could|do|does|did|will|would|should|must|may|might|has|have|(?:is|are|was|were|ca|could|do|does|did|wo|would|should|has|have)n'?t)";
-const SUBJECT = "(?:i|we|you|he|she|it|they|this|that|these|those|there|the|a|an|my|our|your|his|her|their|(?:any|some|every)(?:body|one|thing| of)|any|no(?:body| one)|people|tenants?|landlords?|councils?|neighbours?|swaps?|swapping|rings?|agents?|pets?|housing|[a-z]{2} ?-?\\d\\d|maya|walter|noor|tomasz|duartes?)";
-/** "Does Priya know about the stairs": what somebody else does is nothing that people tell without a name in front. */
-const OF_SOMEBODY = "(?:does|did) [a-z]+ (?:know|have|want|need|get|pay|like|mind|agree|live|see|say|still|really|ever)";
+const SUBJECT = "(?:i|we|you|he|she|it|they|this|that|these|those|there|the|a|an|my|our|your|his|her|their|(?:any|some|every)(?:body|one|thing| of)|any|no(?:body| one)|people|tenants?|landlords?|councils?|neighbours?|swaps?|swapping|rings?|agents?|pets?|housing|[a-z]{2} ?-?\\d\\d|maya|walter|noor|tomasz|duartes?|harbour|millrace|saint|st|canal\\w*|ropewalks|northgate|hill)";
+/** "Does Priya know about the stairs": what somebody else does is nothing that people tell without a name in front. "Does need a lift" leaves out who. */
+const OF_SOMEBODY = "(?:does|did) (?!(?:not|nothing|already|so|well|fine|need|want|have|like|mind)\\b)[a-z]+(?: [a-z]+)? (?:know|have|want|need|get|pay|like|mind|agree|live|see|say|still|really|ever|allow|accept|take|let|permit|charge|cost|mean|answer|help|work|count)";
 /** Small words with which people begin. */
-const LEAD = "(?:(?:so|and|but|or|ok|okay|right|well|now|then|sorry|hi|hiya|hello|hey|please|also|anyway|actually|just|oh|honestly|love|mate|dear|excuse me|(?:quick|one|silly|serious) question|out of interest|by law|in law|legally|dev here|go on)\\W+){0,4}";
+const LEAD = "(?:(?:so|and|but|or|ok|okay|right|well|now|then|sorry|wait|hang on|hold on|hi|hiya|hello|hey|please|also|anyway|actually|just|oh|honestly|love|mate|dear|excuse me|(?:quick|one|silly|serious) question|out of interest|by law|in law|legally|dev here|go on)\\W+){0,4}";
 const ASKS = "(?:how(?! (?:lovely|nice|kind|sweet|annoying|wonderful|exciting|great|good|cool|clever|sad|funny|awful|thoughtful|weird)\\b(?! " + AUXILIARY + "\\b))|what(?! (?:i|we|matters|a|an)\\b)|whats|hows|why|whos?(?!\\]| ?:)|whose|which|(?:when|where)(?! (?:i|we|he|she|they|it|you)\\b)(?=(?:'s| [a-z]*? ?" + AUXILIARY + ")\\b)|wheres)";
 /** How a sentence begins that asks something, and how a part behind a comma does. There "who" and "which" may tell more about somebody. */
 const [SENTENCE, PART] = [
@@ -35,8 +35,10 @@ export const sentences = (text) => evenly(text).split(/(?<=[.!?;\n])\s*/).filter
 /** "Great, do it now please" and "have a look at them" begin like a question, and ask nothing. */
 const DO_IT = /^\W*(?:(?:and|so|then|please|just|ok|okay|now|right|yes|do|go on)\W+)*have (?:a|another) (?:\w+ )?(?:look|go|read|peek|try|think|guess|chat|word|day|evening|weekend|christmas|one)\b|^\W*(?:(?:and|so|then|please|just|ok|okay|now|right|yes|let's|go on)\W+)*do (?:it|that|this|so)(?: (?:now|please|then|for (?:me|us)|right away|at once|already|too|as well))*\W*$/i;
 
+/** True when a sentence already begins like a question, or like the wish to hear something. */
+const beginsAsking = (sentence) => !DO_IT.test(sentence) && [SENTENCE, TELL, AFTER_IF, WONDERS].some((one) => one.test(sentence));
 /** True when one sentence asks something. */
-const isQuestion = (sentence) => /\?\W*$/.test(sentence) || (!DO_IT.test(sentence) && [SENTENCE, TELL, AFTER_IF, WONDERS].some((one) => one.test(sentence))) || sentence.split(/[,:]| - | – /).slice(1).some((part) => PART.test(part) && !DO_IT.test(part));
+const isQuestion = (sentence) => /\?\W*$/.test(sentence) || beginsAsking(sentence) || sentence.split(/[,:]| - | – /).slice(1).some((part) => PART.test(part) && !DO_IT.test(part));
 
 /** "Why not, go ahead" and "sure, why not" agree. */
 const WHY_NOT = /\bwhy not\b(?=\s*[,.!;]|\s+then\b|\s*$)/i;
@@ -61,8 +63,48 @@ export const onlyTheMark = (text) => /\?\W*$/.test(text) && !asksSomething(text.
 /** True when an English text asks something, with or without a question mark. "Can you change my rent to £500?" asks for nothing but to be written down. */
 export const asksSomething = (text) => sentences(text).some(asks);
 
+/** Where a second question begins: "Is this real and who sees my rent?" */
+const ANOTHER = `(?=(?:how|whats?|what's|why|whos?|who's|whose|which|where|when|${AUXILIARY} ${SUBJECT})\\b)`;
+const JOINT = new RegExp(`(?:\\s*[,;:]|\\s+[-–—])?\\s+(?:and|but|also|plus|then|so)\\s+(?:(?:also|then|if so,?)\\s+)?${ANOTHER}|(?:\\s*[,;:]|\\s+[-–—])\\s+${ANOTHER}`, "gi");
+/** "Is that ok?" and "you know?" want no answer of their own. */
+const TAG = /^\W*(?:(?:and|so|but|or) )?(?:(?:is|was|would|does|isn't|wasn't|won't) (?:that|this|it) (?:be )?(?:ok(?:ay)?|right|fine|alright|all right|enough|correct|good|clear|count|matter|help|do)|right|ok(?:ay)?|yes|no|you know|know what i mean|isn't it|innit|eh|huh|really|(?:what|anything) else|does that (?:help|make sense|count|work)|if that (?:makes sense|helps)|(?:can|could|will|would) you(?: do that)?)\W*$/i;
+const isWorthIt = (question) => !TAG.test(question) && question.split(/\s+/).length > 1;
+/** "Which parts were AI and which were scripted?" is one question. */
+const WHICH = /^\W*which\b/i;
+
+/** One sentence, cut where both halves ask. */
+const cutUp = (sentence) => {
+  const parts = [];
+  let from = 0;
+  for (const { index, 0: { length } } of sentence.matchAll(JOINT)) {
+    const [left, right] = [sentence.slice(from, index), sentence.slice(index + length)];
+    if (!/\s/.test(left.trim()) || !asks(left) || !asks(right) || (WHICH.test(left) && WHICH.test(right))) continue;
+    parts.push(left);
+    from = index + length;
+  }
+  return [...parts, sentence.slice(from)].map((one) => one.trim());
+};
+
+/** The questions in an English text, one by one. "Where does it go? A server, or this tab?" is one, because the second sentence only goes on. */
+export const questionsIn = (text) => sentences(text).filter(asks).reduce((all, sentence) => {
+  if (all.length && !beginsAsking(sentence)) all.push(`${all.pop()} ${sentence}`);
+  else all.push(...cutUp(sentence));
+  return all;
+}, []).filter(isWorthIt);
+
+/** What the page's next line answers by itself, once some facts are filed: "Does that still work?", "Is there another one then?" */
+const OF_THE_FACTS = /\b(?:is|are|will|would) there (?:(?:still|now|then) )?(?:an?|any|another|some|more|other|something|anything)\b|\b(?:does|do|did|will|would|is|can|could) (?:that|this|it|those|they)\b.*\b(?:still|change[sd]?|work|help|open|fit|affect|enough|better|possible|count|any (?:good|use)|(?:a|any) (?:problem|difference|match))\b|\bwhat (?:have you got|(?:do|can|could) (?:i|we) (?:get|have)|comes up|is (?:there|left))\b/i;
+/** True when a question beside some facts waits for an answer of its own. */
+export const isLeftOpen = (question) => { const said = inOurWords(question); return beginsAsking(said) && !asksWhatNext(said) && !OF_THE_FACTS.test(said); };
+
+/** The questions beside some facts, whose words are `quotes`: "It's a one bed, does that count for much?" */
+export const questionsBeside = (text, quotes) => {
+  const isFree = (part) => !quotes.some((quote) => quote && part.includes(evenly(quote)));
+  return sentences(text).flatMap((one) => (isFree(one) ? questionsIn(one) : one.split(/[,;:]\s+|\s+[-–—]\s+|\s+(?:and|but|so) (?=(?:how|what|why|who|where|when|is|are|can|could|does?|will|would)\b)/i).filter((part) => isFree(part) && asks(part) && isWorthIt(part.trim())).map((part) => part.trim())));
+};
+
 /** "What happens now?", "What are we waiting for?" */
-const NEXT = /^\W*(?:(?:ok(?:ay)?|and|so|right|well|yes|sure|fine|good|great)\W+)*(?:then|after that|afterwards)(?: what)?\W*$|\bwhat(?:'s| is| happens| comes| do (?:i|we|you)(?: have to| need to)?(?: do)?| (?:should|can|must|shall) (?:i|we) do| (?:am i|are we) (?:supposed|meant|expected) to do)?(?: \w+)? (?:now|next)\b\W*$|\bwhat are (?:we|you) (?:\w+ )?waiting for\b|\bwhat(?:'s| is) (?:the (?:hold-?up|next step)|happening)\b|\bnothing(?:'s| is)? (?:\w+ )?(?:moving|happening)\b|\bis (?:it|this|anything|the page) (?:stuck|frozen|still (?:working|there))\b/i;
+const NEXT = /^\W*(?:(?:ok(?:ay)?|and|so|right|well|yes|sure|fine|good|great)\W+)*(?:then|after that|afterwards)(?: what)?\W*$|^\W*(?:(?:ok(?:ay)?|and|so|right|well|yes|then)\W+)*now(?: then)?,? what (?:do|should|must|shall|can) (?:i|we)(?: (?:have|need) to)? do\W*$|\bwhat(?:'s| is| happens| comes| do (?:i|we|you)(?: have to| need to)?(?: do)?| (?:should|can|must|shall) (?:i|we) do| (?:am i|are we) (?:supposed|meant|expected) to do)?(?: \w+)? (?:now|next)\b\W*$|\bwhat are (?:we|you) (?:\w+ )?waiting for\b|\bwhat(?:'s| is) (?:the (?:hold-?up|next step)|happening)\b|\bnothing(?:'s| is)? (?:\w+ )?(?:moving|happening)\b|\bis (?:it|this|anything|the page) (?:stuck|frozen|still (?:working|there))\b/i;
 export const asksWhatNext = (text) => NEXT.test(inOurWords(text));
 
 const IF = /\b(?:if|suppose|supposing|say|hypothetically|imagine|let's say|were i to|were we to)\b/i;

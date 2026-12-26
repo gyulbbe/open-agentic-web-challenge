@@ -89,7 +89,7 @@ const ALL_BUT = /\b(?:every(?:one|body)|any(?:one|body)|all|them|four|three)(?: 
 /** True when an English message begins with a yes and goes on without taking it back: "Sure, all four. And be polite to Harbour Row." */
 export function agreesFirst(text, question) {
   const [first, rest] = opening(text);
-  if (!rest || languageOf(text) !== "en" || ALL_BUT.test(text)) return false;
+  if (!rest || languageOf(text) !== "en" || ALL_BUT.test(text) || otherStep(text, question)) return false;
   if (A_NOD.test(first)) return agreesTo(rest, question);
   const agrees = plainAnswer(first) === "yes" || agreesAtLength(first) || onlyYes(inShort(first, question), new Set(DO));
   return agrees && !WAITS.test(rest.replace(HARMLESS, " ")) && !sentences(rest).some((one) => asksSomething(one) && !A_FAVOUR.test(one));
@@ -106,9 +106,24 @@ export function refusesFirst(text) {
 /** "My landlord agreed" and "Walter is fine with it" tell of a yes of somebody else. */
 const THEY_AGREE = /^\W*(?:(?:and|also|well|ok|okay|my|our|the)\W+)*(?:them|they|he|she|everyone|everybody|(?!(?:i|we|all|that|this|it)\b)\w+)(?:['’](?:s|re|ve))? (?:(?:is|are|has|have|had|was|were|all|already|just|also|even|would be) )*(?:agreed|agrees?|(?:said|says?) (?:yes|ok|okay)|(?<=\b(?:is|are|was|were|be|['’]s|['’]re)\b.*)(?:fine|ok|okay|good|happy|in|up|game|on board))\b(?: (?:with|to|on|for|about) (?:it|this|that|the (?:ring|swap|plan|move|idea)))?(?: (?:too|already|now|as well))?\W*$/i;
 
+/** The page's steps, by the words in which people ask for them. */
+const STEP_WORDS = {
+  knock: /\bknock\b|\b(?:fetch|get|ask for) (?:me )?(?:all |the |their |new )*lists\b|\b(?:look|search) for (?:(?:a|my|the|new|other|more|another) )*rings?\b/i,
+  read: /\bread\b[^.!?;]*\b(?:notes?|cards|adverts?|noticeboard)\b/i,
+  put: /\b(?:put|propose)\b[^.!?;]*\bring\b|\b(?:put|propose) (?:it|this|that) to (?:them|every(?:one|body)|all)\b/i,
+  hand: /\bhand(?:ing)? (?:it|this|that|them|everything|the (?:ring|papers|lot)) (?:in|over)\b|\b(?:submit|send) (?:it|this|that|the (?:ring|papers)) to (?:my|the|our) (?:landlord|council|trust|co-?op)\b/i,
+};
+/** The step that an English message orders while the page's last `question` offers another one, or "": "OK, read the notes" is no yes to a ring. */
+export function otherStep(request, question) {
+  const [offered, step] = OFFERED.exec(question) ?? [];
+  if (!offered || asksSomething(request) || (/\b(?:not|never|no need to|without|instead of)\b|\b(?:don|won|can|didn)['’]?t\b/i.test(request))) return "";
+  const named = Object.keys(STEP_WORDS).filter((one) => STEP_WORDS[one].test(request));
+  return named.includes(step ?? "ask") ? "" : named[0] ?? "";
+}
+
 /** True when an English message agrees to the offer at the end of the page's last `question`. */
 export function agreesTo(request, question) {
-  if (THEY_AGREE.test(request)) return false;
+  if (THEY_AGREE.test(request) || otherStep(request, question)) return false;
   if (plainAnswer(request) === "yes" || agreesAtLength(request) || agreesFirst(request, question)) return true;
   // "Why not ask them" wants no reason.
   const plain = evenly(request).replace(/\bwhy not\b/gi, "yes");

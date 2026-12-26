@@ -248,6 +248,7 @@ class Page {
     // The page's question for their card comes first, when they have begun with their own.
     const answers = notebook.who === "own" || notebook.facts.length ? quickAnswers(next.field, Object.values(areas)) : [];
     if (answers.length) return { list: answers, states: answers };
+    if (next.whoTakes) { const theirs = next.whoTakes.slice(0, 3).map((name) => `My landlord is ${name}.`); return { list: theirs, states: theirs }; }
     const more = [];
     if (next.message) more.push(next.message);
     if (next.do === "propose") more.push("Show me another ring.");
@@ -315,7 +316,9 @@ class Page {
     notebook.addDesk(desk);
     // The agents' actions name the desks, so the network has to be loaded again.
     await this.room.reload();
-    this.chat.add("note", `${desk.name} has a door on the ring road now. Nobody has knocked on it yet.`);
+    const isDone = notebook.isHandedIn || notebook.papers?.sealed;
+    this.chat.add("note", isDone ? h("p", {}, `${desk.name} has a door on the ring road now. The ring on the table is complete, so nobody knocks there for it. `, h("button", { type: "button", class: "link", onclick: () => this.be(VISITORS[notebook.who] ? notebook.who : "maya") }, `Begin again as ${VISITORS[notebook.who]?.name ?? "Maya"}`), " to try the new door.")
+      : `${desk.name} has a door on the ring road now. Nobody has knocked on it yet.`);
   }
 
   /** A link may bring a landlord's address along. Another site is read only after a yes. */

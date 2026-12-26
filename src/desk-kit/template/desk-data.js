@@ -6,7 +6,7 @@ import { getJson } from "./lib/get.js";
 import { count } from "./lib/numbers.js";
 import { checkMove } from "./lib/ring-finder.js";
 import { checkPapers, ringCode } from "./lib/ring-terms.js";
-import { blankCard, CARD_VERSION, homeLine, toTable, wantsLine } from "./lib/swap-card.js";
+import { blankCard, CARD_VERSION, homeLine, NO_NUMBER, toTable, wantsLine } from "./lib/swap-card.js";
 
 const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
@@ -185,7 +185,8 @@ export class Desk {
 
   /**
    * Check a ring that somebody wants to hand in. Every signature is checked again here:
-   * the desk does not take the calling page's word for it.
+   * the desk does not take the calling page's word for it. The tenant's home need not be on the
+   * public list. With one of our numbers, or with none, we find it by the tenancy number.
    */
   async checkRing(papers, code) {
     const ring = papers?.ring;
@@ -195,9 +196,11 @@ export class Desk {
     const checked = await checkPapers(papers);
     if (checked.problems.length) return { ok: false, reason: checked.problems[0] };
     if (checked.missing.length) return { ok: false, reason: `Not everybody has said yes yet: ${checked.missing.join(", ")}.` };
-    const ours = ring.moves.find((move) => this.home(move.from));
-    if (!ours) return { ok: false, reason: `None of the homes in ring ${real} is on our list.` };
-    return { ok: true, code: real, signed: checked.signed.length, leaving: ours, coming: ring.moves.find((move) => move.to === ours.from) };
+    const homes = ring.moves.map(({ from }) => from);
+    const ours = homes.filter((id) => new RegExp(`^${this.about.prefix}-\\d{1,5}$`).test(id));
+    const unlisted = [...ours.filter((id) => !this.home(id)), ...homes.filter((id) => id === NO_NUMBER)];
+    if (!ours.length && !unlisted.length) return { ok: false, reason: `None of the homes in ring ${real} is one of ours.` };
+    return { ok: true, code: real, signed: checked.signed.length, ours, unlisted };
   }
 
   /** The receipt for a checked ring. How the ring itself gets here is in bridge/delivery.js. */

@@ -1,6 +1,8 @@
 // What this page is, in its own words. The assistant only picks the topic. A small model that
 // had to word the answers itself once told a visitor that the people in this demo are real.
 
+import { HARD_SOURCES } from "./hard-questions.js";
+
 const CODE = "https://github.com/gyulbbe/open-agentic-web-challenge";
 /** What England's regulator asks of councils and housing associations. We read it on 25 December 2026. */
 const STANDARD = "https://www.gov.uk/government/publications/tenancy-standard";
@@ -36,7 +38,7 @@ export const ABOUT = {
 };
 
 /** The pages outside this project that these answers lead to. */
-export const SOURCES = [STANDARD, RESIDENTS];
+export const SOURCES = [STANDARD, RESIDENTS, ...Object.values(HARD_SOURCES)];
 
 export const ABOUT_TOPICS = Object.keys(ABOUT);
 
