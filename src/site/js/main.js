@@ -85,6 +85,7 @@ class Page {
     this.room.addEventListener("idle", () => { this.reading.end(); this.draw(); });
     this.room.addEventListener("busy", () => { at("#side").scrollTo({ top: 0 }); this.draw(); });
     const { isBack, doors } = keepCard(notebook);
+    this.activity.before(notebook.sent);
     notebook.addEventListener("change", ({ detail }) => this.onChange(detail));
     this.showPeople();
     this.showExample();
@@ -105,7 +106,7 @@ class Page {
     for (const address of doors) if (!Object.values(desks).some(({ url }) => url === address)) await this.addDoor(address).catch((error) => this.chat.add("note", error.message));
     const wanted = location.hash.slice(1);
     if (VISITORS[wanted]) this.be(wanted);
-    else if (isBack) this.chat.add("note", "Your card is still here. Only the lists have to come in again. To start anew, press “myself” above the picture.");
+    else if (isBack) this.chat.add("note", `${notebook.isHandedIn ? `Your card, your receipt and the ring that ${notebook.receipt.name} has are still here.` : "Your card is still here. Only the lists have to come in again."} To start anew, press “myself” above the picture.`);
   }
 
   /** The other sites to which an answer may link: the landlords, the sources of the law and of what the page says about itself, our code and the runtime's. */
@@ -195,8 +196,14 @@ class Page {
     // A ring that somebody has just said no to stays on the table until the turn is over.
     const live = papers && (!papers.broken || this.busy === "proposed");
     const ring = live ? papers.ring : notebook.best;
+    const { turning } = this;
     if (ring && notebook.finder) {
-      this.table.showRing(ring, { cardOf: (id) => notebook.finder.card(id) || notebook.card, mine: notebook.card.id, code: live ? papers.code : next.code || (ring.state === "nearly" ? "Nearly" : ""), papers: live ? papers : null, turning: this.turning });
+      this.table.showRing(ring, { cardOf: (id) => notebook.finder.card(id) || notebook.card, mine: notebook.card.id, code: live ? papers.code : next.code || (ring.state === "nearly" ? "Nearly" : ""), papers: live ? papers : null, turning });
+      this.turning = false;
+    } else if (notebook.isHandedIn) {
+      // A reload has brought back the ring that the landlord has, and everybody has signed that one.
+      const { ring: back, homes } = notebook.handedIn;
+      this.table.showRing(back, { cardOf: (id) => homes.find((one) => one.id === id), mine: notebook.card.id, code: notebook.receipt.code, papers: { answers: new Map(back.homes.map((id) => [id, { state: "yes" }])) }, turning });
       this.turning = false;
     } else this.table.showDesks({ card: notebook.card, desks: Object.values(desks), lists: notebook.lists, doors: this.doors });
   }
@@ -268,7 +275,7 @@ class Page {
 
   /** Keep what goes to another site in the list that everybody can check. */
   sent(visit) {
-    notebook.sent.push(visit.peerLabel);
+    notebook.goesTo(visit.peerLabel);
     this.activity.sent(visit.peerLabel, visit.requestText, this.explainVisit(visit).along);
   }
 

@@ -16,7 +16,7 @@ import { ANY } from "./filing.js";
 import { lawTopic } from "./law.js";
 import { putsRight, readPlainly } from "./plain-reader.js";
 import { onlyPlaces, placesIn } from "./second-opinion.js";
-import { asksTheTable } from "./table-talk.js";
+import { asksAfterwards, asksTheTable } from "./table-talk.js";
 
 const SAVE = "call website_save_card with";
 const TABLE = "call website_read_table";
@@ -43,14 +43,15 @@ export const stepWords = (call) => (call[1] ? call.join(" with this request: ").
 
 /**
  * @param {string} message what the visitor wrote
- * @param {{do:string, say:string, field?:string, call?:string[]}} next the page's next step:
- *   its question, the field that it asks for, and the call that a yes agrees to
+ * @param {{do:string, say:string, field?:string, call?:string[], papers?:boolean}} next the page's
+ *   next step: its question, the field that it asks for, the call that a yes agrees to, and
+ *   whether the visitor takes the papers to their landlord themselves
  * @param {{foreign?:string, language?:string, english?:string, last?:string[], turnedDown?:boolean}} about
  *   the name of the visitor's language when it is not English, its code, what their model says that
  *   the message means in English, the fields that their last words filled in, and whether this
  *   message has just turned down what was on offer
  */
-export function pageLine(message, { do: now, say, field, call }, { foreign = "", language = "en", english = "", last = [], turnedDown = false } = {}) {
+export function pageLine(message, { do: now, say, field, call, papers }, { foreign = "", language = "en", english = "", last = [], turnedDown = false } = {}) {
   /** What our patterns for English can read. Without a translation they still know a number, or the name of an area. */
   const said = english || message;
   const isEnglish = !foreign || Boolean(english);
@@ -83,13 +84,18 @@ export function pageLine(message, { do: now, say, field, call }, { foreign = "",
   // "Sorry, 3" is about what they said before, whatever the page has asked since.
   const right = putsRight(said, last, cardIsOpen).filter((name) => facts.some((one) => one.field === name));
   if (right.length) return `The visitor puts right what they said last: ${SAVE} ${right.join(" and ")}. ${then}`;
+  // Once a landlord has the ring, "When will I hear?" is about that one, and no longer about landlords.
+  const after = now === "done" && !papers && isEnglish && !told.length && !homesIn(message).length ? asksAfterwards(said) : "";
+  if (after === "ring" && asks) return `The visitor asks about the ring that they have handed in: ${TABLE}. ${then}`;
   // Three facts or more: somebody describes a home, whatever they ask besides.
-  const law = facts.length < 3 && lawTopic(said);
+  const law = after === "silence" ? "time" : facts.length < 3 && lawTopic(said);
   if (law) return `The visitor asks about the law: call website_look_up_rights with about "${law}", and with the country they name, or else England. ${then}`;
   // The patterns for that are English, and in Italian "scale" are stairs. So a longer text in
   // another language that asks nothing is somebody's story.
   const tells = !isEnglish && cardIsOpen && !asks && said.length > 60;
-  const topic = told.length || tells ? "" : aboutTopic(said);
+  // "What do I do now?" is about how a swap goes only as long as the page still asks for the card.
+  const goesOn = !cardIsOpen && isEnglish && asksWhatNext(said);
+  const topic = told.length || tells || goesOn ? "" : aboutTopic(said);
   if (topic) return `The visitor asks about this page: call website_explain_page with about "${topic}". ${then}`;
   // Code sees which area a message in another language names. Whether they want to live there, it can only guess.
   const places = foreign && (!cardIsOpen || field === "want_areas") && facts.every((one) => one.field === "want_areas") ? placesIn(message).map((name) => `“${name}”`).join(" or ") : "";

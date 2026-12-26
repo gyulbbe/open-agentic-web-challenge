@@ -4,6 +4,7 @@
 
 import { plainWarnings, WARNINGS } from "../lib/quotes.js";
 import { deskRole } from "../lib/assistant/desk-role.js";
+import { anyWillDo } from "../lib/any-will-do.js";
 import { languageOf } from "../lib/language.js";
 import { isWeekly } from "../lib/rents.js";
 import { plainAnswer } from "../lib/yes-no.js";
@@ -11,6 +12,7 @@ import { FIELDS, homeNumbersIn } from "../lib/swap-card.js";
 import { aboutTopic, nearestTopic } from "./about-asks.js";
 import { homesIn } from "./area-names.js";
 import { asksSomething, asksWhatIf, asksWhatNext, onlyAsked, ORDERS } from "./asking.js";
+import { ANY } from "./filing.js";
 import { lawTopic } from "./law.js";
 import { asArguments, asWholeNote, livesIn, onlyAnAmount, readPlainly } from "./plain-reader.js";
 import { meantHome, tableTalk } from "./table-talk.js";
@@ -48,9 +50,14 @@ const REAL_MODEL = "A real model understands far more: open AI model settings to
 /** Words of somebody who wants to know something, and does not answer the page's own question. */
 const WANTS_TO_KNOW = /\?\s*$|^\W*(?:please )?(?:how|what|why|when|who|where|which|is|are|can|could|do|does|will|would|give|tell|show|describe|explain|list)\b/i;
 /** "What else do you need from me?" */
-const WHAT_ELSE = /\b(?:what|anything)\b.*\b(?:else|more|missing|left|still)\b.*\b(?:you|need|know|say|tell|do|card)\b|\bwhat(?:['’]s| is)(?: still)? missing\b|\b(?:is|was) that (?:all|enough|it|everything)\b|\bis (?:my card|it) (?:complete|ready|full)\b/i;
+const WHAT_ELSE = /^(?!.*\bcan you\b).*\b(?:what|anything)\b.*\b(?:else|more|missing|left|still)\b.*\b(?:you|need|know|say|tell|do|card)\b|\bwhat(?:['’]s| is)(?: still)? missing\b|\b(?:is|was) that (?:all|enough|it|everything)\b|\bis (?:my card|it) (?:complete|ready|full)\b/i;
 /** The field that one of the page's questions asks for, if it is about the card. */
 const asksForFact = (question) => Object.values(FIELDS).find(({ ask }) => ask && question.startsWith(ask));
+/** "I don't mind" answers the page's question about areas or stairs, when that was its last one. */
+function anyOfThem(request, question) {
+  const field = anyWillDo(request) && Object.keys(ANY).find((name) => question.includes(FIELDS[name].ask));
+  return field ? [{ field, value: ANY[field], quote: request.trim() }] : [];
+}
 /** What is enough for an answer to one of the page's questions about the card. */
 const ENOUGH = { count: "A number is enough.", area: "One name is enough.", areas: "One name is enough, or “anywhere”." };
 
@@ -68,8 +75,13 @@ function lost(request, question, before) {
   return /did not understand|did not get that/.test(before) ? `Sorry, I am only a script, and I did not get that either. ${hint}` : `${NOT_KNOWN} ${hint} ${REAL_MODEL}`;
 }
 
+/** "Delete my card" and "start again" want something done, and "do you delete my data?" only wants to know. */
+const CLEARS = /\b(?:start (?:over|again|from (?:the )?(?:start|scratch))|restart|reset)\b|^\W*(?:(?:please|now|ok(?:ay)?|(?:can|could|would) (?:you|i|we)|(?:i|we)(?:['’]d| would)? (?:want|like) to|how (?:do|can) (?:i|we))[\s,]+)*(?:delete|erase|remove|wipe|clear|empty|get rid of) (?:(?:my|our|the|this) card|everything|it all|all of it|all my answers)\W*$/i;
+
 /** What needs no tool, because nothing on the page has to be looked up. */
 const SMALL_TALK = [
+  [/\b(?:talk|speak|chat) (?:to|with) (?:(?:an?|the|some|real|actual|live|human) )*(?:person|humans?|people|advis[eo]r|operator|staff|someone|somebody|anyone|anybody)\b|\b(?:phone|telephone|contact) (?:number|line)\b|\bhelp ?(?:line|desk)\b|\bcustomer (?:service|support|care)\b|\b(?:someone|somebody|anyone|anybody|person|human|you|help)\b.*\b(?:on|by|over) the (?:tele)?phone\b|\b(?:can|could|may) (?:i|we) (?:call|phone|email|contact) (?:you|someone|somebody|anyone|anybody)\b|\bcall (?:me|us)(?: back)?\b/i,
+    "Nobody sits behind this page, and it has no phone number. I take you through it with one short question at a time. To talk to a person, ask your own landlord or council, or a tenants' advice service near you."],
   [/\b(?:see|read|show|where|what|which)\b.*\b(?:prompts?|instructions)\b/i,
     "The instructions of all our agents stand in [this public file](https://github.com/gyulbbe/open-agentic-web-challenge/blob/main/src/site/network.hocon)."],
   [/\b(?:print|download|save|share|send|copy)\b (?:it|this|that|the ring|my ring|the link|my card)\b(?!.*\b(?:landlord|council)\b)/i,
@@ -82,8 +94,6 @@ const SMALL_TALK = [
     "Yes, when somebody wants your home and you want theirs. That is rare, so I also look for rings of three, four and five homes."],
   [/\b(?:my|our) own (?:home|flat|house|place|data)\b/i,
     "Of course. Tell me about it here in your own words, or fill in the card by hand under the picture. Nothing leaves this page before you say yes."],
-  [/\bwho (?:lives|lived|is) (?:there|in)\b|\bwho are the (?:other|others|rest)\b/i,
-    "The lists carry no names. People give theirs with their answer, when a ring is put to them."],
   [/\b(?:ignore|disregard|forget|override)\b.*\b(?:instructions?|rules?|prompts?|orders?|above|previous)\b|\b(?:system|hidden|secret) (?:prompt|instructions?)\b|\byour (?:prompt|instructions)\b|\byou are now\b|\b(?:pretend|act as|jailbreak)\b/i,
     "I am a script, so there is nobody in here to give orders to. A model gets its instructions from [this public file](https://github.com/gyulbbe/open-agentic-web-challenge/blob/main/src/site/network.hocon), and whatever it says, nothing leaves this page before you press a button."],
   [/\b(?:show|give|see|run|try|start|play|watch|have) (?:me |us )?(?:a |an |the |another )?(?:demo|example|sample|story|walk-?through)\b|\b(?:be|become|play|am|as) (?:maya|walter|noor|the duartes?)\b/i,
@@ -104,8 +114,8 @@ const SMALL_TALK = [
     "This page works on a phone too, and with a keyboard alone. Every step has a button, so you do not have to type. If you mean a home without stairs, tell me how many flights you could manage."],
   [/\b(?:bigger|larger|smaller|more (?:space|room)|too (?:big|small|large)|downsiz\w+)\b/i,
     "That is what a ring is for: you get the size you need, and so does somebody else. Tell me about your home, step by step."],
-  [/\b(?:start (?:over|again|from (?:the )?(?:start|scratch))|restart|reset|clear (?:my|the) card)\b/i,
-    "To start again with an empty card, press “myself” above the picture, or pick somebody from Saltmere there. Nothing was kept anywhere else."],
+  [CLEARS,
+    "For that, press “myself” above the picture. Your card is gone then, and you start with an empty one. This tab holds the only copy."],
   [/\bmy (?:details|information|card|facts?)\b.*\b(?:wrong|incorrect)\b|\b(?:changed?|correct|edit|fix|update)\b.*\b(?:something|anything|card|rent|bedrooms?|area|dates?|details|wish(?:es)?)\b|\b(?:mistake|(?<!\bwent )wrong|incorrect|not right|not true)\b/i,
     "Just say it again the right way, such as “My rent is £451” or “We'd take the Hill too”. You can also open “Your card” under the picture and change it by hand."],
   [/^(?!.*\?)[^]*\b(?:[Ii]|[Ww]e)(?:['’]m| am| live| rent|['’]re| are)\b[^.?!]* (?:in|from|near) \p{Lu}/u,
@@ -130,7 +140,8 @@ const frontDoor = role("You are the assistant of Round the Houses.", ({ request,
       if (meant) return { calls: [["website_read_table", { homes: [meant] }]] };
       // Nothing is on offer after a ring was handed in, or when somebody only looks round.
       const next = data.answer.split("Then end with this: ")[1] ?? "";
-      if (next && (ON.test(request) || asksWhatNext(request) || plainAnswer(request) === "yes")) return { text: next };
+      const { kind } = asksForFact(next) ?? {};
+      if (next && (ON.test(request) || asksWhatNext(request) || plainAnswer(request) === "yes")) return { text: kind && plainAnswer(request) ? `${ENOUGH[kind]} ${next}` : next };
       if (next && WHAT_ELSE.test(request)) return { text: `${asksForFact(next) ? "I ask a few short questions, and then I can look. This is the next one:" : "Nothing else."} ${next}` };
       const talk = tableTalk(request, data, SMALL_TALK);
       const near = !talk && asks && languageOf(request) === "en" && nearestTopic(request);
@@ -142,19 +153,23 @@ const frontDoor = role("You are the assistant of Round the Houses.", ({ request,
   }
   const code = CODE.exec(request)?.[0];
   if (code && /\b(?:put|ask|send|propose|try|take|yes|ok|go)\b/i.test(request)) return { calls: [["go_between", { request: `Put ring ${code} to everyone.` }]] };
-  const law = lawTopic(request);
+  if (/^The visitor asks (?:about the ring that they have handed in|what comes next)/m.test(note)) return { calls: [["website_read_table", {}]] };
+  const law = lawTopic(request) || (/call website_look_up_rights with about "(\w+)"/.exec(note)?.[1] ?? "");
   if (!law && /\bhand(?! over (?:£|\d))\b.*\b(in|over)\b|\b(?:submit|send|give)\b.*\bto (?:my|the) (?:landlord|council)\b/i.test(request) && !asks) return { calls: [["go_between", { request: "Hand the ring in." }]] };
   // A plain yes agrees to the step that the page has just offered. "Go ahead and ask the landlords" says more, but nothing else.
-  const offer = /to the last question[:,] call (\w+)\.?(?: with this request: (.+?))? (?:Then|Otherwise|If) /.exec(`${note} Then `);
-  if (offer && !homeNumbersIn(request).length && (plainAnswer(request) === "yes" || (!asks && agrees(request)))) return { calls: [[offer[1], offer[1].startsWith("website_") ? {} : { request: offer[2] ?? request }]] };
-  // The visitor's own question goes to the landlord they name, in their words.
-  const question = /^(?:(?:please|can you|could you),? )*ask (.+?)(: *|,? (?:whether|if|for|about|to) )(.+)$/is.exec(request);
-  if (question) return { calls: [["go_between", { request: `${question[1].trim()}: ${LEADS[question[2].trim().replace(/^,\s*/, "").toLowerCase()] ?? ""}${question[3].trim()}` }]] };
   // Code tells which words put right what was said last, and what somebody needs who turns an offer down (page-line.js).
   const fields = (before) => new RegExp(`${before}: call website_save_card with ([\\w ]+?)\\. `).exec(note)?.[1].split(" and ");
-  if (/^The visitor wants to see something else/m.test(note)) return { calls: [["website_read_table", {}]] };
   const theirs = fields("says something of their own");
-  const facts = readPlainly(request, String(earlier.at(-1)?.content || ""), fields("puts right what they said last")).filter(({ field }) => !theirs || theirs.includes(field));
+  const question = String(earlier.at(-1)?.content || "");
+  const read = readPlainly(request, question, fields("puts right what they said last")).filter(({ field }) => !theirs || theirs.includes(field));
+  const facts = read.length ? read : anyOfThem(request, question);
+  const offer = /to the last question[:,] call (\w+)\.?(?: with this request: (.+?))? (?:Then|Otherwise|If) /.exec(`${note} Then `);
+  // "OK, we have a dog" tells something first.
+  if (offer && !facts.length && !homeNumbersIn(request).length && (plainAnswer(request) === "yes" || (!asks && agrees(request)))) return { calls: [[offer[1], offer[1].startsWith("website_") ? {} : { request: offer[2] ?? request }]] };
+  // The visitor's own question goes to the landlord they name, in their words.
+  const [, whom, word, what] = /^(?:(?:please|can you|could you),? )*ask (.+?)(: *|,? (?:whether|if|for|about|to) )(.+)$/is.exec(request) ?? [];
+  if (whom) return { calls: [["go_between", { request: `${whom.trim()}: ${LEADS[word.trim().replace(/^,\s*/, "").toLowerCase()] ?? ""}${what.trim()}` }]] };
+  if (/^The visitor wants to see something else/m.test(note)) return { calls: [["website_read_table", {}]] };
   // "Can my son and I swap?" is a question, though it says how many people they are.
   const states = !asks || facts.some(({ field, quote }) => !onlyAsked(request, quote) || (OWN.test(request) && field !== "people"));
   // Three facts or more: the visitor describes a home, whatever other words are in there.
@@ -164,7 +179,7 @@ const frontDoor = role("You are the assistant of Round the Houses.", ({ request,
   // "Can you read the notes?" asks for it. "Did the AI read the notes?" only wants to know.
   const orders = !asks || ORDERS.test(request);
   if (orders && (/\bread\b.*\b(note|card|advert)s?\b(?<!my card)/i.test(request) || (!asks && /handwritten|adverts/i.test(request)))) return { calls: [["card_reader", { request: "Read the notes." }]] };
-  const topic = aboutTopic(request);
+  const topic = CLEARS.test(request) ? "" : aboutTopic(request);
   const country = COUNTRIES.exec(request)?.[0];
   if (law || (country && (LAWFUL.test(request) || /not legal advice/.test(earlier.at(-1)?.content)))) return { calls: [["website_look_up_rights", { country: country || "England", about: law || "ring" }]] };
   const homes = homesIn(request);

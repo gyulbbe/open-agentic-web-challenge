@@ -84,6 +84,17 @@ test("an area that somebody turns down goes off their card, and the others stay"
   ]);
 });
 
+test("whoever does not mind an area takes it as well as the others", async () => {
+  await talk(open(), [
+    ["I live in a 1 bed flat in Harbour, third floor, no lift, £428 a month. I need two bedrooms, one flight at most", /Which areas would you move to\?/],
+    ["I don't mind", /^Noted\. Your next home: any area\./, { want_areas: [] }],
+    ["we don't mind Harbour either", /^Noted\. Your next home: any area\./, { want_areas: [] }],
+    ["only Canalside", /^Noted\. Your next home: Canalside\./, { want_areas: ["canalside"] }],
+    ["We wouldn't mind moving to Millrace", /^Noted\. Your next home: Canalside or Millrace\./, { want_areas: ["canalside", "millrace"] }],
+    ["yes", /^A number is enough\. What is the most rent you could pay\?$/],
+  ]);
+});
+
 test("a reader's areas count when the visitor turns another one down", async () => {
   const notebook = open();
   notebook.hear("Vivo en Harbour, 1 dormitorio. not Harbour, algo junto al canal");

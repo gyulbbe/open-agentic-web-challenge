@@ -358,6 +358,51 @@ test("a reload brings back the visitor's card, and nothing that others have said
   delete globalThis.sessionStorage;
 });
 
+test("a reload brings back the ring that the landlord has, with its receipt, and what has gone out", async () => {
+  const kept = new Map();
+  const store = { getItem: (key) => kept.get(key) ?? null, setItem: (key, text) => kept.set(key, text), removeItem: (key) => kept.delete(key) };
+  const nobody = open();
+  keepCard(nobody, store);
+  nobody.goesTo("Millrace Housing Co-op");
+  const early = open();
+  assert.deepEqual([keepCard(early, store).isBack, early.sent], [false, ["Millrace Housing Co-op"]], "a list was fetched before there was a card");
+  early.begin("own");
+  assert.equal(kept.size, 0);
+
+  const before = await upTo.signed();
+  keepCard(before, store);
+  before.changed("card");
+  assert.doesNotMatch([...kept.values()].join(), /CQ-|MC-|SB-/, "a ring that nobody has taken in yet");
+  before.takeReceipt({ ...landlords.harbour_row.receiptFor({ code: before.papers.code }), desk: "harbour_row" });
+  before.goesTo("Harbour Row Homes");
+
+  const after = open();
+  assert.equal(keepCard(after, store).isBack, true);
+  const next = await after.next();
+  assert.deepEqual([next.do, next.say, after.step, after.isHandedIn], ["done", (await before.next()).say, 5, true]);
+  assert.deepEqual([after.receipt.reference, after.sent], [before.receipt.reference, before.sent]);
+  const data = after.ringForLink(after.handedIn);
+  assert.deepEqual(data, JSON.parse(JSON.stringify(before.ringForLink())), "the link for the others is the same one");
+  assert.equal((await checkPapers(data)).closed, true);
+  const { handed_in: has, best_rings: [ring], possible_rings: rings, answers: said } = await use(after, "read_table", {});
+  assert.deepEqual([has.reference, has.next, rings, ring.ring], [before.receipt.reference, next.say, 1, before.receipt.code]);
+  assert.match(ring.moves, /^You would get CQ-05: 2 bedrooms, Canalside, lift to the door, £498\. CQ-05 gets MC-08/);
+  assert.equal(said, "Everybody in the ring that was handed in has said yes.");
+
+  await tell(after, "I could pay up to £600.");
+  assert.deepEqual([after.isHandedIn, after.effect], [true, ""], "a wish that the ring still fits changes nothing");
+  await tell(after, "Actually my rent is £431.");
+  assert.deepEqual([after.isHandedIn, after.receipt.reference, (await after.next()).do], [false, before.receipt.reference, "knock"], "with another card there is something to look for again");
+  assert.match(after.effect, /^The ring that Harbour Row Homes has still says what your card said before/);
+  const later = open();
+  keepCard(later, store);
+  assert.deepEqual([later.isHandedIn, later.receipt.reference], [false, before.receipt.reference], "the next reload does not forget that either");
+  await tell(later, "Sorry, my rent is £428.");
+  assert.equal(later.isHandedIn, true, "with the old rent the ring is right again");
+  after.begin("own");
+  assert.equal(kept.size, 0, "to start anew forgets the ring too");
+});
+
 /** Another landlord's desk, as a visitor adds it. */
 const quay = { key: "quayside", url: "https://quay.example/swap/", name: "Quayside Homes", prefix: "QS", areas: { quay: "Quayside" }, takesRings: true };
 

@@ -66,7 +66,7 @@ export class SettingsDialog {
         // Local servers want some key in the header, although they do not check it.
         await this.room.useOwnModel({ ...wanted, key: wanted.key || "local" });
         this.dialog.close();
-        this.onSaved(this.room.connection);
+        this.onSaved(`${this.room.connection} Nothing has gone there yet, so your next message shows whether it answers.`);
       } catch (error) { tell(String(error.message || error), "warn"); }
     };
     this.dialog = h("dialog", { class: "sheet max-w-xl", "aria-labelledby": "settings-title" },

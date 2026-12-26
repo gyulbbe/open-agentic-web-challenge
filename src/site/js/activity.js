@@ -3,7 +3,7 @@
 // agent did what, as it happens.
 
 import { h, fill } from "../lib/dom.js";
-import { count } from "../lib/numbers.js";
+import { count, shares } from "../lib/numbers.js";
 
 const PEOPLE = { front_door: "The front door", door_knocker: "The door knocker", card_reader: "The card reader", go_between: "The go-between" };
 const DEEDS = {
@@ -88,6 +88,14 @@ export class Activity {
     if (quiet && this.steps.lastElementChild?.textContent === text) return;
     this.steps.append(h("li", { class: quiet ? "pl-4 text-soft" : "" }, text));
     this.steps.scrollTop = this.steps.scrollHeight;
+  }
+
+  /** Say what had gone out before this page was loaded anew. Of that the tab keeps the names of the sites. */
+  before(names) {
+    if (!names.length) return;
+    this.count += names.length;
+    this.showCount();
+    this.left.append(h("li", { class: "border-l-4 border-line pl-3" }, h("strong", {}, "Before the reload"), h("span", { class: "block" }, `${count(names.length, "message")}: ${shares(names)}. This page no longer has their words.`)));
   }
 
   /** Write down something that goes to another site. */

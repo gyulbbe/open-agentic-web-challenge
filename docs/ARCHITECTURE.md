@@ -146,8 +146,10 @@ receipt, send a broken list, or never answer. [`visits.test.mjs`](../tests/visit
 ## When the host loses a file
 
 The page is a hundred small files, the same ones as in this repository, so anybody can read them in a browser too. But a browser runs none of
-them when a single one is missing, and every host has bad moments. GitHub Pages answered "503" for one of ours when the organisers' check
-opened the page. So all our pages, and every desk that the kit makes, help themselves:
+them when a single one is missing, and every host has bad moments. We opened our pages 56 times from a machine at GitHub. Of some 2,200 files
+that GitHub Pages did not have at hand, it refused one with a "503". That sounds rare, but the first visitor in a while asks for a hundred such
+files, and twice it has hit the organisers' check, which then calls the site down. So all our pages, and every desk that the kit makes, help
+themselves:
 
 - [`start.js`](../src/lib/start.js) asks for all files at once, up to three times for each, and then starts the page. The browser no
   longer finds them one after another. When a host takes 0.2 seconds for each file, the assistant is ready after 1.5 seconds instead of 3,
@@ -172,8 +174,10 @@ The page asks before each of the first three, every time, also when a desk happe
 alone would not ask in that case, because it compares origins.
 
 The visitor's card stays in the tab. It outlasts a reload, and signing in at a model provider, because the page keeps it in the tab's session storage
-([`keep-card.js`](../src/site/js/keep-card.js)), together with the addresses of the doors that the visitor has added. The browser empties that when the
-tab closes. The lists, the rings and the signatures are not kept.
+([`keep-card.js`](../src/site/js/keep-card.js)), together with the addresses of the doors that the visitor has added and the names of the sites to which
+something has gone. Once a landlord has taken a ring in, the page keeps that ring too, with its signatures and its receipt, so the reference and the link for
+the other households are still there after a reload. The browser empties all of it when the tab closes. The lists, the notes and a ring that nobody has taken
+in yet are not kept.
 
 The landlord's own window asks for the tenant's name and tenancy number, and waits for three minutes. The page that opened it gets back a reference
 and a date, nothing else. Between two web addresses the browser enforces that. Our five sites share one address on

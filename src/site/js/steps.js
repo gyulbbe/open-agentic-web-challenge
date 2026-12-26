@@ -238,20 +238,22 @@ export class Steps {
   // --- 5 ------------------------------------------------------------------------------
 
   handIn() {
-    const { papers, receipt, landlord, byYourself, isHandedIn } = this.notebook;
+    const { papers, receipt, handedIn, stands, landlord, byYourself, isHandedIn } = this.notebook;
     const { line, body } = this.parts[4];
     line.textContent = papers?.sealed && !isHandedIn ? "ready" : receipt?.reference ?? "";
     const taken = receipt && h("div", { class: "border-l-4 border-good bg-sunk p-4" }, h("p", { class: "font-display text-2xl" }, receipt.reference), h("p", {}, `${receipt.by === "email" ? `Your email brings the ring to ${receipt.name}` : `${receipt.name} took your ring in on ${dayWords(receipt.received)}`}.${receipt.reply_by ? ` It answers by ${dayWords(receipt.reply_by)}.` : ""}`));
+    const forTheOthers = (ring) => [
+      h("p", {}, "Each of the other households hands the same ring in to its own landlord. Send them the link: it brings every signature along."), this.linkButtons(ring),
+      h("p", { class: "text-sm" }, "Nobody moves yet. Every landlord in the ring has to agree in writing first."),
+    ];
     if (!papers?.sealed) {
-      fill(body, taken, h("p", {}, receipt ? `You have changed your card since then. The ring that ${receipt.name} has still says what it said before, so tell them about it.` : "Nothing to hand in yet. Every household has to say yes first."));
+      fill(body, taken, stands ? forTheOthers(handedIn) : h("p", {}, receipt ? `You have changed your card since then. The ring that ${receipt.name} has still says what it said before, so tell them about it.` : "Nothing to hand in yet. Every household has to say yes first."));
       return;
     }
     fill(body,
       isHandedIn ? taken : h("p", {}, landlord ? `${landlord.name} opens its own window for this. You type your name and tenancy number there, not here. It waits for three minutes.` : `${byYourself} It travels as a link or on paper.`),
       receipt && !isHandedIn ? h("p", {}, `${receipt.name} still has your earlier ring under ${receipt.reference}. Tell them that this one takes its place.`) : null,
       h("p", {}, `What goes along: ring ${papers.code}, its ${papers.ring.homes.length} home numbers, what each home is like, the dates and ${papers.yeses.length} signatures. No names.`),
-      h("p", {}, "Each of the other households hands the same ring in to its own landlord. Send them the link: it brings every signature along."),
-      this.linkButtons(papers.ring),
-      h("p", { class: "text-sm" }, "Nobody moves yet. Every landlord in the ring has to agree in writing first."));
+      forTheOthers(papers.ring));
   }
 }

@@ -216,10 +216,12 @@ export class ChatPanel {
 
   /**
    * What went wrong, for the visitor. The runtime's messages say already what a provider
-   * answered, and what to do about it. An answer that breaks off has only the browser's words.
+   * answered, and what to do about it. An answer that breaks off has only the browser's words,
+   * and what the runtime says about an address where nobody answers is for whoever runs it.
    */
   static explain(error) {
     const why = String(error?.message || error).replace("⚙ ", "");
+    if (error?.code === "LLM_NETWORK_ERROR") return `Nothing answers at ${/ router at (\S+?)\.?(?:\s|$)/.exec(why)?.[1] ?? "your provider's address"}. Are you online, and is the address right? You see it under AI model settings.\n\nFor whoever runs that service: ${why}`;
     const broken = /^(?:network error|load failed|error in input stream|(?:the )?network connection was lost)\.?$/i.test(why);
     return `That did not work. ${broken ? "The connection broke off in the middle of an answer. Please try again." : why}`;
   }

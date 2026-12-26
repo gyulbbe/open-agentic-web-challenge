@@ -189,7 +189,7 @@ const ASKS = [
   ["what", any(
     /^\W*(?:(?:hi|hello|hey|hiya|yo|howdy|good (?:morning|afternoon|evening|day)|hallo|hola|bonjour|ciao|olá|hej|hei|merhaba|cześć|dzień dobry|guten tag|there|all|everyone|everybody|again|to you|how are you|what['’]s up)(?:[\s\p{P}\p{S}]+|$))+$/,
     /\b(?:just|only) (?:saying|wanted to say|came to say|popped in to say) (?:hi|hello)\b/,
-    /\bwhat(?:['’]s| is| are) (?:this|round the houses|a (?:home |house )?(?:ring|swap)|rings|the (?:point|idea)|a mutual exchange|swapping|going on)\b|\bwtf\b|\bwhat am i (?:looking at|seeing|doing)\b|\blast (?:person|household|one|home|family)\b.*\bring\b|\bdifference between\b.*\brings?\b|\bwho are you\b|\bwhat (?:can|do) (?:you|i) (?:do|ask(?: you)?)(?: here| for me| with this)?\W*$|\bwhat is it for\b/,
+    /\bwhat(?:['’]s| is| are) (?:this|round the houses|a (?:home |house )?(?:ring|swap)|rings|the (?:point|idea)|a mutual exchange|swapping|going on)\b|\bwtf\b|\bwhat am i (?:looking at|seeing|doing)\b|\blast (?:person|household|one|home|family)\b.*\bring\b|\bdifference between\b.*\brings?\b|\bwho are you\b|\bwhat (?:(?:else )?can|do) (?:you|i) (?:do|ask(?: you)?)(?: here| for me| with this)?\W*$|\bwhat is it for\b/,
     /\bwhat (?:\w+ )?does (?:this|it|the (?:page|site|app))(?: page| site| app)?(?: \w+)? do\b|\btell me (?:more )?about (?:this|the|your) (?:project|page|site|website|demo|app|idea)\b|\bintroduce yourself\b|\bwhat (?:have|did) you (?:made?|built|build)\b|\b(?:tour|overview|summary|summari[sz]e|one sentence)\b(?!.*\b(?:flat|home|house|ring|notes?|lists?|cards?)\b)/,
     /^\W*(?:help|help me|info|about|explain|test|testing)\W*$/,
   )],

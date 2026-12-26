@@ -3,7 +3,7 @@
 // website actions, and nothing in here talks to a model or to another site.
 
 import { areaKey } from "../lib/areas.js";
-import { MOST_RINGS, RingFinder } from "../lib/ring-finder.js";
+import { checkMove, MOST_RINGS, RingFinder } from "../lib/ring-finder.js";
 import { dayWords, today, toDate } from "../lib/dates.js";
 import { count, countWord } from "../lib/numbers.js";
 import { accessWords, bedWords, blankCard, cardProblems, copyCard, fromTable, homeLine, homeWords, isHomeNumber, leftOpen, LONGEST_LIST, NO_NUMBER, openQuestions, parseValue, readField, SOFT_TOPICS, wantsLine, writeField } from "../lib/swap-card.js";
@@ -52,9 +52,8 @@ export class Notebook extends EventTarget {
     /** What the visitor has read about this page, and whether they have just asked about it. */
     this.explained = new Set();
     this.curious = false;
-    /** Whether the page has asked for the visitor's home, and to which sites something has gone. */
+    /** Whether the page has asked for the visitor's home. */
     this.invited = false;
-    this.sent = [];
     this.begin();
   }
 
@@ -80,6 +79,8 @@ export class Notebook extends EventTarget {
     this.adverts = [];
     this.answers = [];
     this.gone = new Set();
+    /** Who has said no to a ring, with their home and their words. */
+    this.noes = [];
     /** The fields that the visitor's last message filled in, and what they have turned down: rings with their codes, and questions to a landlord. */
     this.lastNoted = [];
     this.turnedDown = new Map();
@@ -97,21 +98,27 @@ export class Notebook extends EventTarget {
     /** Signed papers that a change to the card has made useless. Changing it back makes them good again. */
     this.former = null;
     this.receipt = null;
+    /** The ring that the visitor's landlord has, as its link carries it, and whether it still says what the card says. */
+    this.handedIn = null;
+    this.stands = false;
+    /** The names of the sites to which something has gone, once for each message. */
+    this.sent = [];
     this.signers = new Map();
     this.finder = null;
     this.changed("begin");
   }
 
-  /** What the visitor has said about themselves, and the doors that they have added, for keep-card.js. */
+  /** What the visitor has said about themselves, where something has gone, the ring that their landlord has, and the doors that they have added, for keep-card.js. */
   remember() {
-    const { who, language, card, facts, said } = this;
-    return { who, language, card, facts, said, doors: Object.values(this.desks).filter((desk) => desk.slugs).map(({ url }) => url) };
+    const { who, language, card, facts, said, sent, receipt, handedIn } = this;
+    return { who, language, card, facts, said, sent, receipt, handedIn, doors: Object.values(this.desks).filter((desk) => desk.slugs).map(({ url }) => url) };
   }
 
   /** Go on with a card that `remember` has given away before. */
-  recall({ who, language, card, facts, said }) {
+  recall({ who, language, card, facts, said, sent = [], receipt = null, handedIn = null }) {
     this.begin(who);
-    Object.assign(this, { language, facts, said, card: { ...this.card, ...card } });
+    Object.assign(this, { language, facts, said, sent, receipt, handedIn, card: { ...this.card, ...card } });
+    this.stands = Boolean(handedIn) && this.isStill(handedIn);
     this.refresh();
     this.changed("card");
   }
@@ -167,8 +174,9 @@ export class Notebook extends EventTarget {
     const { areas } = this.card.wants;
     for (const { field, value, quote } of kept) {
       // "We'd take Millrace too" adds an area to the others. It does not replace them.
-      const more = adds && field === "want_areas" && areas?.length && value?.length;
-      writeField(this.card, field, more ? [...new Set([...areas, ...value])] : value);
+      // Whoever would move anywhere still would.
+      const more = adds && field === "want_areas" && areas && value;
+      writeField(this.card, field, !more ? value : areas.length && value.length ? [...new Set([...areas, ...value])] : []);
       this.facts = [...this.facts.filter((one) => one.field !== field), ...(value === null ? [] : [{ field, value, quote }])];
     }
     this.giveWay(kept.map((one) => one.field));
@@ -215,14 +223,16 @@ export class Notebook extends EventTarget {
    * as a higher limit for the rent, leaves every yes as it is.
    */
   cardChanged(byHand = false) {
-    const { receipt } = this;
+    const { receipt, handedIn, stands } = this;
     const papers = this.papers ?? (this.former?.mine === this.myHome ? this.former : null);
     this.papers = papers;
     this.refresh();
     const holds = papers && papers.mine === this.myHome && (papers.broken || this.stillFits(papers.ring));
     if (papers) this.former = papers.sealed && !holds ? papers : null;
     if (papers && !holds) { this.papers = null; this.refresh(); }
-    if (papers && !holds) this.effect = receipt?.code === papers.code ? `The ring that ${receipt.name} has still says what your card said before, so tell them about it.` : "The others said yes to what your card said before, so they have to be asked again.";
+    this.stands = Boolean(handedIn) && this.isStill(handedIn);
+    if (stands && !this.stands) this.effect = `The ring that ${receipt.name} has still says what your card said before, so tell them about it.`;
+    else if (papers && !holds) this.effect = "The others said yes to what your card said before, so they have to be asked again.";
     else if (papers?.sealed) this.effect = "The ring still fits, so every yes still counts.";
     this.changed("card", { byHand });
   }
@@ -231,8 +241,19 @@ export class Notebook extends EventTarget {
   stillFits({ moves, window }) {
     const { id, from, to } = this.card;
     const move = moves.find((one) => one.from === id);
-    if (!move || !this.finder || (from && from > window.from) || (to && to < window.to)) return false;
-    return this.finder.movesOf(this.finder.index.get(id)).some((one) => one.kind === "ready" && this.finder.cards[one.to].id === move.to);
+    if (!move || (from && from > window.from) || (to && to < window.to)) return false;
+    if (this.finder?.index.has(move.to)) return this.finder.movesOf(this.finder.index.get(id)).some((one) => one.kind === "ready" && this.finder.cards[one.to].id === move.to);
+    // After a reload the lists are gone. The ring that the landlord has says what its homes are like.
+    // A door that the visitor has added comes back later, and its house rules with it.
+    const target = this.cardOf(move.to);
+    const { rules } = this.desks[target?.desk] ?? {};
+    return Boolean(target) && checkMove(this.card, target, rules).every(({ topic, ok }) => ok || (topic === "rules" && !rules));
+  }
+
+  /** Does the ring that the landlord has still say what the card says? */
+  isStill({ ring, homes }) {
+    const mine = homes.find((one) => one.id === this.card.id);
+    return Boolean(mine) && JSON.stringify({ id: mine.id, home: mine.home }) === this.myHome && this.stillFits(ring);
   }
 
   /** "On second thoughts, at least two bedrooms", from somebody who wanted one: the other end of the wish goes, and does not stand against the new one. */
@@ -530,6 +551,7 @@ export class Notebook extends EventTarget {
   /** The rings to talk about now, the most important first: the one that everybody has been asked about, or those that are possible. */
   get talkedOf() {
     if (this.papers && !this.papers.broken) return [this.papers.ring];
+    if (this.isHandedIn) return [this.handedIn.ring];
     const mended = (this.mended ?? []).filter((ring) => ring.state === "ready");
     return [...mended, ...this.rings.filter((ring) => !mended.some((one) => one.id === ring.id))].map((ring) => this.agreedWindow(ring));
   }
@@ -661,6 +683,7 @@ export class Notebook extends EventTarget {
         papers.answers.set(id, { state: "no", name: actor.name, says: actor.no });
         papers.broken = true;
         this.gone.add(id);
+        this.noes.push({ home: id, name: actor.name, says: actor.no });
         this.changed("said", { id });
         continue;
       }
@@ -692,6 +715,7 @@ export class Notebook extends EventTarget {
 
   /** What a ring link carries: the ring, its homes and the yeses so far. No names. */
   ringForLink(ring = this.papers?.ring || this.best) {
+    if (ring && ring === this.handedIn) return ring;
     if (!ring || !this.finder) return null;
     const homes = ring.homes.map((id) => { const { desk, home } = this.finder.card(id); return { id, desk, home }; });
     const areas = Object.fromEntries(homes.filter(({ home }) => this.areas[home.area]).map(({ home }) => [home.area, this.areas[home.area]]));
@@ -718,19 +742,26 @@ export class Notebook extends EventTarget {
     if (!papers?.sealed || !landlord || receipt?.desk !== landlord.key || code !== papers.code || !/^[\w-]{3,40}$/.test(reference) || this.receipt?.reference === reference) return;
     const day = (date) => (date && toDate(date) === date ? date : null);
     this.receipt = { name: landlord.name, reference, code, received: day(received) ?? today(), reply_by: day(reply_by), by: by === "email" ? by : undefined };
+    Object.assign(this, { handedIn: this.ringForLink(), stands: true });
     this.changed("receipt");
+  }
+
+  /** Remember that something has gone to another site. */
+  goesTo(name) {
+    this.sent.push(name);
+    this.changed("sent");
   }
 
   // --- What comes next ----------------------------------------------------------------------
 
   /** Is the ring on the table the one that the landlord has? After a change to the card it no longer is, and another one can go in. */
   get isHandedIn() {
-    return Boolean(this.receipt) && this.receipt.code === this.papers?.code;
+    return Boolean(this.receipt) && (this.papers ? this.papers.code === this.receipt.code : this.stands);
   }
 
   /** Which of the page's five steps the visitor is on. */
   get step() {
-    if (this.papers?.sealed) return 5;
+    if (this.papers?.sealed || this.isHandedIn) return 5;
     if (this.papers && (!this.papers.broken || this.mended)) return 4;
     if (this.homesSeen) return 3;
     return this.gaps().length ? 1 : 2;
@@ -833,7 +864,8 @@ export class Notebook extends EventTarget {
     const { do: offered, button, say, states, message } = await this.next();
     if (this.justDown) return `${this.justDown} ${say}`;
     const answer = plainAnswer(this.said.at(-1) ?? "");
-    if (answer === "next") return say;
+    // Once the landlord has the ring, an "ok" can only be about that.
+    if (answer === "next" || (answer === "yes" && offered === "done")) return say;
     // A card holds what the visitor has said, and a yes alone says too little.
     if (answer === "yes" && states) return `Then press “${button}”, or say it in your own words, such as “${message}”`;
     if (answer !== "no" || !button) return "";
@@ -893,19 +925,24 @@ export class Notebook extends EventTarget {
     return `You would get ${to}: ${homeWords(this.finder.card(to), this.areas)}. ${others.replace(/^./, (letter) => letter.toUpperCase())}`;
   }
 
+  /** What a home is like: from the lists, or after a reload from the ring that the visitor's landlord has. */
+  cardOf(id) {
+    return this.finder?.card(id) ?? this.handedIn?.homes.find((one) => one.id === id);
+  }
+
   /** One ring in words: the home that the visitor would get, and who gets the others. */
   ringWords({ homes, moves }) {
     const start = homes.indexOf(this.card.id);
     const [{ to: mine }, ...others] = [...moves.slice(start), ...moves.slice(0, start)];
-    return `You would get ${mine}: ${homeWords(this.finder.card(mine), this.areas)}. ${list.format(others.map(({ from, to }) => `${from} gets ${to === this.card.id ? "your home" : to}`))}`;
+    return `You would get ${mine}: ${homeWords(this.cardOf(mine), this.areas)}. ${list.format(others.map(({ from, to }) => `${from} gets ${to === this.card.id ? "your home" : to}`))}`;
   }
 
   describeHome(id) {
-    const card = this.finder?.card(id) || [...this.lists.values()].flatMap((one) => one.homes).find((one) => one.id === id);
+    const card = this.cardOf(id) || [...this.lists.values()].flatMap((one) => one.homes).find((one) => one.id === id);
     if (!card) return null;
     const note = this.notes.get(id);
     return {
-      home: id, landlord: this.desks[card.desk]?.name || "a pasted advert", is: homeLine(card, this.areas), wants: wantsLine(card, this.areas),
+      home: id, landlord: this.desks[card.desk]?.name || "a pasted advert", is: homeLine(card, this.areas), ...(card.wants ? { wants: wantsLine(card, this.areas) } : {}),
       ...(note ? { note_state: { unread: "not read yet", read: "read", aside: `set aside: ${warningWords(note.warnings)}` }[note.state] } : {}),
     };
   }

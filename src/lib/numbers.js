@@ -8,6 +8,12 @@ export const count = (n, one, many = `${one}s`) => `${n.toLocaleString("en-GB")}
 /** A small number as a word, such as "four". */
 export const countWord = (n) => WORDS[n] ?? String(n);
 
+/** "a, b and c" */
+export const joined = (parts) => parts.join(", ").replace(/, ([^,]*)$/, " and $1");
+
+/** How often each name stands in a list: "2 to Harbour Row Homes and 1 to Millrace". */
+export const shares = (names) => joined([...new Set(names)].map((name) => `${names.filter((one) => one === name).length} to ${name}`));
+
 /** An amount without the sign that groups its thousands: "£1,100" is £1100. */
 export const joinThousands = (text) => text.replace(/(?<=\d),(?=\d{3}(?!\d))/g, "");
 

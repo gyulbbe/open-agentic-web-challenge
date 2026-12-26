@@ -4,7 +4,7 @@
 // small model never has to count, plan or guess. When a helper's job ends with a result, that
 // result is "final": its "say" goes to the front agent as it stands.
 
-import { count } from "./lib/numbers.js";
+import { count, joined, shares } from "./lib/numbers.js";
 import { languageName } from "./lib/language.js";
 import { FIELDS, isHomeNumber } from "./lib/swap-card.js";
 import { NO_SENSE, WARNINGS, warningWords } from "./lib/quotes.js";
@@ -19,7 +19,6 @@ const YEAR = 2027;
 const A_FEW = 3;
 const text = (description, maxLength = 200) => ({ type: "string", maxLength, description });
 const nothing = { type: "object", properties: {}, additionalProperties: false };
-const joined = (parts) => parts.join(", ").replace(/, ([^,]*)$/, " and $1");
 
 /**
  * One property for each fact, with the words that state it and the value they mean. Models
@@ -62,16 +61,25 @@ export function actionsFor(notebook, laws) {
 
   /** The rings on the table, short enough for a small model. Once everybody has signed one, that is the only one that counts. */
   const ringReport = async () => {
-    const signed = notebook.papers?.sealed ? { said: "everybody in it has said yes" } : {};
+    const signed = notebook.papers?.sealed || notebook.isHandedIn ? { said: "everybody in it has said yes" } : {};
     const rings = await Promise.all(notebook.talkedOf.slice(0, 3).map(async (ring) => ({ ring: await ringCode(ring), homes: ring.homes.length, moves: notebook.ringWords(ring), dates: `${ring.window.from ?? "any day"} to ${ring.window.to ?? "any day"}`, ...signed })));
     const aside = notebook.aside.map(({ code }) => code);
     return { possible_rings: notebook.talkedOf.length, best_rings: rings, ...(aside.length ? { set_aside_by_the_visitor: aside } : {}) };
   };
 
+  /** Who said what to the last ring, and who said no to one before. */
+  const answers = () => {
+    const { papers, noes, isHandedIn } = notebook;
+    if (!papers) return isHandedIn ? "Everybody in the ring that was handed in has said yes." : "Nobody has said yes or no yet, because no ring was put to anybody.";
+    const before = noes.filter(({ home }) => !papers.answers.has(home)).map(({ home, name, says }) => ({ home, name, said: "no, to an earlier ring", words: says }));
+    return [...[...papers.answers].map(([home, one]) => ({ home, name: one.name || "not known yet", said: one.state, words: one.says })), ...before];
+  };
+
   /** What the visitor's landlord has, once a ring is handed in. */
-  const handedIn = () => {
+  const handedIn = async () => {
     const { name, code, reference, reply_by: day } = notebook.receipt;
-    return { handed_in: { ring: code, to: name, reference, ...(day ? { answers_by: day } : {}), ...(notebook.isHandedIn ? {} : { out_of_date: "The visitor has changed their card since then, so they have to tell that landlord." }), signatures: "That landlord's own window checked every signature again before it gave out the reference.", others: "Each of the other households hands the same ring in to its own landlord." } };
+    const now = notebook.isHandedIn ? { next: (await notebook.next()).say } : { out_of_date: "The visitor has changed their card since then, so they have to tell that landlord." };
+    return { handed_in: { ring: code, to: name, reference, ...(day ? { answers_by: day } : {}), signatures: "That landlord's own window checked every signature again before it gave out the reference.", ...now } };
   };
 
   /** What the reader has set aside, and why. Code words it, because the note itself may say anything. */
@@ -84,7 +92,7 @@ export function actionsFor(notebook, laws) {
   /** How many messages have gone to which site. The page lists them word for word. */
   const whatWent = () => {
     const { sent } = notebook;
-    return sent.length ? `So far ${count(sent.length, "message has", "messages have")} left this page: ${joined([...new Set(sent)].map((name) => `${sent.filter((one) => one === name).length} to ${name}`))}. ` : "";
+    return sent.length ? `So far ${count(sent.length, "message has", "messages have")} left this page: ${shares(sent)}. ` : "";
   };
 
   /** The next note for the reader, or what the whole pile came to. */
@@ -141,9 +149,9 @@ export function actionsFor(notebook, laws) {
           visitor: { home: notebook.card.id, ...notebook.cardWords() },
           homes: homes.map((id) => String(id).trim().toUpperCase()).filter(isHomeNumber).map((id) => notebook.describeHome(id) || { home: id, is: "not on any list that came in" }),
           lists: doors(),
-          ...(notebook.finder ? await ringReport() : {}),
-          ...(notebook.receipt ? handedIn() : {}),
-          answers: notebook.papers ? [...notebook.papers.answers].map(([home, one]) => ({ home, name: one.name || "not known yet", said: one.state, words: one.says })) : "Nobody has said yes or no yet, because no ring was put to anybody.",
+          ...(notebook.finder || notebook.isHandedIn ? await ringReport() : {}),
+          ...(notebook.receipt ? await handedIn() : {}),
+          answers: answers(),
           // Nothing comes after the last sentence, because a small model repeats that too.
           answer: `${notebook.foreign && `Write ${notebook.foreign} only. `}Answer the visitor's question from these facts, in one to three short sentences.${offer && ` Then end with this: ${offer}`}`,
         };

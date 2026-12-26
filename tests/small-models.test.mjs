@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { ChatPanel } from "../src/lib/assistant/chat-panel.js";
 import { fit, forgive, loopAt, sideBySide } from "../src/lib/assistant/small-models.js";
 import { validateData } from "../vendor/agentic-web/runtime/actions.js";
+import { ProviderError } from "../vendor/agentic-web/runtime/provider-error.js";
 import { ProviderHttpError } from "../vendor/agentic-web/runtime/provider-http-error.js";
 
 const text = { type: "string" };
@@ -173,6 +174,12 @@ test("a web page at the address is no model, and the visitor hears that", async 
   assert.equal(ChatPanel.explain(error), "That did not work. This address does not answer like a provider of models. Open AI model settings and check it.");
   assert.equal(ChatPanel.explain(new TypeError("network error")), "That did not work. The connection broke off in the middle of an answer. Please try again.");
   assert.equal((await llm.chat({ messages: [] })).content, "", "a model may well say nothing");
+});
+
+test("an address where nobody answers is named in plain words, before the technical ones", () => {
+  const at = (router) => ChatPanel.explain(ProviderError.friendly(new TypeError("Failed to fetch"), router, "https://swap.example/"));
+  assert.match(at("https://nobody.example/v1"), /^Nothing answers at nobody\.example\. Are you online, and is the address right\? You see it under AI model settings\.\n\nFor whoever runs that service: .*\(CORS\)\.$/);
+  assert.match(at("http://localhost:11434/v1"), /^Nothing answers at localhost:11434\. .*\n\nFor whoever runs that service: .* OLLAMA_ORIGINS, then restart Ollama\./);
 });
 
 test("what a provider refuses is told in the provider's own words", () => {
