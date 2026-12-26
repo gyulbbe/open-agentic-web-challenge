@@ -1,28 +1,29 @@
 // "Dopiero od marca" and "bis Ende Mai": the month that a text names, in the languages that this
-// site knows. Nobody has to list the names. The browser has them.
+// site knows. The browser has the names in most of them, and this file has the others.
 
 import { saysNot } from "./not.js";
 import { evenly } from "./spelling.js";
 
-const LANGUAGES = "en de fr es pt ca gl it nl pl ro tr az sv da nb is fi et cs sk hr sl sr mk hu lt lv sq cy ga eu uk ru bg el he ar fa ur ps hi mr ne bn pa gu ta te kn ml si ko ja zh vi th am hy ka id sw so fil".split(" ");
+const LANGUAGES = "en de fr es pt ca it nl pl ro tr az sv da nb fi et cs sk hr sl sr hu lt lv uk ru bg el he ar fa ur hi mr bn pa gu ta te kn ml ko ja zh vi th am id sw fil".split(" ");
 const LETTER = "[\\p{L}\\p{M}]";
 /**
- * What the browser does not list: "w czerwcu", "в июне", "u junu", and the months of Beirut, Rabat
- * and Diyarbakır. One line for each month. A "~" stands for any ending, and "$" for the end of a word.
+ * What the browser does not list: "w czerwcu", "в июне", "u junu", the months of Beirut, Rabat and
+ * Diyarbakır, and those of 13 languages from Welsh to Sinhala, whose names Chrome has not got. One
+ * line for each month. A "~" stands for any ending, and "$" for the end of a word.
  */
 const OTHER_FORMS = `
-  ledn(?:u|em), stycz~, siječ~, січн~, sausį, sausyje, janvār~, jaanuar~, januar~, јануар~, oca[kğ][ıa]~, ιανουάρ~, γενάρ~, كانون ال?ثاني, جانفي, (?:çileya|kanûna) paşîn~, rêbendan~, کانوونی دووەم, იანვ~, urtarril~, tháng (?:giêng|một)$
-  veljač~, лютому, vasarį, vasaryje, februār~, veebruar~, februar~, фебруар~, φεβρουάρ~, φλεβάρ~, şuba[td]~, شباط, فيفري, sibat~, reşemî~, شوبات, თებერვ~, otsail~, tháng hai$
-  marc(?:i|u|om|em)$, ožuj~, берез(?:н|ень)~, kovą, martā, μάρτ~, اذار, adar[êa]?$, مانگی ئازار, მარტ(?:ი|ს|ის|იდან|ამდე|ში)$, martxo~, mh?árta~, (?:bulan|mulai|hingga|dari|pada) mac$, tháng ba$
-  dubn~, kwietni~, travnj~, квітн[іяюе]~, balandį, balandyje, aprīl~, άπρίλ~, απρίλ~, نيسان, افريل, nîsan~, avrêl~, نیسان, აპრილ~, apiril~, aibreá[in]~, ഏപ്രി[ൽല]~, ஏப்ரல~, tháng tư$
-  květnu, máj[aiu]$, májom$, мај(?:а|у|ем)?$, svibn~, sviban~, травн[іяюе]~, мае$, geguž~, maij~, mai(?:ks|s|st|ni)$, μα[ΐϊίι]ο~, μάη~, ايار, ماي$, gulan[êa]?$, ئایار, მაის~, മെയ്, मे(?= ?(?:महि|पासून|पर्यंत|देखि|सम्म|मा|को|मध्ये|च्या)), મે(?=ના|માં|થી|ની), maiatz~, bh?ealtaine, may(?:ın|da|dan)$, tháng năm$
-  červn(?:u|em)$, czerwcu, czerwcem, jún(?:a|i|om|u)$, lipnj~, червн~, июн[яею]~, јун(?:а|у|и|ом)?$, biržel~, jūnij~, juuni~, ιούν~, حزيران, جوان, hezîran~, pûşper~, حوزەیران, حزیران, jun[au]$, ივნის~, ജൂണ~, ஜூன(?!ிய)~, ಜೂನ(?!ಿಯ)~, జూన(?!ియ)~, जून(?!\\p{M}), जुन(?=मा|देखि|सम्म|को| महि), জুন(?!ি)~, જૂન(?!\\p{M}), ekain~, mh?eitheamh~, fehefin, iyun~, (?:bulan|mulai|hingga|dari|pada) jun$, tháng sáu$
-  červenc~, lipcu, lipcem, júl(?:a|i|om|u)$, srpnj~, липн~, июл[яею]~, јул(?:а|у|и|ом)?$, liep(?:ą|os|oje)$, jūlij~, juuli~, ιούλ~, تموز, جويلية, يوليوز, tîrmeh~, temûz~, تەممو?وز, julu$, (?<=(?:od|do|pre|posle|kraja|krajem|početkom|sredinom) )jula$, ივლის~, ജൂലൈ~, uztail~, iúil, orffennaf, gorffenaf, iyul~, julai, tháng b[ảẩ]y$
-  srpnu, sierpn~, kolovoz~, серпн~, август~, rugpj~, august~, αύγουστ~, αυγούστ~, شهر اب, غشت, اوت, tebax~, gelawêj~, مانگی ئاب, აგვისტ~, ഓഗസ്റ്റ~, ആഗസ്റ്റ~, ஆகஸ்ட~, abuztu~, lúnasa, avqust~, ogos, tháng tám$
-  zářím, wrześni~, septembr~, септембр~, rujn~, вересн~, rugsėj~, σεπτέμβρ~, σεπτεμβρ~, ايلول, شتنبر, îlon~, rezber~, ئەیلوو?ل, სექტემბ~, സെപ്റ്റംബ~, செப்டம்ப~, செப்டெம்ப~, irail~, mh?eán fómhair, fedi$, sentyabr~, سېپتمبر, tháng chín$
-  říjn~, październ~, okt[oó]br~, октобр~, жовтн~, spalį, spalyje, oktoobr~, οκτώβρ~, οκτωβρ~, تشرين ال?اول, cotmeh~, kewçêr~, تشرینی یەکەم, ოქტომბ~, ഒക്ടോബ~, அக்டோப~, urri(?:a|an|aren|ko|tik)$, dh?eireadh fómhair, oktyabr~, tháng mười(?! (?:một|hai))$
-  novembr~, новембр~, studeno(?:g|ga|m)$, lapkri~, νοέμβρ~, νοεμβρ~, تشرين ال?ثاني, نونبر, mijdar~, sermawez~, تشرینی دووەم, ნოემბ~, നവംബ~, நவம்ப~, azaro~, samh(?:ain|na)~, dachwedd, noyabr~, tháng mười một$
-  prosinc~, aralı[kğ]~, grudniu, grudniem, decembr~, децембр~, груд(?:ень|ня|ні|нем|ню)$, gruod~, detsembr~, δεκέμβρ~, δεκεμβρ~, كانون ال?اول, دجنبر, (?:çileya|kanûna) pêşîn~, berfanbar~, کانوونی یەکەم, დეკემბ~, ഡിസംബ~, டிசம்ப~, abendu~, nolla?i?g~, ragfyr, dekabr~, disember, tháng (?:mười hai|chạp)$
+  ledn(?:u|em), stycz~, siječ~, січн~, sausį, sausyje, janvār~, jaanuar~, januar~, јануар~, oca[kğ][ıa]~, ιανουάρ~, γενάρ~, كانون ال?ثاني, جانفي, (?:çileya|kanûna) paşîn~, rêbendan~, کانوونی دووەم, იანვ~, urtarril~, tháng (?:giêng|một)$, xaneiro, janúar~, janar~, ionawr, eanáir~, جنوري, ජනවාරි~, հունվար~, jannaayo, janaayo
+  veljač~, лютому, vasarį, vasaryje, februār~, veebruar~, februar~, фебруар~, φεβρουάρ~, φλεβάρ~, şuba[td]~, شباط, فيفري, sibat~, reşemî~, شوبات, თებერვ~, otsail~, tháng hai$, febreiro, febrúar~, shkurt~, chwefror, fh?eabhra~, فې?بروري, फेब्रुअरी~, පෙබරවාරි~, փետրվար~, febraayo
+  marc(?:i|u|om|em)$, ožuj~, берез(?:н|ень)~, kovą, martā, μάρτ~, اذار, adar[êa]?$, مانگی ئازار, მარტ(?:ი|ს|ის|იდან|ამდე|ში)$, martxo~, mh?árta~, (?:bulan|mulai|hingga|dari|pada) mac$, tháng ba$, [mf]awrth, මාර්තු~, մարտ~, maarso
+  dubn~, kwietni~, travnj~, квітн[іяюе]~, balandį, balandyje, aprīl~, άπρίλ~, απρίλ~, نيسان, افريل, nîsan~, avrêl~, نیسان, აპრილ~, apiril~, aibreá[in]~, ഏപ്രി[ൽല]~, ஏப்ரல~, tháng tư$, prill~, ebrill, अप्रिल~, අප්‍?රේල්~, ապրիլ~, abriil
+  květnu, máj[aiu]$, májom$, мај(?:а|у|ем)?$, svibn~, sviban~, травн[іяюе]~, мае$, geguž~, maij~, mai(?:ks|s|st|ni)$, μα[ΐϊίι]ο~, μάη~, ايار, ماي$, gulan[êa]?$, ئایار, მაის~, മെയ്, मे(?= ?(?:महि|पासून|पर्यंत|देखि|सम्म|मा|को|मध्ये|च्या)), મે(?=ના|માં|થી|ની), maiatz~, bh?ealtaine, may(?:ın|da|dan)$, tháng năm$, maí$, مۍ$, මැයි~, մայիս~, maayo
+  červn(?:u|em)$, czerwcu, czerwcem, jún(?:a|i|om|u)$, lipnj~, червн~, июн[яею]~, јун(?:а|у|и|ом)?$, biržel~, jūnij~, juuni~, ιούν~, حزيران, جوان, hezîran~, pûşper~, حوزەیران, حزیران, jun[au]$, ივნის~, ജൂണ~, ஜூன(?!ிய)~, ಜೂನ(?!ಿಯ)~, జూన(?!ియ)~, जून(?!\\p{M}), जुन(?=मा|देखि|सम्म|को| महि), জুন(?!ি)~, જૂન(?!\\p{M}), ekain~, mh?eitheamh~, fehefin, iyun~, (?:bulan|mulai|hingga|dari|pada) jun$, tháng sáu$, xuño, júní~, qershor~, [mf]ehefin, जुन$, ජූනි~, հունիս~, juun$
+  červenc~, lipcu, lipcem, júl(?:a|i|om|u)$, srpnj~, липн~, июл[яею]~, јул(?:а|у|и|ом)?$, liep(?:ą|os|oje)$, jūlij~, juuli~, ιούλ~, تموز, جويلية, يوليوز, tîrmeh~, temûz~, تەممو?وز, julu$, (?<=(?:od|do|pre|posle|kraja|krajem|početkom|sredinom) )jula$, ივლის~, ജൂലൈ~, uztail~, iúil, orffennaf, gorffenaf, iyul~, julai, tháng b[ảẩ]y$, xullo, júlí~, korrik~, g?orffennaf, جولای, ජූලි~, հուլիս~, luulyo
+  srpnu, sierpn~, kolovoz~, серпн~, август~, rugpj~, august~, αύγουστ~, αυγούστ~, شهر اب, غشت, اوت, tebax~, gelawêj~, مانگی ئاب, აგვისტ~, ഓഗസ്റ്റ~, ആഗസ്റ്റ~, ஆகஸ்ட~, abuztu~, lúnasa, avqust~, ogos, tháng tám$, ágúst~, gusht~, awst$, اګست, अगस्ट~, අගෝස්තු~, օգոստոս~
+  zářím, wrześni~, septembr~, септембр~, rujn~, вересн~, rugsėj~, σεπτέμβρ~, σεπτεμβρ~, ايلول, شتنبر, îlon~, rezber~, ئەیلوو?ل, სექტემბ~, സെപ്റ്റംബ~, செப்டம்ப~, செப்டெம்ப~, irail~, mh?eán fómhair, fedi$, sentyabr~, سېپتمبر, tháng chín$, shtator~, medi$, سې?پتمبر, सेप्टेम्बर~, සැප්තැම්බර්~, սեպտեմբեր~, sebte?embar
+  říjn~, październ~, okt[oó]br~, октобр~, жовтн~, spalį, spalyje, oktoobr~, οκτώβρ~, οκτωβρ~, تشرين ال?اول, cotmeh~, kewçêr~, تشرینی یەکەم, ოქტომბ~, ഒക്ടോബ~, அக்டோப~, urri(?:a|an|aren|ko|tik)$, dh?eireadh fómhair, oktyabr~, tháng mười(?! (?:một|hai))$, tetor~, hydref$, अक्टोबर~, ඔක්තෝබර්~, հոկտեմբեր~, oktoobar
+  novembr~, новембр~, studeno(?:g|ga|m)$, lapkri~, νοέμβρ~, νοεμβρ~, تشرين ال?ثاني, نونبر, mijdar~, sermawez~, تشرینی دووەم, ნოემბ~, നവംബ~, நவம்ப~, azaro~, samh(?:ain|na)~, dachwedd, noyabr~, tháng mười một$, nóvember~, nëntor~, tachwedd, नोभेम्बर~, නොවැම්බර්~, նոյեմբեր~, noofeembar
+  prosinc~, aralı[kğ]~, grudniu, grudniem, decembr~, децембр~, груд(?:ень|ня|ні|нем|ню)$, gruod~, detsembr~, δεκέμβρ~, δεκεμβρ~, كانون ال?اول, دجنبر, (?:çileya|kanûna) pêşîn~, berfanbar~, کانوونی یەکەم, დეკემბ~, ഡിസംബ~, டிசம்ப~, abendu~, nolla?i?g~, ragfyr, dekabr~, disember, tháng (?:mười hai|chạp)$, dhjetor~, rh?agfyr, डिसेम्बर~, දෙසැම්බර්~, դեկտեմբեր~, diseembar
 `.trim().split("\n").map((forms) => forms.trim().normalize("NFC").replaceAll(", ", "|").replaceAll("~", "").replaceAll("$", `(?!${LETTER})`));
 /** Arabs often leave out the small signs on an alif. */
 const plainAlif = (text) => text.replace(/[أإآ]/g, "ا");

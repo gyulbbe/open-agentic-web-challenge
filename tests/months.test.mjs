@@ -2,6 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { dayBefore, fromOrUntil, monthDay, namesOneMonth } from "../src/lib/months.js";
 
 test("the month from which somebody can move", () => {
@@ -36,4 +37,12 @@ test("a day is the first or the last one when the words say one of them", () => 
 test("whether a text names one month only", () => {
   for (const text of ["Deri në fund të shkurtit", "ab März", "from 1 April", "в марте"]) assert.equal(namesOneMonth(text), true, text);
   for (const text of ["from April until May", "od marca do maja", "some day", ""]) assert.equal(namesOneMonth(text), false, text);
+});
+
+test("months whose names Chrome has not got are on our own list", () => {
+  // Node knows them all, so a list that leaves them to the browser would pass every other test.
+  const source = readFileSync(new URL("../src/lib/months.js", import.meta.url), "utf8");
+  const asked = /const LANGUAGES = "([^"]+)"/.exec(source)[1].split(" ");
+  assert.deepEqual(["gl", "is", "mk", "sq", "cy", "ga", "eu", "ps", "ne", "si", "hy", "ka", "so", "ku"].filter((one) => asked.includes(one)), []);
+  for (const [text, day] of [["o fis Mawrth ymlaen", "2027-03-01"], ["nga shtatori", "2027-09-01"], ["डिसेम्बर देखि", "2027-12-01"], ["ජූනි මාසයේ", "2027-06-01"], ["frá og með ágúst", "2027-08-01"], ["laga bilaabo luulyo", "2027-07-01"], ["սեպտեմբերից", "2027-09-01"]]) assert.equal(monthDay(text), day, text);
 });
