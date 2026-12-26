@@ -41,6 +41,6 @@ jobs:
       - run: npx --yes github:gyulbbe/open-agentic-web-challenge build my-desk
       - run: git clone --depth 1 https://github.com/cognizant-ai-labs/agentic-web
       - run: |
-          node agentic-web/skills/agentify-website/scripts/serve_site.mjs my-desk/site --port 4190 &
+          node agentic-web/skills/agentify-website/scripts/serve_site.mjs my-desk/site --port 8080 &
           sleep 2
-          node agentic-web/conformance/check_site.mjs http://127.0.0.1:4190/ --local-site
+          node agentic-web/conformance/check_site.mjs http://127.0.0.1:8080/ --local-site
