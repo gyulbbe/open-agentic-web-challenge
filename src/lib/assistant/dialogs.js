@@ -60,7 +60,7 @@ export class Dialogs {
       h("dt", { class: "font-bold" }, "They get"), h("dd", {}, goes),
       h("dt", { class: "font-bold" }, "They do not get"), h("dd", {}, not));
     const list = h("ul", { class: "divide-y divide-line border-y-2 border-ink" }, visits.map((visit, i) => {
-      const box = h("input", { type: "checkbox", checked: true, class: "size-5 mt-1 shrink-0 accent-accent" });
+      const box = h("input", { type: "checkbox", name: "visit", checked: true, class: "size-5 mt-1 shrink-0 accent-accent" });
       boxes.set(visit, box);
       return h("li", {}, h("label", { class: "flex gap-3 py-3 cursor-pointer" }, box,
         h("span", { class: "min-w-0" },

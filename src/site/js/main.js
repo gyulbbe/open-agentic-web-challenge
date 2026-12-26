@@ -431,7 +431,7 @@ class Page {
   }
 
   showLaw() {
-    const select = at("#country");
+    const select = at("#law-place");
     const places = new Map();
     // The first record of a country is its main rule and gives the name.
     for (const law of laws) if (!places.has(law.code)) places.set(law.code, law.country);

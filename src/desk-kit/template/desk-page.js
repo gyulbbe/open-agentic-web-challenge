@@ -23,9 +23,9 @@ class DeskPage {
     this.only = null;
     this.list = h("div", { id: "homes", tabindex: "-1" });
     this.count = h("p", { role: "status", class: "font-bold" });
-    this.beds = h("select", { class: "field" }, h("option", { value: "" }, "Any number"), desk.homes.some(({ home }) => home.beds === 0) ? h("option", { value: 0 }, "Studio") : null, [1, 2, 3, 4].map((n) => h("option", { value: n }, bedWords(n))));
-    this.area = h("select", { class: "field" }, h("option", { value: "" }, "All areas"), Object.entries(this.about.areas).map(([slug, label]) => h("option", { value: slug }, label)));
-    this.flat = h("input", { type: "checkbox", class: "size-5 accent-accent" });
+    this.beds = h("select", { name: "bedrooms", class: "field" }, h("option", { value: "" }, "Any number"), desk.homes.some(({ home }) => home.beds === 0) ? h("option", { value: 0 }, "Studio") : null, [1, 2, 3, 4].map((n) => h("option", { value: n }, bedWords(n))));
+    this.area = h("select", { name: "area", class: "field" }, h("option", { value: "" }, "All areas"), Object.entries(this.about.areas).map(([slug, label]) => h("option", { value: slug }, label)));
+    this.flat = h("input", { type: "checkbox", name: "no-steps", class: "size-5 accent-accent" });
     for (const control of [this.beds, this.area, this.flat]) control.addEventListener("change", () => { this.only = null; this.showHomes(); });
     document.addEventListener("desk:found", (event) => { this.only = new Set(event.detail); this.showHomes(); });
   }

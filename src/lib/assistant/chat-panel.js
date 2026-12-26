@@ -32,7 +32,7 @@ export class ChatPanel {
     // Without words this line takes no room, and is still there for a screen reader.
     this.status = h("p", { class: "min-h-6 text-sm text-soft flex items-center gap-2 empty:-mt-3 empty:min-h-0", role: "status" });
     this.hints = h("div", { class: "flex flex-wrap gap-2" });
-    this.input = h("textarea", { class: "chat-input", rows: "2", maxlength: "4000", placeholder, "aria-label": `Message to ${name}`, "data-agent-check": "input" });
+    this.input = h("textarea", { class: "chat-input", name: "message", autocomplete: "off", rows: "2", maxlength: "4000", placeholder, "aria-label": `Message to ${name}`, "data-agent-check": "input" });
     this.button = h("button", { type: "submit", class: "button self-end", "data-agent-check": "send" }, "Send");
     this.voice = h("button", { type: "button", class: "voice-label", onclick: onSettings });
     const form = h("form", { class: "flex gap-2 items-stretch" }, this.input, this.button);

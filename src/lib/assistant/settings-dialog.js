@@ -37,10 +37,11 @@ export class SettingsDialog {
     const report = h("p", { role: "status", class: "min-h-6 font-bold" });
     const tell = (text, kind) => { report.textContent = text; report.className = `min-h-6 font-bold ${kind === "warn" ? "text-warn" : ""}`; };
     const field = (props) => h("input", { class: "field font-mono", autocomplete: "off", spellcheck: "false", ...props });
-    const keyField = field({ type: "password", value: key, placeholder: "Paste a key from your provider", "data-agent-check": "key" });
-    const routerField = field({ type: "url", value: router, placeholder: "https://…/v1" });
-    const modelField = field({ type: "text", value: model, placeholder: "The name your provider uses" });
-    const keep = h("input", { type: "checkbox", checked: KeyStore.isKept, class: "size-5 accent-accent" });
+    // Ids and no names: a field without a name can never end up in an address.
+    const keyField = field({ id: "provider-key", type: "password", value: key, placeholder: "Paste a key from your provider", "data-agent-check": "key" });
+    const routerField = field({ id: "provider-address", type: "url", value: router, placeholder: "https://…/v1" });
+    const modelField = field({ id: "provider-model", type: "text", value: model, placeholder: "The name your provider uses" });
+    const keep = h("input", { type: "checkbox", id: "keep-key", checked: KeyStore.isKept, class: "size-5 accent-accent" });
     const receiver = h("strong", { class: "wrap-anywhere" });
     const fill = (one) => { routerField.value = one.router; modelField.value = one.model; showReceiver(); };
     const showReceiver = () => { receiver.textContent = parse(routerField.value)?.host || "the provider you choose"; };
