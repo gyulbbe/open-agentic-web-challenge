@@ -6,6 +6,7 @@
 import { inOurWords } from "../lib/spelling.js";
 import { HARD_QUESTIONS } from "./hard-questions.js";
 import { PROJECT_QUESTIONS } from "./project-questions.js";
+import { anyDay } from "./when.js";
 import { whyAsked } from "./why-asked.js";
 
 /** "Delete my card" and "start again" want something done, and "do you delete my data?" only wants to know. */
@@ -141,6 +142,9 @@ const AS_MAYA = "Press “Maya” above the picture. She has one bedroom, four f
 
 const A_ROOM_COUNTS = "Give the number that your landlord writes in your papers. A living room with a bed in it usually does not count there, but it says a lot about what you need next.";
 
+/** Whether a pet may come along, as long as nobody knows which home it will be. */
+const petsThere = ({ visitor: { wants } }) => `That depends on the home, and not only on its landlord: each card says whether pets are allowed there. ${/\bpets allowed\b/.test(wants) ? "Yours says that a pet comes along, so I show you only homes that take one." : "As soon as your card says that a pet comes along, I show you only homes that take one."}`;
+
 /** Answers that go before every topic and before the law, because a word in the question would lead astray: "my landlord is private" is not about privacy. */
 export const AT_ONCE = [
   ...HARD_QUESTIONS,
@@ -149,9 +153,8 @@ export const AT_ONCE = [
     "Only a landlord can agree to a swap, so each household hands the signed ring in to its own. If yours has a door here, I can knock there for you. Before that nobody needs to know who it is."],
   [/\bwhat if\b.*\b(?:only|just|nothing but|nowhere but)\b.*\b(?:want|wanted|take|took|look(?:ed)?|like|go for|went for|accept(?:ed)?|consider(?:ed)?)\b|\bwhat if (?:i|we) (?:want(?:ed)?|t[ao]o?ke?|accept(?:ed)?) (?:only|just|nothing but)\b/i,
     "Then say it as a wish, such as “Only Canalside”, and I look again. Fewer rings will fit then. To go back, say “Undo that”."],
-  [/^(?=.*\b(?:harbour row|millrace|saint brigid['’]?s|st\.? brigid['’]?s|canal quarter|landlords?|council|trust|co-?op|union|they)\b)(?!.*\b[A-Z]{2}-\d\d\b).*\b(?:allow|let|permit|accept|take|ok(?:ay)? with|fine with|mind|against|rules?)\b.*\b(?:pets?|cats?|dogs?|animals?)\b(?!.*\bthere\b)|^\W*(?:can|could|may) (?:i|we) (?:bring|keep|take|have)\b.*\b(?:my|our|a|the) (?:\w+ )?(?:pets?|cats?|dogs?|animals?)\b/i,
-    "That depends on the home, and not only on its landlord: each card says whether pets are allowed there. As soon as your card says that a pet comes along, I show you only homes that take one."],
-  [/\b(?:watch|see|try|show|look at|go through|run|start|play|practi[sc]e)\b.*\b(?:somebody|someone|anybody|anyone) else['’]?s?\b(?! (?:want|take|like|sa(?:y|id)|get|agree|move|live)s?\b)/i, AS_MAYA],
+  [/^(?=.*\b(?:harbour row|millrace|saint brigid['’]?s|st\.? brigid['’]?s|canal quarter|landlords?|council|trust|co-?op|union|they)\b)(?!.*\b[A-Z]{2}-\d\d\b).*\b(?:allow|let|permit|accept|take|ok(?:ay)? with|fine with|mind|against|rules?)\b.*\b(?:pets?|cats?|dogs?|animals?)\b(?!.*\bthere\b)/i, petsThere],
+  [/\b(?:watch|see|try|show|look at|go through|run|start|play|practi[sc]e)\b.*\b(?:somebody|someone|anybody|anyone) else['’]?s?\b(?! (?:want|take|like|sa(?:y|id)|get|agree|move|live)s?\b)|\b(?:see|watch|look at) how (?:it|this|that|everything|the (?:page|site|whole thing)) (?:all |actually |really )?(?:works?|goes)\b[^.?!]*\b(?:first\b|before (?:(?:i|we) (?:type|tell|give|enter|fill|put|write|say anything)\b|(?:typing|telling|giving|entering|filling|putting|writing)\b))/i, AS_MAYA],
   [/\bwhy\b.*\b(?:bedrooms?|rent|stairs)\b.*\b(?:not|instead of|rather than)\b.*\b(?:why|reasons?|people|story)\b|\bwhy (?:do(?:es|n['’]?t)?|did(?:n['’]?t)?) (?:you|nobody|no ?one|it) (?:\w+ )?(?:ask|care)\b.*\b(?:why|reasons?)\b|\b(?:ask|care|matter|want to know|interested)\b.*\b(?:why|the reasons?) (?:i|we|somebody|someone|people|tenants?|they)\b.*\b(?:leav(?:e|ing)|mov(?:e|ing)|swap(?:ping)?)\b/i,
     "Every home has a number of bedrooms, and no ring closes without it. Why somebody wants to leave is their own business. No card has a line for it, so nobody here asks."],
   [/\b(?:one|a single|the same|1) (?:\w+ )?(?:model|ai|llm|brain|agent)\b.*\b(?:hats?|costumes?|masks?|pretend\w*|playing|acting|four|all|each|every)\b|\b(?:all|every|each|four|several|the) (?:of )?(?:the |these |those |your )?agents?\b.*\b(?:one|a single|the same|1|several|different|(?:its|their) own|separate|which) (?:\w+ )?(?:models?|ai|llms?|brains?)\b|\b(?:each|every) (?:door|desk|landlord|site|website)\b.*\b(?:separate|own|different|independent) (?:\w+ )?(?:agents?|models?|endpoints?|ai)\b|\bendpoints?\b/i,
@@ -285,6 +288,8 @@ export const AT_ONCE = [
 
 /** What needs no tool, because nothing on the page has to be looked up. */
 export const SMALL_TALK = [
+  // With a ring on the table this is about the next home, and its card tells.
+  [/^\W*(?:(?:and|so|but|then)\W+)*(?:can|could|may|will|would) (?:i|we)(?: be able to)? (?:still )?(?:bring|keep|take|have)\b.*\b(?:my|our|a|the|two|both|three) (?:\w+ )?(?:pets?|cats?|dogs?|animals?)\b/i, petsThere],
   [new RegExp(`^(?!.*\\?)\\W*(?:(?:and|also|well|ok|okay|oh)\\W+)*(?:(?:my|our|the|his|her|their) (?:own )?(?:landlord|council|trust|union|housing (?:association|office|officer))|${PERSON})\\b.*\\b(?:agree[sd]?|(?:said|says?) (?:yes|ok|okay)|(?:is|are|was|were) (?:\\w+ )?(?:fine|ok|okay|happy|in|on board))\\b`, "i"),
     "Good to know. What counts here is the yes that each household signs on its own page. The landlords answer once the ring is handed in."],
   [/^(?!.*\?)\W*(?:(?:and|also|well|ok|okay|oh)\W+)*(?:my|our) (?:\w+ )?(?:partner|wife|husband|girlfriend|boyfriend|mum|mother|dad|father|son|daughter|kids|children|family|sister|brother)\b.*\b(?:agree[sd]?|(?:said|says?) (?:yes|ok|okay)|(?:is|are|was|were) (?:\w+ )?(?:fine|ok|okay|happy|in|on board|keen|excited))\b/i,
@@ -369,6 +374,8 @@ export const SMALL_TALK = [
     "I only ask questions, and I put rings to households. Nobody can be told to move, because every move needs that household's own yes. If you want something asked, say for example “Ask Saint Brigid's Trust: Would SB-19 take four flights of stairs?”"],
   [/\bwhen\b.*\b(?:suits?|like)\b.*\b(?:you|them|everyone)\b|^\W*(?:(?:i|we)(?:['’]m|['’]re| am| are) )?(?:at )?(?:any ?time|flexible|whenever)\b(?!.*\?)|\b(?:don['’]?t|do not) (?:mind|care) when\b/i,
     "Fine. Then any day suits you, and I leave the dates open."],
+  // "As soon as possible", to a card without dates.
+  [{ test: anyDay }, ({ visitor: { dates } }) => (dates === "open" ? "Fine. I leave the dates open then, so that you can move as early as a ring allows." : "The dates on your card stay as they are. To change them, say for example “From March to May”.")],
   [/^\W*(?:(?:hi|hello|hey|good (?:morning|evening|afternoon))\W+)?(?:(?:i|we)(?:['’]d| would)? (?:want|need|like|love|wish|have|hope)|(?:i['’]m|i am|we['’]re|we are) (?:looking|hoping|trying)|help me|can you help|looking) (?:to |for |me |us |with )*(?:an? |my |our |another |new |home |house |council |find )*(?:swap\w*|exchang\w*|mov(?:e|ing)|home|flat|house|place)\b[^?\d]{0,40}\??\W*$/i,
     "Good. I ask a few short questions, one at a time. You can also tell me everything at once: your home, who lives there, and what you need next."],
   [/^(?!.*\b(?:reference|receipt|(?:my|their|his|her) (?:phone |mobile )?number|look at (?:his|her|their|my))\b).*\b(?:phone|mobile|tablet|keyboard|screen ?reader)\b|\bis (?:this|it|the (?:page|site)) accessible\W*$|\bcan (?:(?:my|an?|old|older|elderly) )*(?:nan|gran\w*|mum|mother|dad|father|parents?|neighbours?|people|person|anybody|anyone|everybody|everyone) (?:use|do|manage) (?:this|it)\b/i,

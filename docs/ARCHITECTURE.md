@@ -228,7 +228,7 @@ by the script or by a model.
 | [`hard-questions.js`](../src/site/js/hard-questions.js), [`project-questions.js`](../src/site/js/project-questions.js) | for those who want to know exactly: ranking, signatures, scale, how it was made |
 | [`small-talk.js`](../src/site/js/small-talk.js), [`why-asked.js`](../src/site/js/why-asked.js) | everything around a visit, also what the page cannot know or do |
 
-**The nearest known question.** Patterns only find what somebody foresaw. So the page also keeps [298 questions](../src/site/data/known-questions.json), each
+**The nearest known question.** Patterns only find what somebody foresaw. So the page also keeps [302 questions](../src/site/data/known-questions.json), each
 with the moment of the visit from which it makes sense, and 3,383 other ways to ask them. [`nearby.js`](../src/site/js/nearby.js) compares a message
 with all of them: words, pairs of words and pieces of words, and the rarer one is, the more it counts. When one question is well ahead of the others, the demo voice says
 "I read that as ..." and answers it. When none is, it offers the three nearest ones to press. A visitor's own model gets the answer as
@@ -236,9 +236,14 @@ with all of them: words, pairs of words and pieces of words, and the rarer one i
 [How often it is right](MODELS.md#messages-that-we-had-not-seen)
 
 **Two things in one message.** "After Easter. Does my landlord see any of this?" is an answer and a question. [`asking.js`](../src/site/js/asking.js) splits a
-message into sentences, the card gets the one and [`several.js`](../src/site/js/several.js) answers the other. Somebody who wonders aloud, talks of
-their sister's flat or repeats what the page has just said tells us nothing about their own home. [`remarks.js`](../src/site/js/remarks.js) and
-[`others.js`](../src/site/js/others.js) keep that off the card.
+message into sentences, the card gets the one and [`several.js`](../src/site/js/several.js) answers the other. When the page has an answer to
+only one of two questions, it says which one it leaves open. Somebody who wonders aloud, talks of their sister's flat or repeats what the
+page has just said tells us nothing about their own home. [`remarks.js`](../src/site/js/remarks.js) and [`others.js`](../src/site/js/others.js)
+keep that off the card.
+
+**What a word means depends on what came before.** "April" or "as soon as possible" is a whole answer when the page has just said that the
+card has no dates, and says nothing of a move anywhere else ([`when.js`](../src/site/js/when.js)). "Yes, I have a question" is no yes
+([`agrees.js`](../src/site/js/agrees.js)). And "undo that" takes back what the message just before has changed, and nothing older.
 
 ## Swap Day
 

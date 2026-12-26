@@ -28,7 +28,7 @@ const CODE = /\b[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}\b/;
 const OWN = /\b(?:my|our|(?:i|we)(?:'m|'re|'ve| am| are| have| live| rent| pay| need| want| (?:go|pay) up to))\b/i;
 /** With one of these a country is about its law, and not about its weather. */
 const LAWFUL = /\b(?:laws?|legal|illegal|allowed|rights?|rules?|swap\w*|exchang\w*|tenan\w+|landlords?|rings?|can (?:i|we)|may (?:i|we)|possible|work)\b|^\W*(?:and|what about|how about)\b/i;
-const SHOW_ME = /^\W*(?:(?:ok|okay|just|please|can you|could you|then|now|and)\W+)*(?:show|list|give|find) (?:me |us )?(?:all |only |just )?(?:the|any|some|every|all|which|what|homes|flats)\b/i;
+const SHOW_ME = /^\W*(?:(?:ok|okay|just|only|please|can you|could you|then|now|and)\W+)*(?:show|list|give|find) (?:me |us )?(?:all |only |just )?(?:the|any|some|every|all|which|what|homes|flats)\b/i;
 /** "Don't read the notes" and "nobody should knock" start nothing. */
 const NEGATIVE = /\b(?:\w+n['’]t|(?:do|ca|wo|did|should|must)nt|not|never|no|nobody|without)\b/i;
 /** What asks for nothing but the step on offer. */
@@ -117,14 +117,16 @@ const frontDoor = (isKnown, near) => role("You are the assistant of Round the Ho
     if (wrong) return { text: wrong };
     const { data, tool } = last;
     // What somebody asks beside a fact is not passed over in silence.
-    if (data.also_asked) return { text: `You also asked: “${data.also_asked[0]}” ${NO_ANSWER}\n\n${data.say}` };
+    const open = data.also_asked?.length ? `You also asked: “${data.also_asked[0]}” ${NO_ANSWER}` : "";
+    if (open && data.say) return { text: `${open}\n\n${data.say}` };
     if (/_(?:look_up_rights|explain_page)$/.test(tool)) return { text: orElse(data.say) };
-    if (/_(?:save_card|what_if)$/.test(tool)) return { text: data.say };
+    // The page may hear no fact where this voice has heard one. Then the message is one for the table.
+    if (/_(?:save_card|what_if)$/.test(tool)) return data.say ? { text: data.say } : { calls: [["website_read_table", {}]] };
     if (tool === "website_read_table") {
       if (data.say) return { text: data.say };
       // Nothing is on offer after a ring was handed in, or when somebody only looks round.
       const next = data.answer.split("Then end with this: ")[1] ?? "";
-      if (/^The visitor asks two things/m.test(note)) return { text: next ? `${data.known}\n\n${next}` : data.known };
+      if (/^The visitor asks two things/m.test(note)) return { text: [data.known, open, next].filter(Boolean).join("\n\n") };
       // A name in a French question is no reason to guess what it asks.
       if (!data.homes.length && !saysItself(request) && !["en", "und"].includes(languageOf(request))) return { text: next ? `${NOT_ENGLISH}\n\n${next}` : NOT_ENGLISH };
       const { kind } = asksForFact(next) ?? {};
@@ -163,7 +165,9 @@ const frontDoor = (isKnown, near) => role("You are the assistant of Round the Ho
   // "Can my son and I swap?" is a question, though it says how many people they are. "Two, I think?" answers one.
   const states = !asks || (asked ? facts.some(({ field, quote }) => !onlyAsked(request, quote) || (OWN.test(request) && field !== "people") || (FIELDS[field] === asked && onlyDoubts(request, quote))) : stated(request, news).length > 0);
   // Nor does "Just show me the 2 beds in Canalside" say what somebody wants for good.
-  const tells = facts.length > 0 && states && !(!asked && facts.length < 3 && SHOW_ME.test(request));
+  // Two bedrooms are two facts, the fewest and the most, and so is a lift.
+  const looks = !asked && facts.length < 5 && SHOW_ME.test(request);
+  const tells = facts.length > 0 && states && !looks;
   // What people ask about the step on offer, and what one of its words would lead astray, is for the table.
   const [, taker] = /\bhand the ring in to ([^?]+)\?/.exec(question) ?? [];
   const offer = /to the last question[:,] call (\w+)\.?(?: with this request: (.+?))? (?:Then|Otherwise|If) /.exec(`${note} Then `);
@@ -185,7 +189,7 @@ const frontDoor = (isKnown, near) => role("You are the assistant of Round the Ho
   if (whom && !SEVERAL.test(whom)) return { calls: [["go_between", { request: `${landlord && /^(?:them|her|him|it|(?:the|that|their|her|his) (?:landlord|trust|council|co-?op))$/i.test(whom.trim()) ? landlord : whom.trim()}: ${LEADS[word.trim().replace(/^,\s*/, "").toLowerCase()] ?? ""}${what.trim()}` }]] };
   if (/^The visitor wants to see something else/m.test(note)) return { calls: [["website_read_table", {}]] };
   // Three facts or more: the visitor describes a home, whatever other words are in there.
-  if (facts.length > 2 && states) return { calls: [["website_save_card", asArguments(facts)]] };
+  if (facts.length > 2 && states && !looks) return { calls: [["website_save_card", asArguments(facts)]] };
   if (!theirs && facts.length < 4 && asksWhatIf(request)) return { calls: [["website_what_if", {}]] };
   if (!NEGATIVE.test(request) && /(?:\bknock|\b(?:look|search) for (?:a |my )?rings?|\bfind (?:me )?(?:a |my )?ring|^\W*search\b)/i.test(request) && !asks) return { calls: [["door_knocker", { request: "Fetch the lists and look for rings." }]] };
   // "Can you read the notes?" asks for it. "Did the AI read the notes?" only wants to know.

@@ -1,0 +1,66 @@
+// Once the page has said that a card has no dates, "April", "in spring" and "as soon as possible"
+// are whole answers. Anywhere else such a word says nothing of a move.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { anyDay, onlyWhen } from "../src/site/js/when.js";
+import { ask, open, use } from "./support/town.mjs";
+
+const NOW = "2026-12-27";
+/** A card that is ready, and leaves the dates and the pets open. */
+async function withoutDates() {
+  const notebook = open();
+  const { text } = await ask(notebook, "I have one bedroom in Harbour, 4 flights, no lift, £428. I need two bedrooms, no stairs, up to £560, anywhere");
+  assert.match(text, /It does not say whether a pet comes along or when the move could be\. Shall I knock/);
+  return notebook;
+}
+
+test("a message that names nothing but a time says when somebody can move", () => {
+  for (const [text, from, to] of [
+    ["April", "2027-04-01", "2027-04-30"], ["in April, please", "2027-04-01", "2027-04-30"], ["maybe april?", "2027-04-01", "2027-04-30"], ["may to june", "2027-05-01", "2027-06-30"], ["between April and June", "2027-04-01", "2027-06-30"],
+    ["in spring", "2027-03-01", "2027-05-31"], ["the summer would be best", "2027-06-01", "2027-08-31"], ["next month", "2027-01-01", "2027-01-31"], ["at Easter", "2027-03-22", "2027-04-05"], ["after Easter", "2027-03-29", undefined],
+    ["from April", "2027-04-01", undefined], ["not before April", "2027-04-01", undefined], ["from the 15th of May", "2027-05-15", undefined], ["in two months", "2027-02-27", undefined], ["in 3 weeks' time", "2027-01-17", undefined],
+    ["by April", undefined, "2027-04-01"], ["until June", undefined, "2027-06-30"], ["June at the latest", undefined, "2027-06-30"],
+  ]) assert.deepEqual(onlyWhen(text, NOW), { ...(from && { move_from: from }), ...(to && { move_to: to }) }, text);
+  for (const text of ["the baby is due in April", "April Smith is my neighbour", "I may move", "we march on", "What happens in April?", "2 bedrooms", "£428 a month", "yes"]) assert.equal(onlyWhen(text, NOW), null, text);
+});
+
+test("some answers mean that no day matters", () => {
+  for (const text of ["asap", "as soon as possible", "we'd like to move as soon as possible", "any time is fine", "whenever", "I'm flexible", "the sooner the better", "right away please"]) assert.ok(anyDay(text), text);
+  for (const text of ["now what?", "now I pay £500", "soon the baby comes", "April", "any lift?"]) assert.ok(!anyDay(text), text);
+});
+
+test("a time alone fills in the dates that the page has just called open", async () => {
+  for (const [text, from, to, pets] of [
+    ["April", "2027-04-01", "2027-04-30", null], ["Is April ok?", "2027-04-01", "2027-04-30", null], ["by April", null, "2027-04-01", null], ["no pets, April", "2027-04-01", "2027-04-30", false], ["a cat, and in spring", "2027-03-01", "2027-05-31", true],
+  ]) {
+    const notebook = await withoutDates();
+    const { text: says } = await ask(notebook, text);
+    assert.match(says, /^Noted\. The move: /, text);
+    assert.deepEqual([notebook.card.from, notebook.card.to, notebook.card.wants.pets], [from, to, pets], text);
+  }
+});
+
+test("whoever wants to move as soon as possible is not told again that the dates are missing", async () => {
+  const notebook = await withoutDates();
+  const { text } = await ask(notebook, "as soon as possible");
+  assert.equal(text, "Fine. I leave the dates open then, so that you can move as early as a ring allows.\n\nYour card is ready. It does not say whether a pet comes along. Shall I knock on the four doors and ask for their lists?");
+  assert.deepEqual([notebook.card.from, notebook.card.to], [null, null]);
+});
+
+test("with the dates filled in, a month alone changes nothing", async () => {
+  const notebook = await withoutDates();
+  await ask(notebook, "March to May");
+  await ask(notebook, "April");
+  assert.deepEqual([notebook.card.from, notebook.card.to], ["2027-03-01", "2027-05-31"]);
+});
+
+test("a model that takes a month for its first day gets the whole month, in any language", async () => {
+  for (const text of ["April", "en avril", "im April", "in aprile"]) {
+    const notebook = await withoutDates();
+    notebook.hear(text);
+    await notebook.stepForAgents(text, async () => "in April");
+    await use(notebook, "save_card", { move_from: { words: text, value: "2027-04-01" } });
+    assert.deepEqual([notebook.card.from, notebook.card.to], ["2027-04-01", "2027-04-30"], text);
+  }
+});

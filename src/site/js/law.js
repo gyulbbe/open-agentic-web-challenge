@@ -82,7 +82,7 @@ const ASKS = {
   ],
 };
 /** Whether a yes binds is about the ring here. What the law says about swaps does not answer it. */
-const BINDS = /^(?!.*\b(?:landlords?|councils?|law)\b).*\b(?:binding|contract)\b/i;
+const BINDS = /^(?!.*\b(?:landlords?|councils?|law)\b).*(?:\b(?:binding|contract)\b|\bsignatures?\b.*\blegal|\blegal\w*\b.*\bsign(?:ed|atures?)\b)/i;
 const ABOUT_A_HOME = /\b[A-Z]{2}-\d{2}\b|\b(?:pets?|cats?|dogs?)\b/i;
 
 /** Which part of the law an English message is about, or "". */

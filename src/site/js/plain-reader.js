@@ -12,6 +12,7 @@ import { asksSomething, onlyTheMark } from "./asking.js";
 import { THE_WRITER, withoutOthers } from "./others.js";
 import { countsThem, isRemark } from "./remarks.js";
 import { blank, Story } from "./story-reader.js";
+import { daysIn } from "./when.js";
 
 /** Words that ask for a home. "Tell me about MC-08" does not say where the writer lives. */
 const ASKS_FOR = new RegExp([
@@ -144,7 +145,7 @@ const SHORT = [
   ["want_areas", ANY_AREA, () => "any"],
   ["want_pets", "\\bno pet\\b", () => "no"],
   ["want_pets", "\\bpet\\b", () => "yes"],
-  ["move_from", "\\b\\d{4}-\\d\\d(?:-\\d\\d)?\\b", ([day]) => (day.length === 7 ? `${day}-01` : day)],
+  ["move_from", "(?<!\\b(?:by|before|until|till|to|and|or) )\\b\\d{4}-\\d\\d(?:-\\d\\d)?\\b", ([day]) => (day.length === 7 ? `${day}-01` : day)],
 ].map(([field, words, value]) => ({ field, pattern: new RegExp(words, "i"), value }));
 
 /** What a few words in plain English say to a question about one line of the card, as {field, value, start, end}. The fewest and the most bedrooms belong together. */
@@ -216,6 +217,8 @@ export function readPlainly(written, question = "", last = []) {
   if (better.some(({ field }) => field === asked)) return [...readPlainly(before, question, last).filter(({ field }) => !better.some((one) => one.field === field)), ...better];
   // What the page has just said that nobody told it: these are all about the next home.
   const open = openIn(question);
+  const days = daysIn(written, open);
+  if (days.length && days[0].quote === written.trim()) return days;
   const right = putsRight(written, last, Boolean(asked));
   const wish = right.length ? right[0].startsWith("want_") : asked.startsWith("want_") || open.length > 0 || BEGINS_INSTEAD.test(written);
   const story = new Story(written, { asked, wish, full: Boolean(question) && !asked && !right.length });
@@ -239,6 +242,7 @@ export function readPlainly(written, question = "", last = []) {
   const own = named && namesOwnHome(written, asNumber(named), full) ? named : livesIn(written);
   const number = own ? [{ field: "home_number", value: asNumber(own), quote: own }] : [];
   if (full && !THE_WRITER.test(story.text)) facts = facts.filter(({ field, value }) => !(field === "want_pets" && value === "yes" && SOMEBODYS_PET.test(story.text)));
+  if (!facts.some(({ field }) => field.startsWith("move_"))) facts.push(...days);
   // With the card filled in, an amount alone can be either rent.
   if (full && !open.length && !right.length && onlyAnAmount(written)) return number;
   if (asked.startsWith("want_") && sameAsNow(written)) facts = [{ field: asked, value: "same", quote: written.trim() }];

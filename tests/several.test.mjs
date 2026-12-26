@@ -36,6 +36,14 @@ test("two questions get two answers, and then the page goes on", async () => {
   assert.match((await ask(await upTo.ring(), "Is this real, and who gets my flat?")).text, /^The town and everybody in it are made up.*\n\nThe household in SB-07 would move into your home.*\n\nShall I put ring FNJV-K7XJ to everyone\?$/s);
 });
 
+test("of two questions, the one without an answer is named", async () => {
+  const { text } = await ask(await open(), "Is this real, and what is your favourite colour?");
+  assert.match(text, /^The town and everybody in it are made up.*\n\nYou also asked: “what is your favourite colour\?” I am only a script, and have no answer to that\.\n\nHow many bedrooms does your home have now\?$/s);
+  const { text: both } = await ask(await upTo.ring(), "What if Tomasz says no and what happens to my rent?");
+  assert.match(both, /^A yes is no contract.*\n\nYou pay £428 now, and CQ-05 costs £498\. That is £70 a month more\.\n\nShall I put ring FNJV-K7XJ to everyone\?$/s);
+  assert.match((await ask(await open(), "Who sees my rent?")).text, /^Your card stays in this tab/);
+});
+
 test("a question beside a fact is answered, and the fact is filed", async () => {
   const notebook = await open();
   const { text, tools } = await ask(notebook, "One bedroom. Does my landlord see any of this?");

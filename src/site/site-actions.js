@@ -131,9 +131,9 @@ export function actionsFor(notebook, laws) {
         const known = toEach?.say || notebook.near?.say || await notebook.ownAnswer(facts);
         const no = !known && await notebook.shortAnswer(true);
         if (no) return { ok: true, say: no };
-        const answer = known ? 'If "known" answers what the visitor asked, say just that. If it does not, answer from the other facts' : "Answer the visitor's question from these facts";
+        const answer = toEach ? 'Say what "known" holds, and answer "also_asked" from the other facts' : known ? 'If "known" answers what the visitor asked, say just that. If it does not, answer from the other facts' : "Answer the visitor's question from these facts";
         // Nothing comes after the last sentence, because a small model repeats that too.
-        return { ok: true, ...facts, ...(known && { known }), answer: `${notebook.foreign && `Write ${notebook.foreign} only. `}${answer}, in one to three short sentences.${offer && ` Then end with this: ${offer}`}` };
+        return { ok: true, ...facts, ...(known && { known }), ...(toEach && { also_asked: toEach.open }), answer: `${notebook.foreign && `Write ${notebook.foreign} only. `}${answer}, in one to three short sentences.${offer && ` Then end with this: ${offer}`}` };
       },
     },
     {
@@ -271,7 +271,7 @@ export function actionsFor(notebook, laws) {
         },
       },
       execute: async ({ country, about }) => {
-        const words = notebook.said.at(-1) ?? "";
+        const words = notebook.message;
         return lookUpLaw(laws, placeIn(words) || (namesNoCountry(words) ? "" : country), about);
       },
     },

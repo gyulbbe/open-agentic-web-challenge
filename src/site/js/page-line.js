@@ -58,13 +58,13 @@ export const stepWords = (call) => (call[1] ? call.join(" with this request: ").
  *   next step: its question, the field that it asks for, the call that a yes agrees to,
  *   whether the visitor takes the papers to their landlord themselves, which landlord gets
  *   the ring or has it, and the code of a ring that waits while the page offers one more door
- * @param {{foreign?:string, language?:string, english?:string, last?:string[], turnedDown?:boolean, goesBack?:boolean, namesLandlord?:boolean, asksTwo?:boolean, isNear?:boolean, isOpen?:boolean, isKnown?:(fact:{field:string, value:string}) => boolean}} about
+ * @param {{foreign?:string, language?:string, english?:string, last?:string[], turnedDown?:boolean, goesBack?:boolean, namesLandlord?:boolean, asksTwo?:""|"all"|"one", isNear?:boolean, isOpen?:boolean, isKnown?:(fact:{field:string, value:string}) => boolean}} about
  *   the name of the visitor's language when it is not English, its code, what their model says that
  *   the message means in English, the fields that their last words filled in, whether this
  *   message has just turned down what was on offer, taken something back or named the visitor's
- *   landlord, whether it asks two things that the page can answer, or something for which the page has no answer, and which facts the card has already
+ *   landlord, whether it asks two things and the page can answer "all" of them or "one", or something for which the page has no answer, and which facts the card has already
  */
-export function pageLine(message, { do: now, say, field, call, papers, to = "", ready = "" }, { foreign = "", language = "en", english = "", last = [], turnedDown = false, goesBack = false, namesLandlord = false, asksTwo = false, isNear = false, isOpen = false, isKnown = () => false } = {}) {
+export function pageLine(message, { do: now, say, field, call, papers, to = "", ready = "" }, { foreign = "", language = "en", english = "", last = [], turnedDown = false, goesBack = false, namesLandlord = false, asksTwo = "", isNear = false, isOpen = false, isKnown = () => false } = {}) {
   /** What our patterns for English can read. Without a translation they still know a number, or the name of an area. */
   const said = english || message;
   const isEnglish = !foreign || Boolean(english);
@@ -102,7 +102,7 @@ export function pageLine(message, { do: now, say, field, call, papers, to = "", 
   // "Sorry, 3" is about what they said before, whatever the page has asked since.
   const right = putsRight(said, last, cardIsOpen).filter((name) => facts.some((one) => one.field === name));
   if (right.length) return `The visitor puts right what they said last: ${SAVE} ${right.join(" and ")}. ${then}`;
-  if (asksTwo && !told.length) return `The visitor asks two things, and the page has an answer to each: ${TABLE}. ${then}`;
+  if (asksTwo && !told.length) return `The visitor asks two things, and the page has an answer to ${asksTwo === "all" ? "each" : "one"}: ${TABLE}. ${then}`;
   // Once a landlord has the ring, "When will I hear?" is about that one, and no longer about landlords.
   // "What if they are slow?" is about the landlord too, as soon as everybody has said yes.
   const after = to && !papers && isEnglish && !told.length && !homesIn(message).length ? asksAfterwards(said, to) : "";

@@ -33,8 +33,8 @@ const BEST = /\b(?:is|was|are you sure)\b.*\b(?:the best|optimal|optimum|the (?:
 const NEW_LANDLORD = /\bnew landlord\b|\blandlord (?:there|then|of (?:that|the new) (?:home|flat|one|place))\b|\bwho (?:would|will|do|must) (?:i|we)\b.*\b(?:rent from|pay (?:the )?rent to|sign with)\b|\bwho owns (?:it|that|the (?:new )?(?:home|flat|place))\b/i;
 /** "Who gets my flat then?" */
 const WHO_COMES = /\bwho\b.*\b(?:gets?|takes?|moves? (?:in|into)|moving (?:in|into)|comes? (?:in|into)|ends? up (?:in|with)|lives? in|swaps? into)\b.*\b(?:my|our) (?:\w+ )?(?:home|flat|house|place|one)\b/i;
-/** "What's the difference in rent?", "How much more would I pay?" */
-export const RENT_THEN = /^\W*(?:and |so |but )?how much (?:more|less|extra|dearer|cheaper)\b(?!.*\b(?:time|homes?|rings?|notes?|room)\b)|\brents?\b.*\b(?:difference|more|less|extra|dearer|cheaper|compared?)\b|\bdifference\b.*\brents?\b|\b(?:pay|cost)\b.*\b(?:more|less|extra)\b.*\b(?:than|now|(?:a|per|each) month)\b|\b(?:pay|cost)\b.*\b(?:a|per|each) month\b.*\b(?:more|less|extra)\b|\b(?:more|less|dearer|cheaper)\b.*\bthan (?:what )?(?:i|we) (?:pay|do|have)\b/i;
+/** "What's the difference in rent?", "How much more would I pay?", "And what about my rent?" */
+export const RENT_THEN = /\bwhat (?:about|happens (?:to|with)|will happen (?:to|with)|becomes of|does (?:it|this|that) (?:do|mean) (?:to|for)) (?:my|our|the) rent\b|^\W*(?:and |so |but )?(?:is|will|would|does|what) (?:the |my |our |that )?rent (?:be |get |go )?(?:the same|higher|lower|different|chang\w+|up|down)\b|^\W*(?:and |so |but )?how much (?:more|less|extra|dearer|cheaper)\b(?!.*\b(?:time|homes?|rings?|notes?|room)\b)|\brents?\b.*\b(?:difference|more|less|extra|dearer|cheaper|compared?)\b|\bdifference\b.*\brents?\b|\b(?:pay|cost)\b.*\b(?:more|less|extra)\b.*\b(?:than|now|(?:a|per|each) month)\b|\b(?:pay|cost)\b.*\b(?:a|per|each) month\b.*\b(?:more|less|extra)\b|\b(?:more|less|dearer|cheaper)\b.*\bthan (?:what )?(?:i|we) (?:pay|do|have)\b/i;
 /** "Why does only the Duartes' yes survive?", "Why do the others have to be asked again?" */
 const WHOSE_YES = /\bwhy\b.*\b(?:yes(?:es)?|signatures?|answers?)\b.*\b(?:survives?|counts?|stands?|keeps?|kept|stays?|valid|carr(?:y|ies)|still|lapses?|lost|gone|only|void|transfer\w*)\b|\bwhy\b.*\b(?:only|just|not)\b.*\byes(?:es)?\b|\bwhy\b.*\b(?:ask|asked|asking|answer|agree|sign|say yes)\b.*\b(?:again|once more|twice|a second time|anew|afresh)\b|\bwhy\b.*\b(?:again|once more|twice)\b.*\b(?:ask\w*|answer|agree|sign)\b/i;
 /** "Did you rerun the whole search?", "How did you find Noor?" */
@@ -44,8 +44,8 @@ const WHO_LEARNS = /\bwhat\b.*\b(?:others?|they|every(?:one|body)|households?|ne
 /** "What did you ask the trust?" */
 const WHAT_ASKED = /\bwhat\b.*\b(?:did|have) you\b.*\bask(?:ed)?\b|\bwhat (?:was|is) (?:the|your) (?:exact )?question\b/i;
 
-/** "Show me once more who sleeps where", "Where does everybody end up?" */
-const WHO_WHERE = /\bwho\b.*\b(?:goes?|moves?|moving|sleeps?|ends? up|lives?|lands?|gets?)\b.*\b(?:where|which (?:home|flat|house|place|one))\b|\bwhere\b.*\b(?:every(?:one|body)|we all|they all|each (?:of|household|family)|those (?:\w+ )?people|all (?:of us|four|five))\b.*\b(?:goes?|moves?|sleeps?|ends? up|lives?|lands?)\b/i;
+/** "Show me once more who sleeps where", "Where does everybody end up?", "Can you lay it out?" */
+export const WHO_WHERE = /\bwho\b.*\b(?:goes?|moves?|moving|sleeps?|ends? up|lives?|lands?|gets?)\b.*\b(?:where|which (?:home|flat|house|place|one))\b|\bwhere\b.*\b(?:every(?:one|body)|we all|they all|each (?:of|household|family)|those (?:\w+ )?people|all (?:of us|four|five))\b.*\b(?:goes?|moves?|sleeps?|ends? up|lives?|lands?)\b|^(?!.*\b(?:differen\w*|chang\w*|compar\w*|new about)\b).*\b(?:lay|spell|write|set|draw) (?:it|that|this|them|(?:all )?the (?:moves?|ring|swaps?|chain))(?: all)? out\b|\bstep by step\b.*\b(?:moves?|ring|swaps?)\b/i;
 
 const ASKS = [WHO_WHERE, SHORTER, SO_MANY, COMPARES, OTHERS, BEST, NEW_LANDLORD, WHO_COMES, RENT_THEN, WHOSE_YES, SEARCHED, WHO_LEARNS];
 /** True when an English question is about the rings themselves. */

@@ -128,9 +128,20 @@ export function otherStep(request, question) {
   return named.includes(step ?? "ask") ? "" : named[0] ?? "";
 }
 
+/** "No rush", "no question about it" and "don't worry about the cat" take nothing back. */
+const NO_HARM = /^\W*(?:(?:and|but|there['’]?s|with|i['’]?ve|i have|please) )*(?:(?:no|not a|zero) (?:rush|hurry|need|worr\w+|problems?|hard feelings|questions?|doubts?|objections?|hesitation|more|pressure|harm|stress|reason|issues?|other|further|strings|complaints?|regrets?)|(?:do not|don['’]?t) (?:worry|make (?:me|us|them)|keep (?:me|us|them)|let (?:me|us)|forget|hesitate|mind|wait))\b/i;
+/** "Yes, I have a question", "OK, though I have questions", "yes, one question": the question comes first. */
+const A_QUESTION = /\b(?:i|we)(?:['’]?ve|['’]?d| have| had| got| do)\b(?!.*\b(?:no|any|the|that|this|your)\b).{0,24}\bquestions?\b|^\W*(?:(?:just|with|a|an|one|two|some|few|quick|small|another|last|little|also|first|then|only|my) )*questions?\W*(?:$|(?:though|first|before|for|about|then|please)\b)/i;
+/** True when a later part of a message takes back the yes at its beginning: "yes and also no", "Sure, sure. Whatever. Stop", "yes, let me think". */
+function takesItBack(text) {
+  if (languageOf(text) !== "en") return false;
+  const [, ...later] = text.split(/[.,;:!?/–—]+|\.{3}|…|\b(?:and|but|though|actually)\b/i).map((part) => part.trim()).filter(Boolean);
+  return later.some((part) => A_QUESTION.test(part) || (!NO_HARM.test(part) && plainAnswer(part.replace(/^(?:also|then|or|well|hm+|um+|sorry|so|maybe) /i, "")) === "no"));
+}
+
 /** True when an English message agrees to the offer at the end of the page's last `question`. */
 export function agreesTo(request, question) {
-  if (THEY_AGREE.test(request) || otherStep(request, question)) return false;
+  if (THEY_AGREE.test(request) || otherStep(request, question) || takesItBack(evenly(request))) return false;
   if (plainAnswer(request) === "yes" || agreesAtLength(request) || agreesFirst(request, question)) return true;
   // "Why not ask them" wants no reason.
   const plain = evenly(request).replace(/\bwhy not\b/gi, "yes");

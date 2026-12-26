@@ -211,8 +211,8 @@ export const openQuestions = (card) => Object.entries(FIELDS).filter(([field, { 
 /** What a search can do without, but nobody should overlook. */
 const OPEN = { want_pets: "whether a pet comes along", move_from: "from when you could move", move_to: "until when you could move", move: "when the move could be" };
 
-/** What nobody has said yet of that, in words. */
-export const leftOpen = ({ wants, from, to }) => [wants.pets === null && OPEN.want_pets, from || to ? (!from && OPEN.move_from) || (!to && OPEN.move_to) : OPEN.move].filter(Boolean);
+/** What nobody has said yet of that, in words. With `anyDay` they have said that no day matters. */
+export const leftOpen = ({ wants, from, to }, anyDay = false) => [wants.pets === null && OPEN.want_pets, !anyDay && (from || to ? (!from && OPEN.move_from) || (!to && OPEN.move_to) : OPEN.move)].filter(Boolean);
 
 /** The fields that a sentence with such words leaves open. */
 export const openIn = (sentence) => Object.keys(OPEN).filter((name) => sentence.includes(OPEN[name])).flatMap((name) => (name === "move" ? ["move_from", "move_to"] : name));

@@ -50,15 +50,19 @@ async function answersTo(questions, table) {
   return { say: [...new Set(said.filter(Boolean))].slice(0, MOST), open: questions.filter((one, i) => !said[i] && isLeftOpen(one)) };
 }
 
-/** What the page says to a message that asks two things, or null when one answer will do. */
+const WORD = /^\W*(?:(?:and|so|but|also) )*(\w+)(?: (?:it|this|that|they|he|she|those|these|(?:any|every)(?:thing|one|body))\b)?/i;
+/** "Who has said yes so far, and who is still holding out?" and "What were they told, are they waiting?" ask about one thing. */
+const goesOn = ([first, second]) => { const [one, other] = [first, second].map((question) => WORD.exec(question) ?? []); return one[1]?.toLowerCase() === other[1]?.toLowerCase() || /\s/.test(other[0]?.trim() ?? ""); };
+
+/** What the page says to a message that asks two things, and which of them it cannot answer, or null when one answer will do. */
 export async function toEach(message, table) {
   const questions = questionsIn(message);
   if (questions.length < 2) return null;
   const { say, open } = await answersTo(questions, table);
-  if (say.length < 2) return null;
+  if (!say.length || (say.length < 2 && (!open.length || goesOn(questions)))) return null;
   // Some answers need the whole message: "The trust said yes for her? Has anybody asked the woman herself?"
   const whole = await answerTo(message, table);
-  return whole && !say.includes(whole) ? null : { say: say.join("\n\n"), open };
+  return whole && !say.includes(whole) ? null : { say: say.join("\n\n"), open, isHalf: say.length < 2 };
 }
 
 /** What the page says to the questions that stand beside the facts of a message. The facts are known by their words. */

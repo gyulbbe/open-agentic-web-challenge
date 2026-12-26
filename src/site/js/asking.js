@@ -71,6 +71,8 @@ const TAG = /^\W*(?:(?:and|so|but|or) )?(?:(?:is|was|would|does|isn't|wasn't|won
 const isWorthIt = (question) => !TAG.test(question) && question.split(/\s+/).length > 1;
 /** "Which parts were AI and which were scripted?" is one question. */
 const WHICH = /^\W*which\b/i;
+/** And so is "How many were written by AI and how many by people?", because the second half has no verb. */
+const LEANS = /^\W*how (?:many|much|long|often|far) (?:by|for|from|of|in|on|with|to|at)\b/i;
 
 /** One sentence, cut where both halves ask. */
 const cutUp = (sentence) => {
@@ -78,7 +80,7 @@ const cutUp = (sentence) => {
   let from = 0;
   for (const { index, 0: { length } } of sentence.matchAll(JOINT)) {
     const [left, right] = [sentence.slice(from, index), sentence.slice(index + length)];
-    if (!/\s/.test(left.trim()) || !asks(left) || !asks(right) || (WHICH.test(left) && WHICH.test(right))) continue;
+    if (!/\s/.test(left.trim()) || !asks(left) || !asks(right) || (WHICH.test(left) && WHICH.test(right)) || (LEANS.test(right) && /\bhow\b/i.test(left))) continue;
     parts.push(left);
     from = index + length;
   }

@@ -14,12 +14,13 @@ import { PlainEnglish } from "../lib/plain-english.js";
 import { checkFacts, findWords, NOT_THERE, saidTwice, sameWords } from "../lib/quotes.js";
 import { isLimit, rentsIn } from "../lib/rents.js";
 import { around, beforeTheWish, halfAround, halvesOf, sentencesOf } from "../lib/sentences.js";
-import { FIELDS, parseValue, readField } from "../lib/swap-card.js";
+import { FIELDS, openIn, parseValue, readField } from "../lib/swap-card.js";
 import { flightsTo, holdsNumber, isAbout, isAboutAnother, namesStairs, onlyNoLift, theirWords } from "../lib/their-words.js";
 import { bareAnswer } from "../lib/yes-no.js";
 import { withoutOthers } from "./others.js";
 import { anywhere, readPlainly, sameAsNow, speaksOfNext } from "./plain-reader.js";
 import { areasNamed, liftBeside, onlyPlaces, readValue } from "./second-opinion.js";
+import { daysIn } from "./when.js";
 
 /** The ways to say "not" in English, for a look at the words around a "no". */
 const NOT_IN_ENGLISH = /n['’]?t\b|\b(?:not|no|never|none|nor|neither|without|hardly|cannot|rather than|instead of|rid of|(?:fed up|done|had enough) (?:with|of)|(?:tired|sick) of)\b/i;
@@ -27,6 +28,8 @@ const NOT_IN_ENGLISH = /n['’]?t\b|\b(?:not|no|never|none|nor|neither|without|h
 const A_FEW = 3;
 /** A message with fewer letters is one short sentence. It tells a few things at most. */
 const ONE_SENTENCE = 80;
+/** And one that names a month and nothing else: "en avril, s'il vous plaît". */
+const A_WORD_OR_TWO = 30;
 /** True for a short message without a comma or a second sentence. A word in it is about all the others. */
 const isOneClause = (text) => text.length < ONE_SENTENCE && !/[,;:.!?،؛؟۔।]\s|[，。！？；：]|\n/.test(text.trim());
 
@@ -71,9 +74,11 @@ export class Filing {
    * @param {object} notebook with what they have `said`, their `card`, the `facts` on it, the `areas`, and how to do the `reading`
    * @param {string} asked the field that the page has asked them for, or ""
    */
-  constructor({ said, card, facts, areas, reading, foreign, language, english = "" }, asked = "") {
+  constructor({ said, card, facts, areas, reading, foreign, language, english = "", before = {} }, asked = "") {
     Object.assign(this, { card, known: facts, areas, reading, foreign, language, english, asked });
     this.latest = said.at(-1) ?? "";
+    /** The days in an answer that names nothing else, when the page has just said that the card has none. */
+    this.when = this.daysAlone(openIn(before.offer ?? "").filter((field) => field.startsWith("move_")));
     // The last message goes first, so that its words count before the same words in an earlier one.
     this.source = [...said].reverse().join("\n");
     this.short = this.latest.length < ONE_SENTENCE;
@@ -85,6 +90,15 @@ export class Filing {
     this.translated = foreign && english ? readPlainly(english, FIELDS[asked]?.ask) : [];
     const halves = [...new Set(this.heard.map(halfOf).filter(Boolean))];
     this.about = this.says || (halves.length === 1 ? halves[0].slice(0, -1) : speaksOfNext(this.latest) || asked.startsWith("want_") ? "want" : "home");
+  }
+
+  /** What a message that names no more than a time says to the `open` ends of the move: "April", "in spring", "en avril". */
+  daysAlone(open) {
+    const days = this.foreign ? [] : daysIn(this.latest, open);
+    if (days.length) return days;
+    // Two words such as "in aprile" are too few to tell a language by.
+    const isAlone = (this.foreign ? this.latest.trim().length < A_WORD_OR_TWO : this.latest.trim().split(/\s+/).length < 3) && namesOneMonth(this.latest) && !fromOrUntil(this.latest) && !/\d/.test(this.latest);
+    return isAlone ? open.map((field) => ({ field, value: monthDay(this.latest, field === "move_to"), quote: this.latest.trim() })).filter(({ value }) => value) : [];
   }
 
   /**
@@ -115,6 +129,8 @@ export class Filing {
     const kept = withLift(this.asWish(this.ownPets(this.inPlace(theirs.map((one) => this.counted(one)), [...checked.dropped, ...checked.doubled]))), this.source, this.card.home.lift);
     kept.push(...this.noLift(kept, filed));
     const instead = (field, value, quote) => { const at = kept.findIndex((one) => one.field === field); kept.splice(at < 0 ? kept.length : at, 1, { field, value, quote }); };
+    // "April" alone is the whole month, whatever a reader has made of it.
+    if (this.when.length) { for (const field of ["move_from", "move_to"]) { const at = kept.findIndex((one) => one.field === field); if (at >= 0) kept.splice(at, 1); } kept.push(...this.when); }
     // "Anywhere but the Hill" is not a wish for the Hill, whatever the model made of it.
     const wish = kept.find((one) => one.field === "want_areas");
     if (place && (place.value !== "any" || !wish)) {

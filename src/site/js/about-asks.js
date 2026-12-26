@@ -159,7 +159,7 @@ const ASKS = [
     /\bwho (?:plays|answers for|speaks for|writes)\b/,
     /\b(?:genuine|actual|real) (?:people|famil(?:y|ies)|tenants?|homes?|households?|flats?|houses?|listings?|town|place)\b|\binvent(?:ed|s)?\b|\bsaltmere\b.*\b(?:exist|on (?:the|a) map|real)\b|\b(?:where|what)(?:'s| is|(?: \w+){1,3} is) saltmere\b/,
     /\bsimulat(?:e[ds]?|ing|ions?)\b/,
-    /^(?!.*\bhow (?:do|does|can|could|would)\b.*\bsignatures?\b).*\b(?:is|are|was|were)\b.*\b(?:real|fake|fictional|invented|made up|true)\b|\bfor real\b|\breal life\b|\b(?:mock-?up|scripted|simulated|staged|hard-?coded|prototype)\b/,
+    /^(?!.*\bhow (?:do|does|can|could|would)\b.*\bsignatures?\b).*\b(?:is|are|was|were)\b.*\b(?:real|fake|fictional|invented|made up|true)\b|\bfor real\b|\breal life\b|^(?!.*\b(?:say(?:s|ing)?|said|his|her|the|that) no\b).*\b(?:mock-?up|scripted|simulated|staged|hard-?coded|prototype)\b/,
     /\b(?:has|have|did)\b.*\b(?:tested|tried|used|piloted)\b.*\b(?:tenants?|people|users?|landlords?)\b|\b(?:people|tenants?|anybody|anyone|landlords?|users)\b.*\b(?:tested|tried|used) (?:it|this)\b/,
   )],
   ["maker", any(
@@ -175,7 +175,7 @@ const ASKS = [
     /\b(?:is|are|was|will|gets?|does)\b(?: \w+)? (?:that|this|it|they|any of (?:that|this|it)|(?:what|everything|anything) i (?:say|said|type|typed|write|wrote|told|tell))\b.*\b(?:stored?|saved|kept|passed on|shared|recorded|published|remembered)\b/,
     /\bwhat (?:happens?|will happen|(?:do|will|would) (?:you|they) do) (?:to|with) (?:(?:my|our|the|these|those|all) )+(?:\w+ )?(?:answers?|cards?|data|details|words|information|facts|messages?|things i)\b/,
     /\b(?:keep|keeps|store|stores|save|saves|record|records|log|logs|read|reads)\b (?:all |any )?(?:of )?(?:my|our|the|these|those) (?:messages?|words|chats?|conversations?|text|typing)\b/,
-    /\bwho\b.*\b(?:sees?|reads?|gets?)\b.*\b(?:writ(?:e|ing)|typ(?:e|ing)|say(?:ing)?|enter(?:ing)?|this|it|my card)\b|\b(?:store|share|sell|collect)\b.*\b(?:i (?:say|write|type)|my card|about me|data|information)\b/,
+    /\bwho\b.*\b(?:sees?|reads?|gets?)\b.*\b(?:writ(?:e|ing)|typ(?:e|ing)|say(?:ing)?|enter(?:ing)?|this|it|my card)\b|\bwho(?:ever)?\b[^.?!]*\b(?:sees?|reads?|know[ns]?|gets? to (?:see|read|know)|has (?:access|seen)|have access|is told|looks? at|told)\b[^.?!]*\b(?:my|our) (?:\w+ )?(?:rent|address|wish(?:es)?|notes?|answers?|numbers?|names?|data|info(?:rmation)?|details?|dates?|home|flat|words|messages?|limit|budget|max(?:imum)?)\b|\b(?:store|share|sell|collect)\b.*\b(?:i (?:say|write|type)|my card|about me|data|information)\b/,
     /\b(?:what|which)\b.*\b(?:send|tell|share|show|give|ask)\b.*\b(?:them|landlords?|others?|everybody|websites|sites)\b/,
     /\b(?:do|does|will) (?:my|the) (?:landlord|council) know\b/,
     /\b(?:do|does|did|will|can)\b (?!you\b|i\b|we\b).*\b(?:get|have|see|read|receive|got)\b.*\bmy (?:card|details|words|messages?|address)\b/,

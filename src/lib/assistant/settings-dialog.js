@@ -61,6 +61,9 @@ export class SettingsDialog {
     /** A model on this computer needs no key. Its server tells which ones there are, if it lets this page in. */
     const useLocal = async () => {
       place.open = true;
+      // The key of a provider is not for a program on this computer.
+      keyField.value = "";
+      known = providerForApiKey("");
       fill({ router: LOCAL.Ollama, model: "" });
       models.replaceChildren();
       tell("Looking for a model on this computer…");

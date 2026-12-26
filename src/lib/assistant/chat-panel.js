@@ -107,8 +107,10 @@ export class ChatPanel {
     this.more.look();
   }
 
-  /** Empty the conversation, for somebody who begins anew. What the page said first stays. */
+  /** Empty the conversation, for somebody who begins anew. What the page said first stays, and nobody can send the last person's words once more. */
   clear() {
+    this.unanswered = "";
+    this.dropWays();
     this.log.replaceChildren(this.log.firstElementChild);
     this.question = null;
     this.endings.clear();

@@ -173,6 +173,39 @@ test("somebody takes back what they have just said, and hears why a ring no long
   assert.equal(readField(notebook.card, "want_rent_max"), 570);
 });
 
+test("“undo that” takes back what the message just before has changed, and nothing older", async () => {
+  const notebook = await talk(await upTo.card(), [
+    ["up to £600", /^Noted\. Your next home: up to £600 a month\./, { want_rent_max: 600 }],
+    ["Is this legal?", /^\*\*England\.\*\*/],
+    ["undo that", /^All right, I leave that for now\./, { want_rent_max: 600, home_beds: 1, want_beds_min: 2 }],
+    ["up to £650", /^Noted\./, { want_rent_max: 650 }],
+    ["undo that", /^All right, I took that back\. Your next home: up to £600 a month\./, { want_rent_max: 600 }],
+    ["undo that", /./, { want_rent_max: 600, home_beds: 1, want_beds_min: 2 }],
+  ]);
+  assert.equal(notebook.card.id, "HR-12");
+});
+
+test("a landlord named by mistake is taken back, and may be named again", async () => {
+  const notebook = await talk(open(), [
+    ["My landlord is Saint Brigid's Trust", /^All right, your landlord is Saint Brigid's Trust\./],
+    ["undo that", /^All right, I took that back\./],
+  ]);
+  assert.equal(notebook.landlord, null);
+  await talk(notebook, [["My landlord is Saint Brigid's Trust", /^All right, your landlord is Saint Brigid's Trust\./]]);
+  assert.equal(notebook.landlord.name, "Saint Brigid's Trust");
+});
+
+test("a button does its step, whatever was typed before it", async () => {
+  for (const words of ["another one", "undo that", "no thanks"]) {
+    const notebook = await upTo.lists();
+    await ask(notebook, words);
+    const { message } = await notebook.next();
+    // Nobody types the words of a button, so the notebook does not hear them.
+    await notebook.stepForAgents(message);
+    assert.equal(await notebook.shortAnswer(), "", words);
+  }
+});
+
 test("a changed limit is put right in the limit, whatever stood there before", async () => {
   await talk(await upTo.ring(), [
     ["make it 700 at most", /^Noted\. Your next home: up to £700 a month\./, { want_rent_max: 700 }],

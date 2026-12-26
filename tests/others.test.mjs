@@ -20,6 +20,19 @@ test("what a message says of somebody else's home is not the writer's", () => {
   assert.deepEqual(said("Walter has 3 bedrooms, one flight up, and I pay £451 now"), { home_rent: "451" });
 });
 
+test("what a message says of family, friends and places is not the writer's home, and what these need is a wish", () => {
+  for (const text of [
+    "My sister has two bedrooms in Northgate", "My sister's flat has two bedrooms", "I have a friend in Millrace", "My doctor is in Millrace", "My kids go to school on the Hill", "My landlord lives in Canalside", "my dad was a docker in Harbour",
+    "My old flat had two bedrooms", "In my previous flat we paid £500", "We looked at a flat in Northgate last year", "My boss gave me £200", "a colleague swapped a one-bed for a three-bed", "A friend of mine got a flat on the ground floor",
+  ]) assert.deepEqual(said(text), {}, text);
+  assert.deepEqual(said("My daughter needs her own room, so three bedrooms"), beds(3));
+  assert.deepEqual(said("My wife's job is in Canalside so we want to be there"), { want_areas: "canalside" });
+  assert.deepEqual(said("My doctor says no more stairs"), { want_stairs_max: "0" });
+  assert.deepEqual(said("My partner has a cat"), { want_pets: "yes" });
+  assert.deepEqual(said("the office says my rent is £445"), { home_rent: "445" });
+  assert.deepEqual(said("The kids share the one bedroom, we need two"), { home_beds: "1", ...beds(2) });
+});
+
 test("a list of facts with a home number in it may well be the writer's", () => {
   const { home_number, home_beds, home_stairs, home_lift, home_rent } = said("HR-12, 1 bed, 4 flights, no lift, £428, pets allowed. Need 2 beds, 0 stairs, Canalside, £560.");
   assert.deepEqual([home_number, home_beds, home_stairs, home_lift, home_rent], ["HR-12", "1", "4", "no", "428"]);

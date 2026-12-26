@@ -71,7 +71,7 @@ class Visit {
       await page.reload();
     }
     // The suggestions come when the assistant is ready.
-    await page.waitForSelector(".chip");
+    await page.waitForSelector(".chip:visible");
     const began = Date.now();
     await page.fill("textarea", text);
     await page.press("textarea", "Enter");

@@ -89,6 +89,12 @@ for (const [question, answer, expected] of [
   ["", "I live in NL-02.", { home_number: "NL-02" }],
 ]) test(`"${answer}" answers "${question}"`, () => assert.deepEqual(values(answer, question), expected));
 
+test("a rent that goes up to an amount is no limit", () => {
+  const rents = (text) => Object.fromEntries(readPlainly(text).filter(({ field }) => /_rent/.test(field)).map(({ field, value }) => [field, String(value)]));
+  for (const text of ["My landlord is putting the rent up to £470", "The rent is going up to £470", "my rent goes up to £470 in April", "my rent is up to £470 now", "rent will rise to £470"]) assert.deepEqual(rents(text), { home_rent: "470" }, text);
+  for (const text of ["we can go up to £600", "rent up to £600", "raise my limit to £600", "put my limit up to £600", "the rent could go up to £600"]) assert.deepEqual(rents(text), { want_rent_max: "600" }, text);
+});
+
 test("two amounts in one breath, the rent and the limit", () => {
   for (const text of ["It's £611 a month and we want 550 at the very most.", "The rent is six hundred and eleven a month, and we want five fifty at the very most."]) assert.deepEqual(values(text), { home_rent: "611", want_rent_max: "550" }, text);
 });

@@ -1,0 +1,86 @@
+// "April", "in spring, ideally" and "from the 15th of May": what people answer when the page has
+// said that their card has no dates. Anywhere else such a word alone says nothing of a move.
+
+import { today } from "../lib/dates.js";
+import { PlainEnglish } from "../lib/plain-english.js";
+
+const JOIN = "(?:to|until|till|through|thru|and|or|-|–|—)";
+/** The first and the last month of each. The town lives in 2027, so its next winter is the end of this one. */
+const SEASONS = { spring: [3, 5], summer: [6, 8], autumn: [9, 11], fall: [9, 11], winter: [1, 2] };
+const YEAR = 2027;
+/** The school holidays around Easter. */
+const EASTER = { first: "2027-03-22", last: "2027-04-05" };
+
+/** What may stand around the time without changing it. */
+const BESIDE = [
+  "well", "hm+", "u[mh]+", "oh", "ok(?:ay)?", "yes", "yeah", "maybe", "perhaps", "possibly", "probably", "ideally", "preferably", "hopefully", "say", "let's say", "i'd say", "i think", "i guess", "i suppose", "about", "around", "roughly", "approximately", "some ?time", "any ?time", "in", "on", "during", "at", "this", "the", "coming", "of", "please", "thanks?(?: you)?", "if possible", "or so", "ish", "for (?:me|us)", "sharp", "more or less",
+  "(?:i|we)(?:'d| would| could| can|'ll| will| want to| need to| plan to| hope to|'m hoping to|'re hoping to)?(?: like(?: to)?| love(?: to)?| prefer(?: to)?)?(?: move| go| swap| leave)?", "(?:it|that|the move|moving)(?: (?:could|can|would|should|might|will))?(?: be)?",
+  "(?:would|will|could|might)(?: be)?(?: (?:good|best|fine|ideal|great|nice|perfect|ok(?:ay)?|suit|work))?", "(?:is|be|are)(?: (?:good|best|fine|ideal|great|perfect|ok(?:ay)?|possible))?", "(?:suits?|works?)(?: best| well)?", "best", "good", "fine", "only",
+].join("|");
+const AROUND = `(?:(?:${BESIDE})\\b[ ,.;:!'’]*)*`;
+const PART = "(?:(?:very )?(?:early|mid|middle(?: of)?|late|(?:start|beginning|end) of) (?:the )?)?";
+const TIME = `${PART}(?:(\\d{4}-\\d\\d(?:-\\d\\d)?)|(${Object.keys(SEASONS).join("|")}|easter)(?: (?:of )?(20[23]\\d))?|(next month)|(next year))(?![\\w-])`;
+const ONLY_WHEN = new RegExp(`^[^\\p{L}\\d]*${AROUND}(?:(from|between|after|starting|not before|not until|earliest|before|by|until|till|latest|no later than) (?:the )?)?${TIME}(?:,? ?${JOIN} ?(?:the )?${TIME})?(?: (onwards?|at the earliest|or later|at the latest))?[ ,.;:!'’]*${AROUND}[^\\p{L}\\d]*$`, "iu");
+const IN_SOME = new RegExp(`^[^\\p{L}\\d]*${AROUND}(\\d{1,2}|an?|a few) (day|week|month)s?['’]?(?: (?:from now|time))?[ ,.;:!'’]*${AROUND}[^\\p{L}\\d]*$`, "iu");
+
+const pad = (number) => String(number).padStart(2, "0");
+const lastOf = (year, month) => `${year}-${pad(month)}-${new Date(Date.UTC(year, month, 0)).getUTCDate()}`;
+
+/** The first and the last day of one time that a text names: [day or month, season, its year, next month, next year]. */
+function span([day, season, year = YEAR, nextMonth, nextYear], now) {
+  if (day) return day.length > 7 ? { first: day, last: day } : { first: `${day}-01`, last: lastOf(+day.slice(0, 4), +day.slice(5)) };
+  if (/easter/i.test(season)) return EASTER;
+  if (season) { const [from, to] = SEASONS[season.toLowerCase()]; return { first: `${year}-${pad(from)}-01`, last: lastOf(+year, to) }; }
+  const [thisYear, thisMonth] = now.split("-").map(Number);
+  if (nextYear) return { first: `${thisYear + 1}-01-01`, last: `${thisYear + 1}-12-31` };
+  return nextMonth ? span([thisMonth === 12 ? `${thisYear + 1}-01` : `${thisYear}-${pad(thisMonth + 1)}`], now) : undefined;
+}
+
+/**
+ * The days that a message names, if it names nothing else: {move_from, move_to}, each only when
+ * it says so. Null for every other message.
+ *
+ * @param {string} written the message, in English
+ * @param {string} now the day that it is
+ */
+export function onlyWhen(written, now = today()) {
+  // Between other words "may" and "march" are verbs, so only a capital makes them months there.
+  const { text } = new PlainEnglish(written.replace(/(?<!\b(?:i|we|you|they|he|she|it|that|this) )\b(?:may|mar(?:ch)?)\b(?! be\b)/g, (one) => one[0].toUpperCase() + one.slice(1)));
+  const [, count, unit] = IN_SOME.exec(text) ?? [];
+  if (count) {
+    const some = /few/.test(count) ? 3 : Number(count) || 1;
+    const day = new Date(`${now}T00:00:00Z`);
+    if (/month/i.test(unit)) day.setUTCMonth(day.getUTCMonth() + some); else day.setUTCDate(day.getUTCDate() + some * (/week/i.test(unit) ? 7 : 1));
+    return { move_from: day.toISOString().slice(0, 10) };
+  }
+  const hit = ONLY_WHEN.exec(text);
+  if (!hit) return null;
+  const [one, other] = [span(hit.slice(2, 7), now), span(hit.slice(7, 12), now)];
+  if (other) return one.first > other.last ? null : { move_from: one.first, move_to: other.last };
+  const way = `${hit[1] ?? ""} ${hit[12] ?? ""}`;
+  // Who has to be out "by April" means before it is over, or before it begins. Its first day is right for both.
+  if (/\b(?:by|before)\b/i.test(way) && !/\bnot\b/i.test(way)) return { move_to: one.first };
+  if (/\b(?:until|till|latest|no later)\b/i.test(way) && !/\bnot\b/i.test(way)) return { move_to: one.last };
+  if (/\bafter\b/i.test(way)) return { move_from: one.last };
+  return way.trim() || one.first === one.last ? { move_from: one.first } : { move_from: one.first, move_to: one.last };
+}
+
+/**
+ * What a message says to the ends of the move that the card leaves `open`, as facts: all of it,
+ * or one part between commas, as in "no pets, April".
+ *
+ * @param {string} written
+ * @param {string[]} open move_from, move_to or both, among other fields
+ */
+export function daysIn(written, open) {
+  const days = open.filter((field) => field.startsWith("move_"));
+  if (!days.length) return [];
+  const [quote] = [[written], written.split(/[,.;!?\n]/), written.split(/[,.;!?\n]|\b(?:and|but)\b/i)].map((parts) => parts.filter((part) => onlyWhen(part))).find(({ length }) => length === 1) ?? [];
+  if (!quote) return [];
+  const when = onlyWhen(quote);
+  // "The 15th of June" is the first day for somebody who has named none, and the last one for somebody who has.
+  return days.map((field) => ({ field, value: when[field] ?? (days.length === 1 ? Object.values(when)[0] : ""), quote: quote.trim() })).filter(({ value }) => value);
+}
+
+/** "As soon as possible", "now" and "any time": whoever answers that has no day in mind. */
+export const anyDay = (text) => /^[^\p{L}\d]*(?:(?:well|oh|ok(?:ay)?|yes|just|really|(?:i|we)(?:['’](?:m|re|d|ll))?|am|are|would|could|can|want|need|like|hope|to|move|go|swap|at|it|that|the|be|is)[ ,.!]+)*(?:asap|a\.s\.a\.p\.?|(?:as )?soon(?:est|er)?(?: as (?:i can|we can|possible|you can))?(?: the better)?|(?:as )?early as (?:possible|we can|i can)|(?:right|straight) ?away|immediately|now|any ?(?:time|day|date)|whenever|flexible|the (?:sooner|earlier) the better|yesterday|(?:i|we) (?:don['’]?t|do not) (?:mind|care)|no (?:preference|fixed dates?)|it doesn['’]?t matter)(?:[ ,.!'’]+(?:please|really|is fine|will do|works|suits (?:me|us)|for (?:me|us)|thanks?|thank you|if possible|you like|suits|that suits everyone))*[^\p{L}\d]*$/iu.test(text);

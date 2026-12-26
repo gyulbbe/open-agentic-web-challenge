@@ -3,8 +3,9 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { KeyStore } from "../src/lib/assistant/key-store.js";
-import { findLocal } from "../src/lib/assistant/settings-dialog.js";
+import { findLocal, SettingsDialog } from "../src/lib/assistant/settings-dialog.js";
 import { upsertByokProfile, saveTabByokSetup } from "../vendor/agentic-web/runtime/byok.js";
+import { emptyPage } from "./support/page.mjs";
 
 /** The browser's own places to keep something. The cookie goes to every server on localhost. */
 class Shelf extends Map { getItem(name) { return this.get(name) ?? null; } setItem(name, value) { this.set(name, String(value)); } removeItem(name) { this.delete(name); } }
@@ -81,4 +82,30 @@ test("a model on the visitor's own computer is found by itself, without a key", 
   assert.equal((await findLocal(only("http://localhost:11434", ["gemma3:4b"]))).name, "Ollama");
   assert.equal(await findLocal(only("nowhere", [])), null);
   assert.ok(asked.every((url) => new URL(url).hostname === "localhost"), "it looks nowhere else");
+});
+
+/** What the dialog hands over when somebody has pasted a key, done what `then` does and saved. */
+async function saved(t, key, then) {
+  const page = emptyPage(t);
+  t.mock.method(globalThis, "fetch", async (url) => {
+    if (!url.startsWith("http://localhost:11434")) throw new TypeError("Failed to fetch");
+    return { json: async () => ({ data: [{ id: "qwen3" }] }) };
+  });
+  let chosen;
+  const room = { isDemo: true, setup: {}, useOwnModel: async (one) => { chosen = one; } };
+  new SettingsDialog(room, { siteName: "Round the Houses" }).open();
+  page.type("Or paste a key", key);
+  await then?.(page);
+  await page.press("Save and use this model");
+  return chosen;
+}
+
+test("a pasted key goes to the provider that it belongs to", async (t) => {
+  const { key, router } = await saved(t, "sk-or-v1-0123456789abcdef");
+  assert.deepEqual([key, new URL(router).hostname], ["sk-or-v1-0123456789abcdef", "openrouter.ai"]);
+});
+
+test("a pasted key does not go along to a model on the visitor's own computer", async (t) => {
+  const { key, router, model } = await saved(t, "sk-or-v1-0123456789abcdef", (page) => page.press("Use a model on this computer"));
+  assert.deepEqual([key, router, model], ["local", "http://localhost:11434/v1", "qwen3"]);
 });
