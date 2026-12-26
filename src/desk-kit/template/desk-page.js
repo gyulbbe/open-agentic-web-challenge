@@ -32,7 +32,10 @@ class DeskPage {
 
   start() {
     this.ring = h("div", { class: "empty:hidden lg:col-span-2", role: "status" });
-    fill(document.querySelector("#page"), this.header(), h("main", { class: "mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 py-8 lg:grid-cols-[minmax(0,1fr)_23rem]" }, this.ring,
+    // The page itself says whose it is, so that a visitor on a slow line sees that at once.
+    const doors = document.querySelector("#doors");
+    if (doors) fill(doors, this.desk.homes.slice(0, 7).map((card) => doorPicture(card, { size: "w-14" })));
+    fill(document.querySelector("#page"), h("main", { class: "mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 py-8 lg:grid-cols-[minmax(0,1fr)_23rem]" }, this.ring,
       h("section", { "aria-labelledby": "homes-title", class: "space-y-4" }, this.filters(), this.count, this.list),
       h("div", { class: "space-y-8" }, this.assistant(), this.rules(), this.forMachines())), this.footer());
     this.showHomes();
@@ -53,25 +56,6 @@ class DeskPage {
       h("p", {}, `All ${check.signed} signatures are good. Each covers one household's own move, ${spanWords(ring.window)}, and no two came from the same key.`),
       h("ol", { class: "divide-y divide-line border-y border-line" }, ring.moves.map(({ from, to }) => h("li", { class: "flex items-baseline gap-3 py-2" }, h("span", {}, h("strong", { class: "font-mono" }, from), " moves to ", h("strong", { class: "font-mono" }, to)), this.desk.home(from) ? h("strong", { class: "tag ml-auto" }, "our tenant") : null))),
       h("p", {}, "A signature shows that a browser agreed, not who held it. Ask your own tenant, and the landlords of the other homes, before you agree in writing."));
-  }
-
-  header() {
-    const { name, kind, tagline, about, madeUp, layout } = this.about;
-    const strip = madeUp ? h("p", { class: "bg-ink px-4 py-1.5 text-center text-sm text-panel" }, `This ${layout === "board" ? "noticeboard" : "landlord"}, its homes and its tenants are made up for a demo. The software is real.`) : null;
-    const title = h("h1", { class: "font-display text-4xl leading-none text-balance sm:text-5xl" }, name);
-    if (layout === "table") {
-      return h("header", {}, strip, h("div", { class: "bg-accent text-on-accent" }, h("div", { class: "mx-auto max-w-7xl px-4 py-7" }, h("p", { class: "mb-2 font-bold" }, kind), title, h("p", { class: "mt-3 max-w-2xl text-lg" }, tagline))), h("p", { class: "mx-auto max-w-7xl px-4 pt-6" }, about));
-    }
-    if (layout === "board") {
-      return h("header", {}, strip, h("div", { class: "mx-auto max-w-7xl px-4 pt-8" }, h("div", { class: "relative max-w-3xl -rotate-1 border border-line bg-panel p-6 shadow-lg" }, DeskPage.pin(), h("p", { class: "font-bold" }, kind), title, h("p", { class: "mt-3 text-lg" }, tagline), h("p", { class: "mt-2" }, about))));
-    }
-    const doors = h("div", { class: "flex items-end gap-1 overflow-hidden", "aria-hidden": "true" }, this.desk.homes.slice(0, 7).map((card) => doorPicture(card, { size: "w-14" })));
-    return h("header", {}, strip, h("div", { class: "border-b-4 border-accent" }, h("div", { class: "mx-auto flex max-w-7xl flex-wrap items-end justify-between gap-6 px-4 pt-8" },
-      h("div", { class: "max-w-2xl pb-6" }, h("p", { class: "mb-2 font-bold text-accent" }, kind), title, h("p", { class: "mt-3 text-lg" }, tagline), h("p", { class: "mt-2" }, about)), doors)));
-  }
-
-  static pin() {
-    return h("span", { class: "absolute -top-2 left-1/2 size-4 rounded-full bg-mine shadow-md", "aria-hidden": "true" });
   }
 
   filters() {
@@ -123,7 +107,7 @@ class DeskPage {
     const { areas } = this.about;
     const tilt = ["-rotate-1", "rotate-1", "rotate-0", "-rotate-2", "rotate-2", "rotate-0"];
     return h("ul", { class: "grid gap-x-6 gap-y-8 pt-3 sm:grid-cols-2 xl:grid-cols-3" }, cards.map((card, i) => h("li", { class: `relative bg-panel p-4 pt-5 shadow-lg ${tilt[i % tilt.length]}` },
-      DeskPage.pin(),
+      h("span", { class: "absolute -top-2 left-1/2 size-4 rounded-full bg-mine shadow-md", "aria-hidden": "true" }),
       h("p", { class: "flex justify-between font-mono text-sm" }, h("span", {}, card.id), h("span", {}, areas[card.home.area])),
       h("p", { class: "mt-1 font-display text-2xl leading-tight uppercase" }, `Have ${bigWords(card.home.beds)}`, h("br"), `Want ${bigWords(card.wants.bedsMin, card.wants.bedsMax)}`),
       h("p", { class: "mt-3 border-t border-dashed border-soft pt-3 font-hand text-xl leading-snug", lang: card.lang, dir: "auto" }, card.note))));

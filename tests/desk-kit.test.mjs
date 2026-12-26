@@ -192,6 +192,17 @@ test("a desk that takes in no rings does not offer it", () => {
   }
 });
 
+test("before any script runs, a desk says whose it is, and whether it is made up", () => {
+  for (const layout of ["table", "cards", "board"]) {
+    for (const madeUp of [true, false]) {
+      const page = makeDesk({ about: { ...about, layout, madeUp }, homes, flex, template, bridgePage, runtime }).files.get("index.html");
+      assert.deepEqual(page.match(/<h1[^>]*>[^<]*/g).map((title) => title.split(">")[1]), [about.name], layout);
+      for (const words of [about.kind, about.tagline, about.about]) assert.ok(page.includes(`>${words}</p>`), `${layout}: ${words}`);
+      assert.equal(page.includes(`This ${layout === "board" ? "noticeboard" : "landlord"}, its homes and its tenants are made up`), madeUp);
+    }
+  }
+});
+
 test("a name with markup in it stays text", () => {
   const { files } = makeDesk({ about: { ...about, name: "<img src=x onerror=alert(1)>\"Row\"" }, homes, flex, template, bridgePage, runtime });
   assert.doesNotMatch(files.get("index.html"), /<img src=x/);

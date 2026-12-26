@@ -38,14 +38,14 @@
           <section class="panel space-y-4 p-5" aria-labelledby="who">
             <h2 id="who" class="font-display text-2xl"><span class="text-accent">1</span> Who are you?</h2>
             <div class="grid gap-4 sm:grid-cols-2">
-              <label class="font-bold sm:col-span-2">Name of the landlord or group<input name="name" class="field mt-1" required maxlength="60"></label>
+              <label class="font-bold sm:col-span-2">Name of the landlord or group<input name="name" class="field mt-1" required maxlength="60" autocomplete="organization"></label>
               <label class="font-bold">Letters in front of home numbers<input name="prefix" class="field mt-1 uppercase" required maxlength="4"></label>
               <label class="font-bold">What you are<input name="kind" class="field mt-1" maxlength="40"></label>
               <label class="font-bold sm:col-span-2">One line for the top of the page<input name="tagline" class="field mt-1" maxlength="140"></label>
               <label class="font-bold">Town<input name="place" class="field mt-1" maxlength="40"></label>
               <label class="font-bold">Areas, joined by commas<input name="areas" class="field mt-1" required maxlength="400"></label>
-              <label class="font-bold">Phone<input name="phone" class="field mt-1" maxlength="40" placeholder="For questions about a swap"></label>
-              <label class="font-bold">Email<input name="email" class="field mt-1" maxlength="80" placeholder="Where signed rings arrive"></label>
+              <label class="font-bold">Phone<input name="phone" class="field mt-1" maxlength="40" autocomplete="tel" placeholder="For questions about a swap"></label>
+              <label class="font-bold">Email<input name="email" class="field mt-1" maxlength="80" autocomplete="email" placeholder="Where signed rings arrive"></label>
               <label class="flex items-start gap-3 sm:col-span-2"><input name="madeUp" type="checkbox" class="mt-1 size-5 shrink-0 accent-accent"><span><strong>These homes are made up.</strong> The desk says so on every page, and sends nothing to anybody.</span></label>
             </div>
           </section>
