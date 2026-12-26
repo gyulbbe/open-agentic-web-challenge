@@ -9,7 +9,7 @@ const YES = `
   no problem, no worries, no objections?, not a problem, (?:i|we) (?:don't|do not|wouldn't) mind(?= *(?:at all|either|it|that|this)?[\\s\\p{P}]*$), (?:i )?can't wait(?! (?:\\p{L}+ )?(?:days?|weeks?|months?|years?|long(?:er)?|until|till|that|any)(?!\\p{L})), (?:i )?don't see why not, i wouldn't say no
   yes, yeah, yep, yup, sure, ok, okay, alright, all right, go on, go ahead, do it, do that, please do(?! not(?!\\p{L})), let's do it, let's do that, let's go, of course, sounds good, sounds great, looks good, looks great, that works, works for me, fine by me, fine with me, why not
   (?:i|we)(?:'d| would| should) (?:really |very much )?(?:like|love) (?:that|it|this|to)(?: (?:very much|a lot|so much|indeed))?(?=[\s\p{P}]*$|[.;!])
-  yess, yeh, yea, yh, aye, (?:ya|ye|kk?|deal|agreed|perfect|i'm in|finally)(?=[\\s\\p{P}]*$), kk?(?= (?:then|thx|thanks|cool|go|do|please)(?!\\p{L})), okey, righto, (?:absolutely|definitely|certainly)(?! not), by all means, be my guest, go for it, get on with it, off you go, crack on, fire away, count me in
+  yess, yeh, yea, yh, aye, (?:ya|ye|kk?|deal|agreed?|perfect|i'm in|finally|fine|confirm(?:ed)?|accept(?:ed)?|approved?|proceed|continue|surely|indeed|you bet|affirmative)(?=[\\s\\p{P}]*$), kk?(?= (?:then|thx|thanks|cool|go|do|please)(?!\\p{L})), okey, righto, (?:absolutely|definitely|certainly)(?! not), by all means, be my guest, go for it, get on with it, off you go, crack on, fire away, count me in
   ja, jawohl, jo, gern, gerne, klar, einverstanden, mach das, mach es, nur zu, los geht's
   oui, ouais, d'accord, vas-y, allez-y, volontiers, bien sûr
   sí, si(?! ?\\p{L}), vale, claro, adelante, de acuerdo, por supuesto, hazlo, dale
@@ -201,11 +201,16 @@ export const saysMore = (text) => beside(text) > 1;
 /** True for a yes or a no and nothing else. It answers a question, and it tells nothing by itself. */
 export const bareAnswer = (text) => beside(text) === 0;
 
+/** "👍", which many send from a phone, and its opposite. */
+const SIGNS = [[/^[\s\p{P}]*(?:(?:👍|👌|✅|🆗|☑|✔)[\p{Emoji_Modifier}\u{FE0F}]*\s*)+[\s\p{P}]*$/u, "yes"], [/^[\s\p{P}]*(?:(?:👎|❌|🚫|✖|🙅)[\p{Emoji_Modifier}\u{FE0F}]*\s*)+[\s\p{P}]*$/u, "no"]];
+
 /**
  * "yes", "no" or "next" when a short text is nothing more than that, otherwise "". Numbers,
  * other questions and a "but" say more, so they are left to the model.
  */
 export function plainAnswer(text) {
+  const [, sign] = SIGNS.find(([shows]) => shows.test(text)) ?? [];
+  if (sign) return sign;
   const said = calmly(text).replace(LEAD, "");
   if (ASKS_WHY_NOT.test(said) || PLEASE_DO.test(said) || NOT_MIND.test(said)) return "yes";
   if (ASKS_NEXT.test(said)) return "next";

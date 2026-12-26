@@ -36,6 +36,9 @@ function span([day, season, year = YEAR, nextMonth, nextYear], now) {
   return nextMonth ? span([thisMonth === 12 ? `${thisYear + 1}-01` : `${thisYear}-${pad(thisMonth + 1)}`], now) : undefined;
 }
 
+/** In plain English, where months are numbers. Between other words "may" and "march" are verbs, so only a capital makes them months there. */
+const inPlain = (written) => new PlainEnglish(written.replace(/(?<=\b(?:in|by|from|until|till|before|after|of|during|early|mid|late)[ -])may\b|(?<!\b(?:i|we|you|they|he|she|it|that|this) )\b(?:may(?! (?:be|not|[Ii]|we|you|they|he|she|it)\b)|mar(?:ch)?(?! be\b))\b/g, (one) => one[0].toUpperCase() + one.slice(1))).text;
+
 /**
  * The days that a message names, if it names nothing else: {move_from, move_to}, each only when
  * it says so. Null for every other message.
@@ -44,8 +47,7 @@ function span([day, season, year = YEAR, nextMonth, nextYear], now) {
  * @param {string} now the day that it is
  */
 export function onlyWhen(written, now = today()) {
-  // Between other words "may" and "march" are verbs, so only a capital makes them months there.
-  const { text } = new PlainEnglish(written.replace(/(?<!\b(?:i|we|you|they|he|she|it|that|this) )\b(?:may|mar(?:ch)?)\b(?! be\b)/g, (one) => one[0].toUpperCase() + one.slice(1)));
+  const text = inPlain(written);
   const [, count, unit] = IN_SOME.exec(text) ?? [];
   if (count) {
     const some = /few/.test(count) ? 3 : Number(count) || 1;
@@ -63,6 +65,32 @@ export function onlyWhen(written, now = today()) {
   if (/\b(?:until|till|latest|no later)\b/i.test(way) && !/\bnot\b/i.test(way)) return { move_to: one.last };
   if (/\bafter\b/i.test(way)) return { move_from: one.last };
   return way.trim() || one.first === one.last ? { move_from: one.first } : { move_from: one.first, move_to: one.last };
+}
+
+const SOME_TIME = new RegExp(`(?<![\\p{L}\\d-])(?:(from|after|before|by|(?:not|wait|hold on|hang on|stay) (?:before|until|till))\\s+(?:the )?)?(?:(?:very )?(early|start of|beginning of|mid|middle of|late|end of|(?:first|second|1|2) half of|(?:first|1|last) week of)[ -](?:the )?)?${TIME.slice(PART.length)}`, "iu");
+/**
+ * The days that a question asks for: "Can we move in early March?", "Would the end of April do?" An
+ * end that it leaves open is "". Null when it names no time.
+ */
+export function daysAsked(question, now = today()) {
+  const [, way = "", part = "", ...time] = SOME_TIME.exec(inPlain(question)) ?? [];
+  const days = time.length ? span(time, now) : undefined;
+  if (!days) return null;
+  let { first, last } = days;
+  // Of a season the early part is its first month, and of a month its first ten days.
+  const [from, to] = first.slice(0, 7) === last.slice(0, 7) ? [(day) => `${first.slice(0, 7)}-${day}`, (day) => `${first.slice(0, 7)}-${day}`] : [() => `${last.slice(0, 7)}-01`, () => lastOf(+first.slice(0, 4), +first.slice(5, 7))];
+  if (first !== last) {
+    if (/early|start|beginning/i.test(part)) last = to("10");
+    if (/mid/i.test(part) && first.slice(0, 7) === last.slice(0, 7)) [first, last] = [from("11"), to("20")];
+    if (/late|end/i.test(part)) first = from("21");
+    if (/half|week/i.test(part) && first.slice(0, 7) === last.slice(0, 7)) {
+      if (/^(?:first|1)/i.test(part)) last = to(/half/i.test(part) ? "15" : "07");
+      else first = from(/half/i.test(part) ? "16" : "24");
+    }
+  }
+  if (/^(?:before|by)$/i.test(way)) return { first: "", last: first };
+  if (/^after$/i.test(way)) return { first: last, last: "" };
+  return way ? { first, last: "" } : { first, last };
 }
 
 /**

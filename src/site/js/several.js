@@ -9,8 +9,9 @@ import { asksSomething, isLeftOpen, OR, questionsBeside, questionsIn } from "./a
 import { lawTopic, lookUpLaw, placeIn } from "./law.js";
 import { filled } from "./ready-answers.js";
 import { asksOfRings } from "./ring-talk.js";
-import { aboutTheStep, AT_ONCE, isAtOnce, SMALL_TALK } from "./small-talk.js";
-import { asksAfterwards, asksWhatGoes, meantHome, tableTalk } from "./table-talk.js";
+import { inShort } from "./short-words.js";
+import { aboutTheStep, AT_ONCE, isAtOnce, SMALL_TALK, tellsThem } from "./small-talk.js";
+import { asksAfterwards, asksWhatGoes, meantHome, newsOfThem, steppedBack, tableTalk } from "./table-talk.js";
 import { isWorry, onlyJudges, worry } from "./worries.js";
 
 /** What the demo voice says to a question that has no answer here. */
@@ -48,9 +49,16 @@ export async function answerTo(question, { factsWith, laws, offer, isCard, ready
   return tableTalk(question, facts, [...AT_ONCE, ...SMALL_TALK], true);
 }
 
+/** What the page says to a message of a few words, such as "Really?", and to "Walter wants out", or "". */
+export async function inAWord(message, table) {
+  const { say = "", same, then } = inShort(message, table.offer, table.isCard) ?? {};
+  if (same) return [await answerTo(same, table), then].filter(Boolean).join(" ");
+  return say || (steppedBack(message) && !lawTopic(message) ? newsOfThem(message, await table.factsWith([])) : "");
+}
+
 /** The answers to all of these questions, each only once, and the questions that have none. `surely` knows more ways to ask than the patterns do. */
 async function answersTo(questions, table, first = () => "") {
-  const said = await Promise.all(questions.map((one) => one.replace(OR, "")).map(async (one) => first(one) || (await table.surely?.(one)) || answerTo(one, table)));
+  const said = await Promise.all(questions.map((one) => one.replace(OR, "")).map(async (one) => first(one) || (await inAWord(one, table)) || (await table.surely?.(one)) || answerTo(one, table)));
   return { say: [...new Set(said.filter(Boolean))].slice(0, MOST), open: questions.filter((one, i) => !said[i] && isLeftOpen(one)) };
 }
 
@@ -75,8 +83,10 @@ export async function toEach(message, table) {
   return whole && !say.includes(whole) ? null : { say: say.join("\n\n"), open, isHalf: say.length < 2 };
 }
 
+const NOT_PASSED_ON = "What you want to tell them does not go along: only rings, and the answers to them, go from household to household.";
+
 /** What the page says to what somebody asks together with their yes: "How long do they have?" and "but don't tell them my name". It is about that step first of all. */
-export const withYes = (parts, table) => answersTo(parts.flatMap((one) => (asksSomething(one) && !isWorry(one) ? questionsIn(one) : [one])), table, (one) => aboutTheStep(one, table.offer, table.isCard));
+export const withYes = (parts, table) => answersTo(parts.flatMap((one) => (asksSomething(one) && !isWorry(one) ? questionsIn(one) : [one])), table, (one) => aboutTheStep(one, table.offer, table.isCard) || (tellsThem(one) ? NOT_PASSED_ON : ""));
 
 /** What the page says to the questions that stand beside the facts of a message. The facts are known by their words. */
 export async function besides(message, quotes, table) {

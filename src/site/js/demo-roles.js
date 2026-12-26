@@ -17,10 +17,11 @@ import { asksSomething, asksWhatIf, asksWhatNext, onlyAsked, onlyDoubts, ORDERS 
 import { ANY } from "./filing.js";
 import { lawTopic } from "./law.js";
 import { stated } from "./others.js";
+import { nearestAnswer, OR_ONE_OF_THESE } from "./own-words.js";
 import { saysItself } from "./page-line.js";
 import { asArguments, asWholeNote, livesIn, onlyAnAmount, readPlainly } from "./plain-reader.js";
 import { NO_ANSWER } from "./several.js";
-import { aboutTheStep, AT_ONCE, CHANCES, CLEARS, isAtOnce, notPassedOn, OFFERED, SMALL_TALK } from "./small-talk.js";
+import { aboutTheStep, AT_ONCE, CHANCES, CLEARS, isAtOnce, OFFERED, SMALL_TALK } from "./small-talk.js";
 import { asksWhatGoes, meantHome, tableTalk } from "./table-talk.js";
 import { isWorry } from "./worries.js";
 
@@ -64,7 +65,6 @@ const REAL_MODEL = "A real model understands far more: open AI model settings to
 const SHORT = 7;
 /** After one of these the page shows the known questions that come closest, to press. */
 export const ONE_OF_THESE = "Do you mean one of these?";
-export const OR_ONE_OF_THESE = "Or do you mean one of these?";
 /** Words of somebody who wants to know something, and does not answer the page's own question. */
 const WANTS_TO_KNOW = /\?\s*$|^\W*(?:please )?(?:how|what|why|when|who|where|which|is|are|can|could|do|does|will|would|give|tell|show|describe|explain|list)\b/i;
 /** "What else do you need from me?" */
@@ -100,13 +100,16 @@ const LEADS = { whether: "Please tell us whether ", if: "Please tell us whether 
 
 const SEVERAL = /^\W*(?:(?:the|just|only) )*(?:two|three|four|five|six|several|more|all|both|a few|many|\d+)\b/i;
 
+/** What the page still wants done, by a helper: "call door_knocker with this request: Fetch the lists." */
+const STILL_TO_DO = /\bcall (door_knocker|card_reader) with this request: (.+?\.)$/;
+
 const frontDoor = (isKnown, near) => role("You are the assistant of Round the Houses.", ({ request, note, results, earlier }) => {
   const last = results.at(-1);
   const asks = asksSomething(request);
   /** The questions that the page knows and that come closest to this one, and its answer when the first of them stands out. */
   const nearest = near() ?? {};
-  const { ask, say, isIt } = nearest;
-  const closest = !say ? "" : isIt ? say : `I read that as “${ask}”\n\n${say}`;
+  const { isIt } = nearest;
+  const closest = nearestAnswer(nearest);
   /** What the page's patterns say may miss the question. Then the closest ones stand below it, before the step on offer. */
   const orElse = (says) => {
     if (!asks || !nearest.isOther || !nearest.asks.length) return says;
@@ -122,6 +125,8 @@ const frontDoor = (isKnown, near) => role("You are the assistant of Round the Ho
     if (open && data.say) return { text: `${open}\n\n${data.say}` };
     if (/_(?:look_up_rights|explain_page)$/.test(tool)) return { text: orElse(data.say) };
     // The page may hear no fact where this voice has heard one. Then the message is one for the table.
+    const [, helper, order] = STILL_TO_DO.exec(data.now ?? "") ?? [];
+    if (helper) return { calls: [[helper, { request: order }]] };
     if (/_(?:save_card|what_if)$/.test(tool)) return data.say ? { text: data.say } : { calls: [["website_read_table", {}]] };
     if (tool === "website_read_table") {
       if (data.say) return { text: data.say };
@@ -143,12 +148,13 @@ const frontDoor = (isKnown, near) => role("You are the assistant of Round the Ho
       const known = tableTalk(request, data, [...AT_ONCE, ...SMALL_TALK], asks && request.trim().split(/\s+/).length > SHORT && Boolean(nearest.asks?.length)) || closest;
       return { text: known ? orElse(withNext(known)) : withNext(lost(request, next, String(earlier.at(-1)?.content || ""), nearest)) };
     }
-    return { text: `${/go_between$/.test(tool) ? notPassedOn(request) : ""}${said(last)}` };
+    return { text: said(last) };
   }
   if (isIt && closest) return { calls: [["website_read_table", {}]] };
   const code = CODE.exec(request)?.[0];
   if (code && /\b(?:put|ask|send|propose|try|take|yes|ok|go)\b/i.test(request)) return { calls: [["go_between", { request: `Put ring ${code} to everyone.` }]] };
   if (/^The visitor (?:asks (?:about the rings? (?:on the table|that they have handed in)|what comes next|what goes to their landlord)|names their landlord|asks two things|looks through the homes|wants to add something)/m.test(note)) return { calls: [["website_read_table", {}]] };
+  if (/^The visitor asks what a small change would open/m.test(note)) return { calls: [["website_what_if", {}]] };
   const [, helper, order] = /^The visitor asks for another step than the one on offer: call (\w+) with this request: (.+?\.) Then /m.exec(note) ?? [];
   if (helper) return { calls: [[helper, { request: order }]] };
   const question = String(earlier.at(-1)?.content || "");

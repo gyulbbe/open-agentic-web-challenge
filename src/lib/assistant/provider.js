@@ -21,6 +21,9 @@ function asksFor(reply, now) {
   return reset && Math.max(reset - now, 0);
 }
 
+/** True for the address of a program on the visitor's own computer, such as Ollama. */
+export const isThisComputer = (hostname) => ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
+
 /** How long to wait before the same request goes out once more, in milliseconds, or null when that would not help. */
 export function pauseBefore({ status, body = "" }, tries, now = Date.now()) {
   // A tool call with a bracket too many makes a local model's own server fail.

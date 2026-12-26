@@ -3,8 +3,8 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { anyDay, daysOfMove, onlyWhen } from "../src/site/js/when.js";
-import { ask, open, use } from "./support/town.mjs";
+import { anyDay, daysAsked, daysOfMove, onlyWhen } from "../src/site/js/when.js";
+import { ask, open, upTo, use } from "./support/town.mjs";
 
 const NOW = "2026-12-27";
 /** A card that is ready, and leaves the dates and the pets open. */
@@ -71,4 +71,22 @@ test("a model that takes a month for its first day gets the whole month, in any 
     await use(notebook, "save_card", { move_from: { words: text, value: "2027-04-01" } });
     assert.deepEqual([notebook.card.from, notebook.card.to], ["2027-04-01", "2027-04-30"], text);
   }
+});
+
+test("a question names the days that it asks for", () => {
+  for (const [text, first, last] of [
+    ["Can we do it in March? I'm due in April", "2027-03-01", "2027-03-31"], ["like end of april?", "2027-04-30", "2027-04-30"], ["can we move in early march", "2027-03-01", "2027-03-10"], ["would mid-April work?", "2027-04-15", "2027-04-15"], ["is 15 February ok?", "2027-02-15", "2027-02-15"],
+    ["the first half of March?", "2027-03-01", "2027-03-15"], ["in the second half of April?", "2027-04-16", "2027-04-30"], ["the first week of April?", "2027-04-01", "2027-04-07"], ["Can we swap in the summer?", "2027-06-01", "2027-08-31"], ["early summer?", "2027-06-01", "2027-06-30"], ["late summer?", "2027-08-01", "2027-08-31"],
+    ["can we wait until June?", "2027-06-01", ""], ["is it possible by April?", "", "2027-04-01"], ["could we go after February?", "2027-02-28", ""], ["not before March", "2027-03-01", ""],
+  ]) assert.deepEqual(daysAsked(text, NOW), { first, last }, text);
+  for (const text of ["how long?", "can we move?", "may I ask something?", "two flights?"]) assert.equal(daysAsked(text, NOW), null, text);
+});
+
+test("the ring on the table tells whether those days would do", async () => {
+  for (const [text, says] of [
+    ["Can we do it in March? I'm due in April", /^Yes, that is possible\. The days that suit all 4 households in this ring are those between 1 February 2027 and 15 April 2027\. On which of them/],
+    ["would April work?", /^Only in part\. The days that suit all 4/], ["what about June?", /^Not with this ring\. The days that suit all 4/], ["could we move in after the baby comes, like end of april?", /^Not with this ring\./], ["The baby might come in March. Can the move be January?", /^Not with this ring\./],
+  ]) assert.match((await ask(await upTo.ring(), text)).text, says, text);
+  assert.match((await ask(await upTo.lists(), "what about June?")).text, /^There is no ring yet, so there is no date\./);
+  assert.match((await ask(await upTo.handed(), "can we do it in June instead?")).text, /^Not with this ring\. Another date makes it a new ring, and everybody has to say yes to that once more\./);
 });

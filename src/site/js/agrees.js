@@ -9,7 +9,7 @@ import { homeNumbersIn } from "../lib/swap-card.js";
 import { evenly } from "../lib/spelling.js";
 import { afterSigh, keepsQuiet, opening, plainAnswer } from "../lib/yes-no.js";
 import { asksSomething, ORDERS, sentences } from "./asking.js";
-import { OFFERED } from "./small-talk.js";
+import { OFFERED, tellsThem } from "./small-talk.js";
 import { asPattern, calledBy } from "./table-talk.js";
 import { onlyJudges } from "./worries.js";
 import { VISITORS } from "./visitors.js";
@@ -93,8 +93,8 @@ const ALL_BUT = /\b(?:every(?:one|body)|any(?:one|body)|all|them|four|three)(?: 
 
 /** "But what does it cost?" and "tell me more" want to hear something before the yes counts. "And tell me who was slowest" does not. */
 const HEARS_FIRST = /^\W*(?:(?:and|so|please|then|well)\W+)*(?:but|though|although|however|only|first|if|unless|once|before|after|when(?! (?:do|does|did|is|are|will|would|can|could|should|shall)\b)|until|provided|as long as|wait|stop|hold on|hang on)\b|^\W*(?:(?:so|please|then|well)\W+)*(?:(?:can|could|would|will) you )?(?:please )?(?:tell|show|explain|describe|give|read) (?:me|us|it|that|them)\b/i;
-/** What may stand beside a yes and takes nothing back: a question, and "but don't tell them my name". */
-const besideIt = (one) => (asksSomething(one) && !HEARS_FIRST.test(one)) || keepsQuiet(one);
+/** What may stand beside a yes and takes nothing back: a question, "but don't tell them my name", and "tell them we'd like the first of March". */
+const besideIt = (one) => (asksSomething(one) && !HEARS_FIRST.test(one)) || keepsQuiet(one) || (tellsThem(one) && !WAITS.test(one.replace(HARMLESS, " ")));
 
 /**
  * True when an English message begins with a yes and goes on without taking it back: "Sure, all four. And be polite to Harbour Row."
@@ -119,6 +119,16 @@ export function askedWithYes(text, question) {
   if (A_NOD.test(first)) return askedWithYes(rest, question);
   const all = sentences(rest);
   return all.flatMap((one, i) => (besideIt(one) ? [i > 0 && onlyJudges(one) && !besideIt(all[i - 1]) ? `${all[i - 1]} ${one}` : one] : []));
+}
+
+/** The parts of a message: "My rent is £430 by the way, go ahead". */
+const PARTS = /[.!?;:]+\s+|,\s+|\s+[-–—]\s+/;
+/** Words that ask for the step itself. A plain yes beside a fact may be about the fact: "Yes, we have a cat". */
+const GOES_ON = /\b(?:go|knock|proceed|continue|start|begin|do it|ask|read|fetch|look|search|carry on)\b/i;
+/** True when a message that tells something also says to go on with the step on offer: "We can only move from March. Then go." */
+export function goesOnAfter(text, question) {
+  const parts = languageOf(text) === "en" ? text.split(PARTS).filter((one) => /\p{L}/u.test(one)) : [];
+  return parts.length > 1 && [parts[0], parts.at(-1)].some((one) => GOES_ON.test(one) && agreesTo(one, question));
 }
 
 /** Words that want something to be done. */

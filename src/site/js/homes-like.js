@@ -17,7 +17,9 @@ const LEAD = "^\\W*(?:(?:no|nah|yes|yeah|ok|okay|sure|thanks|thank you|cheers|pl
 const HOME = "(?:homes?|flats?|houses?|places?|apartments?|propert(?:y|ies)|studios?|bed-?sits?|ones?|something|anything|listings?|entr(?:y|ies)|of (?:them|those|these|the \\d+)|(?:\\d|one|two|three|four|five)[- ]?bed(?:room)?s?(?:ed)?)";
 /** How somebody begins who wants to see homes. */
 const LOOKS = new RegExp([
-  `${LEAD}(?:show|list|see|display|browse|filter|view|look (?:at|through)|give (?:me|us)|which|what|how many|are there|is there|any|do (?:you|they|we) have|have you(?: got)?|got)\\b.*\\b${HOME}\\b`,
+  `${LEAD}(?:show|list|see|display|browse|filter|view|look (?:at|through)|give (?:me|us)|which|what|how many|are there|is there|any|(?:are|is|do|does|have|has) any|do (?:you|they|we) have|have you(?: got)?|got)\\b.*\\b${HOME}\\b`,
+  // "Any in Canalside?", "Do any have a garden?"
+  `${LEAD}(?:(?:are|is|do|does|have|has) )?any(?:thing)? (?:in|on|at|with|without|under|below|cheaper|less than|have|has|got|allow|take|come)\\b`,
   `${LEAD}(?:how many|which)(?: of (?:them|those|these|the \\d+))? (?:have|has|are|allow|take|come)\\b`, `${LEAD}(?:some|any)thing (?:cheaper than|for less than|under|below|up to|with|without|in|on)\\b`, `${LEAD}(?:what|which)(?:'s| is| are)?(?: the)? (?:available|on offer|there)\\b`,
 ].join("|"), "i");
 /** "What is the cheapest one?", "the biggest flat in Canalside" */

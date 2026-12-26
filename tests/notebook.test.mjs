@@ -288,7 +288,7 @@ test("when a no leaves no ring, the notes that nobody has read yet can open anot
 
 test("the page's own suggestion opens a ring with a single press", async () => {
   const notebook = open();
-  await tell(notebook, "We live in a 2 bed flat in Northgate, 3rd floor, no lift, £510. We need two bedrooms in Millrace, one flight at most, max 520.");
+  await tell(notebook, "We live in a 2 bed flat in Harbour, 3rd floor, no lift, £510. We need three bedrooms in Northgate, no steps, max 520.");
   knock(notebook);
   await readNotes(notebook);
   assert.deepEqual([(await notebook.next()).do, (await notebook.next()).message], ["give", "What if I gave a little? Which small change would open rings?"]);
@@ -314,7 +314,7 @@ test("a small change opens as many rings as the page says", async () => {
   const notebook = open();
   await tell(notebook, "I live in a 1 bed flat in Northgate, 2nd floor, no lift, £430. I need one bedroom in Harbour, no steps, up to £440. I can move from February until the end of May.");
   knock(notebook);
-  const rings = () => notebook.finder.rings(NO_NUMBER, { max: 4 }).length;
+  const rings = () => notebook.finder.rings(NO_NUMBER).length;
   const before = rings();
   const [idea] = notebook.whatIf();
   assert.ok(idea.more > 0, "this town has one");
@@ -801,7 +801,7 @@ test("in other languages the line leaves it to the model whether a fact stands b
   assert.match(await line("Voisimme muuttaa myös Hillille."), /^The visitor names one more area here: call website_save_card with want_areas “Hill”\./);
   assert.match(await line("Harbour ist wunderschön."), /^The visitor changes their wishes here: call website_save_card with not_areas “Harbour” if they do not want to live there, or with want_areas “Harbour” if they do\./);
   assert.match(await line("Wir wohnen in Harbour, im vierten Stock."), /“in Harbour”\. If so, call website_save_card with home_area\./, "where they live now is no wish");
-  assert.match(await line("This does not work."), /money or a date, call website_save_card with it\. Otherwise call website_read_table\. Then repeat/, "no yes stands in a sentence with a not");
+  assert.match(await line("This does not suit us."), /money or a date, call website_save_card with it\. Otherwise call website_read_table\. Then repeat/, "no yes stands in a sentence with a not");
   assert.match(await (await upTo.card()).stepForAgents("That is quite a plan."), /If it says yes to the last question, call door_knocker with this request: Fetch the lists and look for rings\. If it says no or wait, call website_read_table\./);
 });
 

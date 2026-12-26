@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { agreesFirst, agreesTo, askedWithYes, otherStep, refusesFirst } from "../src/site/js/agrees.js";
 import { plainAnswer } from "../src/lib/yes-no.js";
-import { notPassedOn } from "../src/site/js/small-talk.js";
+import { tellsThem } from "../src/site/js/small-talk.js";
 
 const KNOCK = "Your card is ready. Shall I knock on the four doors and ask for their lists?";
 const RING = "Ring FNJV-K7XJ is possible. You would get CQ-05: 2 bedrooms, Canalside, lift to the door, £498. Three other households move too, each into the next home. Shall I put it to everyone?";
@@ -64,8 +64,8 @@ test("a no that only goes on with why", () => {
 });
 
 test("a yes takes no message along, and says so", () => {
-  for (const text of ["Yes please, and could you let Noor know that the cat would like the top floor", "yes, and say hi to Walter", "Go on then. But tell the old gentleman there's no hurry"]) assert.match(notPassedOn(text), /did not go along/, text);
-  for (const text of ["yes, let them know", "tell everyone about it", "OK tell them I'm in", "put it to everyone"]) assert.equal(notPassedOn(text), "", text);
+  for (const text of ["Yes please, and could you let Noor know that the cat would like the top floor", "yes, and say hi to Walter", "Go on then. But tell the old gentleman there's no hurry"]) assert.ok(tellsThem(text), text);
+  for (const text of ["yes, let them know", "tell everyone about it", "OK tell them I'm in", "put it to everyone"]) assert.ok(!tellsThem(text), text);
 });
 
 test("whoever asks for another step does not agree to the one on offer", () => {

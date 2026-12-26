@@ -20,7 +20,7 @@ import { putsRight, readPlainly } from "./plain-reader.js";
 import { onlyPlaces, placesIn } from "./second-opinion.js";
 import { aboutTheStep, ADDS_WORDS, CLEARS, isAtOnce, isSmallTalk, wantsItSimpler } from "./small-talk.js";
 import { asksOfRings } from "./ring-talk.js";
-import { asksAfterwards, asksTheTable, asksWhatGoes } from "./table-talk.js";
+import { asksAfterwards, asksTheTable, asksWhatGoes, steppedBack } from "./table-talk.js";
 import { isWorry } from "./worries.js";
 
 const SAVE = "call website_save_card with";
@@ -53,20 +53,28 @@ const STEPS = { knock: "door_knocker with this request: Fetch the lists and look
 /** The call that a yes agrees to, in words, up to the end of the sentence. */
 export const stepWords = (call) => (call[1] ? call.join(" with this request: ").replace(/(?<![.?!])$/, ".") : `${call[0]}.`);
 
+/** The one tool that a line names, when it names no other, and what it should tell "about": { tool: "explain_page", about: "scams" }. */
+export function toolIn(line) {
+  const [, tool = "", about = ""] = /^[^:]+: call website_(\w+)(?: with about "(\w+)"[^.]*)?\. Then /.exec(line) ?? [];
+  return { tool, about };
+}
+
 /**
  * @param {string} message what the visitor wrote
  * @param {{do:string, say:string, field?:string, call?:string[], papers?:boolean, to?:string, ready?:string}} next the page's
  *   next step: its question, the field that it asks for, the call that a yes agrees to,
  *   whether the visitor takes the papers to their landlord themselves, which landlord gets
  *   the ring or has it, and the code of a ring that waits while the page offers one more door
- * @param {{foreign?:string, language?:string, english?:string, last?:string[], turnedDown?:boolean, goesBack?:boolean, namesLandlord?:boolean, looks?:boolean, goesAhead?:boolean, asksTwo?:""|"all"|"one", isNear?:boolean, isOpen?:boolean, isKnown?:(fact:{field:string, value:string}) => boolean}} about
+ * @param {{foreign?:string, language?:string, english?:string, last?:string[], turnedDown?:boolean, goesBack?:boolean, namesLandlord?:boolean, looks?:boolean, supposes?:boolean, goesAhead?:boolean, asksTwo?:""|"all"|"one", isNear?:boolean, isMeant?:boolean, isOpen?:boolean, isKnown?:(fact:{field:string, value:string}) => boolean}} about
  *   the name of the visitor's language when it is not English, its code, what their model says that
  *   the message means in English, the fields that their last words filled in, whether this
  *   message has just turned down what was on offer, taken something back or named the visitor's
- *   landlord, whether it only looks through the homes on the lists, whether it says yes and the page
- *   answers what it asks besides, whether it asks two things and the page can answer "all" of them or "one", or something for which the page has no answer, and which facts the card has already
+ *   landlord, whether it only looks through the homes on the lists, or tries a wish out, whether it says yes and the page
+ *   answers what it asks besides, whether it asks two things and the page can answer "all" of them or "one", whether a
+ *   known question comes near it, or the step on offer tells what its few words mean, or the page has no answer to it,
+ *   and which facts the card has already
  */
-export function pageLine(message, { do: now, say, field, call, papers, to = "", ready = "" }, { foreign = "", language = "en", english = "", last = [], turnedDown = false, goesBack = false, namesLandlord = false, looks = false, goesAhead = false, asksTwo = "", isNear = false, isOpen = false, isKnown = () => false } = {}) {
+export function pageLine(message, { do: now, say, field, call, papers, to = "", ready = "" }, { foreign = "", language = "en", english = "", last = [], turnedDown = false, goesBack = false, namesLandlord = false, looks = false, supposes = false, goesAhead = false, asksTwo = "", isNear = false, isMeant = false, isOpen = false, isKnown = () => false } = {}) {
   /** What our patterns for English can read. Without a translation they still know a number, or the name of an area. */
   const said = english || message;
   const isEnglish = !foreign || Boolean(english);
@@ -102,7 +110,7 @@ export function pageLine(message, { do: now, say, field, call, papers, to = "", 
     const theirs = [...new Set(facts.map((one) => one.field))].filter((name) => !name.startsWith("home_") || THEIR_HOME.test(said));
     return theirs.length ? `The visitor turns the last offer down and says something of their own: ${SAVE} ${theirs.join(" and ")}. ${then}` : `The visitor wants to see something else: ${TABLE}. ${then}`;
   }
-  if (isEnglish && facts.length < 4 && asksWhatIf(said)) return `The visitor asks what a small change would open: call website_what_if. ${then}`;
+  if (supposes || (isEnglish && facts.length < 4 && asksWhatIf(said))) return `The visitor asks what a small change would open: call website_what_if. ${then}`;
   // "Sorry, 3" is about what they said before, whatever the page has asked since.
   const right = putsRight(said, last, cardIsOpen).filter((name) => facts.some((one) => one.field === name));
   if (right.length) return `The visitor puts right what they said last: ${SAVE} ${right.join(" and ")}. ${then}`;
@@ -112,7 +120,7 @@ export function pageLine(message, { do: now, say, field, call, papers, to = "", 
   // Once a landlord has the ring, "When will I hear?" is about that one, and no longer about landlords.
   // "What if they are slow?" is about the landlord too, as soon as everybody has said yes.
   const after = to && !papers && isEnglish && !told.length && !homesIn(message).length ? asksAfterwards(said, to) : "";
-  if (after && now === "done" && ((asks && !isAtOnce(said)) || stepsBack(said))) return `The visitor asks about the ring that they have handed in: ${TABLE}. ${then}`;
+  if (after && now === "done" && ((asks && !isAtOnce(said)) || stepsBack(said) || steppedBack(said))) return `The visitor asks about the ring that they have handed in: ${TABLE}. ${then}`;
   // "What does that mean?" is then about what comes next, because nothing is on offer any more.
   if (now === "done" && isEnglish && !told.length && wantsItSimpler(said)) return `The visitor asks what comes next: ${TABLE}. ${then}`;
   if (now === "hand_in" && isEnglish && asks && !told.length && asksWhatGoes(said, to)) return `The visitor asks what goes to their landlord: ${TABLE}. ${then}`;
@@ -123,7 +131,7 @@ export function pageLine(message, { do: now, say, field, call, papers, to = "", 
   if (now === "hand_in" && isEnglish && ADDS_WORDS.test(said)) return `The visitor wants to add something to the signed papers: ${TABLE}. ${then}`;
   // "Please do, and translate any that aren't in English" and "Worth a shot. And someone tell Tomasz no hard feelings" agree first of all.
   const agreed = Boolean(call) && isEnglish && !news.length && !CONDITION.test(said) && ((facts.length ? agreesFirst : agreesTo)(said, say) || (isOpen && agreesFirst(said, say, true)));
-  if (besides && (aboutTheStep(said, say, cardIsOpen) || (!agreed && (isAtOnce(said) || CLEARS.test(said) || (isNear && asks))))) return known;
+  if (besides && (aboutTheStep(said, say, cardIsOpen) || (!agreed && (isAtOnce(said) || CLEARS.test(said) || isMeant || (isNear && asks))))) return known;
   if (besides && asks && ["propose", "hand_in", "done"].includes(now) && asksOfRings(said)) return `The visitor asks about the rings on the table: ${TABLE}. ${then}`;
   // "OK, read the notes" while a ring is on offer is no yes to the ring.
   const order = isEnglish && !facts.length && otherStep(said, say);
@@ -175,7 +183,12 @@ export function pageLine(message, { do: now, say, field, call, papers, to = "", 
   }
   // The page has asked for one field, and this is a short message.
   const answers = `The visitor answers the question “${say}” here`;
-  if (facts.some((one) => one.field === field)) return inParts ? `${answers}, and says more: ${SAVE} ${field} and every other fact they state. ${then}` : `${answers}: ${SAVE} ${field}. ${then}`;
+  if (facts.some((one) => one.field === field)) {
+    if (inParts) return `${answers}, and says more: ${SAVE} ${field} and every other fact they state. ${then}`;
+    // "I have a three bed house and want to downsize to a one bed" is one sentence, and tells two things.
+    const topic = (name) => name.replace(/_(?:min|max|ok)$/, "");
+    return facts.some((one) => topic(one.field) !== topic(field)) ? `${answers}, and says more: ${SAVE} ${names}. ${then}` : `${answers}: ${SAVE} ${field}. ${then}`;
+  }
   // "Me da igual" is an answer, and a small model takes it for none.
   if (ANY[field] && (anyWillDo(message) || anyWillDo(said))) return `${answers}, and any will do: ${SAVE} ${field} “${ANY[field]}”. ${then}`;
   if (inParts) return story;

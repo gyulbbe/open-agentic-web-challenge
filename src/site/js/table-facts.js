@@ -11,14 +11,18 @@ export const doors = (notebook) => Object.values(notebook.desks).map((desk) => (
 const afterMending = (notebook, ring) => {
   const still = notebook.standing(ring);
   const named = (homes) => homes.map((id) => [notebook.nameOf(id) || id, ...(notebook.nameOf(id) && id !== notebook.card.id ? [`(${id})`] : [])].join(" "));
-  return still.length ? { yes_still_counts: named(still), have_to_answer: named(ring.homes.filter((id) => !still.includes(id))) } : {};
+  if (!still.length) return {};
+  const before = [...notebook.papers.answers.keys()];
+  const left = before.filter((id) => !ring.homes.includes(id)).map((id) => `${notebook.papers.answers.get(id).name || "the household"} (${id})`);
+  return { yes_still_counts: named(still), have_to_answer: named(ring.homes.filter((id) => !still.includes(id))), new_in_it: ring.homes.filter((id) => !before.includes(id)), no_longer_in_it: left };
 };
 
 /** How many homes would do for the visitor, and for how many households the visitor's own would. */
 const suiting = ({ finder, card }) => {
   if (!finder?.card(card.id)) return {};
-  const { sure, open, takers } = finder.suiting(card.id);
-  return { homes_that_suit: sure, homes_that_might: open, households_that_your_home_suits: takers };
+  const { sure, homes, open, takers } = finder.suiting(card.id);
+  const [cheapest] = homes.filter(({ home }) => home.rent !== null).sort((one, other) => one.home.rent - other.home.rent);
+  return { homes_that_suit: sure, ...(cheapest && { cheapest_that_suits: { home: cheapest.id, rent: cheapest.home.rent } }), homes_that_might: open, households_that_your_home_suits: takers };
 };
 
 /** How the visitor's rent compares with that of all other homes on the lists that have as many bedrooms. */

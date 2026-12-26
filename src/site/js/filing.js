@@ -42,6 +42,8 @@ const AS_WISH = {
 const AS_NOW = { want_beds_min: "home_beds", want_stairs_max: "home_stairs", want_areas: "home_area", want_rent_max: "home_rent" };
 
 const plainly = (words) => new PlainEnglish(words).text;
+/** What the home of now has may be just what somebody looks for. A reader mixes these up more easily than two numbers. */
+const WANTED_TOO = /^home_(?:lift|outdoor|pets)$/;
 
 /** Fields that take a yes or a no, or a "none". */
 const YES_OR_NO = /_(?:pets|lift|lift_ok|outdoor)$/;
@@ -324,11 +326,11 @@ export class Filing {
    * want to depend on a lift" is a wish, and tells nothing of the house where they live.
    */
   inPlace(facts, dropped) {
-    if (!this.foreign) return facts;
+    if (!this.foreign) return this.asHeard(facts);
     const other = { home_: "want_", want_: "home_" };
     const moved = facts.flatMap((fact) => {
       const counts = COUNTS.test(fact.field) || fact.field === "want_beds_max";
-      if (/^home_(?:lift|outdoor|pets)$/.test(fact.field) && around(fact.quote, this.source, halvesOf(this.source)).flat().every(({ own }) => own === "want")) {
+      if (WANTED_TOO.test(fact.field) && around(fact.quote, this.source, halvesOf(this.source)).flat().every(({ own }) => own === "want")) {
         const [field, value] = AS_WISH[fact.field](fact.value);
         return facts.some((one) => one.field === field) ? [] : [{ field, value, quote: fact.quote }];
       }
@@ -340,6 +342,22 @@ export class Filing {
     });
     const lost = dropped.filter(({ field }) => COUNTS.test(field) && !moved.some((one) => one.field === field));
     return [...moved, ...lost.map(({ field }) => this.told(field, moved)).filter(Boolean)];
+  }
+
+  /**
+   * In English code hears for itself that "we need a garden" is about the next home. When a
+   * reader has put those words down for the home of now, and the message tells nothing else of
+   * that, the wish counts.
+   */
+  asHeard(facts) {
+    const heard = (half, fact) => this.heard.find((one) => halfOf(one) === half && topicOf(one) === topicOf(fact));
+    return facts.flatMap((fact) => {
+      const wish = WANTED_TOO.test(fact.field) && !heard("home_", fact) && heard("want_", fact);
+      const [theirs, ours] = [fact.quote, wish?.quote ?? ""].map(plainly);
+      const isWish = wish && (theirs.includes(ours) || ours.includes(theirs)) && around(fact.quote, this.source, halvesOf(this.source)).flat().every(({ own }) => own === "want");
+      if (!isWish) return [fact];
+      return facts.some(({ field }) => field === wish.field) ? [] : [{ ...wish, value: parseValue(wish.field, wish.value, this.areas) }];
+    });
   }
 
   /** "My wife and our four children" are six, and a small model may add up to five. When its number does not stand in the words, the one that they name themselves is right, or the one that code counts in the English version. */

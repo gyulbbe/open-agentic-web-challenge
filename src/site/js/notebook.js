@@ -13,7 +13,7 @@ import { flightsTo } from "../lib/their-words.js";
 import { plainAnswer, stepsBack, undoes, wantsAnother, wantsBack } from "../lib/yes-no.js";
 import { makeSigner, moveTerms, ringCode, signYes, checkPapers } from "../lib/ring-terms.js";
 import { ABOUT } from "./about.js";
-import { agreesFirst, askedWithYes, refusesFirst } from "./agrees.js";
+import { agreesFirst, askedWithYes, goesOnAfter, refusesFirst } from "./agrees.js";
 import { homesIn, learnDesk } from "./area-names.js";
 import { asksSomething, asksWhatNext, questionsIn, sentences } from "./asking.js";
 import { Filing, withLift } from "./filing.js";
@@ -21,15 +21,18 @@ import { homesLike } from "./homes-like.js";
 import { landlordNamed, SOMEBODY_ELSE } from "./landlords.js";
 import { lawTopic } from "./law.js";
 import { bare } from "./nearby.js";
-import { pageLine, saysItself, stepWords } from "./page-line.js";
+import { itsAnswer } from "./own-words.js";
+import { pageLine, saysItself, stepWords, toolIn } from "./page-line.js";
 import { noted } from "./noted.js";
 import { livesIn, namesOwnHome, readPlainly } from "./plain-reader.js";
 import { readBetter, readValue, wordsFor } from "./second-opinion.js";
-import { doorsToChoose, isAtOnce, wantsItSimpler } from "./small-talk.js";
+import { inShort } from "./short-words.js";
+import { aboutTheStep, doorsToChoose, isAllOfIt, isAtOnce, wantsItSimpler } from "./small-talk.js";
+import { outcome, supposed } from "./what-if.js";
 import { anyDay } from "./when.js";
-import { answerTo, besides, NO_ANSWER, toEach, withYes } from "./several.js";
+import { answerTo, besides, inAWord, NO_ANSWER, toEach, withYes } from "./several.js";
 import { tableFacts } from "./table-facts.js";
-import { ownAnswer } from "./table-talk.js";
+import { asksForDays, asksOfSomeHome, ownAnswer, steppedBack } from "./table-talk.js";
 import { isVague, isWorry } from "./worries.js";
 
 /** The runtime lets one message reach this many other sites. */
@@ -93,12 +96,16 @@ export class Notebook extends EventTarget {
     this.cast = cast;
     this.laws = laws;
     this.pause = pause;
+    /** The visitor's own model, or "" for the demo voice, and whether it runs on their computer. The page sets both before each message. */
+    this.model = "";
+    this.modelIsLocal = false;
     /** What the visitor has read about this page, and whether they have just asked about it. */
     this.explained = new Set();
     this.curious = false;
     /** The index of the questions that the page knows, once it has come in (nearby.js), and what it finds for the last message. */
     this.known = null;
     this.near = null;
+    this.supposes = null;
     /** Whether the page has asked for the visitor's home. */
     this.invited = false;
     this.begin();
@@ -127,6 +134,8 @@ export class Notebook extends EventTarget {
     this.anyDay = false;
     /** What the page had asked before the last message came, and what it says when that one asks two things, looks through the lists, or asks something together with a yes. */
     this.before = { offer: "", isCard: true };
+    /** The one tool that the page's line for that message names (see page-line.js). */
+    this.pointedAt = { tool: "", about: "" };
     this.toEach = null;
     this.look = "";
     this.beside = "";
@@ -1014,7 +1023,21 @@ export class Notebook extends EventTarget {
     const parts = askedWithYes(message, offer);
     if (!parts.length) return "";
     const { say, open: [open] } = await withYes(parts, this.asTable);
-    return [...say, ...(open ? [`You also asked: “${open}” ${this.model ? "Please ask me that once more, because I do one thing at a time." : NO_ANSWER}`] : [])].join("\n\n");
+    return [...say, ...(open ? [this.leftOver(open)] : [])].join("\n\n");
+  }
+
+  /** What to say about a question beside another one that has no answer yet. */
+  leftOver(question) {
+    return `You also asked: “${question}” ${this.model ? "Please ask me that once more, because I do one thing at a time." : NO_ANSWER}`;
+  }
+
+  /**
+   * True when the page's own words go to the visitor as they stand. A model on the visitor's
+   * computer is mostly a small one: it picks the right tool, and then says something else than
+   * what comes back. In another language it still has to translate that.
+   */
+  get speaksForItself() {
+    return this.modelIsLocal && !this.foreign;
   }
 
   /** The same, once: it goes along with what comes of the yes. */
@@ -1022,6 +1045,17 @@ export class Notebook extends EventTarget {
     const { beside } = this;
     this.beside = "";
     return beside;
+  }
+
+  /**
+   * The step on offer, in words, for somebody who has told something and says to go on: "We can
+   * only move from March. Then go." What came of the fact goes along with what comes of the step. Or "".
+   */
+  async goesOnWith(happened) {
+    const { do: offered, call } = await this.next();
+    if (!["knock", "read"].includes(offered) || this.foreign || this.justDown || !goesOnAfter(this.message, this.before.offer)) return "";
+    this.beside = happened;
+    return stepWords(call);
   }
 
   /** What the lists hold for somebody who only looks through them, such as "Which flats in Canalside have a lift?", or "". */
@@ -1062,8 +1096,14 @@ export class Notebook extends EventTarget {
    * `isOther` whether the answer may miss what the visitor means, so that the others stand below it.
    * `isOpen` tells that the page has no answer at all.
    */
-  async comesNear(message) {
+  async comesNear(written) {
     const table = this.asTable;
+    // In "I'd rather not say yet, how does a ring work" only the question counts, because it is a known one word for word.
+    const [only, other] = questionsIn(written).length < 2 ? written.split(/[.!?;,:\n]+\s*|\s+[-–—]\s+/).filter((part) => this.known.has(part)) : [];
+    const message = only && !other ? only : written;
+    // "Really?" has few words to compare. The step on offer tells what it means.
+    const short = await inAWord(message, table);
+    if (short) return { ask: message, asks: [], say: short, isIt: true, isClose: true, isOther: false };
     const near = this.known.nearest(message, this.moment, (one) => this.makesSense(one));
     const [{ ask, close }] = near;
     const say = await answerTo(ask, table);
@@ -1075,8 +1115,9 @@ export class Notebook extends EventTarget {
     // Where the page's own patterns say the same, perhaps with a yes or a no before it, the answer goes its usual way.
     const isSame = own.endsWith(say);
     const ahead = isSame ? 0 : await this.aheadBy(near, say);
-    // "Somebody wants a deposit for the flat" needs the warning, whatever else comes close.
-    const isWarned = own !== "" && lawTopic(message) === "money";
+    // "Somebody wants a deposit for the flat" needs the warning, whatever else comes close. And "Who pays for the move?" is all that this answer is about.
+    // What the step on offer says about itself fits better than any general answer, too.
+    const isWarned = own !== "" && (lawTopic(message) === "money" || isAllOfIt(message) || asksOfSomeHome(message) || asksForDays(message) || (steppedBack(message) && /\bif\b/i.test(message)) || aboutTheStep(message, this.before.offer, this.before.isCard) !== "");
     const isRead = own ? !isWarned && ahead >= leadOver(own, message) && !this.namesOther(message, ask) : ahead >= STANDS_OUT;
     const asks = [];
     for (const one of near) {
@@ -1144,21 +1185,24 @@ export class Notebook extends EventTarget {
     this.english = languageOf(translation, "en") === "en" ? translation : "";
     const next = await this.next();
     const said = this.foreign ? this.english : message;
-    // Whoever only looks through the lists has told nothing for the card.
-    this.look = said && !turnedDown && questionsIn(said).length < 2 ? this.lookThrough(said) : "";
-    this.heard = said && !this.look ? readPlainly(said, next.say, this.lastNoted) : [];
+    this.supposes = said && this.finder && !turnedDown && !landlord ? supposed(said, this.finder.card(this.card.id), this.areas) : null;
+    // Whoever only looks through the lists has told nothing for the card, and nor has somebody who tries a wish out.
+    this.look = said && !turnedDown && !this.supposes && questionsIn(said).length < 2 ? this.lookThrough(said) : "";
+    this.heard = said && !this.look && !this.supposes ? readPlainly(said, next.say, this.lastNoted) : [];
     this.before = { offer: next.say, isCard: next.do === "card" };
     if (openIn(next.say).includes("move_from") && anyDay(said)) this.anyDay = true;
-    this.beside = next.call && said && !turnedDown && !landlord && !this.look ? await this.answerWithYes(said, next.say) : "";
-    this.toEach = turnedDown || landlord || this.look || this.beside ? null : await toEach(said, this.asTable);
+    this.beside = next.call && said && !turnedDown && !landlord && !this.look && !this.supposes ? await this.answerWithYes(said, next.say) : "";
+    this.toEach = turnedDown || landlord || this.look || this.beside || this.supposes ? null : await toEach(said, this.asTable);
     // In "Yes! Ask them both. What's the cat called?" only the last sentence asks.
     const [question = said, ...more] = agreesFirst(said, next.say, true) ? sentences(said).filter(asksSomething) : [];
     // "Hang on, my tenancy agreement is upstairs" asks for nothing but a moment.
     const isPlain = plainAnswer(said) !== "" && !asksSomething(said);
-    this.near = this.known && said && !isPlain && !this.look && !this.beside ? await this.comesNear(more.length ? said : question) : null;
+    this.near = this.known && said && !isPlain && !this.look && !this.beside && !this.supposes ? await this.comesNear(more.length ? said : question) : null;
     // The answer to one of two questions gives way to a known question that the whole message surely means.
     if (this.toEach?.isHalf && this.near?.say && !this.near.isOther) this.toEach = null;
-    return pageLine(message, next, { looks: this.look !== "", goesAhead: this.beside !== "", isNear: Boolean(this.near?.say), isOpen: Boolean(this.near?.isOpen), asksTwo: this.toEach ? (this.toEach.open.length ? "one" : "all") : "", foreign: this.foreign, language: this.language, english: this.english, last: this.lastNoted, turnedDown, goesBack: Boolean(goesBack && turnedDown), namesLandlord: Boolean(landlord && this.justDown), isKnown: (one) => this.isOnCard(one) });
+    const line = pageLine(message, next, { looks: this.look !== "", supposes: this.supposes !== null, goesAhead: this.beside !== "", isNear: Boolean(this.near?.say), isMeant: Boolean(this.near?.isIt && this.near.say), isOpen: Boolean(this.near?.isOpen), asksTwo: this.toEach ? (this.toEach.open.length ? "one" : "all") : "", foreign: this.foreign, language: this.language, english: this.english, last: this.lastNoted, turnedDown, goesBack: Boolean(goesBack && turnedDown), namesLandlord: Boolean(landlord && this.justDown), isKnown: (one) => this.isOnCard(one) });
+    this.pointedAt = toolIn(line);
+    return line;
   }
 
   /**
@@ -1174,12 +1218,17 @@ export class Notebook extends EventTarget {
     if (doors) return `${doors} ${say}`;
     const { message: last } = this;
     const answer = plainAnswer(last) || (atLength && offered !== "card" && this.heard.every((one) => this.isOnCard(one)) && refusesFirst(this.english || last) ? "no" : "");
-    if (offered === "hand_in" && (answer === "next" || asksWhatNext(this.english || last))) return `Next the ring goes to ${to}, and the others hand it in to their own landlords. Each landlord checks it and answers in writing. When all have agreed, you all move on the same few days. ${say}`;
+    const isNext = !steppedBack(this.english || last) && (answer === "next" || asksWhatNext(this.english || last));
+    if (offered === "hand_in" && isNext) return `Next the ring goes to ${to}, and the others hand it in to their own landlords. Each landlord checks it and answers in writing. When all have agreed, you all move on the same few days. ${say}`;
     if (whoTakes && last.length < 80 && (answer === "no" || (SOMEBODY_ELSE.test(last) && !ASKS.test(last)))) return "Then open the papers, to save, print or send them, and take them to your landlord yourself. The others hand the same ring in to theirs.";
     // Once the landlord has the ring, an "ok" can only be about that, and so can "What does that mean?"
+    if (offered === "done" && isNext) return `${say} When all have, you all move on the same few days. If one refuses, this ring is over, and everybody keeps the home they have.`;
     if (answer === "next" || (offered === "done" && (answer === "yes" || wantsItSimpler(this.english || last)))) return say;
     // A card holds what the visitor has said, and a yes alone says too little.
     if (answer === "yes" && states) return `Then press “${button}”, or say it in your own words, such as “${message}”`;
+    // Whoever wants to think about it, or to step back, is not asked the same once more.
+    const { kind, say: rest } = (button && offered !== "card" && inShort(stepsBack(last) ? "Go back" : this.english || last, say)) || {};
+    if (rest && ["wait", "back"].includes(kind)) return `${rest} The button “${button}” is there when you want it.`;
     if (answer !== "no" || !button) return "";
     return `All right, I leave that for now. The button “${button}” is there when you want it.${offered === "propose" ? " Say “another one” to see a different ring." : ""} You can also change a wish, or ask me about a home, a landlord or the law.`;
   }
@@ -1203,7 +1252,11 @@ export class Notebook extends EventTarget {
 
   /** What the page says itself when a model has twice said something without doing anything, or has done something and says nothing. */
   async ownWords(didSomething = false) {
-    return await this.shortAnswer() || `${didSomething ? "" : "Sorry, I could not do anything with that. "}${(await this.next()).say}`;
+    const short = await this.shortAnswer();
+    if (short) return short;
+    const own = this.foreign ? "" : await itsAnswer(this);
+    if (own) return [own, await this.offer()].filter(Boolean).join("\n\n");
+    return `${didSomething ? "" : "Sorry, I could not do anything with that. "}${(await this.next()).say}`;
   }
 
   /**
@@ -1221,8 +1274,16 @@ export class Notebook extends EventTarget {
       dates: (value) => [`moving as late as ${day(value)}`, `I could move until ${day(value)}.`],
       outdoor: () => ["a home without outside space", "I could do without a balcony or a garden."],
     };
-    this.ideas = this.finder.ifYouGave(this.card.id, { max: 4, areas: this.areas, without: this.gone }).slice(0, most).map((one) => { const [words, says] = step[one.topic](one.value); return { ...one, words, says }; });
+    this.ideas = this.finder.ifYouGave(this.card.id, { areas: this.areas, without: this.gone }).slice(0, most).map((one) => { const [words, says] = step[one.topic](one.value); return { ...one, words, says }; });
     return this.ideas;
+  }
+
+  /** What the wish that the visitor has just tried out would bring, `say`, and whether it `opens` any ring. */
+  tryOut() {
+    if (!this.supposes) return { say: "", opens: false };
+    const [then, now] = [this.finder.withCard(this.supposes.card), this.finder].map((finder) => finder.rings(this.card.id, { without: this.gone }).filter((ring) => !this.turnedDown.has(offerKey(ring))).length);
+    const say = outcome(this.supposes, then, now);
+    return this.isHandedIn ? { say: `Your ring is at ${this.receipt.name}, so this only counts for a new search. ${say}`, opens: true } : { say, opens: then > now };
   }
 
   /** The visitor's own card in two lines. */

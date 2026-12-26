@@ -187,7 +187,8 @@ const isNobody = ({ content, toolCalls, finishReason, usage, model }) => !conten
  * - a refused call comes back with the values that would have fitted, and an agent that makes
  *   the same one again and again is stopped, so that the page can speak instead;
  * - a job marked "fresh" is seen without the ones before it;
- * - a result marked "final" is the agent's answer as it stands, so nobody is asked to say it again.
+ * - a result marked "final" is the agent's answer as it stands, so nobody is asked to say it again,
+ *   and so is one that "stands", when it is the only one of its step.
  */
 export function forgive(llm, helpers = new Set()) {
   const chat = llm.chat.bind(llm);
@@ -197,9 +198,10 @@ export function forgive(llm, helpers = new Set()) {
     return answer;
   };
   llm.chat = async (request) => {
-    const { final, say } = resultOf(request.messages.at(-1));
+    const { final, stands, say } = resultOf(request.messages.at(-1));
     const job = openJob(request.messages);
-    if (final) return { content: say, toolCalls: [], finishReason: "stop", usage: null, model: "" };
+    // Out of two results of one step somebody has to make one answer.
+    if (final || (stands && request.messages.at(-2)?.tool_calls?.length === 1)) return { content: say, toolCalls: [], finishReason: "stop", usage: null, model: "" };
     const call = { ...request, messages: freshEyes(request.messages).map((one) => explain(one, request.tools)) };
     let answer = await ask(call);
     if (job && !answer.toolCalls?.length) answer = await ask({ ...call, messages: [...call.messages, { role: "user", content: `You are not done yet. ${job}` }] });

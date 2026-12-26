@@ -97,6 +97,12 @@ export class KnownQuestions {
     return weights;
   }
 
+  /** True for a known question in its very words. */
+  has(text) {
+    const words = bare(text);
+    return this.known.some(({ ask }) => bare(ask) === words);
+  }
+
   /**
    * @param {string} text what the visitor has asked
    * @param {string} at the moment of the visit

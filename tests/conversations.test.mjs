@@ -177,7 +177,7 @@ test("“undo that” takes back what the message just before has changed, and n
   const notebook = await talk(await upTo.card(), [
     ["up to £600", /^Noted\. Your next home: up to £600 a month\./, { want_rent_max: 600 }],
     ["Is this legal?", /^\*\*England\.\*\*/],
-    ["undo that", /^All right, I leave that for now\./, { want_rent_max: 600, home_beds: 1, want_beds_min: 2 }],
+    ["undo that", /^Nothing has gone out yet, so there is nothing to take back\./, { want_rent_max: 600, home_beds: 1, want_beds_min: 2 }],
     ["up to £650", /^Noted\./, { want_rent_max: 650 }],
     ["undo that", /^All right, I took that back\. Your next home: up to £600 a month\./, { want_rent_max: 600 }],
     ["undo that", /./, { want_rent_max: 600, home_beds: 1, want_beds_min: 2 }],

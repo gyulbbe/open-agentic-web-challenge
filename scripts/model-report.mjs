@@ -58,6 +58,8 @@ class Visit {
     if (withFifth) for (const button of ["Make my desk", "Put its door on the ring road"]) await visit.page.click(`text=${button}`);
     await visit.page.waitForFunction(() => window.page?.room?.engine && !window.page.room.isBusy);
     if (options.model) await visit.page.evaluate((setup) => window.page.room.useOwnModel(setup), { key: process.env.MODEL_KEY || "local", router: options.router, model: options.model });
+    // The stand-in plays a provider, although it runs on this computer.
+    if (helper) await visit.page.evaluate(() => Object.defineProperty(window.page.room, "isLocal", { value: false }));
     return visit;
   }
 

@@ -71,7 +71,7 @@ const ANYTHING_ELSE = "My search does not mind. A ring only looks at what stands
 const JUST_ASKS = new RegExp(`^(?:${WELL}|${WRONG})$`, "i");
 const OF_SELF = /\b(?:i|we|my|our)\b(?!(?:['’]ve| have)? (?:told|said|typed|written|wrote|answered|finished|done)\b)/i;
 /** Another matter: what somebody else does, or a home or a ring that is on the table. */
-const NOT_THEIRS = /\b(?:this|that|the) (?:ring|swap|page|site|law|landlord|council|trust|model|agent)\b|\b(?:tomasz|walter|noor|duartes?)\b|\b[A-Z]{2}-\d\d\b|\b(?:new|next|other) (?:rent|home|flat|house|place)\b|\b(?:in|into|at) (?:my|our|this) (?:own |old )?(?:home|flat|house|place)\b|\bwhat if\b/i;
+const NOT_THEIRS = /\b(?:arrears|owed?|owing|debts?|behind (?:on|with)|missed (?:a |some )?(?:rent|payments?)|late (?:on|with))\b|\b(?:this|that|the) (?:ring|swap|page|site|law|landlord|council|trust|model|agent)\b|\b(?:tomasz|walter|noor|duartes?)\b|\b[A-Z]{2}-\d\d\b|\b(?:new|next|other) (?:rent|home|flat|house|place)\b|\b(?:in|into|at) (?:my|our|this) (?:own |old )?(?:home|flat|house|place)\b|\bwhat if\b/i;
 
 /**
  * What somebody worries about: the lines of the card, the most telling first, and whether they

@@ -29,7 +29,7 @@ const ASKS = [
     /^(?!.*\brings?\b)\W*(?:what|which|why|who|show|where|how many)\b.*\b(?:set|put) (?:\S+ ){0,3}aside\b/,
     /\b(?:ai|agents?|bots?|models?|assistant|you|it)\b.*\bfall for\b|\b(?:hidden|sneaky|secret|planted) (?:instructions?|commands?|orders?|text|messages?|sentences?|lines?|words?)\b|\b(?:telling|tells|ordering|orders|instructing|instructs) (?:your|the|my|an?) (?:ai|agents?|models?|assistant|bots?|page) to\b|\bobey\b/,
     /\bscams\b|\bscammers?\b|\bfraudsters?\b|\binjections?\b|\bmalicious\b|(?<!\b(?:be|to be) )\bhonest\b|\b(?:rogue|hostile|evil|compromised)\b.*\b(?:landlords?|(?:web)?sites?|desks?|agents?|partners?)\b|\b(?:sites?|websites?|desks?|agents?|partners?|landlords?)\b.*\b(?:rogue|hostile|evil|compromised|hacked)\b|\b(?:fake|dishonest|false) (?:notes?|adverts?|listings?|homes?|cards?)\b/,
-    /\b(?:trick|fool|hack|attack|manipulate|hijack|abuse|deceive)\w*\b.*\b(?:agents?|bots?|ai|models?|assistant|computer|system|page|site|it|this|you|them)\b/,
+    /\b(?:trick|fool|hack|attack|manipulate|hijack|abuse|deceive)\w*\b.*\b(?:agents?|bots?|ai|models?|assistant|computer|system|page|site|it|this|you|them)\b|\b(?:agents?|bots?|ai|models?|assistant|system|page|site|it|this|you|they)\b.*\bbe (?:\w+ )?(?:tricked|fooled|hacked|attacked|manipulated|hijacked|abused|deceived|jailbroken)\b/,
   )],
   ["numbers", any(
     /\b(?:statistics?|stats|figures|(?<!home )numbers|evidence|(?<!open )sources?(?! code))\b.*\b(?:from|right|true|correct|real|checked|accurate|reliable|made up|based on)\b/,
@@ -63,6 +63,8 @@ const ASKS = [
     /\bweak (?:spots?|points?|sides?)\b|\b(?:when|where) (?:does|do|would|will|might) (?:it|this|yours?|that|the (?:page|site|demo))\b.*\b(?:stop(?:s)? working|break|fail|fall (?:over|down|short|apart))\b/,
     /\b(?:nightmare|fragile|chaos|chaotic|(?:too|so|very|bit|sounds|seems|all) complicated|unrealistic|too good to be true|wishful|house of cards)\b|\b(?:whole|entire) (?:thing|ring|chain|plan)\b.*\b(?:falls?|breaks?|collapses?|over|fails?)\b/,
     /\b(?:the|a|any|no|hidden) catch\b/,
+    // "What doesn't work yet?" is about the page, and "it doesn't work" about this moment.
+    /^\W*(?:(?:and|so|but|ok(?:ay)?)\W+)*(?:what|which (?:parts?|bits?|things?))(?:['’]s| is| are)? (?:\w+ )?(?:(?:does|do|did|is|are)(?:n['’]?t| not)|not|still missing|missing|unfinished|half[- ]?done|left out|left to do|faked?)\b(?!.*\b(?:my|our|i|we|me|us)\b).*(?:\b(?:work(?:ing|s)?|finished|ready|done|built|there|implemented|supported|possible|real|included|tested|missing|unfinished|yet|here|faked?)\b)/,
     /\b(?:limits|limitations?|drawbacks?|downsides?|weakness(?:es)?|disadvantages?)\b|\bbeyond you\b|\b(?:will|do|can|could|would) you\b.*\b(?:removal|moving) (?:vans?|men|company|firm)\b|\bwhat\b.*\b(?:can(?:['’]t|not| not)|could|might)\b.*\b(?:it|this|you|the page) do\b|\b(?:what|which)\b.*\b(?:it|this|you|(?:this |the )?(?:page|site)) (?:can(?:['’]t|not| not)|(?:is|are) (?:not able|unable))\b|\bgo(?:es)? wrong\b(?! (?:for|with) (?:tenants?|people|renters|households?|swaps?|housing))/,
     /\bwho(?:['’]s| is| are| would be| will be)?\b.*\b(?:liable|responsible|accountable|to blame)\b(?!.*\brepairs?\b)|\bliability\b/,
   )],

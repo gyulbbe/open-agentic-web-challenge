@@ -369,6 +369,14 @@ export class RingFinder {
     return [...best.values()].sort((a, b) => b.chance - a.chance || (a.id < b.id ? -1 : 1)).slice(0, most);
   }
 
+  /** The same homes, with another card for one household. Its home stays as it is, and so do the moves of all others. */
+  withCard(card) {
+    const finder = new RingFinder(this.cards.map((one) => (one.id === card.id ? card : one)), this.rules, this);
+    finder.moves = this.moves.slice();
+    finder.moves[this.index.get(card.id)] = undefined;
+    return finder;
+  }
+
   /**
    * What would open up if the visitor gave a little: each small softening of their own
    * needs, with the number of closed rings it would add. When none of them closes a ring
@@ -380,11 +388,7 @@ export class RingFinder {
     const ideas = [...softenings(mine, Object.keys(areas))].map(({ change, ...idea }) => {
       const card = copyCard(mine);
       change(card);
-      const finder = new RingFinder(this.cards.map((one) => (one.id === id ? card : one)), this.rules, this);
-      // Other households' moves out are the same, except into this home, which did not change.
-      finder.moves = this.moves.slice();
-      finder.moves[this.index.get(id)] = undefined;
-      return { idea, finder };
+      return { idea, finder: this.withCard(card) };
     });
     const before = this.rings(id, { max, without }).length;
     const opening = ideas.map(({ idea, finder }) => { const rings = finder.rings(id, { max, without }).length; return { ...idea, rings, more: rings - before }; }).filter(({ more }) => more > 0);

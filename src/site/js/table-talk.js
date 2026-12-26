@@ -3,13 +3,14 @@
 // the fact that a plain English question is about. A model gets that answer too, and uses it
 // when it fits.
 
-import { dayWords } from "../lib/dates.js";
-import { joined } from "../lib/numbers.js";
+import { dayWords, toDate } from "../lib/dates.js";
+import { count, joined } from "../lib/numbers.js";
 import { inOurWords } from "../lib/spelling.js";
 import { NO_NUMBER } from "../lib/swap-card.js";
 import { datesOf, EVERY_HOME_SUITS, RENT_THEN, RING_TALK, ringLines, theirNames, WHAT_WAS_ASKED, WHO_WHERE } from "./ring-talk.js";
 import { aboutTheStep, AT_ONCE, SMALL_TALK } from "./small-talk.js";
 import { VISITORS } from "./visitors.js";
+import { daysAsked } from "./when.js";
 import { isVague, worry, worryIn } from "./worries.js";
 
 const homeLine = ({ home, landlord, is, wants, note_state: note }) => `- **${home}**${landlord ? ` (${landlord})` : ""}: ${is}${wants ? `. Looking for: ${wants}` : ""}${note ? `. The note was ${note}` : ""}.`;
@@ -41,14 +42,17 @@ function yesOrNo(request, { home, landlord, is }) {
 const THAT_HOME = /\b(?:(?:can|could|may) (?:i|we) (?:bring|keep|take|have) (?=(?:my|our|the|a) (?:pet|cat|dog))|there|it|that|this|they|(?:what|which) floor|the (?:new )?(?:home|flat|house|place|rent)|new (?:home|flat|house|place|rent)|(?:i|we)(?:'d|'ll| would| will) (?:get|pay|have)|(?:would|will) (?:i|we) (?:get|pay|have)|(?:would|will) (?:my|our) (?:new )?rent)\b/i;
 const A_FACT = /\b(?:far|near|address|street|rent|pay|cost|big(?:ger)?|small(?:er)?|size|floors?|stairs?|(?<!\b(?:this|next|last|first|each|every|which|one|that) )steps?|lift|elevator|(?:bed)?rooms?|pets?|cats?|dogs?|garden|balcony|outside|pram|wheelchair|accessible|area|what .*\blike|nice|where)\b/i;
 /** "Why did they", "what if Walter doesn't like it" and "does the rent work for Noor" are not about the visitor's own new home. */
-const OF_OTHERS = new RegExp(`^\\W*(?:why|what if)\\b|\\b(?:locked|fixed|frozen|bump\\w*|whack\\w*|rais(?:e|ed|ing)|increas\\w*|(?:go(?:es|ing)?|put(?:ting)?) (?:it |the rent |my rent |the price )?up|benefits?|(?:stop|keep|go on) paying|film\\w*|record\\w*|pull(?:ed)? (?:it |this )?back|swap(?:ping)?|arrears|into my)\\b|(?<!\\p{L})(?:${Object.values(VISITORS).map(({ name }) => name.replace(/^The |s$/g, "")).join("|")}|Tomasz)`, "iu");
+const OF_OTHERS = new RegExp(`^\\W*(?:why|what if)\\b|\\b(?:locked|fixed|frozen|bump\\w*|whack\\w*|rais(?:e|ed|ing)|increas\\w*|(?:go(?:es|ing)?|put(?:ting)?) (?:it |the rent |my rent |the price )?up|benefits?|behind (?:on|with)|owe[sd]?|missed|(?:stop|keep|go on) paying|film\\w*|record\\w*|pull(?:ed)? (?:it |this )?back|swap(?:ping)?|arrears|into my)\\b|(?<!\\p{L})(?:${Object.values(VISITORS).map(({ name }) => name.replace(/^The |s$/g, "")).join("|")}|Tomasz)`, "iu");
+
+/** True for a question about a home that nobody has named, such as "How big is it?" or "And the stairs?" */
+export const asksOfSomeHome = (request) => { const said = inOurWords(request); return SOME_HOME.test(said) || SOME_FACT.test(said); };
 
 /** The number of the home that a question means without naming it, or "". */
 export function meantHome(request, { homes, best_rings: [best] = [] }) {
   const { field } = worryIn(request) ?? {};
   // "I have a dog, is that ok?" is about the next home, and "I pay £428, is that a lot?" about the one now.
   if (field !== undefined) return !homes.length && best && ["want_pets", "want_stairs_max"].includes(field) ? /^You would get (\S+?):/.exec(best.moves)?.[1] ?? "" : "";
-  return !homes.length && best && !/\brings?\b/i.test(request) && !RENT_THEN.test(request) && !WHO_WHERE.test(request) && !OF_OTHERS.test(request) && THAT_HOME.test(request) && A_FACT.test(request) ? /^You would get (\S+?):/.exec(best.moves)?.[1] ?? "" : "";
+  return !homes.length && best && !/\brings?\b|\btoo (?:much|high|steep|dear|expensive|pricey)\b/i.test(request) && !RENT_THEN.test(request) && !WHO_WHERE.test(request) && !OF_OTHERS.test(request) && ((THAT_HOME.test(request) && A_FACT.test(request)) || SOME_FACT.test(inOurWords(request))) ? /^You would get (\S+?):/.exec(best.moves)?.[1] ?? "" : "";
 }
 
 /** True when a request names somebody. "The Duartes" are also "the Duarte family". */
@@ -116,10 +120,10 @@ const ANSWERS = /\b(?:who|what)\b.*\b(?:said|answered|signed|agreed|replied|say 
 /** "Does Walter have to say yes again?" and "Is this the same ring?", after a ring was mended. */
 const ONCE_MORE = new RegExp(`^(?!.*\\b(?:what if|at the same time)\\b).*(?:${[
   "\\b(?:who|which|how many)\\b.*\\b(?:still|now|else|left|yet|missing)\\b.*\\b(?:say|sign|agree|answer|yes|need)\\b", "\\bhow many (?:yes(?:es)?|signatures|answers)\\b", "\\b(?:need|needs|have|has|want|wants) (?:asking|to be asked)\\b", "\\bdid (?:walter|noor|the duartes?|they|he|she|every(?:one|body))\\b.*\\b(?:agree|say yes|sign)\\b", "\\b(?:who|does|do|must|will|should)\\b.*\\b(?:has|have|needs?|must)\\b.*\\b(?:say|sign|agree|answer)\\b", "\\b(?:say|says|sign|signs|agree|agrees|asked|ask|answer)\\b.*\\b(?:again|once more|twice|a second time|anew)\\b",
-  "\\b(?:same|new|different) (?:ring|code|one)\\b", "\\bcompar\\w*\\b.*\\b(?:the|that|our|my|with|to) (?:first|old|last|previous|earlier|original) (?:ring|one)\\b", "\\bcompar\\w*\\b.*\\b(?:ring|one) (?:from )?before\\b", "\\bwhat(?:'s| is| has)?\\b.*\\b(?:changed?|new|different)\\b", "\\byes(?:es)?\\b.*\\b(?:(?:still|count|valid|stand|lost|gone|transfer)s?|carr(?:y|ies|ied))\\b",
+  "\\b(?:same|new|different) (?:ring|code|one)\\b", "\\bcompar\\w*\\b.*\\b(?:the|that|our|my|with|to) (?:first|old|last|previous|earlier|original) (?:ring|one)\\b", "\\bcompar\\w*\\b.*\\b(?:ring|one) (?:from )?before\\b", "\\bwhat(?:'s| is| has)?\\b.*\\b(?:changed?|new|different)\\b", "\\b(?:how (?:is|does)|what(?:'s| is))\\b.*\\bdiffer\\w*\\b.*\\b(?:first|old|last|previous|earlier|original|before|now|then)\\b", "\\byes(?:es)?\\b.*\\b(?:(?:still|count|valid|stand|lost|gone|transfer)s?|carr(?:y|ies|ied))\\b",
   "\\b(?:i|we) (?:(?:never|didn't|did not|haven't|have not) )(?:\\w+ )?(?:say|said|sign(?:ed)?|agree[d]?|give|given|gave)\\b",
 ].join("|")})`, "i");
-const CHANGED = /\b(?:different|changed?|changes|new|compar\w*)\b/i;
+const CHANGED = /\b(?:differ\w*|changed?|changes|new|compar\w*)\b/i;
 /** "What did they say?", when the last to say anything was a landlord. */
 const HEARD = /^(?!.*\b(?:by (?:letter|post|email|phone|text)|in writing|on paper)\b).*(?:\b(?:see|show|read|hear|repeat)\b.*\b(?:answers?|repl(?:y|ies)|exact words)\b|\bwhat\b.*\b(?:did|was|were|is|has|have|does|do)\b.*\b(?:say|said|answer(?:ed)?|repl(?:y|ied)|told|tell)\b|\bwhat (?:was|is) (?:the|their|her|his|its) (?:answer|reply)\b|\b(?:did|has|have|would|will|does) (?:they|she|he|it|the (?:landlord|trust|council|co-?op))\b.*\b(?:say|said|agree[ds]?|answer(?:ed)?|repl(?:y|ied)|take|want|accept|mind)\b)/i;
 /** Small words, which say nothing about what a question is about. */
@@ -130,7 +134,7 @@ const sharesAWord = (request, words) => { const its = new Set(plainWords(words))
 /** "Has Walter handed it in yet?" and "do his landlord too": the other households see to their own landlords. */
 const THEIR_LANDLORDS = /^(?!.*\b(?:say|says|said|answer(?:s|ed)?)\b).*(?:\b(?:the|my) (?:two|three|\d) others?\b.*\b(?:hand|told|tell|know|landlords?)\b|\bwhy\b.*\bonly (?:my|mine|our|one|harbour row|millrace|saint brigid['’]?s|the (?:trust|co-?op|council))\b|\b(?:hand(?:ed|s|ing)?|submit(?:ted|s)?|sen[dt])\b.*\b(?:theirs|the others?|the rest|every(?:one|body) else)\b|\b(?:the others?|the rest|every(?:one|body) else|walter|noor|duartes?)\b.*\bhand(?:ed|s|ing)?\b.*\bin\b|\b(?:all|each|every|both)(?: of)?(?: the| my| three| four| \d)* landlords\b|\b(?:walter|noor|duartes?|his|her|their)(?:'?s)? (?:own )?landlords?\b|\bwho else\b.*\bhand(?:s|ed|ing)?\b|\bhand(?:s|ed|ing)?\b.*\b(?:just|only) me\b)/i;
 /** "Noor changed her mind, what now?" */
-const STEPS_BACK = /\b(?:chang(?:es?|ed|ing) (?:my|his|her|their|its|our) minds?|dropp?(?:s|ed|ing)? out|back(?:s|ed|ing)? out|pull(?:s|ed|ing)? out|withdr[ae]w[ns]?|step(?:s|ped)? back|cancel\w*|undo|(?:pull|take|call|get|fetch|ask for) (?:it|this|that|them|the (?:ring|papers|application)) (?:back|off))\b/i;
+const STEPS_BACK = /\b(?:chang(?:es?|ed|ing) (?:my|his|her|their|its|our) minds?|want(?:s|ed)? (?:to (?:get |be )?)?out\b(?! of (?:the|this|that|my|our|his|her|their|here|\w+ (?:flat|home|house)))|no longer (?:wants?|agrees?|interested)|(?:do|does|is|are|am|will|wo)(?:n['’]?t| not) (?:interested|want (?:it|this|that|to)|moving|coming) any ?more|dropp?(?:s|ed|ing)? out|back(?:s|ed|ing)? out|pull(?:s|ed|ing)? out|withdr[ae]w[ns]?|step(?:s|ped)? back|cancel\w*|undo|(?:pull|take|call|get|fetch|ask for) (?:it|this|that|them|the (?:ring|papers|application)) (?:back|off))\b/i;
 /** "Can I correct a mistake now?", once the landlord has the ring. */
 const PUTS_RIGHT = /\b(?:mistakes?|typos?|errors?|wrong|incorrect|forgot|correct(?:ion|ed)?|amend\w*|chang(?:e|ed) (?:something|anything|it|a (?:date|fact|detail))|(?:add|attach) (?:something|anything|a (?:note|line|letter|document)))\b/i;
 /** "Is Walter still going there?" */
@@ -146,9 +150,32 @@ const otherDays = ({ handed_in: one, best_rings: [best] = [] }) => {
   return best ? `The days that suit all ${best.homes} households in this ring are ${datesOf(best.dates).replace(/^between /, "those between ")}. If you need others, say it like this: “We can move from March to June”. Then I check at once which rings still fit. New dates need a new yes from everybody.` : "Say when you could move, such as “From March to May”, and I look only for rings that fit.";
 };
 /** "Is March still possible?", "Can I move in January?" */
-const MONTH = new RegExp(`\\b${MONTHS}\\b.*\\b(?:still|work|ok(?:ay)?|possible|realistic|fine|right|true|hold)\\b|^\\W*(?:(?:and|so|but|ok(?:ay)?)\\W+)*(?:can|could|may|might|would|will|is it possible|would it be possible) .*\\b(?:move|in|there)\\b.*\\b(?:in|by|before|until|during|from|after|around) (?:early |mid |late |the )?${MONTHS}\\b`, "i");
-/** Why no ring closes yet. */
-const whyNone = ({ best_rings: best }) => (best && !best.length ? "In a ring every home has to fit the household that moves in: bedrooms, stairs, area, rent, pets and dates, and the landlords' house rules. With what is known so far, no ring closes." : "");
+const MONTH = new RegExp(`\\b${MONTHS}\\b.*\\b(?:still|work|ok(?:ay)?|possible|realistic|fine|right|true|hold)\\b|(?:^|[.!?;]\\s+)\\W*(?:(?:and|so|but|ok(?:ay)?|actually|well|wait|sorry|hm+)\\W+)*(?:can|could|may|might|would|will|is it possible|would it be possible) .*\\b(?:move|in|there|do|have|happen|go|swap|be|start|wait)\\b.*\\b(?:in|at|on|by|before|until|during|from|after|around|like|be) (?:(?:the|early|mid|late|start|beginning|middle|end|first|second|last|half|week|of|\\d{1,2}(?:st|nd|rd|th)?)[ -])*${MONTHS}\\b|^\\W*(?:(?:and|so|but|ok(?:ay)?|actually|well)\\W+)*(?:what|how) about (?:(?:in|by|after|before|the|early|mid|late|start|beginning|middle|end|first|second|last|half|week|of|\\d{1,2}(?:st|nd|rd|th)?)[ -])*${MONTHS}\\b`, "i");
+/** Whether the days that a question asks for are among those that suit the whole ring. */
+const onThoseDays = (request, facts) => {
+  const [best] = facts.best_rings ?? [];
+  // In "The baby might come in March. Can the move be January?" only the question counts.
+  const question = best && request.split(/(?<=[.!?;])\s+/).find((part) => MONTH.test(inOurWords(part)));
+  const asked = question && daysAsked(question);
+  if (!asked) return "";
+  const [from, to] = best.dates.split(" to ").map((day) => toDate(day) ?? "");
+  const those = datesOf(best.dates).replace(/^between /, "those between ");
+  const isOut = (from && asked.last && asked.last < from) || (to && asked.first && asked.first > to);
+  if (isOut) return `Not with this ring. ${otherDays(facts)}`;
+  const isIn = (!asked.first || !from || asked.first >= from) && (!asked.last || !to || asked.last <= to);
+  return `${isIn || !asked.first || !asked.last ? "Yes, that is possible" : "Only in part"}. The days that suit all ${best.homes} households in this ring are ${those}. On which of them everybody moves, the landlords agree together.`;
+};
+/** True for a question about certain days for the move: "Could it be at the end of April?" */
+export const asksForDays = (request) => MONTH.test(inOurWords(request)) && daysAsked(request) !== null;
+/** Why no ring closes yet, for this visitor. */
+const whyNone = ({ best_rings: best, homes_that_suit: homes = 0, households_that_your_home_suits: takers = 0 }) => {
+  if (!best || best.length) return "";
+  const theirs = homes && takers
+    ? `${count(homes, "home")} would suit you, and your home would suit ${count(takers, "household")}, but no chain of moves leads from the one to the other`
+    : homes ? `${count(homes, "home")} would suit you, but nobody is sure to want your home the way it is`
+      : takers ? `your home would suit ${count(takers, "household")}, but no home is sure to suit you` : "no home is sure to suit you, and nobody is sure to want yours";
+  return `In a ring every home has to fit the household that moves in: bedrooms, stairs, area, rent, pets and dates, and the landlords' house rules. On what is known so far, ${theirs}.`;
+};
 
 /** "What does the landlord get to see?", "What exactly ends up in their inbox?" */
 const GOES_THERE = /^(?!.*\b(?:grounds?|reasons?|refus\w*|reject\w*|turn(?:ed)? (?:it|us|me|this) down)\b).*(?:\bwhat (?:the|my|this|that|their) (?:letter|papers?|message|form|application|e-?mail)s? (?:says?|looks? like|contains?)\b|\bwhat\b.*\bends? up (?:in|with|at|on)\b|\b(?:what|which|how much)\b.*\b(?:landlords?|council|trust|they|them|he|she)\b.*\b(?:see|get|learn|know|receive|find out)\b|\b(?:what|which)\b.*\b(?:send|sent|hand(?:ed)?|tell|give|goes?|share)\b.*\b(?:landlords?|council|them|there)\b|\b(?:does|will|can) (?:the|my) (?:landlord|council)\b.*\b(?:see|know|learn|find out)\b|\bwhat (?:you're|you are|we're|we are|i'm|i am) (?:sending|giving|telling|handing|saying)\b|\bwhat (?:you|we)(?:'ll| will)? (?:send|give|tell|hand|say|pass on)\b|\bwhat(?:'s| is) in (?:it(?! for\b)|there|the (?:paper|letter|papers|message))\b)/i;
@@ -183,6 +210,27 @@ const DONE = new RegExp([
 /** "And if they never answer?" is what the time limit in the law is about. */
 const SILENCE = /\b(?:if|when|suppose|and)\b.*(?:n't|\bnot|\bnever|\bnobody|\bno one)\b.*\b(?:writes?|rings?(?= (?:me|us|back)\b)|calls?|answers?|repl(?:y|ies)|responds?|get back|hear|heard|write back)\b|\b(?:haven't|have not|never) (?:heard|(?:got|had) an? (?:answer|reply))\b|(?:n't|\bnot|\bnever) (?:answered|replied|responded|got back)\b|\bno (?:answer|reply)\b|\bignor(?:e[sd]?|ing) (?:me|us|it)\b|\b(?:says?|hear|heard|do|does) nothing\b|\bsilen(?:t|ce)\b|\b(?:if|when)\b.*\b(?:slow|too long|takes? (?:ages|forever|months|their time)|drag)\b/i;
 
+/** "Tomasz has changed his mind": the household that has said no is in no ring any more. */
+const comesBack = ({ answers, best_rings: [best] = [] }, request) => {
+  const who = Array.isArray(answers) && answers.find(({ name, home, said }) => /^no/.test(said) && name && new RegExp(`\\b${asPattern(name)}\\b`, "i").test(request) && !best?.moves.includes(home));
+  if (!who || !/(?<!\bto )\bchang\w* (?:his|her|their) minds?\b|\b(?:wants?|agrees?|comes?|be|get|let|take|put)\b.*\b(?:in|back)\b|\bsays? yes\b|\bafter all\b/i.test(request)) return "";
+  return best ? `${who.name} (${who.home}) is not in this ring. It closes without that home, so nothing changes for you.` : `This page plays ${who.name}, and that no stays. If it were a real household, you could put the same ring to everybody once more.`;
+};
+
+/** "Walter wants out, what now": somebody else steps back. */
+export const steppedBack = (text) => /\b(?:walter|noor|tomasz|(?:the )?duartes?|he|she|they|(?:some|any)(?:one|body)|one of (?:them|us)|the others?|(?:one|another) household)\b/i.test(text) && STEPS_BACK.test(inOurWords(text));
+
+/** What to do about that, or "" when nobody can know yet: "What if Noor changes her mind?" is about any ring. */
+export function newsOfThem(text, facts) {
+  const { handed_in: one, to_hand_in: next, best_rings: [best] = [] } = facts;
+  if (!steppedBack(text)) return "";
+  const back = comesBack(facts, text);
+  if (back) return back;
+  if (one) return `${/\b(?:can|could|may) (?:they|he|she|walter|noor|the)\b/i.test(text) ? "Yes, until every landlord has agreed in writing. " : ""}Then this ring cannot go ahead, because every household in it has to want it. Tell ${one.to}, with your reference ${one.reference}, and the others in the ring.`;
+  if (!best || /\b(?:if|suppos\w+|imagine|in case|before|b4|unless|until|can|could|may|might|will|would|does|do|when)\b/i.test(text)) return "";
+  return next ? "Then do not hand this ring in, because every household in it has to want it. To look for something else, tell me what to change on your card." : "Then this ring will not close, because every household in it has to say yes. Say “another one” to see a different ring.";
+}
+
 /** What somebody asks about the ring that their landlord has: "silence" for the law's time limit, "ring" for what the table tells, or "". */
 export function asksAfterwards(text, landlord = "") {
   const said = inOurWords(text);
@@ -197,10 +245,21 @@ const callsIt = (request, landlord = "") => [calledBy(landlord), landlord.split(
 const theirLandlords = ({ handed_in: one, best_rings: [best] = [] }, request) => (one?.next || best?.said ? `${one && /\b(?:yet|already)\b|^\W*(?:(?:and|so|but) )?(?:has|have|did)\b/i.test(request) ? "I cannot see that from here. " : ""}Each of the other households hands the same ring in to its own landlord. Send them the link under “${one ? "Hand it in" : "Everyone's answer"}”, below the picture: it brings every signature along.` : "");
 
 /** Where somebody finds one home that they ask for. */
-const singleHomes = ({ lists }) => `I look for rings, not for single homes, because a home here is only free when its household gets another one. Each website can search its own list: ${links(lists)}.`;
+const singleHomes = ({ lists }) => (lists.some(({ homes }) => Number.isInteger(homes))
+  ? `Say what you are looking for, such as “Show me two bedrooms in Canalside”, and I look through the lists that came in. But a home here is only free when its household gets another one, so what counts is a ring. Each website shows its own list, too: ${links(lists)}.`
+  : `I look for rings, not for single homes, because a home here is only free when its household gets another one. Each website can search its own list: ${links(lists)}.`);
 
-/** Who else is in the ring: by name once they have answered, and by their homes until then. */
+/** "Is there a garden?", "How big is it?", while no home is on the table. */
+/** The same in two or three words, once a home is on the table: "What about the balcony?", "Any stairs?" */
+const SOME_FACT = /^\W*(?:(?:and|so|but|ok(?:ay)?|hm+|also|well)\W+)*(?:(?:what|how) about (?:the |its |an? |any )?|(?:is there |are there )?(?:the |an? |any )|how many )?(?:garden|balcony|lift|elevator|stairs|steps|flights(?: of stairs)?|(?:bed)?rooms|outside space|area|size|floor)(?: (?:there|are there|is there))?\W*$/i;
+const WHICH_HOME = "Which home do you mean? None is on the table yet, because there is no ring. When one closes for you, I tell you what is known of your next home: its bedrooms, stairs or lift, area, rent, pets and outside space.";
+const SOME_HOME = /^\W*(?:(?:and|so|but|ok(?:ay)?|hm+|also)\W+)*(?:(?:is|are) there (?:an? |any |some )?(?:\w+ )?(?:garden|balcony|lift|elevator|stairs|outside space|outdoor space)|(?:does|has|is|will) (?:it|that|this|the (?:flat|home|house|place)) (?:\w+ ){0,3}(?:garden|balcony|lift|elevator|stairs|bedrooms?|rooms?|big|small|large|nice|quiet)|how (?:big|small|large|nice|far|high(?: up)?) is (?:it|that|this|the (?:flat|home|house|place))|how many (?:bed)?rooms (?:does|has|are|is) (?:it|there|that|the (?:flat|home|house|place))(?: have| got)?|(?:what|which) (?:floor|area|part of town) is (?:it|that|this|the (?:flat|home|house|place))(?: on| in)?|where (?:exactly )?is (?:it|that|the (?:flat|home|house|place)))\W*$/i;
+
+/** Who else is in the ring: by name once they have answered, and by their homes until then. After a no the ring is a new one, with somebody else in it. */
 const theOthers = (facts) => {
+  const { yes_still_counts: still, have_to_answer: open } = facts.best_rings?.[0] ?? {};
+  const line = (says) => (one) => `- **${one.replace(/(?= \()|$/, "**")}: ${says}`;
+  if (still) return [...still.filter((one) => one !== "You").map(line("yes, and that still counts")), ...open.map(line("has to answer, because that move is new"))].join("\n");
   const answered = theirNames(facts).filter(({ said }) => !/earlier/.test(said)).map(({ home, name, said }) => `- **${name}** (${home}): ${said}`).join("\n");
   const [best] = facts.best_rings ?? [];
   return answered || `The lists carry no names. People give theirs with their answer, when a ring is put to them.${best ? ` Until then I know the others by their homes. ${best.moves}.` : ""}`;
@@ -240,7 +299,8 @@ const TALK = [
   }],
   // "And if they never answer?"
   [SILENCE, ({ handed_in: one }) => (one ? `In England a landlord that has not said no within 42 days can no longer use the grounds in the Act. But nobody moves before it has agreed in writing. So ask after it, with your reference ${one.reference}. If that does not help, a tenants' advice service can. This is information, not legal advice.` : "")],
-  [STEPS_BACK, ({ handed_in: one }, request) => (!one ? "" : /\b(?:i|we|my|our|it)\b/i.test(request) ? one.to_step_back : `Then this ring cannot go ahead, because every household in it has to want it. Tell ${one.to}, with your reference ${one.reference}, and the others in the ring.`)],
+  [/\b[A-Z]?\p{L}{3,}\b/iu, comesBack],
+  [STEPS_BACK, (facts, request) => (facts.handed_in && (/\b(?:i|we|my|our)\b/i.test(request) || !steppedBack(request)) ? facts.handed_in.to_step_back : newsOfThem(request, facts))],
   [PUTS_RIGHT, ({ handed_in: one }) => (one ? `Not from this page. Tell ${one.to}, with your reference ${one.reference}. If a home, a move or a date changes, it is a new ring, and everybody in it has to say yes once more.` : "")],
   [THEIR_LANDLORDS, theirLandlords],
   [/\bwho(?:['’]s| is| was) (?:my|our) landlord\b|\b(?:which|what) landlord (?:do (?:i|we) have|is (?:mine|ours|my|our))\b/i, ({ visitor: { home, landlord } }) => (landlord ? `Your landlord is ${landlord}.${home === NO_NUMBER ? "" : ` That is what the number ${home} says.`}` : "You have not told me who your landlord is. Say it at any time, such as “My landlord is Harbour Row Homes”.")],
@@ -264,7 +324,9 @@ const TALK = [
     const [no] = theirNames(facts).filter((one) => /^no/.test(one.said));
     if (said && no && CHANGED.test(request)) return `After ${no.name}'s no, the ring goes another way, and everybody in it has said yes: ${moves}.`;
     if (!still) return /\bagain\b|\byes(?:es)?\b.*\b(?:still|count|valid)/i.test(request) && theirNames(facts).some(({ said }) => said === "no") ? "Only those whose move changes. Whoever keeps the same move on the same dates has said yes already, and that still counts." : "";
-    return `This ring is new. ${joined(still).replace(/(?<=\w )The /g, "the ")} said yes to the one before. That still counts, because ${still.length > 1 ? "their moves stay" : "that move stays"} the same. ${joined(open).replace(/(?<=\w )The /g, "the ")} ${open.length > 1 ? "have" : "has"} to answer.${CHANGED.test(request) ? ` Now it goes like this: ${moves}.` : ""}`;
+    const { new_in_it: [first, ...more] = [], no_longer_in_it: gone = [] } = facts.best_rings[0];
+    const instead = first && gone.length ? ` ${joined([first, ...more])} ${more.length ? "take" : "takes"} the place of ${joined(gone).replace(/(?<=^|\w )The /g, "the ")}.` : "";
+    return `This ring is new.${instead} ${joined(still).replace(/(?<=\w )The /g, "the ")} said yes to the one before. That still counts, because ${still.length > 1 ? "their moves stay" : "that move stays"} the same. ${joined(open).replace(/(?<=\w )The /g, "the ")} ${open.length > 1 ? "have" : "has"} to answer.${CHANGED.test(request) ? ` Now it goes like this: ${moves}.` : ""}`;
   }],
   [/./, ({ to_hand_in: one, handed_in: had }, request) => (!(one ?? had) || !asksWhatGoes(request, (one ?? had).to) ? "" : one ? `${one.to} gets ${one.gets}. You read the exact words before they go. Your name and your tenancy number you type into their own window.` : `${had.to} got ${had.got}. What you typed into its own window went to nobody else.`)],
   // "What did they say?" The people of a ring that is on the table now have spoken last.
@@ -293,6 +355,7 @@ const TALK = [
   // "Why February to April?", "Why these dates?"
   [new RegExp(`\\bwhy\\b.*\\b(?:dates?|days|months?|${MONTHS})\\b`, "i"), ({ best_rings: [best] = [] }) => (best ? `Those are the days that suit all ${best.homes} households in the ring, by what their cards say: ${datesOf(best.dates)}. A household that names no dates can move on any day.` : "")],
   [/\bwhy\b.*\b(?:this|that|the first) (?:one|ring|choice|order)\b|\bwhy (?:me|us|them|these)\b/i, ({ best_rings: [best] = [] }) => (best ? "Because every home in it suits the household that moves in, on all of the facts that people gave. When several rings are possible, I put first the one in which the least lucky household still does best, and then the shorter one." : "")],
+  [MONTH, (facts, request) => onThoseDays(request, facts)],
   [OTHER_DAYS, otherDays],
   [new RegExp(`\\bwhen\\b.*\\b(?:move|moving|start|happen|keys?|sleep\\w*|liv(?:e|ing) (?:in|there)|be (?:in|there|settled))\\b|\\b(?:what|which) (?:date|day|month)s?\\b|\\bhow soon\\b|\\bhow long\\b.*\\b(?:until|till|before)\\b.*\\bmove\\b|${MONTH.source}`, "i"), ({ best_rings: [best] = [] }) => (best ? `You would move ${datesOf(best.dates)}, if ${best.said ? "" : "everybody says yes and "}every landlord agrees in writing. Those are the days that suit all ${best.homes} households in the ring.` : "There is no ring yet, so there is no date. The days that suit every household in a ring come from their cards. Say when you could move, such as “From March to May”, and I look only for rings that fit.")],
   // "What do I do until February?"
@@ -325,6 +388,8 @@ const TALK = [
   [/\bwhat (?:just |has )?happened\b/i, ({ best_rings: [best] = [] }) => (best?.said ? `Everybody has said yes to this ring:\n${ringLines([best])}` : "")],
   [/^(?!.*\b(?:my|our) (?:\w+ )?(?:homes?|flats?|houses?)\b|.*\bwhat if\b|.*\bhouse rules\b).*(?:\b(?:any|which|what|find|show|list|are there|do you have|see)\b.*\b(?:homes?|flats?|houses?|bed(?:room)?s?)\b|\b(?:is|are) there\b.*\b(?:one|any(?:thing)?|something|some)\b.*\b(?:with|without|in|near|under|below|on)\b|\b(?:do you have|have you got|got)\b.*\b(?:any(?:thing)?|something|one)\b.*\b(?:with|without|in|near|under|below|on)\b)/i, singleHomes],
   [/^\W*(?:(?:so|and|ok(?:ay)?|but)\W+)*(?:which|what|who are the|name the|list the) (?:four )?(?:landlords?|desks?|doors?)\b(?: (?:are|is) (?:there|they|these|those|here|it)| do you (?:have|know|ask))?\W*(?:name them|tell me|please)?\W*$/i, ({ lists }) => theirDoors(lists)],
+  [SOME_HOME, ({ best_rings: [best] = [] }) => (best ? "" : WHICH_HOME)],
+  [SOME_FACT, (facts) => (facts.best_rings?.[0] || !cameIn(facts).length ? "" : WHICH_HOME)],
   // "Day shifts?" repeats a word of an answer.
   [/^(?!.*\b(?:names?|called)\b)\W*(?:[^\s]+\s+){0,4}[^\s]+\W*$/, (facts, request) => { const one = facts.last_question; return one && sharesAWord(request, one.words) ? itsAnswer(one) : theirNames(facts).filter(({ words }) => words && sharesAWord(request, words)).slice(0, 1).map(itsWords).join(""); }],
   [/./, ({ lists }, request) => {

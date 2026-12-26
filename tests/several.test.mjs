@@ -73,6 +73,20 @@ test("what somebody asks with a yes is about that step first of all", async () =
   assert.equal(notebook.beside, "I only ask each door for its list. Nothing about you goes along, and you read the exact words first.");
 });
 
+test("what somebody wants passed on with a yes does not go along, and the sheet says so", async () => {
+  for (const [step, words, tool, says] of [
+    ["ring", "Yes please, and could you let Walter know that the cat would like the top floor", "go_between", /^What you want to tell them does not go along: only rings, and the answers to them/],
+    ["no", "Do it, but tell them the lift isn't coming any time soon either", "go_between", /^The question says what stands on the two cards/],
+    ["signed", "ok do it, and tell them we'd like to move on 1 March", "go_between", /^Nothing can be added to the ring, because everybody has signed exactly these words\. .* Write to them with that/],
+  ]) {
+    const notebook = await upTo[step]();
+    assert.deepEqual((await ask(notebook, words)).tools, [tool], words);
+    assert.match(notebook.beside, says, words);
+  }
+  const notebook = await upTo.signed();
+  assert.deepEqual([(await ask(notebook, "yes, let them know")).tools, notebook.beside], [["go_between"], ""]);
+});
+
 test("beside a yes, a question without an answer is named too", async () => {
   const notebook = await upTo.card();
   assert.deepEqual((await ask(notebook, "Yes! What is your favourite colour?")).tools, ["door_knocker"]);

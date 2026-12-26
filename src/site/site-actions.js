@@ -12,11 +12,14 @@ import { wholeList } from "./js/doors.js";
 import { LAW_TOPICS, lookUpLaw, namesNoCountry, placeIn } from "./js/law.js";
 import { ABOUT, ABOUT_TOPICS, whoAnswers } from "./js/about.js";
 import { noted } from "./js/noted.js";
+import { itsAnswer } from "./js/own-words.js";
 import { doors, tableFacts } from "./js/table-facts.js";
 
 const YEAR = 2027;
 /** The answer to one question holds up to three facts: "third floor, no lift". More are counted, not listed. */
 const A_FEW = 3;
+/** The tools with which the agent that talks with the visitor notes something or looks it up. */
+const LOOKS = ["save_card", "read_table", "what_if", "look_up_rights", "explain_page"];
 const text = (description, maxLength = 200) => ({ type: "string", maxLength, description });
 const nothing = { type: "object", properties: {}, additionalProperties: false };
 
@@ -87,6 +90,23 @@ export function actionsFor(notebook, laws) {
     return { left: 0, say: await say([`I read ${count(done.length, "note")}.`, warned(done)].filter(Boolean).join(" ")), final: true };
   };
 
+  /**
+   * For a small model on the visitor's own computer. It mostly finds the right tool, and then it
+   * says something else than what comes back, or reads out how to answer. So what comes back is
+   * the answer as it stands. And where the page's line names one tool that looks something up,
+   * that one runs, whichever of them the model has called.
+   */
+  const asItStands = ({ name, execute }, all) => async (args, ...rest) => {
+    if (!notebook.speaksForItself) return execute(args, ...rest);
+    const { tool, about } = notebook.pointedAt;
+    const isNamed = LOOKS.includes(tool) && tool !== "save_card";
+    const given = { ...(name === tool && args), ...(about && { about }), ...(tool === "look_up_rights" && { country: args.country ?? "England" }) };
+    const result = isNamed ? await all.find((one) => one.name === tool).execute(given, ...rest) : await execute(args, ...rest);
+    if (!result.say || result.now) return result;
+    const [open] = result.also_asked ?? [];
+    return { ...result, say: open ? `${notebook.leftOver(open)}\n\n${result.say}` : result.say, stands: true };
+  };
+
   return [
     {
       name: "save_card",
@@ -119,6 +139,8 @@ export function actionsFor(notebook, laws) {
         const saved = kept.length > A_FEW ? `Saved ${count(kept.length, "fact")} from your own words.` : `Noted. ${noted(kept, notebook.card, notebook.areas)}`;
         const effect = [notebook.effect, notebook.justDown].filter(Boolean).map((one) => ` ${one}`).join("");
         const happened = kept.length ? `${saved}${left}${effect}` : `Your home is ${known}.${effect}`;
+        const on = open.length ? "" : await notebook.goesOnWith(beside ? `${happened}\n\n${beside}` : happened);
+        if (on) return { ok: true, now: `The visitor also said to go on: call ${on}` };
         return { ok: true, say: await say(beside ? `${happened}\n\n${beside}` : happened), left_out: lost.map(({ field, why }) => `${field}: ${why}`), ...(open.length && { also_asked: open }) };
       },
     },
@@ -134,6 +156,8 @@ export function actionsFor(notebook, laws) {
         const offer = await notebook.offer();
         const { toEach } = notebook;
         if (toEach && !toEach.open.length) return { ok: true, say: await say(toEach.say, offer) };
+        const own = notebook.speaksForItself && await itsAnswer(notebook);
+        if (own) return { ok: true, say: await say(own, offer) };
         const facts = await tableFacts(notebook, homes);
         const known = toEach?.say || notebook.near?.say || await notebook.ownAnswer(facts);
         const no = !known && await notebook.shortAnswer(true);
@@ -160,8 +184,11 @@ export function actionsFor(notebook, laws) {
         const { length } = notebook.rings;
         // The search has stopped long before the last ring, so it cannot tell which change opens more.
         if (notebook.many) return { ok: true, say: await say(`At least ${count(length, "ring")} are possible already. You need not give anything.`) };
+        const { say: tried, opens } = notebook.tryOut();
+        // With that they have what they asked for, and need no other idea.
+        if (opens) return { ok: true, say: tried };
         const ideas = notebook.whatIf();
-        const now = length ? `Now ${count(length, "ring is possible", "rings are possible")}.` : `No ${notebook.aside.length ? "other " : ""}ring is possible yet.`;
+        const now = tried || (length ? `Now ${count(length, "ring is possible", "rings are possible")}.` : `No ${notebook.aside.length ? "other " : ""}ring is possible yet.`);
         if (!ideas.length) return { ok: true, say: await say(length ? `${now} No single small change opens another.` : "") };
         const [first, gives] = ideas[0].more ? [`Any one of these would open ${length ? "more" : "some"}`, ({ more }) => count(more, length ? "more ring" : "ring")] : ["No small change closes one on what is known. But any one of these makes notes worth reading", ({ notes }) => count(notes, "note")];
         return { ok: true, say: `${now} ${first}:\n${ideas.map((one) => `- Accept ${one.words}: ${gives(one)}`).join("\n")}\n\nCould you live with one of these? Then say so in your own words.` };
@@ -299,7 +326,7 @@ export function actionsFor(notebook, laws) {
         return { ok: true, say: await say(`${first}${ABOUT[about]}`, await notebook.offer()) };
       },
     },
-  ].map((action) => ({ availability: "local-only", ...action }));
+  ].map((action, _, all) => ({ availability: "local-only", ...action, ...(LOOKS.includes(action.name) && { execute: asItStands(action, all) }) }));
 }
 
 export async function registerActions(actions) {

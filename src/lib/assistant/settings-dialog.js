@@ -8,6 +8,7 @@ import { API_KEY_PROVIDERS, providerForApiKey } from "../../runtime/ui.js";
 import { OtariConnect } from "../../runtime/otari-connect.js";
 import { OpenRouterConnect } from "../../runtime/openrouter-connect.js";
 import { KeyStore } from "./key-store.js";
+import { isThisComputer } from "./provider.js";
 
 /** The programs that run a model on somebody's own computer, and where each of them answers. */
 const LOCAL = { Ollama: "http://localhost:11434/v1", "LM Studio": "http://localhost:1234/v1" };
@@ -85,7 +86,7 @@ export class SettingsDialog {
     const save = async () => {
       const wanted = { key: keyField.value.trim(), router: routerField.value.trim().replace(/\/$/, ""), model: modelField.value.trim(), keep: keep.checked };
       const address = parse(wanted.router);
-      const local = ["localhost", "127.0.0.1", "[::1]"].includes(address?.hostname);
+      const local = isThisComputer(address?.hostname);
       const missing = (input, text) => { place.open ||= input !== keyField; input.focus(); tell(text, "warn"); };
       if (!wanted.key && !local) { missing(keyField, "Paste a key first, or keep the demo voice."); return; }
       if (!wanted.router) { missing(routerField, "I cannot tell which provider this key is from. Type the provider's address, so that the key goes there and nowhere else."); return; }

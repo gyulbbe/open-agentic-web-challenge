@@ -14,11 +14,12 @@ import { packLink } from "../lib/ring-terms.js";
 import { homeWords, NO_NUMBER } from "../lib/swap-card.js";
 import { Activity } from "./activity.js";
 import { areas, desks, laws, notebook } from "./app-state.js";
-import { demoRoles, ONE_OF_THESE, OR_ONE_OF_THESE } from "./demo-roles.js";
+import { demoRoles, ONE_OF_THESE } from "./demo-roles.js";
 import { keepCard } from "./keep-card.js";
 import { agentAt, findDesk, parcels, readHomes, setDoors } from "./doors.js";
 import { lawsFor } from "./law.js";
 import { KnownQuestions } from "./nearby.js";
+import { OR_ONE_OF_THESE } from "./own-words.js";
 import { SOURCES, pageQuestions } from "./about.js";
 import { quickAnswers } from "./quick-answers.js";
 import { Reading } from "./reading.js";
@@ -129,6 +130,7 @@ class Page {
   prepare(text) {
     notebook.round = notebook.doors;
     notebook.model = this.room.isDemo ? "" : this.room.setup.model || "the one that this site suggests";
+    notebook.modelIsLocal = this.room.isLocal;
     setDoors(this.room.engine, desks, notebook.round);
     return notebook.stepForAgents(text, (words) => this.room.inEnglish(words));
   }

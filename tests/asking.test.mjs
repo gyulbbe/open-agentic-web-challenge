@@ -32,7 +32,7 @@ test("what would be if somebody gave a little is a question of its own", () => {
 });
 
 test("somebody who waits asks what comes next", () => {
-  for (const text of ["what now", "What's next?", "right thats my card filled in. what happens now", "What are we waiting for at the moment?", "What do I do now?", "Is it stuck?"]) assert.equal(asksWhatNext(text), true, text);
+  for (const text of ["what now", "What's next?", "right thats my card filled in. what happens now", "What are we waiting for at the moment?", "What do I do now?", "So?", "What else?"]) assert.equal(asksWhatNext(text), true, text);
   for (const text of ["What is this?", "What is my rent now going to be?", "We live here now", "The next home needs a garden"]) assert.equal(asksWhatNext(text), false, text);
 });
 

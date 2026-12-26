@@ -39,7 +39,7 @@ test("whatever says more than yes or no is left to the model", () => {
     "let's do it tomorrow", "do it after Easter", "dont ask them yet!! whats the bathroom like", "I'll stay in Harbour", "I'd rather have two bedrooms", "I'm staying put until April", "I've gone off Harbour",
     "I can't wait months for this", "I can't wait that long", "not before March", "not until 1 April", "Oh no", "wait, do they get my name?", "I need a day off", "I need a minute's walk to the shops", "leave it to me, what do I do?",
     "I don't mind Northgate either", "We don't mind stairs", "I don't mind if it has no lift",
-    "", "👍", "Yesterday I moved", "Noor would like that", "Nobody lives there", "Nice", "Okra", "Janet", "I would say yes to a home with a garden, and to one by the canal as well",
+    "", "👋", "Yesterday I moved", "Noor would like that", "Nobody lives there", "Nice", "Okra", "Janet", "I would say yes to a home with a garden, and to one by the canal as well",
   ]);
 });
 

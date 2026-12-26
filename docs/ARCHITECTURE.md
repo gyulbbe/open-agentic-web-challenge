@@ -228,14 +228,20 @@ by the script or by a model.
 | [`hard-questions.js`](../src/site/js/hard-questions.js), [`project-questions.js`](../src/site/js/project-questions.js) | for those who want to know exactly: ranking, signatures, scale, how it was made |
 | [`homes-like.js`](../src/site/js/homes-like.js) | the homes on the lists, for somebody who only wants to look: "Which flats in Canalside have a lift?" |
 | [`worries.js`](../src/site/js/worries.js) | whether something stands in the way: "There are five of us, is that too many?" |
+| [`what-if.js`](../src/site/js/what-if.js) | "What if I took two flights of stairs?", tried out on the real lists, with nothing filed |
+| [`short-words.js`](../src/site/js/short-words.js) | "Really?", "Why?", "I'm stuck": a word or two, whose meaning depends on the step on offer |
 | [`small-talk.js`](../src/site/js/small-talk.js), [`why-asked.js`](../src/site/js/why-asked.js) | everything around a visit, also what the page cannot know or do |
 
-**The nearest known question.** Patterns only find what somebody foresaw. So the page also keeps [306 questions](../src/site/data/known-questions.json), each
+**The nearest known question.** Patterns only find what somebody foresaw. So the page also keeps [309 questions](../src/site/data/known-questions.json), each
 with the moment of the visit from which it makes sense, and 3,383 other ways to ask them. [`nearby.js`](../src/site/js/nearby.js) compares a message
 with all of them: words, pairs of words and pieces of words, and the rarer one is, the more it counts. When one question is well ahead of the others, the demo voice says
-"I read that as ..." and answers it. When none is, it offers the three nearest ones to press. A visitor's own model gets the answer as
-`known`, beside the facts, and words it in the visitor's language. All of this runs in the tab, in a few milliseconds.
+"I read that as ..." and answers it. When none is, it offers the three nearest ones to press. All of this runs in the tab, in a few milliseconds.
 [How often it is right](MODELS.md#messages-that-we-had-not-seen)
+
+**With a model of the visitor's own.** The model decides what a message is about, and which tool it calls. A model at a provider gets the page's
+answer as `known`, beside the facts, and words it in the visitor's language. A model on the visitor's own computer is mostly a small one. Ours found
+the right tool, and then said something else than what came back. So there an English answer of the page goes out as it stands. When the page's
+note names one tool that only looks something up, that is the one that answers, whichever of them the model has called.
 
 **Two things in one message.** "After Easter. Does my landlord see any of this?" is an answer and a question. [`asking.js`](../src/site/js/asking.js) splits a
 message into sentences, the card gets the one and [`several.js`](../src/site/js/several.js) answers the other. When the page has an answer to

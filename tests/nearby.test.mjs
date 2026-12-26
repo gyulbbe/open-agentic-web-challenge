@@ -6,7 +6,8 @@ import { KnownQuestions, MOMENTS } from "../src/site/js/nearby.js";
 import { SOURCES } from "../src/site/js/about.js";
 import { LAWS_OF } from "../src/site/js/project-questions.js";
 import { answerTo } from "../src/site/js/several.js";
-import { ONE_OF_THESE, OR_ONE_OF_THESE } from "../src/site/js/demo-roles.js";
+import { ONE_OF_THESE } from "../src/site/js/demo-roles.js";
+import { OR_ONE_OF_THESE } from "../src/site/js/own-words.js";
 import { ask, open, read, upTo } from "./support/town.mjs";
 
 const known = read("site/data/known-questions.json");

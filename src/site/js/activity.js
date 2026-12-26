@@ -73,10 +73,9 @@ export class Activity {
   }
 
   /** Say where the chat goes, because the visitor's own model is not on this page. */
-  showModel({ isDemo, setup }) {
-    const { host, hostname } = isDemo ? {} : new URL(setup.router);
-    const here = /^(?:localhost|127\.0\.0\.1|\[::1\])$/.test(hostname);
-    fill(this.model, isDemo ? null : [h("strong", {}, `Your model, at ${host}`), h("span", { class: "block" }, `It gets this chat and what the agents read for it, such as your card and the notes. All of it goes straight from this browser${here ? " to a program on this computer" : " to the provider that you chose"}.`)]);
+  showModel({ isDemo, isLocal, setup }) {
+    const { host } = isDemo ? {} : new URL(setup.router);
+    fill(this.model, isDemo ? null : [h("strong", {}, `Your model, at ${host}`), h("span", { class: "block" }, `It gets this chat and what the agents read for it, such as your card and the notes. All of it goes straight from this browser${isLocal ? " to a program on this computer" : " to the provider that you chose"}.`)]);
     this.showCount();
   }
 

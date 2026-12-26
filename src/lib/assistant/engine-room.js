@@ -9,7 +9,7 @@ import { setActionWindowPrompt } from "../../runtime/action-transport.js";
 import { DemoVoice } from "./demo-voice.js";
 import { KeyStore } from "./key-store.js";
 import { withNote, withoutNote } from "./page-note.js";
-import { Patience } from "./provider.js";
+import { isThisComputer, Patience } from "./provider.js";
 import { forgive } from "./small-models.js";
 import { Visits } from "./visits.js";
 
@@ -110,6 +110,11 @@ export class EngineRoom extends EventTarget {
   /** True while a script answers instead of a model. */
   get isDemo() {
     return this.engine?.top?.llm?.mock === true;
+  }
+
+  /** True when the visitor's own model runs on this computer, as with Ollama. Mostly it is a small one then. */
+  get isLocal() {
+    return Boolean(this.setup?.router) && isThisComputer(new URL(this.setup.router).hostname);
   }
 
   /** Use the visitor's own model. `keep` stores the key in this browser after the tab closes. */
