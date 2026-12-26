@@ -3,10 +3,10 @@
 // website actions, and nothing in here talks to a model or to another site.
 
 import { areaKey } from "../lib/areas.js";
-import { RingFinder } from "../lib/ring-finder.js";
+import { MOST_RINGS, RingFinder } from "../lib/ring-finder.js";
 import { dayWords, today, toDate } from "../lib/dates.js";
 import { count, countWord } from "../lib/numbers.js";
-import { accessWords, bedWords, blankCard, cardProblems, copyCard, fromTable, homeLine, homeWords, isHomeNumber, leftOpen, NO_NUMBER, openQuestions, parseValue, readField, SOFT_TOPICS, wantsLine, writeField } from "../lib/swap-card.js";
+import { accessWords, bedWords, blankCard, cardProblems, copyCard, fromTable, homeLine, homeWords, isHomeNumber, leftOpen, LONGEST_LIST, NO_NUMBER, openQuestions, parseValue, readField, SOFT_TOPICS, wantsLine, writeField } from "../lib/swap-card.js";
 import { checkFacts, checkWarnings, NO_SENSE, plainWarnings, warningWords } from "../lib/quotes.js";
 import { isLanguage, languageName, languageOf } from "../lib/language.js";
 import { flightsTo } from "../lib/their-words.js";
@@ -22,9 +22,7 @@ import { readBetter, readValue, wordsFor } from "./second-opinion.js";
 const DOORS_AT_ONCE = 4;
 /** It stops a message after 90 seconds. The last ones are for saying what came out. */
 const TIME_FOR_ONE_MESSAGE = 85_000;
-/** A list of this many homes is long enough for a whole town. A longer one would only stop the page. */
-const LONGEST_LIST = 2000;
-/** As many notes. Each of them could still fit any home, so every one makes the search longer. */
+/** The page takes this many notes from one list, and LONGEST_LIST homes. A note could still fit any home, so every one makes the search longer. */
 const MOST_NOTES = 300;
 /** Why a fact from a note is left out: the landlord or the union has said something else about the same home. */
 export const LISTED = "The desk's list says something else.";
@@ -477,6 +475,7 @@ export class Notebook extends EventTarget {
     this.ideas = null;
     this.mended = null;
     this.unasked = [];
+    this.many = false;
     if (!this.homesSeen || cardProblems(this.card).length) { this.finder = null; this.rings = []; this.aside = []; this.nearly = []; this.toRead = []; return; }
     const cards = this.cards();
     cards[0].mine = true;
@@ -489,6 +488,7 @@ export class Notebook extends EventTarget {
     const answered = new Set(this.answers.map((one) => `${one.home} ${one.topics?.join()}`));
     const open = (ring) => !answered.has(offerKey(ring)) && !this.turnedDown.has(offerKey(ring));
     const all = this.finder.rings(id, { without: this.gone });
+    this.many = all.length >= MOST_RINGS;
     const mended = this.papers && !this.papers.sealed && this.gone.size ? this.finder.mend(this.papers.ring, this.gone) : null;
     this.rings = all.filter(open);
     // A mended ring knows whose yes still counts, and so keeps its dates and its code.

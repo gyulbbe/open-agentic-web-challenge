@@ -2,7 +2,7 @@
 // tool, inside the visitor's browser.
 
 import { h, fill } from "../lib/dom.js";
-import { countSwaps, gapWords, joinLists } from "../lib/count-swaps.js";
+import { countSwaps, gapWords, joinLists, lengthWords } from "../lib/count-swaps.js";
 import { ALSO, cardsFromCsv, sheetSays, sheetText } from "../lib/csv.js";
 import { today } from "../lib/dates.js";
 import { count } from "../lib/numbers.js";
@@ -86,11 +86,11 @@ function check() {
   const { key, areas, prefix } = about();
   const { cards, flex, problems, left } = cardsFromCsv(value("csv"), { areas, desk: key, prefix });
   const answers = Object.keys(flex).length;
-  const gaps = gapWords(cards);
+  const notes = [gapWords(cards), lengthWords(cards)].filter(Boolean);
   fill(document.querySelector("#check"),
     h("p", { class: "font-bold" }, `${count(cards.length, "home")} ready.${problems.length ? ` ${count(problems.length, "thing")} to look at:` : ""}`),
     problems.length ? h("ul", { class: "list-disc pl-5 text-warn" }, problems.slice(0, 8).map(({ row, why }) => h("li", {}, `Row ${row}. ${why}`)), problems.length > 8 ? h("li", {}, `and ${problems.length - 8} more`) : null) : null,
-    gaps ? h("p", {}, gaps) : null,
+    notes.map((words) => h("p", {}, words)),
     left.length ? h("p", { class: "text-sm" }, `Columns that stay out of the desk, because no swap needs them: ${left.join(", ")}.`) : null,
     cards.length ? h("p", { class: "text-sm text-soft" }, `The first one: ${cards[0].id}, ${bedWords(cards[0].home.beds)}.${answers ? ` ${count(answers, "household says", "households say")} what they would also take.` : ""}`) : null);
   return { cards, flex };

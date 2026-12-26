@@ -6,7 +6,7 @@ import { countWord } from "../lib/numbers.js";
 import { parseExternalAgent } from "../runtime/kernel.js";
 import { safeName } from "../runtime/runner.js";
 import { checkRules } from "../lib/ring-finder.js";
-import { RESERVED } from "../lib/swap-card.js";
+import { RESERVED, toTable } from "../lib/swap-card.js";
 
 /** Names go to a model and onto the page, so they are short and hold no signs but these. */
 const NAME = /^[\p{L}\p{N}][\p{L}\p{M}\p{N} .,'’&()/-]{1,59}$/u;
@@ -64,6 +64,26 @@ export async function findDesk(address, known) {
     if (about) return checkDesk(about, folder, known);
   }
   throw new Error("There is no swap desk at that address, or its host does not let other sites read its files.");
+}
+
+/** Letters in some 50,000 homes. The page takes the first LONGEST_LIST of them, and a stranger's file should not stop it. */
+const LONGEST_FILE = 20_000_000;
+
+/** Read the public file with all the homes of a desk, as a table. */
+export async function readHomes({ url }) {
+  const response = await fetch(new URL("homes.json", url), { credentials: "omit", signal: AbortSignal.timeout(10_000) });
+  const text = response.ok ? await response.text() : "";
+  if (!text || text.length > LONGEST_FILE) throw new Error("There is no list, or a far too long one.");
+  return toTable(JSON.parse(text));
+}
+
+/**
+ * What a desk handed over, with its whole list. A list too long for one message stays in the
+ * desk's public file. The page looks for that file in the desk's own folder and nowhere else,
+ * whatever the message says.
+ */
+export async function wholeList(desk, handed) {
+  return handed?.desk === desk.key && handed.file ? { ...handed, table: await readHomes(desk).catch(() => null) } : handed;
 }
 
 /**

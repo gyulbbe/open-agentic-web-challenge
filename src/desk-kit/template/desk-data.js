@@ -9,6 +9,9 @@ import { blankCard, CARD_VERSION, homeLine, toTable, wantsLine } from "./lib/swa
 
 const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
+/** One message between two sites holds 64 KB, with a few words around the list. That is enough for some 400 homes. */
+const ONE_MESSAGE = 60_000;
+
 export class Desk {
   /** Load the desk's three files once. They sit next to this module. */
   static load() {
@@ -35,10 +38,15 @@ export class Desk {
     return this.homes.find((card) => card.id.toUpperCase() === wanted);
   }
 
-  /** The public list: the same cards anybody can read on the page. */
+  /**
+   * The public list: the same cards anybody can read on the page. One that is too long for a
+   * message stays where it is, in the desk's public file, and the page that asked reads it there.
+   */
   publicList() {
     const { key, name, short, prefix, rules, replyDays, updated, areas, madeUp } = this.about;
-    return { v: CARD_VERSION, desk: key, name, short, prefix, rules, replyDays, updated, areas, madeUp: Boolean(madeUp), table: toTable(this.homes) };
+    const about = { v: CARD_VERSION, desk: key, name, short, prefix, rules, replyDays, updated, areas, madeUp: Boolean(madeUp) };
+    const whole = { ...about, table: toTable(this.homes) };
+    return JSON.stringify(whole).length > ONE_MESSAGE ? { ...about, file: "homes.json" } : whole;
   }
 
   /** What the agent says about the list. The list itself travels beside the answer. */

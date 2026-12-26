@@ -11,6 +11,9 @@ export const MIN_SHARED_DAYS = 14;
 /** Rings longer than this fall apart too easily to be worth suggesting. */
 export const MAX_RING = 5;
 
+/** A search stops at this many rings. Nobody looks through more. */
+export const MOST_RINGS = 2000;
+
 /** How likely a fact that nobody has read yet is to turn out right. Only used for ranking. */
 const GUESS = 0.75;
 
@@ -227,7 +230,7 @@ export class RingFinder {
    * @param {{state?:string, max?:number, limit?:number, without?:Set<string>}} options
    * @returns {object[]} the rings, best first
    */
-  rings(id, { state = "ready", max = MAX_RING, limit = 2000, without = new Set() } = {}) {
+  rings(id, { state = "ready", max = MAX_RING, limit = MOST_RINGS, without = new Set() } = {}) {
     const start = this.index.get(id);
     if (start === undefined) return [];
     const kinds = KINDS[state];

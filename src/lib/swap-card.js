@@ -22,6 +22,9 @@ export const RESERVED = ["NEW", "AD"];
 /** "Stairs do not matter to me", as a number of flights. */
 export const ANY_STAIRS = 9;
 
+/** A page takes this many homes from one list. That is long enough for a whole town, and a longer one would only stop the page. */
+export const LONGEST_LIST = 2000;
+
 /** The things a household can need, in the order the site always shows them. */
 export const TOPICS = ["beds", "stairs", "area", "rent", "pets", "outdoor", "rules", "dates"];
 

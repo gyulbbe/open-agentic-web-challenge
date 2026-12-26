@@ -78,7 +78,11 @@ A column is named after the field it holds: `home_beds` is `home.beds`, `want_re
 `FIELDS` in the code. The table is there because one message may hold 64 KB: the 154 cards of the demo town need
 30 KB as a table and 64 KB as cards.
 
-Whoever reads a table trusts nothing in it. A value of the wrong kind counts as `null`, an unknown column is left out,
+From some 400 homes on, a table is too long as well. Then the message has `"file": "homes.json"` in the place of `table`, and whoever asked reads
+that public file, in the desk's own folder and nowhere else. Our page takes the first 2,000 homes of a list. A landlord with more makes one
+desk for each area.
+
+Whoever reads a list trusts nothing in it. A value of the wrong kind counts as `null`, an unknown column is left out,
 and so is a home whose number does not start with the desk's own prefix.
 
 `rules` are the landlord's own limits: how many spare bedrooms a swap may leave (`spareRooms`), how many

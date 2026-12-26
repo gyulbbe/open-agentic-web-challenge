@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { inflateRawSync } from "node:zlib";
-import { gapWords } from "../src/lib/count-swaps.js";
+import { gapWords, lengthWords } from "../src/lib/count-swaps.js";
 import { ALSO, cardsFromCsv, sheetSays, sheetText } from "../src/lib/csv.js";
 import { FIELDS, readField } from "../src/lib/swap-card.js";
 import { zip } from "../src/lib/zip.js";
@@ -63,6 +63,8 @@ QH 2;B. Jones;13 Quay Street;2;Canalside;Second;yes;498,50;;3;3;any;;600;
   ]);
   assert.equal(gapWords(cards), "1 home can join no ring yet, because its card does not say: most flights of stairs (want_stairs_max).");
   assert.equal(gapWords(homes), "");
+  assert.equal(lengthWords({ length: 2000 }), "");
+  assert.equal(lengthWords({ length: 5000 }), "A page that asks for this list looks through its first 2,000 homes only. Make one desk for each area, so that the other 3,000 homes can be found too.");
 });
 
 test("a damaged sheet is refused with the place of the damage, and never half read", () => {

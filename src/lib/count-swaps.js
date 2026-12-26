@@ -4,7 +4,7 @@
 import { areaKey } from "./areas.js";
 import { count } from "./numbers.js";
 import { MAX_RING, RingFinder } from "./ring-finder.js";
-import { copyCard, FIELDS, openQuestions } from "./swap-card.js";
+import { copyCard, FIELDS, LONGEST_LIST, openQuestions } from "./swap-card.js";
 
 /**
  * Put the lists of several desks together. Each desk has short words of its own for its
@@ -39,6 +39,9 @@ export function gapWords(homes) {
   const names = [...times].sort(([, a], [, b]) => b - a).map(([field]) => `${FIELDS[field].label.toLowerCase()} (${field})`);
   return open.length ? `${count(open.length, "home")} can join no ring yet, because ${open.length === 1 ? "its card does" : "their cards do"} not say: ${names.join("; ")}.` : "";
 }
+
+/** What a landlord with a very long list should know. "" when every home on it will be found. */
+export const lengthWords = ({ length }) => (length > LONGEST_LIST ? `A page that asks for this list looks through its first ${count(LONGEST_LIST, "home")} only. Make one desk for each area, so that the other ${count(length - LONGEST_LIST, "home")} can be found too.` : "");
 
 /**
  * Count the households that a swap reaches, each one as if nobody else were moving.

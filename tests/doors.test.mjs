@@ -4,7 +4,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { checkDesk, setDoors } from "../src/site/js/doors.js";
+import { Desk } from "../src/desk-kit/template/desk-data.js";
+import { checkDesk, setDoors, wholeList } from "../src/site/js/doors.js";
+import { copyCard } from "../src/lib/swap-card.js";
 import { AgentNetwork, parseHocon } from "../vendor/agentic-web/runtime/index.js";
 import { landlords, upTo, use } from "./support/town.mjs";
 
@@ -77,4 +79,37 @@ test("the page takes only what has the right shape from a stranger's file", () =
   }
   assert.throws(() => checkDesk({ ...NET_LOFT, prefix: "HR" }, AT, known), /Net Loft Homes has the same home numbers, HR-01 and so on, as Harbour Row Homes/);
   assert.throws(() => checkDesk(DESKS[1], known.millrace.url, known), /Millrace Housing Co-op is on the ring road already/);
+});
+
+test("a list too long for one message stays in the desk's public file, and the page reads it there", async (t) => {
+  const { harbour_row: { about, homes } } = landlords;
+  // Harbour Row with 40 times as many homes. One message holds 64 KB.
+  const many = Array.from({ length: 40 }, (_, i) => homes.map((card) => ({ ...copyCard(card), id: `HR-${i * 100 + Number(card.id.slice(3))}` }))).flat();
+  const { sly_data: { swap_list_harbour_row: handed } } = new Desk(about, many).readSwapList();
+  assert.deepEqual([handed.file, handed.table], ["homes.json", undefined]);
+  assert.ok(JSON.stringify(handed).length < 2_000);
+  for (const desk of Object.values(landlords)) assert.ok(desk.publicList().table, "every list of Saltmere fits into a message");
+
+  const asked = [];
+  let file = JSON.stringify(many);
+  t.mock.method(globalThis, "fetch", async (url) => { asked.push(String(url)); return new Response(file); });
+  const notebook = await upTo.card();
+  const { say } = await use(notebook, "find_rings", {}, { slyData: { swap_list_harbour_row: { ...handed, file: "https://elsewhere.example/homes.json" } } });
+  assert.deepEqual(asked, ["https://harbour-row.example/homes.json"], "in the desk's own folder, whatever the message says");
+  assert.match(say, /^2,000 homes came in from Harbour Row Homes\./);
+  // With so many rings that the search stops, nobody has to give way for one more.
+  const twin = { ...copyCard(homes[0]), home: { beds: 2, stairs: 0, lift: false, area: "harbour", rent: 450, pets: true, outdoor: "garden" }, household: { people: 1, rooms: 1 }, wants: { bedsMin: 1, bedsMax: 1, stairsMax: 9, liftOk: true, areas: [], rentMax: 900, pets: false, outdoor: false }, from: null, to: null };
+  file = JSON.stringify(Array.from({ length: 2_100 }, (_, i) => ({ ...twin, id: `HR-${i + 100}` })));
+  assert.match((await use(notebook, "find_rings", {}, { slyData: { swap_list_harbour_row: handed } })).say, / At least 2,000 rings are possible\./);
+  assert.match((await use(notebook, "what_if")).say, /^At least 2,000 rings are possible already\. You need not give anything\./);
+  // Whatever goes wrong with the file, there is no list, as if the desk had not answered.
+  const { harbour_row: desk } = notebook.desks;
+  for (file of ["", "no list", "{}", "[null]", `[${" ".repeat(20_000_000)}]`]) assert.equal((await wholeList(desk, handed)).table, null, file.slice(0, 10));
+  // A desk speaks for itself only. And what came whole needs no file.
+  const calls = asked.length;
+  assert.equal(await wholeList(notebook.desks.millrace, handed), handed);
+  assert.equal(await wholeList(desk, undefined), undefined);
+  const short = landlords.harbour_row.publicList();
+  assert.equal(await wholeList(desk, short), short);
+  assert.equal(asked.length, calls);
 });

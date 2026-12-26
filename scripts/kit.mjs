@@ -12,7 +12,7 @@ import { buildCss } from "./css.mjs";
 import { ROOT, copyFiles, deskFiles } from "./shared-files.mjs";
 import { ABOUT, SHEET } from "../src/desk-kit/example.js";
 import { FILLED, makeDesk } from "../src/desk-kit/make-desk.js";
-import { countSwaps, gapWords, joinLists } from "../src/lib/count-swaps.js";
+import { countSwaps, gapWords, joinLists, lengthWords } from "../src/lib/count-swaps.js";
 import { cardsFromCsv, sheetText } from "../src/lib/csv.js";
 import { today } from "../src/lib/dates.js";
 import { count } from "../src/lib/numbers.js";
@@ -48,7 +48,7 @@ async function make(folder) {
     const { cards, flex: answers, problems, left } = cardsFromCsv(sheetText(await readFile(path.join(folder, "homes.csv"))), { areas: about.areas, desk: about.key, prefix: about.prefix });
     if (problems.length) stop(problems.map(({ row, why }) => `homes.csv, row ${row}: ${why}`).join("\n"));
     if (left.length) console.log(`Columns that stay out of the desk: ${left.join(", ")}.`);
-    if (gapWords(cards)) console.log(gapWords(cards));
+    for (const words of [gapWords(cards), lengthWords(cards)]) if (words) console.log(words);
     homes = cards;
     Object.assign(flex, answers);
   } else homes = await readJson(path.join(folder, "homes.json"), `There is no homes.csv in ${folder}.`);

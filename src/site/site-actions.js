@@ -9,6 +9,7 @@ import { languageName } from "./lib/language.js";
 import { FIELDS, isHomeNumber } from "./lib/swap-card.js";
 import { NO_SENSE, WARNINGS, warningWords } from "./lib/quotes.js";
 import { ringCode } from "./lib/ring-terms.js";
+import { wholeList } from "./js/doors.js";
 import { LAW_TOPICS, lookUpLaw, namesNoCountry, placeIn } from "./js/law.js";
 import { ABOUT, ABOUT_TOPICS, whoAnswers } from "./js/about.js";
 import { noted } from "./js/noted.js";
@@ -162,8 +163,10 @@ export function actionsFor(notebook, laws) {
       inputSchema: nothing,
       execute: async () => {
         if (!notebook.finder || notebook.gaps().length) return refuse("I can work that out when your card and the lists are here.");
-        const ideas = notebook.whatIf();
         const { length } = notebook.rings;
+        // The search has stopped long before the last ring, so it cannot tell which change opens more.
+        if (notebook.many) return { ok: true, say: await say(`At least ${count(length, "ring")} are possible already. You need not give anything.`) };
+        const ideas = notebook.whatIf();
         const now = length ? `Now ${count(length, "ring is possible", "rings are possible")}.` : `No ${notebook.aside.length ? "other " : ""}ring is possible yet.`;
         if (!ideas.length) return { ok: true, say: await say(length ? `${now} No single small change opens another.` : "") };
         const [first, gives] = ideas[0].more ? [`Any one of these would open ${length ? "more" : "some"}`, ({ more }) => count(more, length ? "more ring" : "ring")] : ["No small change closes one on what is known. But any one of these makes notes worth reading", ({ notes }) => count(notes, "note")];
@@ -177,16 +180,18 @@ export function actionsFor(notebook, laws) {
       inputSchema: nothing,
       slyData: { reads: Object.keys(notebook.desks).map((key) => `swap_list_${key}`), writes: [] },
       execute: async (_, { slyData = {} } = {}) => {
-        const came = notebook.round.filter(({ key }) => notebook.takeList(key, slyData[`swap_list_${key}`]));
+        const { round } = notebook;
+        const lists = await Promise.all(round.map((desk) => wholeList(desk, slyData[`swap_list_${desk.key}`])));
+        const came = round.filter(({ key }, i) => notebook.takeList(key, lists[i]));
         if (!came.length) return refuse("No list came in.");
         const homes = count(came.reduce((sum, { key }) => sum + notebook.lists.get(key).homes.length, 0), "home");
         if (!notebook.finder) return refuse(`The lists are here, ${homes}, but the visitor's card is not ready.`);
-        const silent = notebook.round.filter((desk) => !came.includes(desk)).map((desk) => desk.name);
+        const silent = round.filter((desk) => !came.includes(desk)).map((desk) => desk.name);
         const { rings } = notebook;
         const pairs = rings.filter((ring) => ring.homes.length === 2).length;
         // With a question still open on the card, "no ring" would only mean "not known yet". And when no note or question could open one, the next step says so itself.
         const none = (await notebook.next()).do === "give" ? "" : ", and no ring is possible on what the lists say";
-        const found = notebook.gaps().length ? "" : rings.length ? ` ${count(rings.length, "ring is possible", "rings are possible")}${pairs ? "" : ", but no plain two-way swap"}.` : ` Nobody in town can swap with you one to one${none}.`;
+        const found = notebook.gaps().length ? "" : rings.length ? ` ${notebook.many ? "At least " : ""}${count(rings.length, "ring is possible", "rings are possible")}${pairs ? "" : ", but no plain two-way swap"}.` : ` Nobody in town can swap with you one to one${none}.`;
         return { ok: true, say: await say(`${homes} came in from ${came.length === 1 ? came[0].name : count(came.length, "desk")}.${silent.length ? ` No list came from ${joined(silent)}.` : ""}${found}`), final: true };
       },
     },

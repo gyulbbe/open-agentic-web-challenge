@@ -10,12 +10,12 @@ import { Dialogs } from "../lib/assistant/dialogs.js";
 import { EngineRoom } from "../lib/assistant/engine-room.js";
 import { SettingsDialog } from "../lib/assistant/settings-dialog.js";
 import { packLink } from "../lib/ring-terms.js";
-import { homeWords, NO_NUMBER, toTable } from "../lib/swap-card.js";
+import { homeWords, NO_NUMBER } from "../lib/swap-card.js";
 import { Activity } from "./activity.js";
 import { areas, desks, laws, notebook } from "./app-state.js";
 import { demoRoles } from "./demo-roles.js";
 import { keepCard } from "./keep-card.js";
-import { agentAt, findDesk, parcels, setDoors } from "./doors.js";
+import { agentAt, findDesk, parcels, readHomes, setDoors } from "./doors.js";
 import { lawsFor } from "./law.js";
 import { SOURCES, pageQuestions } from "./about.js";
 import { quickAnswers } from "./quick-answers.js";
@@ -342,8 +342,7 @@ class Page {
       const { desk } = visit;
       try {
         this.sent(visit);
-        const homes = await (await fetch(`${desk.url}homes.json`, { credentials: "omit", signal: AbortSignal.timeout(10_000) })).json();
-        notebook.takeList(desk.key, { desk: desk.key, table: toTable(homes), rules: desk.rules });
+        notebook.takeList(desk.key, { desk: desk.key, table: await readHomes(desk), rules: desk.rules });
       } catch { this.chat.add("note", `${desk.name} did not answer.`); }
     }
     this.settle();
