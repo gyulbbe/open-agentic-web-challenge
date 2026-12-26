@@ -58,8 +58,8 @@ test("somebody may ask a landlord in their own words", () => {
   const between = (request) => DemoVoice.reply(roles, { messages: [{ role: "system", content: "You do one job per request." }, { role: "user", content: request }], tools: ["harbour_row", "millrace", "saint_brigids"].map((name) => ({ function: { name } })) });
   assert.deepEqual(between("Saint Brigid's: Please tell us whether SB-19 would take four flights of stairs.").calls, [["saint_brigids", { request: "Please tell us whether SB-19 would take four flights of stairs." }]]);
   assert.deepEqual(between("the landlord: Please tell us whether SB-19 can have a cat?").calls, [["saint_brigids", { request: "Please tell us whether SB-19 can have a cat?" }]]);
-  assert.match(between("them: Please tell us whether they like it").text, /^Which landlord should I ask/);
-  assert.match(between("Canal Quarter: Would CQ-05 take HR-12?").text, /^Which landlord should I ask/, "nobody can ask a noticeboard");
+  assert.match(between("them: Please tell us whether they like it").text, /^I can ask landlords about their homes/);
+  assert.match(between("Canal Quarter: Would CQ-05 take HR-12?").text, /^I can ask landlords about their homes/, "nobody can ask a noticeboard");
 });
 
 test("a desk's script reads the facts about a home on offer", () => {

@@ -197,13 +197,12 @@ class Page {
     const live = papers && (!papers.broken || this.busy === "proposed");
     const ring = live ? papers.ring : notebook.best;
     const { turning } = this;
-    if (ring && notebook.finder) {
-      this.table.showRing(ring, { cardOf: (id) => notebook.finder.card(id) || notebook.card, mine: notebook.card.id, code: live ? papers.code : next.code || (ring.state === "nearly" ? "Nearly" : ""), papers: live ? papers : null, turning });
-      this.turning = false;
-    } else if (notebook.isHandedIn) {
+    if (!papers && notebook.isHandedIn) {
       // A reload has brought back the ring that the landlord has, and everybody has signed that one.
-      const { ring: back, homes } = notebook.handedIn;
-      this.table.showRing(back, { cardOf: (id) => homes.find((one) => one.id === id), mine: notebook.card.id, code: notebook.receipt.code, papers: { answers: new Map(back.homes.map((id) => [id, { state: "yes" }])) }, turning });
+      this.table.showRing(ring, { cardOf: (id) => notebook.homeInRing(id), mine: notebook.card.id, code: notebook.receipt.code, papers: { answers: new Map(ring.homes.map((id) => [id, { state: "yes" }])) }, turning });
+      this.turning = false;
+    } else if (ring && notebook.finder) {
+      this.table.showRing(ring, { cardOf: (id) => notebook.finder.card(id) || notebook.card, mine: notebook.card.id, code: live ? papers.code : next.code || (ring.state === "nearly" ? "Nearly" : ""), papers: live ? papers : null, turning });
       this.turning = false;
     } else this.table.showDesks({ card: notebook.card, desks: Object.values(desks), lists: notebook.lists, doors: this.doors });
   }

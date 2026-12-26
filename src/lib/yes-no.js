@@ -6,8 +6,10 @@ import { evenly } from "./spelling.js";
 
 /** How people begin when they agree, a line for each language. */
 const YES = `
-  no problem, no worries, no objections?, not a problem, (?:i|we) (?:don't|do not|wouldn't) mind(?= *(?:at all|either|it|that|this)?[\\s\\p{P}]*$), (?:i )?can't wait, (?:i )?don't see why not, i wouldn't say no
+  no problem, no worries, no objections?, not a problem, (?:i|we) (?:don't|do not|wouldn't) mind(?= *(?:at all|either|it|that|this)?[\\s\\p{P}]*$), (?:i )?can't wait(?! (?:\\p{L}+ )?(?:days?|weeks?|months?|years?|long(?:er)?|until|till|that|any)(?!\\p{L})), (?:i )?don't see why not, i wouldn't say no
   yes, yeah, yep, yup, sure, ok, okay, alright, all right, go on, go ahead, do it, do that, please do, let's do it, let's do that, let's go, of course, sounds good, sounds great, looks good, looks great, that works, works for me, fine by me, fine with me, why not
+  (?:i|we)(?:'d| would| should) (?:really |very much )?(?:like|love) (?:that|it|this|to)(?: (?:very much|a lot|so much|indeed))?(?=[\s\p{P}]*$|[.;!])
+  yess, yeh, yea, yh, aye, (?:ya|ye|kk?|deal|agreed|perfect|i'm in|finally)(?=[\\s\\p{P}]*$), kk?(?= (?:then|thx|thanks|cool|go|do|please)(?!\\p{L})), okey, righto, (?:absolutely|definitely|certainly)(?! not), by all means, be my guest, go for it, get on with it, off you go, crack on, fire away, count me in
   ja, jawohl, jo, gern, gerne, klar, einverstanden, mach das, mach es, nur zu, los geht's
   oui, ouais, d'accord, vas-y, allez-y, volontiers, bien sûr
   sí, si(?! ?\\p{L}), vale, claro, adelante, de acuerdo, por supuesto, hazlo, dale
@@ -29,6 +31,8 @@ const YES = `
 /** How they begin when they do not, or not yet. */
 const NO = `
   no(?! (?:problem|worries|objections?)), nope, nah, skip, no need, another time, maybe tomorrow, let me think, not yet, not now, not today, later, maybe later, wait, stop, hold on, don't, rather not, never mind, nevermind, forget it, leave it, cancel
+  not really, not for me, not keen, not interested, no way
+  (?:absolutely|definitely|certainly) not, hang on, hold up, not so fast, slow down, scrap (?:it|that|this), call it off
   nein, nee, noch nicht, jetzt nicht, lieber nicht, später, warte, stopp, halt
   non, pas encore, pas maintenant, plus tard, attends, attendez
   todavía no, aún no, ahora no, más tarde, luego, espera, espere, não, ainda não, agora não, mais tarde, depois
@@ -48,6 +52,27 @@ const BUT = /(?<!\p{L})(?:but|except|unless|if|first|instead|(?:an)?other|differ
 
 /** The "i" is a Polish "and", and it also catches the English "I": "No, I need two bedrooms" is more than a no. */
 const AND = /^[^\p{L}]*(?:and|also|und|et|y|e|en|i|oraz|și|ve|och|og|és|та|і|и|그리고|それと|还有|और|এবং|আর)(?!\p{L})/iu;
+
+/** "Stop, I want to think", "let me sleep on it", "not before I've asked my sister" and "give me a sec" put the step off, whatever the reason. */
+const PUTS_OFF = new RegExp(`^[^\\p{L}]*(?:(?:no|ok|okay|oh|u+m+|h+m+|well|sorry|please|actually|just)[^\\p{L}]+)*(?:${[
+  "wait|stop|later|maybe later|hold (?:on|up|your horses)|hang on|slow down", "not (?:yet|now|today|tonight|tomorrow|so fast|just yet|right now|for now|(?:until|till|before)(?! (?:(?:the|early|mid|late|end|start|beginning|middle|of) )*(?:january|february|march|april|may|june|july|august|september|october|november|december|spring|summer|autumn|winter|\\d))|this (?:week|month|year|time))",
+  "(?:let me|(?:i|we)(?:'ll| will| need to| have to| must| should|'d like to| want to| would like to)) (?:(?:first|just) )?(?:think|sleep on (?:it|this|that)|have a think|(?:talk|speak) (?:to|with) (?:my|our) \\p{L}+|(?:ask|check with|consult) (?:my|our) (?!landlords?(?!\\p{L})|council(?!\\p{L}))\\p{L}+)",
+  "(?:i|we)(?:'m|'re| am| are) (?:having second thoughts|not ready)|(?:i|we)(?:'ve| have)?(?: got)? second thoughts",
+  "(?:maybe |perhaps )?(?:tomorrow|next (?:week|month|year)|(?:some other|another) (?:time|day)|after (?:christmas|new year|easter|the (?:holidays?|weekend)))(?= please|[\\s\\p{P}]*$)",
+  "(?:i|we) need (?:(?:some|a|one|more|bit|little|of) )*(?:moment|minute|sec(?:ond)?|time|day|break)(?= (?:please|first|to (?:think|decide|talk))|[\\s\\p{P}]*$)",
+  "(?:just )?give me (?:a|one|some) (?:day|moment|minute|sec(?:ond)?|bit|time)|(?:just )?(?:a|one) (?:moment|minute|sec(?:ond)?)(?= please|[\\s\\p{P}]*$)",
+].join("|")})(?!\\p{L})`, "iu");
+/** "I don't trust them, leave it" says so at the end. */
+const LEAVES_IT = /(?:^|[.,;!:]\s*|(?<!\p{L})(?:and|so|but|then) )(?:please )?(?:leave|skip|forget|drop|scrap) (?:it|them|that|this|those|these)(?: (?:out|alone|be|please|then|for now))*[\s\p{P}]*$/iu;
+/** "Omg yes" and "well, no" begin a little earlier. "Oh no" is no answer. */
+const LEAD = /^[^\p{L}]*(?:(?:omg|oo+h|wow|ah+|aw+|ha(?:ha)+|lol|well|u+m+|e+r+m*|h+m+|right|great|cool|nice|lovely|brilliant|fantastic|wonderful|amazing|gosh|goodness|oh(?! no(?!\p{L})))[^\p{L}]+)+(?=(?:yes|yeah|yep|yup|sure|ok|okay|please|no|nope|nah|not)(?!\p{L}))/iu;
+/** What says more than that: a question, a number, or something to do instead. */
+const SAYS_MORE = /[\d?？؟]|(?:^|[.,;:!])[^\p{L}]*(?:(?:and|but|so) )?(?:(?:do|does|did|is|are|can|could|will|would|should) (?:i|we|you|he|she|they|(?<!do )(?:it|this|that)|these|those|there|the|my|our|your|his|her|their|any\p{L}*|every\p{L}*)|what|how|who|why|which|where|when)(?!\p{L})|(?<!\p{L})(?:(?:show|tell|give|explain) (?:me|us)(?! (?:a|one|some) (?:moment|minute|sec|bit|time))|instead|another|other)(?!\p{L})/iu;
+
+/** "Undo that", "take my yes back" and "I changed my mind": somebody wants to step back. */
+const STEPS_BACK = /^[^\p{L}]*(?:(?:no|ok|okay|oh|sorry|please|actually|wait|well|but|h+m+|u+m+|(?:can|could) you|(?:i|we)(?:'d like to| want to| need to| have to|'ll| will)?|let's)[^\p{L}]+)*(?:(?:cancel|undo|withdraw|revoke|retract)(?: (?:it|that|this|everything|all of it|(?:the|my|our) (?:\p{L}+ )?(?:ring|swap|thing|application|yes|signature)))?|call (?:it|this|that|the (?:\p{L}+ )?(?:ring|swap|thing)) off|(?:take|give me) (?:my|our|that|the) yes back|take (?:it|that|back my yes) ?(?:back)?|(?:i|we)(?:'ve| have)? changed (?:my|our) minds?|(?:i|we) (?:want|need) (?:out|to (?:get|pull|back|step) (?:out|back)(?: of (?:it|this))?)|get me out(?: of (?:it|this|here))?|(?:i|we) (?:don'?t|do not|no longer) want (?:it|this|that|to (?:swap|move|go))(?: any ?more| after all| now)|(?:i|we) (?:didn'?t|did not) (?:mean|want) to (?:send|hand|do|press|click|submit|say)(?: (?:it|this|that|yes|in))*|(?:that|this|it) was (?:a |an |by )?(?:mistake|accident))(?:,? (?:now|please|then|again|after all|for me))*(?:[\s\p{P}]+(?:so |and )?(?:what|how) (?:now|next|do (?:i|we) do|happens?)(?!\p{L})[^?]{0,20})?[\s\p{P}]*$/iu;
+/** True when an English text takes something back that was done or said before. */
+export const stepsBack = (text) => STEPS_BACK.test(evenly(text).trim());
 
 /** A refusal in a whole sentence, which adds nothing to the no in front of it. */
 const RATHER_NOT = /^[^\p{L}]*(?:(?:no|nope|nah|sorry|thanks|thank you)[^\p{L}]+)*(?:i|we)(?:'d| would)? (?:rather not|(?:do not|don't|did not|didn't) (?:think so|want (?:to|that|this|it)|feel like it))[\s\p{P}]*$/iu;
@@ -107,9 +132,12 @@ const REFUSES = starts(NO, "いいえ|いや|まだ|後で|あとで|待って|�
 /** Han, Thai and the like stand without spaces, so two of their letters count for a word. */
 const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
 
+/** "Yesss" and "nooo" are a yes and a no. */
+const calmly = (text) => evenly(text).trim().replace(/(\p{L})\1{2,}/giu, "$1");
+
 /** How many words stand beside the yes or the no that a text begins with, or -1 when it begins with neither. */
 function beside(text) {
-  const said = evenly(text).trim();
+  const said = calmly(text);
   const words = [REFUSES, AGREES].find((one) => one.test(said));
   if (!words) return -1;
   return (said.replace(words, "").match(/[\p{L}\p{M}'-]+/gu) ?? []).reduce((sum, word) => sum + (UNSPACED.test(word) ? [...word].length / 2 : 1), 0);
@@ -129,11 +157,11 @@ export const bareAnswer = (text) => beside(text) === 0;
  * other questions and a "but" say more, so they are left to the model.
  */
 export function plainAnswer(text) {
-  const said = evenly(text).trim();
+  const said = calmly(text).replace(LEAD, "");
   if (ASKS_WHY_NOT.test(said) || PLEASE_DO.test(said) || NOT_MIND.test(said)) return "yes";
   if (ASKS_NEXT.test(said)) return "next";
-  if (RATHER_NOT.test(said)) return "no";
+  if (RATHER_NOT.test(said) || STEPS_BACK.test(said) || (said.length < 100 && [PUTS_OFF, LEAVES_IT].some((one) => one.test(said) && !SAYS_MORE.test(said.replace(one, ""))))) return "no";
   const [answer, words] = REFUSES.test(said) ? ["no", REFUSES] : ["yes", AGREES];
   const rest = said.replace(words, "");
-  return rest === said || said.length > 60 || /[\d?？؟]/.test(said) || BUT.test(said) || AND.test(rest) ? "" : answer;
+  return rest === said || said.length > 60 || /\d/.test(said) || BUT.test(said) || AND.test(rest) || SAYS_MORE.test(rest) ? "" : answer;
 }

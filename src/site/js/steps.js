@@ -162,7 +162,7 @@ export class Steps {
     const order = [...notes].sort((a, b) => rank(a) - rank(b));
     line.textContent = notebook.homesSeen ? `${notebook.rings.length} ${notebook.rings.length === 1 ? "ring" : "rings"} possible${notebook.aside.length ? `, ${notebook.aside.length} set aside` : ""}, ${read} ${read === 1 ? "note" : "notes"} read` : "";
     fill(body,
-      best && notebook.finder ? [h("h3", { class: "font-bold" }, best.state === "nearly" ? "One question away" : "The best ring"), this.moves(best)] : h("p", {}, notebook.homesSeen ? `No ${notebook.aside.length ? "other " : ""}ring is possible yet.` : "Nothing to look through yet."),
+      best ? [h("h3", { class: "font-bold" }, best.state === "nearly" ? "One question away" : notebook.isHandedIn ? "The ring that you handed in" : "The best ring"), this.moves(best)] : h("p", {}, notebook.homesSeen ? `No ${notebook.aside.length ? "other " : ""}ring is possible yet.` : "Nothing to look through yet."),
       notebook.aside.length ? h("div", { class: "flex flex-wrap items-center gap-3" }, `You set ${notebook.aside.length === 1 ? "a ring" : `${notebook.aside.length} rings`} aside.`, notebook.aside.map((ring) => h("button", { type: "button", class: "button-quiet", onclick: () => notebook.takeBack(ring) }, `Offer ${ring.code} again`))) : null,
       notebook.unasked.map((ring) => h("div", { class: "flex flex-wrap items-center gap-3" }, `You did not want to ask ${notebook.desks[ring.question.desk].name} about ${ring.question.home}.`, h("button", { type: "button", class: "button-quiet", onclick: () => notebook.takeBack(ring) }, "Offer the question again"))),
       notes.length ? [h("h3", { id: "notes", class: "scroll-mt-3 pt-2 font-bold outline-none", tabindex: "-1" }, "What the notes say"),
@@ -187,7 +187,7 @@ export class Steps {
     const order = ring.homes.map((_, i) => (start + i) % ring.homes.length);
     return h("ol", { class: "divide-y divide-line border-y border-line" }, order.map((i) => {
       const { from, to, wrong } = ring.moves[i];
-      const card = notebook.finder.card(to);
+      const card = notebook.homeInRing(to);
       return h("li", { class: "flex items-center gap-3 py-2" }, doorPicture(card, { areas: this.areas, size: "w-10" }),
         h("span", {}, h("strong", {}, from === mine ? "You" : from), from === mine ? " get " : " gets ", to === NO_NUMBER ? h("strong", {}, "your home") : h("strong", { class: "font-mono" }, to), h("span", { class: "block text-sm text-soft" }, homeWords(card, this.areas), wrong ? h("strong", { class: "text-warn" }, ` Needs a yes on ${wrong.topic}.`) : null)));
     }));

@@ -10,7 +10,7 @@ import { accessWords, bedWords, blankCard, cardProblems, copyCard, fromTable, ho
 import { checkFacts, checkWarnings, NO_SENSE, plainWarnings, warningWords } from "../lib/quotes.js";
 import { isLanguage, languageName, languageOf } from "../lib/language.js";
 import { flightsTo } from "../lib/their-words.js";
-import { plainAnswer, wantsAnother } from "../lib/yes-no.js";
+import { plainAnswer, stepsBack, wantsAnother } from "../lib/yes-no.js";
 import { makeSigner, moveTerms, ringCode, signYes, checkPapers } from "../lib/ring-terms.js";
 import { learnDesk } from "./area-names.js";
 import { Filing, withLift } from "./filing.js";
@@ -237,15 +237,15 @@ export class Notebook extends EventTarget {
     this.changed("card", { byHand });
   }
 
-  /** Does the visitor's own move in this ring still suit them, on its dates? */
-  stillFits({ moves, window }) {
+  /** Does the visitor's own move in this ring still suit them, on its dates? The ring that a landlord has says what its `homes` are like. */
+  stillFits({ moves, window }, homes = null) {
     const { id, from, to } = this.card;
     const move = moves.find((one) => one.from === id);
     if (!move || (from && from > window.from) || (to && to < window.to)) return false;
-    if (this.finder?.index.has(move.to)) return this.finder.movesOf(this.finder.index.get(id)).some((one) => one.kind === "ready" && this.finder.cards[one.to].id === move.to);
-    // After a reload the lists are gone. The ring that the landlord has says what its homes are like.
+    if (!homes) return this.finder.movesOf(this.finder.index.get(id)).some((one) => one.kind === "ready" && this.finder.cards[one.to].id === move.to);
+    // After a reload the lists are gone, and when they are back, no note has been read again.
     // A door that the visitor has added comes back later, and its house rules with it.
-    const target = this.cardOf(move.to);
+    const target = homes.find((one) => one.id === move.to);
     const { rules } = this.desks[target?.desk] ?? {};
     return Boolean(target) && checkMove(this.card, target, rules).every(({ topic, ok }) => ok || (topic === "rules" && !rules));
   }
@@ -253,7 +253,7 @@ export class Notebook extends EventTarget {
   /** Does the ring that the landlord has still say what the card says? */
   isStill({ ring, homes }) {
     const mine = homes.find((one) => one.id === this.card.id);
-    return Boolean(mine) && JSON.stringify({ id: mine.id, home: mine.home }) === this.myHome && this.stillFits(ring);
+    return Boolean(mine) && JSON.stringify({ id: mine.id, home: mine.home }) === this.myHome && this.stillFits(ring, homes);
   }
 
   /** "On second thoughts, at least two bedrooms", from somebody who wanted one: the other end of the wish goes, and does not stand against the new one. */
@@ -556,9 +556,10 @@ export class Notebook extends EventTarget {
     return [...mended, ...this.rings.filter((ring) => !mended.some((one) => one.id === ring.id))].map((ring) => this.agreedWindow(ring));
   }
 
-  /** The ring the page shows first: a mended one when somebody has dropped out. */
+  /** The ring the page shows first: the one that a landlord has, or a mended one when somebody has dropped out. */
   get best() {
     if (this.papers && !this.papers.broken) return this.papers.ring;
+    if (this.isHandedIn) return this.handedIn.ring;
     const first = this.mended?.[0] || this.rings[0];
     return first ? this.agreedWindow(first) : null;
   }
@@ -776,12 +777,12 @@ export class Notebook extends EventTarget {
   async next() {
     if (this.isHandedIn) {
       const { name, reference, by, reply_by: day } = this.receipt;
-      return { do: "done", short: "", say: `${by === "email" ? `Your email brings the ring to ${name}` : `${name} has your ring`} under ${reference}${day ? ` and answers by ${dayWords(day)}` : ""}. The others hand the same ring in to their own landlords. Nobody moves before every landlord has agreed in writing.` };
+      return { do: "done", short: "", to: name, say: `${by === "email" ? `Your email brings the ring to ${name}` : `${name} has your ring`} under ${reference}${day ? ` and answers by ${dayWords(day)}` : ""}. The others hand the same ring in to their own landlords. Nobody moves before every landlord has agreed in writing.` };
     }
     if (this.papers?.sealed) {
       const { landlord } = this;
       return landlord
-        ? { do: "hand_in", call: ["go_between", "Hand the ring in."], button: `Hand it in to ${landlord.name}`, message: `Hand the ring in to ${landlord.name}.`, say: `Everybody has said yes. Shall I hand the ring in to ${landlord.name}?` }
+        ? { do: "hand_in", to: landlord.name, call: ["go_between", "Hand the ring in."], button: `Hand it in to ${landlord.name}`, message: `Hand the ring in to ${landlord.name}.`, say: `Everybody has said yes. Shall I hand the ring in to ${landlord.name}?` }
         : { do: "done", papers: true, say: `Everybody has said yes. ${this.byYourself} Open the papers to save, print or send them.` };
     }
     if (this.papers && !this.papers.broken) return { do: "wait", say: "The households are still answering." };
@@ -863,6 +864,7 @@ export class Notebook extends EventTarget {
   async shortAnswer() {
     const { do: offered, button, say, states, message } = await this.next();
     if (this.justDown) return `${this.justDown} ${say}`;
+    if (this.isHandedIn && stepsBack(this.said.at(-1) ?? "")) return this.toStepBack;
     const answer = plainAnswer(this.said.at(-1) ?? "");
     // Once the landlord has the ring, an "ok" can only be about that.
     if (answer === "next" || (answer === "yes" && offered === "done")) return say;
@@ -870,6 +872,12 @@ export class Notebook extends EventTarget {
     if (answer === "yes" && states) return `Then press “${button}”, or say it in your own words, such as “${message}”`;
     if (answer !== "no" || !button) return "";
     return `All right, I leave that for now. The button “${button}” is there when you want it.${offered === "propose" ? " Say “another one” to see a different ring." : ""} You can also change a wish, or ask me about a home, a landlord or the law.`;
+  }
+
+  /** How somebody steps back whose landlord has the ring. */
+  get toStepBack() {
+    const { name, reference } = this.receipt;
+    return `To step back, tell ${name}, with your reference ${reference}, and the others in the ring. Nobody moves before every landlord has agreed in writing.`;
   }
 
   /**
@@ -930,11 +938,16 @@ export class Notebook extends EventTarget {
     return this.finder?.card(id) ?? this.handedIn?.homes.find((one) => one.id === id);
   }
 
+  /** What a home in the ring on the table is like. After a reload the notes are unread again, so what was handed in counts. */
+  homeInRing(id) {
+    return (!this.papers && this.isHandedIn && this.handedIn.homes.find((one) => one.id === id)) || this.cardOf(id);
+  }
+
   /** One ring in words: the home that the visitor would get, and who gets the others. */
   ringWords({ homes, moves }) {
     const start = homes.indexOf(this.card.id);
     const [{ to: mine }, ...others] = [...moves.slice(start), ...moves.slice(0, start)];
-    return `You would get ${mine}: ${homeWords(this.cardOf(mine), this.areas)}. ${list.format(others.map(({ from, to }) => `${from} gets ${to === this.card.id ? "your home" : to}`))}`;
+    return `You would get ${mine}: ${homeWords(this.homeInRing(mine), this.areas)}. ${list.format(others.map(({ from, to }) => `${from} gets ${to === this.card.id ? "your home" : to}`))}`;
   }
 
   describeHome(id) {

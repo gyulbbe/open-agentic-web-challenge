@@ -16,14 +16,14 @@ import { ANY } from "./filing.js";
 import { lawTopic } from "./law.js";
 import { putsRight, readPlainly } from "./plain-reader.js";
 import { onlyPlaces, placesIn } from "./second-opinion.js";
-import { asksAfterwards, asksTheTable } from "./table-talk.js";
+import { asksAfterwards, asksTheTable, asksWhatGoes } from "./table-talk.js";
 
 const SAVE = "call website_save_card with";
 const TABLE = "call website_read_table";
 /** What a fact can be about. A small model finds more with a few plain words than with "every fact". */
 const THINGS = "a pet, a room, stairs, a lift, a garden, an area, money or a date";
 /** "This does not work" is no yes, whatever else it may be. */
-const NEGATIVE = /\b(?:not|never|nobody|nothing|cannot|\p{L}+n['’]t)\b/iu;
+const NEGATIVE = /\b(?:(?<!\bwhy )not|never|nobody|nothing|cannot|\p{L}+n['’]t)\b/iu;
 /** Which tool knows what, for a question in another language. Code may have found no place for it, and a small model forgets the first ones. */
 const KNOWS = ": website_what_if if they ask what a small change would open, door_knocker if they want the landlords asked, website_explain_page for this page, whether it is real, how it finds rings and what it costs, website_look_up_rights for the law, or website_read_table for the homes and rings here";
 /** Questions about the rent, which a small model takes for one about the law. */
@@ -32,6 +32,8 @@ const RENT = /(?<!what if .*)\bpay (?:more|less)\b|\bhow much\b.*\b(?:rent|pay)\
 const THEIR_HOME = /\b(?:my|our) (?:rent|home|flat|house|place)\b|\b(?:i|we)(?:['’]ve| (?:(?:now|only|just|already) )?(?:have|live|pay))\b/i;
 const CODE = /\b[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}\b/;
 const PUT = /^\W*(?:(?:yes|ok(?:ay)?|no|please|then|now|and|so|let['’]s)\W+)*(?:put|propose|take|try|ask)\b/i;
+/** "Why would they refuse?" is about the landlord, once everybody has said yes. */
+const REFUSES = /\b(?:why|can|could|may|might|would|will|if|suppose)\b.*\b(?:they|he|she|it|(?:the|my) (?:landlord|council))\b.*\b(?:says? no|refuse[sd]?|reject(?:s|ed)?|objects?|declines?|turn(?:s|ed)? (?:it|us|me|this) down)\b/i;
 /** "Ask Saint Brigid's whether SB-19 takes four flights" wants a landlord asked, not the table read. */
 const ASK_THEM = /(?:^|[,;] |\bplease |\byou (?:please )?)(?:ask|find out from|check with)\b|(?<!\p{L})(?:frage?n?|pregunt\p{L}+|demande[rz]?|chied\p{L}+|pergunt\p{L}+|zapyta\p{L}+|vra(?:ag|gen))(?!\p{L})/iu;
 
@@ -43,15 +45,16 @@ export const stepWords = (call) => (call[1] ? call.join(" with this request: ").
 
 /**
  * @param {string} message what the visitor wrote
- * @param {{do:string, say:string, field?:string, call?:string[], papers?:boolean}} next the page's
- *   next step: its question, the field that it asks for, the call that a yes agrees to, and
- *   whether the visitor takes the papers to their landlord themselves
+ * @param {{do:string, say:string, field?:string, call?:string[], papers?:boolean, to?:string}} next the page's
+ *   next step: its question, the field that it asks for, the call that a yes agrees to,
+ *   whether the visitor takes the papers to their landlord themselves, and which landlord gets
+ *   the ring or has it
  * @param {{foreign?:string, language?:string, english?:string, last?:string[], turnedDown?:boolean}} about
  *   the name of the visitor's language when it is not English, its code, what their model says that
  *   the message means in English, the fields that their last words filled in, and whether this
  *   message has just turned down what was on offer
  */
-export function pageLine(message, { do: now, say, field, call, papers }, { foreign = "", language = "en", english = "", last = [], turnedDown = false } = {}) {
+export function pageLine(message, { do: now, say, field, call, papers, to = "" }, { foreign = "", language = "en", english = "", last = [], turnedDown = false } = {}) {
   /** What our patterns for English can read. Without a translation they still know a number, or the name of an area. */
   const said = english || message;
   const isEnglish = !foreign || Boolean(english);
@@ -85,10 +88,12 @@ export function pageLine(message, { do: now, say, field, call, papers }, { forei
   const right = putsRight(said, last, cardIsOpen).filter((name) => facts.some((one) => one.field === name));
   if (right.length) return `The visitor puts right what they said last: ${SAVE} ${right.join(" and ")}. ${then}`;
   // Once a landlord has the ring, "When will I hear?" is about that one, and no longer about landlords.
-  const after = now === "done" && !papers && isEnglish && !told.length && !homesIn(message).length ? asksAfterwards(said) : "";
-  if (after === "ring" && asks) return `The visitor asks about the ring that they have handed in: ${TABLE}. ${then}`;
+  // "What if they are slow?" is about the landlord too, as soon as everybody has said yes.
+  const after = to && !papers && isEnglish && !told.length && !homesIn(message).length ? asksAfterwards(said, to) : "";
+  if (after === "ring" && now === "done" && asks) return `The visitor asks about the ring that they have handed in: ${TABLE}. ${then}`;
+  if (now === "hand_in" && isEnglish && asks && !told.length && asksWhatGoes(said, to)) return `The visitor asks what goes to their landlord: ${TABLE}. ${then}`;
   // Three facts or more: somebody describes a home, whatever they ask besides.
-  const law = after === "silence" ? "time" : facts.length < 3 && lawTopic(said);
+  const law = after === "silence" ? "time" : facts.length < 3 && (lawTopic(said) || (to && isEnglish && asks && REFUSES.test(said) ? "permission" : ""));
   if (law) return `The visitor asks about the law: call website_look_up_rights with about "${law}", and with the country they name, or else England. ${then}`;
   // The patterns for that are English, and in Italian "scale" are stairs. So a longer text in
   // another language that asks nothing is somebody's story.

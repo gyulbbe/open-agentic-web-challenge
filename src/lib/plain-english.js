@@ -32,7 +32,7 @@ function countOf(words) {
 }
 
 /** The amounts from twenty up that a text has in English words, such as "six hundred and eleven", and where they stand. */
-export const amountsInWords = (text) => (/ty\b|hundred|thousand/i.test(text) ? [...text.matchAll(new RegExp(`\\b${NUMBER}\\b`, "gi"))] : [])
+export const amountsInWords = (text) => (/ty\b|hundred|thousand/i.test(text) ? [...text.matchAll(new RegExp(`\\b${NUMBER}(?![\\p{L}\\d_])`, "giu"))] : [])
   .filter(({ index, 0: words }) => /ty\b|hundred|thousand/i.test(words) && !/^(?: and)? (?:something|odd)\b/i.test(text.slice(index + words.length))).map(({ index, 0: words }) => ({ amount: countOf(words), start: index, end: index + words.length }));
 
 /** A day as YYYY-MM-DD, or a whole month as YYYY-MM. The town lives in 2027. */
@@ -64,6 +64,7 @@ const RULES = [
   [/[\u2018\u2019\u201a\u02bc`´]/g, "'"], [/[\u2010-\u2015]/g, "-"], [/(?<=\d)[,.](?=\d{3}(?!\d))/g, ""], [/([a-z])(?=(?:Rent|Beds?|Stairs|Lift|Area)\b)/g, (one) => `${one} `],
   [/(?<!\b(?:says?|said|pets?|answer(?:ed)?|is|was|,|a) )\bno\.(?= ?\d(?! ?-?(?:bed|b\/?r|double|flight))| is\b)/gi, "number"],
   // How people type.
+  word("tow(?= (?:bed|flight|people|of us|kids|children|cats|dogs))", "two"), word("thre|tree(?= (?:bed|flight))", "three"), word("fuor|foru", "four"), word("fvie|fiev", "five"),
   word("im", "I'm"), word("ive", "I've"), [/(?<![\p{L}'])'?til'?(?![\p{L}'])/giu, "till"], word("apirl|arpil|aprill|aprl", "April"), word("agust|augst|augus", "August"), word("juley|jully", "July"), word("(?:id)(?= (?:like|love|need|want|prefer|take|be|pay|go))", "I'd"), word("weve", "we've"), word("theres|thers", "there's"), word("(that|what|he|she|who|where)s", (_, who) => `${who}'s`), word("its(?! own)", "it's"), word("(do|does|did|ca|wo|sha|need|is|are|have|has|could|would|should|ai)nt", (_, verb) => `${verb}n't`), word("shan't|shall not", "won't"), word("needn't(?: (?:have|be))?", "don't need"), word("dnt", "don't"), word("dugs", "dogs"), word("jst|jus", "just"), word("meself", "myself"), word("cannot|can not", "can't"), word("dinnae", "don't"), word("dae", "do"), word("willnae", "won't"), word("nae", "no"), word("(can|did|is|was|have|has|could|would|does|are)n(?:ae|y)", (_, verb) => `${verb.replace(/can/i, "ca")}n't`),
   [/(?<!\b(?:we|you|they|there|who|which|that) )\bwere (?=(?:\w+ing|in an?|on the|after)\b)|(?<=(?:^|[.,;!?\n]) ?(?:(?:and|but|so|as|cos|because|since) )?)\bwere (?=(?:now |all |just )?(?:[2-9]|two|three|four|five|six|seven|eight|nine)\b)/gi, "we're "],
   [/ ?& ?| \+ ?|(?<=\w)\+(?=\w)| 'n'? | n /gi, " and "], [/\bw\/o\b ?/gi, "without "], [/\bw\/ ?/gi, "with "], [/>= ?/g, "at least "], [/<= ?/g, "up to "],
@@ -88,7 +89,8 @@ const RULES = [
   [/(?<=\b(\d{4}-\d\d)(?:-\d\d)?\b[^;?!]{0,80}?)\b(?:the )?end of (?:that|the same) month\b/gi, (_, month) => `${month}-${new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).getUTCDate()}`],
   // Numbers. "One" is often no number: "rely on one", "one of them", "no one". And "a one- or two-bedroom flat" leaves half a word out.
   [/\b(\w+)- (?=(?:or|to) \w+[- ]?bed)/gi, (_, first) => `${first} `],
-  [new RegExp(`\\b(?!one\\b(?! (?:hundred|thousand)\\b))${NUMBER}\\b`, "gi"), (all) => String(countOf(all))],
+  // Not the "ten" in the Spanish "tenéis".
+  [new RegExp(`\\b(?!one\\b(?! (?:hundred|thousand)\\b))${NUMBER}(?![\\p{L}\\d_])`, "giu"), (all) => String(countOf(all))],
   [/\b(\d+)[- ]year[- ]olds?\b/gi, "child"], [/\baged? \d+(?:(?:,| and) \d+)*|\b\d+ (?:years?|months?|weeks?)(?: old\b|(?= and\b))/gi, "old"],
   // One word for each thing.
   word("(?:studio|bed-?sit(?:ter)?)(?:[- ](?:flat|apartment|room))?", "0 bed"), [/(?<=\d) ?-? ?(?:b\/?rs?|bdr?ms?|bhks?|bedders?|bed(?:room(?:ed|s)?|s|ded)?|doubles?|double bedrooms?)\b/gi, " bed"], word("bedrooms?|beds|bdrms?|(?:sleeping|sleep) rooms?|rooms? (?:to sleep in|for sleeping)", "bed"),

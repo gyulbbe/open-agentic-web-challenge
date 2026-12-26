@@ -45,6 +45,22 @@ test("what comes on top of a rent is no rent", () => {
   assert.deepEqual(rents("my £450 budget"), { want_rent_max: "450" });
 });
 
+test("who puts their own words right means the last ones", () => {
+  assert.deepEqual(reads("home_beds", "four. no wait, three, my son has moved out"), { home_beds: "3" });
+  assert.deepEqual(reads("home_beds", "two, sorry, I mean one"), { home_beds: "1" });
+  assert.deepEqual(reads("home_beds", "just the 1, it's tiny"), { home_beds: "1" });
+  assert.deepEqual(reads("home_beds", "42 bedrooms, two swimming pools and a helipad"), {}, "the pools are no bedrooms");
+});
+
+test("words of the page's own offer say nothing about the visitor's home", () => {
+  const RING = "Ring FNJV-K7XJ is possible. You would get CQ-05: 2 bedrooms, Canalside, lift to the door, £498. Shall I put it to everyone?";
+  const said = (text) => Object.fromEntries(readPlainly(text, RING).map(({ field, value }) => [field, value]));
+  for (const text of ["omg yes a lift!!!", "£498 is a lot of money", "£498 is £70 more than I pay now", "yes, but tell the cat lady she can say no", "the cat says no", "ask Millrace", "don't knock at Millrace"]) assert.deepEqual(said(text), {}, text);
+  assert.deepEqual(said("we have a lift now"), { home_stairs: "0", home_lift: "yes" });
+  assert.deepEqual(said("The dog comes too."), { want_pets: "yes" });
+  assert.deepEqual(said("Millrace would suit us too"), { want_areas: "millrace" });
+});
+
 test("months as people type them", () => {
   for (const text of ["can move febuary til may", "from febuary 'til may", "Feb till May", "February until May"]) assert.deepEqual(readPlainly(text).map(({ field, value }) => [field, value]), [["move_from", "2027-02-01"], ["move_to", "2027-05-31"]], text);
   assert.deepEqual(readPlainly("apirl to agust").map(({ value }) => value), ["2027-04-01", "2027-08-31"]);

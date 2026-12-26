@@ -389,6 +389,13 @@ test("a reload brings back the ring that the landlord has, with its receipt, and
   assert.match(ring.moves, /^You would get CQ-05: 2 bedrooms, Canalside, lift to the door, £498\. CQ-05 gets MC-08/);
   assert.equal(said, "Everybody in the ring that was handed in has said yes.");
 
+  const again = open();
+  keepCard(again, { ...store, setItem: () => {} });
+  knock(again);
+  await tell(again, "I could pay up to £600.");
+  assert.deepEqual([again.isHandedIn, again.effect, again.best, (await again.next()).do], [true, "", again.handedIn.ring, "done"], "somebody knocks again: the ring that the landlord has stays on the table");
+  assert.equal(again.ringWords(again.best), ring.moves, "though the notes are unread again");
+
   await tell(after, "I could pay up to £600.");
   assert.deepEqual([after.isHandedIn, after.effect], [true, ""], "a wish that the ring still fits changes nothing");
   await tell(after, "Actually my rent is £431.");
@@ -749,7 +756,7 @@ test("in other languages the line leaves it to the model whether a fact stands b
   assert.match(await line("Harbour ist wunderschön."), /^The visitor changes their wishes here: call website_save_card with not_areas “Harbour” if they do not want to live there, or with want_areas “Harbour” if they do\./);
   assert.match(await line("Wir wohnen in Harbour, im vierten Stock."), /“in Harbour”\. If so, call website_save_card with home_area\./, "where they live now is no wish");
   assert.match(await line("This does not work."), /money or a date, call website_save_card with it\. Otherwise call website_read_table\. Then repeat/, "no yes stands in a sentence with a not");
-  assert.match(await (await upTo.card()).stepForAgents("Let me sleep on it."), /If it says yes to the last question, call door_knocker with this request: Fetch the lists and look for rings\. If it says no or wait, call website_read_table\./);
+  assert.match(await (await upTo.card()).stepForAgents("That is quite a plan."), /If it says yes to the last question, call door_knocker with this request: Fetch the lists and look for rings\. If it says no or wait, call website_read_table\./);
 });
 
 test("an area that somebody turns down leaves the others", async () => {

@@ -93,7 +93,7 @@ test("words that no pattern fits still point to a topic, or to none", () => {
 test("whatever the answers point to stands on the page under that name", () => {
   const file = (name) => readFileSync(new URL(`../src/${name}`, import.meta.url), "utf8");
   const shown = ["site/index.html", "site/js/steps.js", "site/js/activity.js", "site/js/visitors.js", "lib/assistant/settings-dialog.js"].map(file).join("\n") + file("site/js/main.js").replace(/`[^`]*“[^`]*`/g, "");
-  const named = ["site/js/about.js", "site/js/demo-roles.js", "site/js/table-talk.js"].map(file).flatMap((text) => [...text.matchAll(/\b(?:under|at|press|open|find|tick) “([^”$]+)”/gi)].map((one) => one[1]));
+  const named = ["site/js/about.js", "site/js/demo-roles.js", "site/js/small-talk.js", "site/js/table-talk.js"].map(file).flatMap((text) => [...text.matchAll(/\b(?:under|at|press|open|find|tick) “([^”$]+)”/gi)].map((one) => one[1]));
   assert.ok(named.length > 9, named.join());
   for (const label of named) assert.ok(shown.includes(label), label);
 });

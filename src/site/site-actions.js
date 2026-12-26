@@ -59,10 +59,17 @@ export function actionsFor(notebook, laws) {
 
   const doors = () => Object.values(notebook.desks).map((desk) => ({ landlord: desk.name, link: desk.url, homes: notebook.lists.get(desk.key)?.homes.length ?? "not asked yet" }));
 
+  /** In a mended ring: whose yes to the one before still counts, and who has to answer this one. */
+  const afterMending = (ring) => {
+    const still = notebook.standing(ring);
+    const named = (homes) => homes.map((id) => [notebook.nameOf(id) || id, ...(notebook.nameOf(id) && id !== notebook.card.id ? [`(${id})`] : [])].join(" "));
+    return still.length ? { yes_still_counts: named(still), have_to_answer: named(ring.homes.filter((id) => !still.includes(id))) } : {};
+  };
+
   /** The rings on the table, short enough for a small model. Once everybody has signed one, that is the only one that counts. */
   const ringReport = async () => {
     const signed = notebook.papers?.sealed || notebook.isHandedIn ? { said: "everybody in it has said yes" } : {};
-    const rings = await Promise.all(notebook.talkedOf.slice(0, 3).map(async (ring) => ({ ring: await ringCode(ring), homes: ring.homes.length, moves: notebook.ringWords(ring), dates: `${ring.window.from ?? "any day"} to ${ring.window.to ?? "any day"}`, ...signed })));
+    const rings = await Promise.all(notebook.talkedOf.slice(0, 3).map(async (ring) => ({ ring: await ringCode(ring), homes: ring.homes.length, moves: notebook.ringWords(ring), dates: `${ring.window.from ?? "any day"} to ${ring.window.to ?? "any day"}`, ...afterMending(ring), ...signed })));
     const aside = notebook.aside.map(({ code }) => code);
     return { possible_rings: notebook.talkedOf.length, best_rings: rings, ...(aside.length ? { set_aside_by_the_visitor: aside } : {}) };
   };
@@ -72,14 +79,25 @@ export function actionsFor(notebook, laws) {
     const { papers, noes, isHandedIn } = notebook;
     if (!papers) return isHandedIn ? "Everybody in the ring that was handed in has said yes." : "Nobody has said yes or no yet, because no ring was put to anybody.";
     const before = noes.filter(({ home }) => !papers.answers.has(home)).map(({ home, name, says }) => ({ home, name, said: "no, to an earlier ring", words: says }));
-    return [...[...papers.answers].map(([home, one]) => ({ home, name: one.name || "not known yet", said: one.state, words: one.says })), ...before];
+    // A yes that was kept has no words of its own.
+    return [...[...papers.answers].map(([home, one]) => ({ home, name: one.name || "not known yet", said: one.state, ...(one.kept ? { still_counts: "the same move on the same dates as before" } : { words: one.says }) })), ...before];
   };
+
+  /** What a landlord said last, when somebody had a question for it. */
+  const lastQuestion = () => {
+    const { desk, home, answer, says } = notebook.answers.at(-1);
+    return { last_question: { to: notebook.desks[desk]?.name ?? desk, about: home, answer: answer.replace("_", " "), words: says } };
+  };
+
+  /** What goes to the visitor's landlord, once everybody has said yes. */
+  const PAPERS = "the home numbers, what each home is like, the moves with their dates, and the signatures, but no names";
+  const toHandIn = () => ({ to_hand_in: { to: notebook.landlord.name, gets: PAPERS, reached_by: "The visitor types into that landlord's own window how to reach them." } });
 
   /** What the visitor's landlord has, once a ring is handed in. */
   const handedIn = async () => {
     const { name, code, reference, reply_by: day } = notebook.receipt;
     const now = notebook.isHandedIn ? { next: (await notebook.next()).say } : { out_of_date: "The visitor has changed their card since then, so they have to tell that landlord." };
-    return { handed_in: { ring: code, to: name, reference, ...(day ? { answers_by: day } : {}), signatures: "That landlord's own window checked every signature again before it gave out the reference.", ...now } };
+    return { handed_in: { ring: code, to: name, reference, ...(day ? { answers_by: day } : {}), got: PAPERS, signatures: "That landlord's own window checked every signature again before it gave out the reference.", to_step_back: notebook.toStepBack, ...now } };
   };
 
   /** What the reader has set aside, and why. Code words it, because the note itself may say anything. */
@@ -150,7 +168,8 @@ export function actionsFor(notebook, laws) {
           homes: homes.map((id) => String(id).trim().toUpperCase()).filter(isHomeNumber).map((id) => notebook.describeHome(id) || { home: id, is: "not on any list that came in" }),
           lists: doors(),
           ...(notebook.finder || notebook.isHandedIn ? await ringReport() : {}),
-          ...(notebook.receipt ? await handedIn() : {}),
+          ...(notebook.answers.length ? lastQuestion() : {}),
+          ...(notebook.receipt ? await handedIn() : notebook.papers?.sealed && notebook.landlord ? toHandIn() : {}),
           answers: answers(),
           // Nothing comes after the last sentence, because a small model repeats that too.
           answer: `${notebook.foreign && `Write ${notebook.foreign} only. `}Answer the visitor's question from these facts, in one to three short sentences.${offer && ` Then end with this: ${offer}`}`,

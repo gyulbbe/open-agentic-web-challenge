@@ -31,7 +31,7 @@ the matching happens there. No landlord learns who is looking, or for what.
 
 **3. Lists travel past the model.** A partner's answer has two parts: a sentence for the agent, and the list
 itself in the runtime's private channel (`sly_data`). The model never sees 154 homes, so a small model can do the
-job, and no stranger's text gets near an agent that can act. One message holds some 400 homes. A longer list stays in the desk's
+job, and nothing that stands in a list gets near an agent that can act. One message holds some 400 homes. A longer list stays in the desk's
 [public file](SWAP_CARD.md#a-desks-list), and the page reads it there. It takes up to 2,000 homes from each landlord. In Chrome on our PC the
 search then holds the page up for less than a second.
 
