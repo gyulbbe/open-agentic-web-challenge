@@ -516,6 +516,18 @@ test("a small model that files only the floor of a note loses no lift", () => {
   assert.deepEqual(notebook.notes.get("CQ-15").facts.map(({ field, value, quote }) => [field, value, quote]), [["home_stairs", 0, "Secondo piano"], ["home_lift", true, "Secondo piano con ascensore"]]);
 });
 
+test("the words of a rent are no demand for money, those of a fee are", () => {
+  const notebook = open();
+  notebook.takeList("canal_quarter", landlords.canal_quarter.publicList());
+  const file = (id, value, rent, money) => {
+    notebook.fileNote(id, [{ field: "home_rent", value, quote: rent }], [{ kind: "asks_for_money", value: "yes", quote: money }]);
+    return notebook.notes.get(id).warnings.map(({ quote }) => quote);
+  };
+  // A small model accused this tenant once.
+  assert.deepEqual(file("CQ-10", "415", "415 livres par mois", "415 livres par mois"), []);
+  assert.deepEqual(file("CQ-11", "310", "£310 a month", "£450 holding fee")[0], "£450 holding fee");
+});
+
 test("a lift to the door means no stairs, whatever floor it is", async () => {
   const notebook = open();
   await tell(notebook, "I live on the third floor with a lift.");

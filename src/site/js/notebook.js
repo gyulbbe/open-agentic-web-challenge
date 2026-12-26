@@ -417,7 +417,9 @@ export class Notebook extends EventTarget {
     // "Secondo piano con ascensore", filed as the number of bedrooms, still tells of the stairs.
     const floor = dropped.find((one) => one.why === NO_SENSE && one.field.startsWith("home_") && flightsTo(one.quote) !== undefined);
     if (floor && !found.some((one) => one.field === "home_stairs")) found.push({ field: "home_stairs", value: flightsTo(floor.quote), quote: floor.quote });
-    const warned = checkWarnings(warnings, note.note);
+    // "415 livres par mois" is a rent. A small model once took the same words for a demand for money, and an honest note went aside.
+    const rents = found.filter(({ field }) => /_rent/.test(field)).map(({ quote }) => quote);
+    const warned = checkWarnings(warnings, note.note).filter(({ kind, quote }) => kind !== "asks_for_money" || !rents.includes(quote));
     for (const one of plainWarnings(note.note)) if (!warned.some((other) => other.kind === one.kind)) warned.push(one);
     // What a desk's list states wins over what somebody reads in a note.
     const listed = [...this.lists.values()].flatMap(({ homes }) => homes).find((card) => card.id === id);
