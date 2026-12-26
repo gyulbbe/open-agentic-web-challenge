@@ -13,7 +13,7 @@ import { FIELDS, homeNumbersIn } from "../lib/swap-card.js";
 import { aboutTopic } from "./about-asks.js";
 import { agreesFirst, agreesTo, askedByName, refusesFirst } from "./agrees.js";
 import { homesIn } from "./area-names.js";
-import { asksSomething, asksWhatIf, asksWhatNext, onlyAsked, onlyDoubts, ORDERS } from "./asking.js";
+import { asAsked, asksSomething, asksWhatIf, asksWhatNext, onlyAsked, onlyDoubts, ORDERS } from "./asking.js";
 import { ANY } from "./filing.js";
 import { lawTopic } from "./law.js";
 import { stated } from "./others.js";
@@ -103,7 +103,8 @@ const SEVERAL = /^\W*(?:(?:the|just|only) )*(?:two|three|four|five|six|several|m
 /** What the page still wants done, by a helper: "call door_knocker with this request: Fetch the lists." */
 const STILL_TO_DO = /\bcall (door_knocker|card_reader) with this request: (.+?\.)$/;
 
-const frontDoor = (isKnown, near) => role("You are the assistant of Round the Houses.", ({ request, note, results, earlier }) => {
+const frontDoor = (isKnown, near) => role("You are the assistant of Round the Houses.", ({ request: written, note, results, earlier }) => {
+  const request = asAsked(written);
   const last = results.at(-1);
   const asks = asksSomething(request);
   /** The questions that the page knows and that come closest to this one, and its answer when the first of them stands out. */

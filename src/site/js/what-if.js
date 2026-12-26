@@ -6,6 +6,7 @@ import { spanWords } from "../lib/dates.js";
 import { count } from "../lib/numbers.js";
 import { inOurWords } from "../lib/spelling.js";
 import { bedWords, copyCard, parseValue, reachWords, writeField } from "../lib/swap-card.js";
+import { askedFor } from "./asking.js";
 import { readPlainly } from "./plain-reader.js";
 
 const SUPPOSE = /^\W*(?:(?:and|so|but|ok(?:ay)?|h+m+|well|also|or|then|actually|wait)\W+)*(?:what (?:(?:would|will|could) (?:happen|change) |(?:happens|changes) )?if|how about if|if|suppose|supposing|imagine|let['’]?s say|say)\s+(?=(?:i|we)\b)/i;
@@ -32,6 +33,8 @@ const ONLY = /\b(?:only|just|nothing but|nowhere but|instead)\b/i;
 
 /** What somebody supposes, as a sentence of their own: "I would take Northgate", or "" when they suppose nothing. */
 function supposition(said, areas) {
+  const wished = askedFor(said);
+  if (wished) return wished;
   if (SUPPOSE.test(said)) return said.replace(SUPPOSE, "").replace(AND_THEN, "").trim();
   const isShort = !HOW_ABOUT.test(said);
   if (isShort && !/\?\W*$/.test(said)) return "";

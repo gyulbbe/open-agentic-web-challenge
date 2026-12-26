@@ -347,3 +347,19 @@ test("what somebody calls wrong is no fact, and what they say instead is one", (
   assert.deepEqual(heard("something is wrong with my two bedrooms"), { home_beds: "2" });
   assert.deepEqual(heard("It's a bedsit so technically zero?? put whatever makes sense but don't put me down for a proper bedroom because it isn't", FIELDS.home_beds.ask), { home_beds: "0" });
 });
+
+test("a wish in the shape of a question is filed with words that somebody wrote", () => {
+  for (const [text, expected] of [
+    ["can we have a garden?", { want_outdoor: "yes" }], ["could we live in Northgate?", { want_areas: "northgate" }], ["Any chance of a balcony?", { want_outdoor: "yes" }],
+    ["could we go up to £600?", { want_rent_max: "600" }], ["can we stretch to 550?", { want_rent_max: "550" }],
+  ]) {
+    const facts = readPlainly(text, "Your card is ready. Shall I knock on the four doors and ask for their lists?");
+    assert.deepEqual(Object.fromEntries(facts.map(({ field, value }) => [field, value])), expected, text);
+    for (const { quote } of facts) assert.ok(text.includes(quote), `“${quote}” is not in “${text}”`);
+  }
+});
+
+test("a baby's due date is no day of the move", () => {
+  assert.deepEqual(values("Our baby is due in March and we have one bedroom, first floor."), { home_beds: "1", home_stairs: "1" });
+  assert.equal(values("we could wait until May").move_to, "2027-05-31");
+});

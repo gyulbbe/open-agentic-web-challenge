@@ -305,7 +305,8 @@ before any list was in. A call that needs another one's answer now waits for the
 **It ran out of time.** The runtime gives a message 90 seconds. With twelve seconds for each answer, six notes do not fit. Now the reader puts the pile
 down while there is still time to say what came out, and the page offers the rest as the next step.
 
-The stand-in now gets through both stories, also with twelve seconds before each answer, and our tests play it on every push. It shows that the page can cope with such
+The stand-in now gets through both stories, also with twelve seconds before each answer. Our tests play it on every push, once as a model at a provider and
+once as one on the visitor's own computer, because the page passes on more of its own words to a small one. It shows that the page can cope with such
 habits. How well a large model understands people, it cannot show.
 
 So we tried one by hand, three times. A coding agent that runs on Claude Opus sat behind a small relay. The page sent it each request, as it would to a provider,
@@ -378,7 +379,7 @@ npm run report -- --router https://openrouter.ai/api/v1 --model provider/model
 ```
 
 The key for a provider comes from the environment variable `MODEL_KEY`. Without `--model` the report plays the demo voice, and with
-`--stand-in 12` the stand-in, which then thinks for twelve seconds before each answer. `--part first`, `cards`, `talks`, `notes`,
+`--stand-in 12` the stand-in, which then thinks for twelve seconds before each answer. With `--local` it plays a model on your own computer. `--part first`, `cards`, `talks`, `notes`,
 `questions`, `story`, `fifth` or `door` runs one part. `--part world` asks forty more questions in nineteen languages, for real models only.
 `--tasks docs/evidence/unseen/round-6.json` takes the messages from that file, or from one of your own. `--verbose` shows every tool call.
 

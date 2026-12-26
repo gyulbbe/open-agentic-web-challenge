@@ -93,8 +93,14 @@ async function asItStands(messages, helpers, page) {
   if (results.length !== 1) return "";
   const [{ name, content }] = results;
   if (stands) return say;
-  return page.speaksForItself && helpers.has(name) && !content.startsWith("Error from tool") ? content : "";
+  return page.speaksForItself && helpers.has(name) && !content.startsWith("Error from tool") ? wordsOf(content) : "";
 }
+
+/** What a helper on this page has said. The runtime wraps it, with a note on who said it. */
+const wordsOf = (content) => { const said = parsed(content); return typeof said?.text === "string" ? said.text : content; };
+
+/** The names of the agents in a network. Its list also holds the page's own actions, and those give no instructions to anybody. */
+export const agentsIn = (network) => new Set(network.config.tools.filter((one) => one.instructions).map((one) => one.name));
 
 /** A question starts nothing. Where the page knows what looks up the answer, a call to a helper becomes that one. */
 function askedOnly(toolCalls, helpers, page) {

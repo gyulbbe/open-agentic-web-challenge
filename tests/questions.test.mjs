@@ -134,6 +134,8 @@ const QUESTIONS = {
     ["I live in a council flat", [TABLE], /^Good\. This page is made for tenants of/],
     ["my landlord isn't on the list", [TABLE], /^You can still look for a ring, and at the end you take the signed papers to your landlord yourself/],
     ["I'd rather not say yet, how does a ring work", [PAGE], /^First you tell me about your home and what you need\. .* When a ring closes, every household in it has to say yes\./],
+    ["can we have a garden?", [SAVE], /^Noted\. Your next home: a balcony or a garden\./],
+    ["could we live in Northgate?", [SAVE], /^Noted\. Your next home: Northgate\./],
   ],
   card: [
     ["Can we bring our dog?", [TABLE], /^That depends on the home.*Yours says that a pet comes along, so I show you only homes that take one\./],
@@ -212,6 +214,16 @@ const QUESTIONS = {
     ["Can we change the dates?", [TABLE], /^Say when you could move, such as “From March to May”/],
     ["only the landlords, leave the union out", [TABLE], /^You choose the doors\./],
     ["Sure, but only ask the lists, don't send them my name", [TABLE], /^I only ask each door for its list\. Nothing about you goes along/],
+    ["Who are the four landlords?", [TABLE], /^Each door on the ring road has a website of its own.*Harbour Row Homes/s],
+    ["ground floor would be best actually, and can we move in march", [SAVE], /^Noted\. .*from 1 March 2027, until 31 March 2027/],
+    ["we need three bedrooms and can we have a garden?", [SAVE], /^Noted\. Your next home: 3 bedrooms, a balcony or a garden\./],
+    ["can I get a two bed in Canalside?", [SAVE], /^Noted\. Your next home: 2 bedrooms, Canalside\./],
+    ["any chance of three bedrooms?", [SAVE], /^Noted\. Your next home: 3 bedrooms\./],
+    ["can we also look in Northgate?", [SAVE], /^Noted\. Your next home: Canalside or Harbour or Ropewalks or Northgate\./],
+    ["can i get out of it later?", [TABLE], /^There is nothing to get out of\./],
+    ["how do I know they're telling the truth?", [TABLE], /^From here you cannot know it: nobody has checked what a household says about its home\./],
+    ["can I trust these people?", [TABLE], /^From here you cannot know it/],
+    ["what about my tenancy?", [TABLE], /In England a swap usually means that you take over the tenancy of the home that you move into\./],
   ],
   lists: [
     ["are any of these in Canalside, my nan would've liked it there", [TABLE], /^17 homes on the lists fit that\./],
@@ -265,6 +277,13 @@ const QUESTIONS = {
     ["What if I also look at other areas?", ["website_what_if"], /Accept a home in Northgate: 5 rings/],
     ["how many stairs?", [TABLE], /^Which home do you mean\? None is on the table yet/],
     ["is there a garden?", [TABLE], /^Which home do you mean\?/],
+    ["how do you find a ring? does the AI do that", [PAGE], /^Code finds the rings, not a model\.(?!.*You also asked)/s],
+    ["Are you allowed to read other peoples notes?", [TABLE], /^They pinned their notes up so that others read them/],
+    ["why is no one able to swap with me directly?", [TABLE], /^For that, one and the same household has to want your home and have one that suits you\./],
+    ["can I view the homes first?", [TABLE], /^Do see it before you sign anything/],
+    ["we could wait until may", [SAVE], /^Noted\. The move: until 31 May 2027\./],
+    ["why not just use one big database?", [PAGE], /^Swap services look among their own members/],
+    ["can I see photos?", [TABLE], /^The lists hold no photos\./],
   ],
   ring: [
     ["Who moves where exactly? can you lay it out", [TABLE], /^You would get CQ-05: .* CQ-05 gets MC-08, MC-08 gets SB-07 and SB-07 gets your home\./],
@@ -378,6 +397,13 @@ const QUESTIONS = {
     ["can I be evicted for this?", [TABLE], /^No\./],
     ["I'm a bit behind on my rent, is that a problem?", [TABLE], /^It can be a problem\. In England a landlord may make its yes depend on the rent being paid first\./],
     ["Don't mention my rent please", [TABLE], /^That has to stand there, because a household says yes to exactly these facts/],
+    ["how did you find this ring", [TABLE], /^Code finds the rings, not a model\./],
+    ["Who are the others and where do they go?", [TABLE], /^The lists carry no names\.(?!.*stays in this tab)/s],
+    ["could we get three bedrooms instead?", ["website_what_if"], /^With 3 bedrooms, no ring is left\./],
+    ["can we have a garden?", ["website_what_if"], /^With a balcony or a garden, 1 ring is possible, the same as now\./],
+    ["could we live in Northgate?", ["website_what_if"], /^With only Northgate, 5 rings are possible instead of 1\./],
+    ["can i get out of it later?", [TABLE], /^Yes\. A yes is no contract/],
+    ["why can't it be a direct swap", [TABLE], /^For that, one and the same household has to want your home/],
   ],
   no: [
     ["will Tomasz get in trouble with his landlord for backing out", [TABLE], /Nobody has to say yes, and nobody needs a reason for a no\./],
@@ -448,6 +474,7 @@ const QUESTIONS = {
     ["what else is there?", [TABLE], /^No ring closes on what is known so far, and this question is the shortest way to one\./],
     ["why does that fix the ring?", [TABLE], /^Because a ring closes again with the home in this question in it\./],
     ["i dont understand the question, too many numbers", [TABLE], /^Somebody there may want your home, but its card does not say so for sure\./],
+    ["we could wait until may if that makes it easier", [SAVE], /^Noted\. The move: until 31 May 2027\./],
   ],
   mended: [
     ["tomasz changed his mind and wants in", [TABLE], /^Tomasz \(SB-07\) is not in this ring\. It closes without that home/],
@@ -505,6 +532,13 @@ const QUESTIONS = {
     ["why do you need to ask Walter again, he already said yes", [TABLE], /^A yes is for one exact move/],
     ["does Noor know its 4 floors up? I'd hate for her to be stuck", [TABLE], /^Yes\. Every household sees what is known of its next home before it answers: the stairs/],
     ["who are they?", [TABLE], /^- \*\*The Duartes\*\* \(CQ-05\): yes, and that still counts\n- \*\*Walter\*\* \(MC-08\): has to answer/],
+    ["why only those two, what about the Duartes?", [TABLE], /^A yes is for one exact move.*Walter \(MC-08\) and SB-19 have to answer\.(?!.*You also asked)/s],
+    ["Did a person answer that or the agent?", [TABLE], /^The assistant that Saint Brigid's Trust publishes on its own website\./],
+    ["hold on, when would we actually move? baby is due in march", [TABLE], /^You would move between 1 February 2027 and 15 April 2027/],
+    ["Is Walter ok with moving somewhere else now?", [TABLE], /^This ring is new\. .*Walter \(MC-08\) and SB-19 have to answer\./],
+    ["what have I told you so far?", [TABLE], /^Your card, HR-12, says:/],
+    ["did AI write this?", [TABLE], /Yes, a coding agent wrote much of it/],
+    ["I hate this", [TABLE], /^Fair enough\./],
   ],
   signed: [
     ["Walter wants out, what now", [TABLE], /^Then do not hand this ring in, because every household in it has to want it\. To look for something else, tell me what to change on your card\./],
@@ -575,6 +609,9 @@ const QUESTIONS = {
     ["I owe them £85 from November, will that sink it?", [TABLE], /^It can be a problem\. In England a landlord may make its yes depend on the rent being paid first\./],
     ["what if noor changes her mind tomorow", [PAGE], /^A yes is no contract\./],
     ["is this the best?", [TABLE], /^Of all the rings that were possible, it is the one in which the least lucky household still does best\./],
+    ["what did they actually sign, and how do you know its them", [TABLE], /signs its own move with it: which home it leaves.*A signature shows that a browser agreed, not who sat there\./],
+    ["how did you find this ring", [TABLE], /^Code finds the rings, not a model\./],
+    ["can i get out of it later?", [TABLE], /^Yes\. What binds everybody is the paper that each landlord signs\./],
   ],
   handed: [
     ["noor changed her mind what now", [TABLE], /^Then this ring cannot go ahead, because every household in it has to want it\. Tell Harbour Row Homes/],
@@ -644,6 +681,8 @@ const QUESTIONS = {
     ["can we postpone the move by a month?", [TABLE], /^Another date makes it a new ring, .* with your reference HR-20/],
     ["should I?", [TABLE], /^Handing it in binds you to nothing/],
     ["what then?", [TABLE], /^The landlords answer in writing, each for its own home\./],
+    ["can i get out of it later?", [TABLE], /^To step back, tell Harbour Row Homes/],
+    ["what can go wrong?", [PAGE], /^A ring breaks if one household or one landlord says no/],
   ],
 };
 
@@ -651,7 +690,7 @@ test("somebody who is not understood twice gets a short answer the second time",
   const before = "I am the demo voice, a script, and I did not understand that.\n\nWhich areas would you move to?";
   assert.match((await ask(await upTo.start(), "qwertz", before)).text, /^Sorry, I am only a script, and I did not get that either\. A number is enough\.\n\nHow many bedrooms/);
   assert.match((await ask(await upTo.start(), "Is it far from the harbour?", before)).text, /^Sorry, .* did not get that either\. Do you mean one of these\?\n\nHow many bedrooms/, "a question gets the closest ones that the page knows");
-  assert.match((await ask(await upTo.start(), "Is Pluto a planet?", before)).text, /^Sorry, .* Try “Why agents\?”/, "or examples, when none is close");
+  assert.match((await ask(await upTo.start(), "Is Mars a planet?", before)).text, /^Sorry, .* Try “Why agents\?”/, "or examples, when none is close");
 });
 
 for (const [point, questions] of Object.entries(QUESTIONS)) {

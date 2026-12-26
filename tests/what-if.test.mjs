@@ -78,3 +78,15 @@ test("once the ring is handed in, a wish only counts for a new search", async ()
   const { text } = await ask(await upTo.handed(), "what about Northgate?");
   assert.match(text, /^Your ring is at Harbour Row Homes, so this only counts for a new search\. With Northgate as well, \d+ rings are possible instead of \d+\./);
 });
+
+test("“Can we have a garden?” is filed on the card, and only tried out once a ring is on the table", async () => {
+  const early = await upTo.card();
+  assert.match((await ask(early, "Can we have a garden?")).text, /^Noted\. Your next home: a balcony or a garden\./);
+  assert.equal(early.card.wants.outdoor, true);
+  const later = await upTo.ring();
+  const before = JSON.stringify(later.card);
+  const { text, tools } = await ask(later, "Lovely, can we get a garden?");
+  assert.deepEqual(tools, ["website_what_if"]);
+  assert.match(text, /^With a balcony or a garden, 1 ring is possible, the same as now\./);
+  assert.equal(JSON.stringify(later.card), before, "nothing is filed");
+});

@@ -8,7 +8,7 @@ import { PlainEnglish } from "../lib/plain-english.js";
 import { FIELDS, homeNumbersIn, openIn } from "../lib/swap-card.js";
 import { byMonth } from "../lib/rents.js";
 import { asNumber, homeNumberIn, PEOPLE } from "./area-names.js";
-import { asksSomething, onlyAsked, onlyTheMark } from "./asking.js";
+import { askedFor, asksSomething, onlyAsked, onlyTheMark } from "./asking.js";
 import { THE_WRITER, withoutOthers } from "./others.js";
 import { countsThem, isRemark } from "./remarks.js";
 import { blank, Story } from "./story-reader.js";
@@ -207,6 +207,10 @@ export function readPlainly(written, question = "", last = []) {
   const asked = Object.keys(FIELDS).find((field) => FIELDS[field].ask && question.includes(FIELDS[field].ask)) || "";
   // "A studio?" is an answer too.
   if (asked && onlyTheMark(written) && A_NUMBER_FIRST.test(new PlainEnglish(written).text)) return readPlainly(written.replace(/\?/g, " "), question, last);
+  // "Can we move to the Harbour?" is a wish. The words "in the Harbour", which nobody wrote, are no quote.
+  const wished = askedFor(written);
+  const wishes = wished ? readPlainly(wished, question, last).map((fact) => ({ ...fact, quote: [fact.quote, fact.quote.replace(/^\w+ /, ""), fact.quote.replace(/^.*£ ?/, "")].find((words) => written.includes(words)) })).filter(({ quote }) => quote) : [];
+  if (wishes.length) return wishes;
   const wrong = IS_WRONG.exec(written);
   const front = wrong ? written.slice(0, wrong.index).trimEnd() : "";
   // What it denies may well be the page's own words, so they are read here without its question.

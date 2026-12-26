@@ -15,7 +15,7 @@ import { makeSigner, moveTerms, ringCode, signYes, checkPapers } from "../lib/ri
 import { ABOUT } from "./about.js";
 import { agreesFirst, askedWithYes, goesOnAfter, refusesFirst } from "./agrees.js";
 import { homesIn, learnDesk } from "./area-names.js";
-import { asksSomething, asksWhatNext, questionsIn, sentences } from "./asking.js";
+import { asAsked, asksSomething, asksWhatNext, questionsIn, sentences } from "./asking.js";
 import { Filing, withLift } from "./filing.js";
 import { homesLike } from "./homes-like.js";
 import { landlordNamed, SOMEBODY_ELSE } from "./landlords.js";
@@ -212,7 +212,7 @@ export class Notebook extends EventTarget {
   hear(text, typed = true) {
     this.said.push(text);
     this.asks = this.gaps()[0]?.field;
-    this.turnTo(text);
+    this.turnTo(asAsked(text));
     if (typed) this.language = languageOf(text, this.language);
   }
 
@@ -1174,8 +1174,9 @@ export class Notebook extends EventTarget {
    * The line that the page adds under a visitor's message for the front agent. For a message in
    * another language, `inEnglish` asks the visitor's model what it says.
    */
-  async stepForAgents(message = "", inEnglish = async () => "") {
+  async stepForAgents(written = "", inEnglish = async () => "") {
     this.messageFrom = Date.now();
+    const message = asAsked(written);
     // Nobody has to hear the words of a button, but they begin something new all the same.
     if (message !== this.message) this.turnTo(message);
     // "Undo that" means what the message just before has changed, and nothing older.
@@ -1190,7 +1191,7 @@ export class Notebook extends EventTarget {
     const landlord = !turnedDown && landlordNamed(message, Object.values(this.desks), Boolean((await this.next()).whoTakes));
     if (landlord) this.nameLandlord(landlord);
     const translation = this.foreign && !saysItself(message) ? await inEnglish(message) : "";
-    this.english = languageOf(translation, "en") === "en" ? translation : "";
+    this.english = languageOf(translation, "en") === "en" ? asAsked(translation) : "";
     const next = await this.next();
     const said = this.foreign ? this.english : message;
     this.supposes = said && this.finder && !turnedDown && !landlord ? supposed(said, this.finder.card(this.card.id), this.areas) : null;
@@ -1208,7 +1209,7 @@ export class Notebook extends EventTarget {
     this.near = this.known && said && !isPlain && !this.look && !this.beside && !this.supposes ? await this.comesNear(more.length ? said : question) : null;
     // The answer to one of two questions gives way to a known question that the whole message surely means.
     if (this.toEach?.isHalf && this.near?.say && !this.near.isOther) this.toEach = null;
-    const line = pageLine(message, next, { looks: this.look !== "", supposes: this.supposes !== null, goesAhead: this.beside !== "", isNear: Boolean(this.near?.say), isMeant: Boolean(this.near?.isIt && this.near.say), isOpen: Boolean(this.near?.isOpen), asksTwo: this.toEach ? (this.toEach.open.length ? "one" : "all") : "", foreign: this.foreign, language: this.language, english: this.english, last: this.lastNoted, turnedDown, goesBack: Boolean(goesBack && turnedDown), namesLandlord: Boolean(landlord && this.justDown), isKnown: (one) => this.isOnCard(one) });
+    const line = pageLine(message, next, { looks: this.look !== "", supposes: this.supposes !== null, goesAhead: this.beside !== "", isNear: Boolean(this.near?.say), isMeant: Boolean(this.near?.isIt && this.near.say), isOpen: Boolean(this.near?.isOpen), isAnswered: Boolean(this.near && !this.near.isOpen), asksTwo: this.toEach ? (this.toEach.open.length ? "one" : "all") : "", foreign: this.foreign, language: this.language, english: this.english, last: this.lastNoted, turnedDown, goesBack: Boolean(goesBack && turnedDown), namesLandlord: Boolean(landlord && this.justDown), isKnown: (one) => this.isOnCard(one) });
     this.pointedAt = toolIn(line);
     return line;
   }

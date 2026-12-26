@@ -19,7 +19,7 @@ const HERE = true;
 const CUES = {
   home: {
     on: [
-      [0, `\\b(?:i|we)${BUSY} (?:live|rent|pay|occupy|share|stay|came to|moved (?:in)?to|took|hand over)\\b`],
+      [0, `(?<!\\b(?:can|could|may|might|shall|should|would) )\\b(?:i|we)${BUSY} (?:live|rent|pay|occupy|share|stay|came to|moved (?:in)?to|took|hand over)\\b`],
       [0, `\\b(?:and|but|yet)${BUSY} (?:live|rent|pay)\\b`],
       [0, "\\b(?:me|myself|i),? (?:and )?my\\b[^.;]{0,60} (?:live|share|rent)\\b|\\bmy (?:[\\w']+ ){1,4}and (?:me|i|myself) (?:live|share|rent|are (?=(?:in|on|at)\\b))|\\b(?:presently|currently|now) (?:occupy|live|rent|share|pay)\\b"],
       [0, `(?<!\\bwhere )\\b(?:i'm|we're|i am|we are)${BUSY} (?:in|on|at|up|down|(?:over|out|across|round|back) (?:in|on|at|by)|living|renting|paying|staying|stuck|sharing|moving out|leaving|giving up|being charged|squeezed|crammed|squashed|based|\\d+ flight)\\b`],
@@ -27,7 +27,7 @@ const CUES = {
       [0, "(?<=^|\\n|[.;{,] ?)(?:from|today|now|have|(?:my |our )?current(?:ly)?(?: \\w+)?|here|(?:my |our |the )?starting (?:point|position)|as things stand|(?:his|her|their|my|our) (?:flat|place)(?: now)?) ?:"],
       [0, "\\b(?:it's|it is|that's|which is) (?:in|on|at) (?=@)"],
       [0, "\\b(?:(?<!\\b(?:means?|mean|like|love|imagine|of|about) )living(?! (?:alone|on my own|by myself)\\b)|renting|(?<!\\bwhere (?:i'm|we're|i am|we are) )staying|sharing|stuck|squeezed|crammed|squashed|giving up|give up|leaving|moving out of|(?<!\\b(?:is|are) )out of(?! the question| hours)|occupying|ended up in|hand(?:ing)? over|paying|being charged|they charge)\\b"],
-      [0, "(?<!\\b(?:once|until|till|unless) )\\b(?:i|we)(?:'ve| have)(?: (?:got|only|just|now|currently|already|also))*\\b(?! (?:to|been|no idea|set)\\b)"],
+      [0, "(?<!\\b(?:once|until|till|unless|can|could|may|might|shall|should|would) )\\b(?:i|we)(?:'ve| have)(?: (?:got|only|just|now|currently|already|also))*\\b(?! (?:to|been|no idea|set)\\b)"],
       // "The hospital won't send me back to a second floor flat."
       [0, "\\b(?:send|sends|sent|sending|discharged?) (?:me|us|him|her|them) (?:(?:back|home) )+(?:in)?to\\b", HERE],
       [0.5, "\\bin (?:an? |the )?(?=\\d bed)"],
@@ -65,6 +65,8 @@ const CUES = {
       [0, "(?:^|[.;!?:,\\n] ?)after\\b(?= ?:| (?:an? |the )?(?:\\d(?:-\\d)? bed|@))"],
       [0, "\\b(?:any(?:one|body)|some(?:one|body))(?: \\w+){0,2} (?:in|on|at|from|near)\\b"],
       [0, "\\b(?:give|find|get|offer|put(?! \\w+ (?:in|into|up)\\b)|show|swap) (?:me|us)\\b|\\b(?:any|a) chance of\\b|\\b(?:suggest|kindly)\\b"],
+      // "Can we have a garden?"
+      [0, "\\b(?:can|could|may|might|shall|should|would) (?:i|we)(?: (?:also|still|just|even|maybe|possibly|perhaps|please))* (?:have|get|keep|live|stay|move|rent)\\b|\\b(?:possible|able) to (?:have|get|find)\\b"],
       // "Once I have three bedrooms, I can take siblings."
       [0, "\\b(?:once|until|till|unless) (?:i|we)(?:'ve| have)(?: got)?\\b(?! (?:to|been)\\b)", HERE],
       // "For myself, living alone, one bedroom."

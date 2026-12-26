@@ -108,7 +108,7 @@ const ENDS = "(?= (?:(?:please|instead|now|then|for (?:me|us)|in mind)(?!\\p{L})
 const ABOUT_THEM = "(?<!(?<!\\p{L})(?:about|do|does|is|are|has|can|will|any|all|these|those|his|her|my|their) (?:the )?)";
 const ANOTHER = new RegExp(`(?<!\\p{L})(?:${[
   `${ABOUT_THEM}(?:an)?other ${ONE}(?! (?:has|have|costs?) )`, "(?:show me|give me|try) another(?=[\\s\\p{P}]*$)", "another,? please", `(?:a )?different ${ONE}`, "next (?:one|ring|option)", `(?:something|somewhere) (?:else|different)${ENDS}`,
-  `(?:(?<!(?<!\\p{L})for (?:the )?(?:\\p{L}+ )?(?:ring|one),? )not|don't (?:really )?(?:like|want|fancy|love)|do not (?:like|want)|dislike|hate|reject|decline) (?:(?:this|that)(?: ${ONE}|(?=[\\s\\p{P}]*$|,))|the (?:one|ring|option|offer|choice|swap|home|flat|house)(?! (?:who|that|to|(?:i|we) (?!want|like|need))))`, "(?:don't|do not) (?:really )?like it",
+  `(?:(?<!(?<!\\p{L})for (?:the )?(?:\\p{L}+ )?(?:ring|one),? )not|don't (?:really )?(?:like|want|fancy|love)|do not (?:like|want)|dislike|hate|reject|decline) (?:(?:this|that)(?: ${ONE}|(?<!hate (?:this|that))(?=[\\s\\p{P}]*$|,))|the (?:one|ring|option|offer|choice|swap|home|flat|house)(?! (?:who|that|to|(?:i|we) (?!want|like|need))))`, "(?:don't|do not) (?:really )?like it",
   "(?:ein|eine|einen|einem|einer|was|etwas) andere[nrsm]?", "nicht (?:diese[nrsm]?|die|den|das)", "gefällt mir nicht",
   "(?:un|une|d') ?autre", "autre chose", "pas (?:celui|celle)-(?:ci|là)", "ne me plaît pas",
   "otr[oa]", "no me gusta", "est[ea] no", "es[ea] no", "un altro", "un'altra", "qualcos'altro", "non mi piace", "non quest[oa]", "outr[oa]", "não gosto", "ess[ea] não",
@@ -116,7 +116,7 @@ const ANOTHER = new RegExp(`(?<!\\p{L})(?:${[
   "друг(?:ое|ой|ую|ая)", "не нравится", "інш(?:ий|у|а|е)", "не подобається", "başka", "دیگری", "آخر", "أخرى", "दूसर[ाी]", "पसंद नहीं",
 ].join("|")})(?!\\p{L})|다른|마음에 안 들|마음에 들지 않|別の|他の|ほかの|気に入ら|别的|別的|另一|换一|換一|不喜欢|不喜歡`, "iu");
 const ALONE = /^[^\p{L}]*(?:(?:no|ok|okay|yes|hmm|maybe|please|thanks|and|show me|try|ask|(?:can|could|shall) (?:i|we)|let's)[^\p{L}]+)*(?:(?:an)?other|some(?:one|body) else)(?: please)?[\s\p{P}]*$/iu;
-const ONLY_ASKS = /^[^\p{L}]*(?:(?:and|so|ok|okay)[^\p{L}]+)*(?:is there|are there|does|do (?:you|they|the|any\p{L}*|these|those)|have you|what|which|how|why|who)(?!\p{L})/iu;
+const ONLY_ASKS = /^[^\p{L}]*(?:(?:and|so|ok|okay)[^\p{L}]+)*(?:is there|are there|does|do (?:you|they|the|any\p{L}*|these|those)|have you|what|which|how|why|who|(?:is|are|was|were|will|has) (?!(?:it|you|we|i|this|that|there|one|another|something|some|any)(?!\p{L}))\p{L}+)(?!\p{L})/iu;
 
 /** True when somebody turns down what is on offer and asks for something else: "I don't like this one, show me another." */
 export function wantsAnother(text) {

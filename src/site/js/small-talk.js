@@ -54,14 +54,17 @@ const PICKS_DOORS = /\b(?:can|may|could|do|shall|should|will|would|am|let) (?:i|
 export const doorsToChoose = (text) => (SOME_DOORS.test(inOurWords(text)) ? CHOOSE_DOORS : "");
 /** "Am I committing to anything if I say yes?" */
 const BINDS = /\b(?:am|are|do|does|will|would|is) (?:i|we|it|this|that|my yes)\b.*\b(?:commit\w*|bound|binding|binds?|oblige[ds]?|obligat\w*|stuck|on the hook|sign\w* up)\b|\bwhat am i (?:agreeing|committing|signing up) to\b/i;
+/** "Can I get out of it later?", "What if I want out?" */
+const GETS_OUT = /\b(?:can|could|may) (?:i|we) (?:still |always |just )?(?:get|walk) (?:out|away)(?: (?:of|from) (?:it|this|that))?\b(?!.*\b(?:flat|home|house|place|here)\b)|\bwhat if (?:i|we) want(?:ed)? out(?! of (?:here|my|our|the (?:flat|home|house|place)))\b/i;
 
 /** "Are these people okay with a computer reading their notes?" */
-const NOTES_READ_BY = /\b(?:people|those|ones|whoever) (?:who|that) (?:wrote|write|made|pinned) (?:them|these|those|it)\b.*\b(?:mind|ok(?:ay)?|fine|happy|agree[ds]?|know)\b|\b(?:nosy|rude|creepy|intrusive|prying|snooping|wrong|ok(?:ay)?|fine)\b.*\bread\w*\b.*\bnotes?\b|\b(?:people|they|those|writers?|tenants?|authors?)\b.*\b(?:ok(?:ay)?|fine|happy|mind|agree[ds]?|consent(?:ed)?|know|allow(?:ed)?|permission)\b.*\b(?:read\w*|computer|ai|machine|agent)\b/i;
+const NOTES_READ_BY = /\b(?:people|those|ones|whoever) (?:who|that) (?:wrote|write|made|pinned) (?:them|these|those|it)\b.*\b(?:mind|ok(?:ay)?|fine|happy|agree[ds]?|know)\b|\b(?:nosy|rude|creepy|intrusive|prying|snooping|wrong|ok(?:ay)?|fine)\b.*\bread\w*\b.*\bnotes?\b|\b(?:are|is|were|was) (?:you|it|that|the (?:page|agent|ai)|an ai) (?:\w+ )?(?:allowed|permitted|supposed|legal|right|private)\b.*\bnotes?\b|\b(?:should|may|can) you (?:\w+ )?(?:be )?(?:read|reading|look\w* at) (?:other|strangers['’]?|somebody|someone|their|these|those)\b.*\bnotes?\b|\b(?:people|they|those|writers?|tenants?|authors?)\b.*\b(?:ok(?:ay)?|fine|happy|mind|agree[ds]?|consent(?:ed)?|know|allow(?:ed)?|permission)\b.*\b(?:read\w*|computer|ai|machine|agent)\b/i;
 const ALL_MAY_READ = "They pinned their notes up so that others read them, and I read them only here: no note leaves this page. These ones are made up. On a real board, the union should tell its members first that agents read along.";
 
 /**
  * What each step would do: how long it takes, what goes out with it, what comes after it, the
- * offer in simpler words, whether a yes to it binds anybody, and what else people ask about it.
+ * offer in simpler words, whether a yes to it binds anybody, whether one can get out of it, and
+ * what else people ask about it.
  */
 const STEPS = {
   knock: {
@@ -70,6 +73,7 @@ const STEPS = {
     then: "Then I look for rings through your home, in all the lists together.",
     simply: "Each of the four landlords keeps a list of tenants who want to swap. I would ask for those lists, and then look for a ring in them.",
     binds: "No. I only ask for lists, and nobody hears of you.",
+    out: "There is nothing to get out of. I only ask for lists, and nobody hears of you.",
     more: [
       [SOME_DOORS, CHOOSE_DOORS],
       [/\b(?:if|when|suppose)\b.*(?:n't|\bnot|\bnever|\bnobody|\bno one)\b.*\b(?:answers?|opens?|repl(?:y|ies)|responds?|in|home|there|works?)\b|^(?!.*\b(?:(?:my|our) (?:own )?(?:landlord|council)|laptop|computer|tab|browser|page|window|app)\b).*\b(?:if|when|suppose)\b.*\b(?:slams?|shuts?|closes?|refuses?|says? no|declines?|turns? (?:you|us|me) (?:away|down))\b/i, "Then I go on with the lists that came in, and tell you which door stayed shut."],
@@ -81,9 +85,10 @@ const STEPS = {
     then: "Then I look for rings again, with what the notes say.",
     simply: "Some people have not filled in a form, but pinned up a note. What your ring still lacks may stand in a few of those, so I would read them.",
     binds: "No. I only read what people have pinned up, and nobody hears of it.",
+    out: "There is nothing to get out of. I only read what people have pinned up, and nobody hears of it.",
     more: [
-      [/\bwhy\b.*\b(?:only|just|these|those|them|not (?:all|the others?|more)|six|\d)\b|^\W*only (?:two|three|four|five|six|\d)\b|\bwrong with the (?:others?|rest)\b/i, "Because only these could close a ring for you, if they say the right thing. Whatever the others say, none of them could."],
-      [/^(?!.*\b(?:swap\w*|person|household|somebody|someone)\b).*(?:\b(?:only|just)\b.*\b(?:first|one)\b|\b(?:first|one)\b.*\bonly\b)/i, "I read all of them in one go, because each could close a ring for you."],
+      [/\bwhy\b(?! (?:not|don['’]?t (?:you|we)) just\b).*\b(?:only|just|these|those|them|not (?:all|the others?|more)|six|\d)\b|^\W*only (?:two|three|four|five|six|\d)\b|\bwrong with the (?:others?|rest)\b/i, "Because only these could close a ring for you, if they say the right thing. Whatever the others say, none of them could."],
+      [/^(?!.*\b(?:swap\w*|person|household|somebody|someone|databases?|lists?|sites?|websites?|tables?)\b).*(?:\b(?:only|just)\b.*\b(?:first|one)\b|\b(?:first|one)\b.*\bonly\b)/i, "I read all of them in one go, because each could close a ring for you."],
       [NOTES_READ_BY, ALL_MAY_READ],
     ],
   },
@@ -93,6 +98,7 @@ const STEPS = {
     then: "Then each household says yes or no. Once everybody has said yes, you hand the ring in to your own landlord.",
     simply: "Everybody in the ring would move one home on. I would now ask each household whether it wants that. Nobody has to say yes.",
     binds: "It is no contract. Your browser signs your yes to exactly this move, and you can step back until every landlord has agreed in writing.",
+    out: "Yes. A yes is no contract, and you can step back until every landlord has agreed in writing.",
     more: [
       [LEAVES_OUT, FACTS_STAY],
       [/\b(?:do|does|did|will|would|is|are)\b.*\b(?:noor|walter|duartes?|she|he|they|every(?:one|body)|the others?)\b.*\b(?:know\w*|realis\w*|realiz\w*|aware|underst\w+|told)\b.*\b(?:floors?|flights?|stairs|steps|lift|rent|bedrooms?|area)\b/i, "Yes. Every household sees what is known of its next home before it answers: the stairs, the bedrooms, the area and the rent. It decides for itself, and may say no."],
@@ -110,6 +116,7 @@ const STEPS = {
     then: "Then I look for rings again, with the answer.",
     simply: (landlord) => `Somebody there may want your home, but its card does not say so for sure. I would ask ${landlord} about that, and nothing else.`,
     binds: "No. It is one question about two homes, and nobody says yes to anything yet.",
+    out: "There is nothing to get out of. It is one question about two homes, and nobody says yes to anything yet.",
     more: [
       [LEAVES_OUT, FACTS_STAY],
       [/\b(?:what|anything|any|is there|are there|have you|show me)\b.*\b(?:else|another (?:way|one|ring|option)|other (?:ways?|rings?|options?|choices?|ideas?|homes?)|alternatives?)\b(?!.*\b(?:ask|say|know|need|without)\b)/i, "No ring closes on what is known so far, and this question is the shortest way to one. If you would rather change something yourself, say “What if I gave a little?”, and I work out which small change would help most."],
@@ -128,6 +135,7 @@ const STEPS = {
     then: "Then your landlord gives you a reference, and each of the others hands the same ring in to its own landlord.",
     simply: "Everybody in the ring wants to move. Now the landlords have to agree. I would take the ring to yours, and the others take it to theirs.",
     binds: "Not yet. What binds everybody is the paper that each landlord signs. Until then you can step back.",
+    out: "Yes. What binds everybody is the paper that each landlord signs. Until then you can step back: tell the others, and your landlord.",
     more: [
       [{ test: (said) => ADDS_WORDS.test(said) || TELLS_THE_LANDLORD.test(said) }, "Nothing can be added to the ring, because everybody has signed exactly these words. Your landlord gives you a reference. Write to them with that, and tell them what matters to you."],
     ],
@@ -147,8 +155,8 @@ export function aboutTheStep(request, question, isCard = false) {
   const why = whyAsked(said, isCard ? question : "");
   if (why) return why;
   if (!offered) return isCard && HOW_LONG.test(said) ? THE_CARD_TAKES : "";
-  const { takes, goes, then, simply, binds, more } = STEPS[step ?? (landlord ? "ask" : "knock")];
-  const [, answer = (BINDS.test(said) && binds) || (wantsItSimpler(request) && simply)] = more.find(([asks]) => asks.test(said)) ?? [];
+  const { takes, goes, then, simply, binds, out, more } = STEPS[step ?? (landlord ? "ask" : "knock")];
+  const [, answer = (GETS_OUT.test(said) && out) || (BINDS.test(said) && binds) || (wantsItSimpler(request) && simply)] = more.find(([asks]) => asks.test(said)) ?? [];
   if (answer) return typeof answer === "string" ? answer : answer(landlord);
   return AFTER.test(said) ? then : HOW_LONG.test(said) ? takes : WHAT_GOES.test(said) ? goes(landlord) : "";
 }
@@ -236,7 +244,7 @@ export const AT_ONCE = [
     "Nobody has to move who does not want to. Every household sees the facts of its new home first, and says yes or no itself."],
   [/\bswap (?:\w+ )?(?:just |only |directly )?with (?:maya|walter|noor|tomasz|the duartes?|him|her|them)\b/i,
     "Only if your home suits that household, and theirs suits you. I look for swaps of two homes as well, and here it takes the others to make it fit."],
-  [/\b(?:visit|view|inspect)(?:ing)?\b(?! (?:my|our)\b).*\b(?:flat|home|house|place|it|there|[A-Z]{2}-\d\d)\b.*\b(?:first|before|in person|my own eyes|for myself|then)\b|\b(?:see|look at) (?:the|that|this|my new) (?:new )?(?:flat|home|house|place)\b.*\b(?:first|before|in person|my own eyes|for myself)\b/i,
+  [/\b(?:visit|view|inspect)(?:ing)?\b(?! (?:my|our)\b).*\b(?:(?:flat|home|house|place)s?|it|them|there|[A-Z]{2}-\d\d)\b.*\b(?:first|before|in person|my own eyes|for myself|then)\b|\b(?:see|look at) (?:the|that|this|those|these|my new) (?:new )?(?:flat|home|house|place)s?\b.*\b(?:first|before|in person|my own eyes|for myself)\b/i,
     "Do see it before you sign anything, because nobody has checked what a household says about its home. This page cannot arrange a visit, but the landlord of that home can. A yes here is no contract yet, and you can step back until every landlord has agreed in writing."],
   [/\b(?:is there|are there|does|do|will|has|have|did)\b.*\b(?:humans?|person|people|anybody|anyone|somebody|someone)\b.*\b(?:check(?:s|ed|ing)?|review\w*|approv\w*|oversee\w*) (?:this|it|that|any of (?:this|it)|what you)\b|\bhuman in the loop\b|\b(?:humans?|a person|real people)\b.*\bdecid\w+|\bwho (?:has the last word|decides(?: in the end)?\W*$)/i,
     "You do. You read the exact words before anything leaves this page, and you press the button yourself. After that each household decides for itself, and every landlord checks the ring."],

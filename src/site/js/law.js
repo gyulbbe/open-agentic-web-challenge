@@ -38,7 +38,7 @@ export const LAW_TOPICS = Object.keys(TOPICS);
 const SUM = "\\b(?:[^.?!;£€$\\d]{0,40}?) (?:[£€$] ?\\d|(?:\\d[\\d,.]*|few|hundred|thousand|\\w+ hundred) ?(?:pounds?|quid|euros?)|(?:\\w+ )?grand|money|cash|bung|backhander)";
 const DEMAND = new RegExp(`\\b(?:holding fee|key money|bribe)\\b|(?<!\\b(?:landlords?|councils?|they|association|trust|co-?op) (?:now |only |just |currently )?)\\b(?:offers|offered|wants|asks|asked|demands|charges)${SUM}`, "i");
 /** What is no money for a swap: a rent, or a price for this page. */
-const RENT = /\b(?:to|for) (?:use|using) (?:this|it|the|your)\b|\b(?:a|per|each|every) (?:month|week|wk|mo)\b|\b(?:pcm|pw|pm|monthly|weekly)\b|\brents?\b|\bat most\b|\bor less\b|\bmax(?:imum)?\b/i;
+const RENT = /\b(?:to|for) (?:use|using) (?:this|it|the|your)\b|\b(?:a|per|each|every) (?:month|week|wk|mo)\b|\b(?:pcm|pw|pm|monthly|weekly)\b|\brents?\b|\bat most\b|\bor less\b|\bmax(?:imum)?\b|\b(?:i|we)(?: am| are|['’]?m|['’]?re)? (?:now |currently |already |only |just )?pay(?:ing)? (?:about |around |only |just )?[£€$]? ?\d[\d,.]*(?! ?\w* (?:for|to) )/i;
 
 /** "Does it work abroad?" names no country, so every one that we have read about counts. */
 const ANYWHERE = /\b(?:which|what|other|different|across|all|many|any|my)\b.*\bcountries\b|\b(?:my|another|any other) country\b|\b(?:abroad|worldwide|international(?:ly)?)\b|\boutside (?:of )?(?:the uk|england|britain)\b/i;

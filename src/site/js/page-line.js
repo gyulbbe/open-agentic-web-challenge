@@ -68,16 +68,16 @@ export function toolIn(line) {
  *   next step: its question, the field that it asks for, the call that a yes agrees to,
  *   whether the visitor takes the papers to their landlord themselves, which landlord gets
  *   the ring or has it, and the code of a ring that waits while the page offers one more door
- * @param {{foreign?:string, language?:string, english?:string, last?:string[], turnedDown?:boolean, goesBack?:boolean, namesLandlord?:boolean, looks?:boolean, supposes?:boolean, goesAhead?:boolean, asksTwo?:""|"all"|"one", isNear?:boolean, isMeant?:boolean, isOpen?:boolean, isKnown?:(fact:{field:string, value:string}) => boolean}} about
+ * @param {{foreign?:string, language?:string, english?:string, last?:string[], turnedDown?:boolean, goesBack?:boolean, namesLandlord?:boolean, looks?:boolean, supposes?:boolean, goesAhead?:boolean, asksTwo?:""|"all"|"one", isNear?:boolean, isMeant?:boolean, isOpen?:boolean, isAnswered?:boolean, isKnown?:(fact:{field:string, value:string}) => boolean}} about
  *   the name of the visitor's language when it is not English, its code, what their model says that
  *   the message means in English, the fields that their last words filled in, whether this
  *   message has just turned down what was on offer, taken something back or named the visitor's
  *   landlord, whether it only looks through the homes on the lists, or tries a wish out, whether it says yes and the page
  *   answers what it asks besides, whether it asks two things and the page can answer "all" of them or "one", whether a
  *   known question comes near it, or the step on offer tells what its few words mean, or the page has no answer to it,
- *   and which facts the card has already
+ *   or has one in whichever way, and which facts the card has already
  */
-export function pageLine(message, { do: now, say, field, call, papers, to = "", ready = "" }, { foreign = "", language = "en", english = "", last = [], turnedDown = false, goesBack = false, namesLandlord = false, looks = false, supposes = false, goesAhead = false, asksTwo = "", isNear = false, isMeant = false, isOpen = false, isKnown = () => false } = {}) {
+export function pageLine(message, { do: now, say, field, call, papers, to = "", ready = "" }, { foreign = "", language = "en", english = "", last = [], turnedDown = false, goesBack = false, namesLandlord = false, looks = false, supposes = false, goesAhead = false, asksTwo = "", isNear = false, isMeant = false, isOpen = false, isAnswered = false, isKnown = () => false } = {}) {
   /** What our patterns for English can read. Without a translation they still know a number, or the name of an area. */
   const said = english || message;
   const isEnglish = !foreign || Boolean(english);
@@ -170,6 +170,7 @@ export function pageLine(message, { do: now, say, field, call, papers, to = "", 
     if (ASK_THEM.test(message) || ASK_THEM.test(said)) return `The visitor wants a landlord asked about a home: call go_between with their question. ${then}`;
     if (onlyAsks || !told.length) return `The visitor asks about a home: ${TABLE}, or go_between if they want a landlord asked. ${then}`;
   }
+  if (isAnswered && asks && !told.length) return known;
   // No word about the next step here: a small model takes it for the answer to any question.
   if ((asks && !told.length) || (onlyAsks && !isEnglish)) return `${english ? `The visitor asks: “${english}” ` : ""}Do not answer from memory. Call the one tool that knows${foreign ? KNOWS : ""}. ${then}`;
   // "Nie mamy psa" and "У нас є кіт". What a landlord allows has other words.

@@ -40,14 +40,39 @@ const beginsAsking = (sentence) => !DO_IT.test(sentence) && [SENTENCE, TELL, AFT
 /** True when one sentence asks something. */
 const isQuestion = (sentence) => /\?\W*$/.test(sentence) || beginsAsking(sentence) || sentence.split(/[,:]| - | – /).slice(1).some((part) => PART.test(part) && !DO_IT.test(part));
 
+/** What a card has a line for. */
+const AREA = "(?:the )?(?:harbour|ropewalks|canalside|millrace|northgate|(?:(?:st|saint)\\.? brigid'?s )?hill)";
+const ON_A_CARD = `(?:£ ?\\d{3,4}|\\b(?:gardens?|balcon(?:y|ies)|outside space|lifts?(?! to\\b)|(?:\\d|one|two|three|four|five)[- ]?(?:st|nd|rd|th|or more|plus)?[- ]?(?:bed(?:room)?(?:s|ed)?|flights?|floors?)|(?:first|second|third|ground)[- ]floor|street level|(?:no|without)(?: any)? (?:stairs|steps)|${AREA}))`;
+const NO_WISH = "\\b(?:if|than|(?:near|close to|next to|by) (?:\\w+ )?(?:schools?|shops?|work|stations?|park|hospital|bus(?:es)?|sea|beach|family|parents)|looks?|list|copy|picture|photos?|view|(?:this|that|the) (?:ring|one|swap)|out of|built|installed|fixed|repaired)\\b";
+const SMALL = "(?:(?:also|still|please|maybe|even|just|possibly|perhaps) )*";
+const COULD_WE = `(?:can|could|may|might) (?:i|we) ${SMALL}`;
+/** How a wish begins that has the shape of a question, and the same wish as a statement. */
+const WISHED = [
+  [`(?:${COULD_WE}(?:have|get|find|add|ask for|go for)|(?:can|could|will|would) you (?:please )?(?:find|get) (?:me|us)|(?:is it|would it be) (?:at all )?possible (?:for (?:me|us) )?to (?:also )?(?:have|get|find)|(?:(?:is there|have (?:i|we)(?: got)?|do (?:i|we) have) )?(?:any|a) (?:chance|hope) (?:of|for)(?: (?:getting|having|finding))?)\\s+(?=[^.;!?]*${ON_A_CARD}\\b)`, "I want "],
+  [`(?:${COULD_WE}|(?:is it|would it be) (?:at all )?possible (?:for (?:me|us) )?to (?:also )?)(?:move (?:in)?to|go (?:in)?to|live (?:in|on|at)|stay (?:in|on|at)|look (?:in|on|at)|try|include|take)\\s+(?=${AREA}\\b)`, "I want to live in "],
+  [`${COULD_WE}(?:(?:go(?: up)?|stretch|pay)(?: up)?(?: to)?\\s+(?=£ ?\\d{3,4}\\b)|(?:go|stretch)(?: up)? to\\s+(?=[3-9]\\d\\d(?: (?:a|per|each) month| pcm)?\\W*$))`, "I could pay up to £"],
+].map(([begins, says]) => [new RegExp(`^\\W*${LEAD}${begins}(?![^.;!?]*${NO_WISH})`, "i"), says]);
+/** What somebody wishes for in the shape of a question, as a statement: "I want a garden" for "Can we have a garden?" and for "Any chance of a garden?", or "". */
+export function askedFor(text) {
+  for (const [begins, says] of WISHED) {
+    const hit = begins.exec(text);
+    if (hit && sentences(text).length < 2) return `${says}${text.slice(hit[0].length).replace(/[\s?!.]+$/, "")}${/\balso\b/i.test(hit[0]) ? " as well" : ""}`.replace("£ £", "£").replace("££", "£");
+  }
+  return "";
+}
+
 /** "Why not, go ahead" and "sure, why not" agree. */
 const WHY_NOT = /\bwhy not\b(?=\s*[,.!;]|\s+then\b|\s*$)/i;
-const asks = (sentence) => isQuestion(sentence.replace(WHY_NOT, "")) && !ORDERS.test(sentence);
+const asks = (sentence) => isQuestion(sentence.replace(WHY_NOT, "")) && !ORDERS.test(sentence) && !askedFor(sentence);
 
 /** "What about the Hill? Put it in as well." */
 const PUT_IT_IN = /\b(?:add|put|include|count|save|note) (?:it|that|them|this)\b/i;
 
 const ABOUT_IT = new RegExp(`^(.*?\\w.*?)\\s*(?:[,;:]|\\s[-–—]\\s)\\s*(?:(?:and|but|so) )?${AUXILIARY} (?:that|this|it|they|those)\\b`, "i");
+/** "Ground floor would be best, and can we move in March?" */
+const THEN_ASKS = new RegExp(`^(.*?\\w.*?)(?:\\s*[,;]|\\s+[-–—])?\\s+(?:and|but|also|plus) (?:(?:also|then) )?${AUXILIARY} ${SUBJECT}\\b`, "i");
+/** What makes a wish or a fact of the first half. */
+const A_WISH = /\b(?:i|we)(?:['’](?:d|m|re|ve)| would| need| want| have| are| am| pay| live| can| could| prefer)\b|\b(?:my|our) \w+ (?:is|are|has|have)\b|\bwould be (?:\w+ )?(?:best|better|good|great|ideal|nice|lovely|perfect|easier|fine|helpful)\b/i;
 /** Somebody of whom a sentence tells something. */
 const TELLS_OF = /\b(?:i|we|my|our|it|its|there|he|she|they)\b/i;
 /**
@@ -56,15 +81,21 @@ const TELLS_OF = /\b(?:i|we|my|our|it|its|there|he|she|they)\b/i;
  * is that enough?" does when it `answers` the page's own question.
  */
 export function tellsFirst(sentence, words, answers = false) {
-  const [, first = ""] = ABOUT_IT.exec(sentence) ?? [];
-  return first.includes(words) && first !== "" && (answers || TELLS_OF.test(first)) && !isQuestion(first) && !/^\W*(?:(?:and|but|so) )?(?:if|suppose|say|with|for)\b/i.test(first);
+  return [[ABOUT_IT, TELLS_OF], [THEN_ASKS, A_WISH]].some(([halves, tells]) => {
+    const [, first = ""] = halves.exec(sentence) ?? [];
+    return first.includes(words) && first !== "" && (answers || tells.test(first)) && !isQuestion(first) && !/^\W*(?:(?:and|but|so) )?(?:if|suppose|say|with|for)\b/i.test(first);
+  });
 }
+
+const ASKS_FOR = /^(.*?\w.*?)(?:\s*[,;]|\s+[-–—])?\s+(?:and|plus|also) (?:(?:also|then|please) )?(?:can|could|may) (?:i|we) (?:(?:also|then|please|maybe) )?(?:have|get|move|keep|bring|go|live|swap|pay)\b/i;
+/** True when somebody wishes for one thing and asks for another in the same breath: "We need three bedrooms, and can we move in March?" */
+const wishesOn = (sentence) => { const [, first = ""] = ASKS_FOR.exec(sentence) ?? []; return first !== "" && A_WISH.test(first) && !isQuestion(first); };
 
 /** True when these words of an English text only stand in something that it asks or imagines: "Suppose it puts me on a fourth floor?" */
 export function onlyAsked(text, words) {
   if (PUT_IT_IN.test(text)) return false;
   const inside = sentences(text).filter((one) => one.includes(evenly(words)));
-  return inside.length > 0 && !inside.some((one) => tellsFirst(one, evenly(words))) && inside.every((one) => asks(one) || /^\W*(?:suppose|supposing|imagine|hypothetically|what if)\b/i.test(one));
+  return inside.length > 0 && !inside.some((one) => wishesOn(one) || tellsFirst(one, evenly(words))) && inside.every((one) => asks(one) || /^\W*(?:suppose|supposing|imagine|hypothetically|what if)\b/i.test(one));
 }
 
 /** True when only a question mark makes a question of these words: "It's a bedsit, so zero??" */
@@ -75,6 +106,30 @@ export const onlyTheMark = (text) => /\?\W*$/.test(text) && !asksSomething(text.
 
 /** True when an English text asks something, with or without a question mark. "Can you change my rent to £500?" asks for nothing but to be written down. */
 export const asksSomething = (text) => sentences(text).some(asks);
+
+const NICE = "(?:nice|great|good|cool|lovely|brilliant|perfect|amazing|fantastic|awesome|impressive|interesting|clever|neat|fab|fabulous|wonderful|excellent|super|sweet|smart|beautiful|fun)";
+/** What somebody says of the page or of an offer before they ask something. */
+const PRAISE = new RegExp(`^\\W*(?:(?:ok|okay|oh|wow|well|hm+|ah|aw|yeah|haha|lol)\\W+)*(?:${[
+  "wow", "(?:many )?thanks(?: a lot| so much)?", "thank you(?: (?:so|very) much)?", "cheers", "(?:i|we) (?:really |do |just )?(?:like|love) (?:it|this|that|the idea)(?: (?:a lot|so much))?", "love (?:it|this|that|the idea)",
+  `(?:(?:that|this|it)(?:['’]?s| is) )?(?:(?:an?|very|really|so|pretty|quite|absolutely|just) )*${NICE}(?: (?:one|idea|stuff|work|job|page|site|project|concept|thing))?`,
+  // "Sounds good, when would we move?" says yes. "Sounds good, but …" does not.
+  `(?:(?:that|this|it) )?(?:looks|sounds|seems|feels) (?:(?:very|really|so|pretty|quite) )*${NICE}(?=\\W+but\\b)`,
+].join("|")})(?: (?:so far|though|already|mate))?(?:\\s*[,.!;:–—-]+\\s*(?:(?:but|and|so) )?| (?:but|and|so) )\\s*`, "i");
+
+/** "It's free?" and "I can still say no?" are questions in the shape of statements. "It's two bedrooms?" may be an answer. */
+const SAID_AS_ONE = /^\W*(?:(?:so|and|but|ok(?:ay)?|oh|wait|then|right)\W+)*(?:(it|this|that)(?:['’]?s| is)|(you)(?:['’]?re| are)|(i|we|you|they|it) (can|could|will|would|should)) (.{2,50}?)\?+\W*$/i;
+const OF_A_HOME = /\d|£|\b(?:one|two|three|four|five|six|bed\w*|studio|floors?|flights?|stairs|steps|lift|rent|pets?|cats?|dogs?|gardens?|balcony|flat|house|harbour|canalside|ropewalks|millrace|northgate|hill)\b/i;
+
+/**
+ * The bare question in a short message. "Nice, how does it work?" asks "how does it work?", and
+ * "so it's free?" asks "is it free?". Every other text stays as it is.
+ */
+export function asAsked(text) {
+  const rest = text.replace(PRAISE, "");
+  const asked = rest !== text && (asksSomething(rest) || askedFor(rest)) ? rest : text;
+  const [, it, you, who, verb, what] = (!OF_A_HOME.test(asked) && SAID_AS_ONE.exec(asked)) || [];
+  return what ? `${it ? `is ${it}` : you ? "are you" : `${verb} ${who}`} ${what}?` : asked;
+}
 
 /** Where a second question begins: "Is this real and who sees my rent?" */
 const ANOTHER = `(?=(?:how|whats?|what's|why|whos?|who's|whose|which|where|when|${AUXILIARY} ${SUBJECT})\\b)`;

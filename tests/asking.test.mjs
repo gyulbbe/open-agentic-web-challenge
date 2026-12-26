@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { asksSomething, asksWhatIf, asksWhatNext, onlyAsked } from "../src/site/js/asking.js";
+import { asAsked, askedFor, asksSomething, asksWhatIf, asksWhatNext, onlyAsked } from "../src/site/js/asking.js";
 
 test("a question is one with and without its question mark", () => {
   for (const text of [
@@ -44,4 +44,35 @@ test("words that only stand in a question tell nothing", () => {
   for (const [text, words] of [
     ["We have two bedrooms. Is that enough?", "two bedrooms"], ["We have two bedrooms, is that enough?", "two bedrooms"], ["It's a studio, does that count as one?", "a studio"], ["What about the Hill? Put it in as well.", "the Hill"], ["Can you make it three bedrooms?", "three bedrooms"], ["Two bedrooms, or could I get three bedrooms?", "somewhere else"],
   ]) assert.equal(onlyAsked(text, words), false, text);
+});
+
+test("a wish in the shape of a question is a wish, and asks nothing", () => {
+  for (const [text, wish] of [
+    ["Can we have a garden?", "I want a garden"], ["Any chance of a balcony?", "I want a balcony"], ["is it possible to get three bedrooms", "I want three bedrooms"], ["So could you find us a ground floor flat?", "I want a ground floor flat"],
+    ["can we also look in Northgate?", "I want to live in Northgate as well"], ["Could we live in the Harbour?", "I want to live in the Harbour"], ["could we go up to £600?", "I could pay up to £600"], ["can we stretch to 550?", "I could pay up to £550"],
+  ]) {
+    assert.equal(askedFor(text), wish, text);
+    assert.equal(asksSomething(text), false, text);
+  }
+  for (const text of [
+    "Can we have a look at the garden?", "Could I get a copy of the list?", "Can we have a garden if we say no?", "Can we have more than two bedrooms on the list?", "Can I have a lift installed?", "Is there a garden?", "Can we move to a flat near a park?",
+    "Can we have a garden? And who pays for it?", "How do I get a garden?", "Can we get out of the ring?", "can we go to 60",
+  ]) assert.equal(askedFor(text), "", text);
+});
+
+test("praise and thanks before a question do not hide it", () => {
+  for (const [text, bare] of [
+    ["Nice, how does it work?", "how does it work?"], ["love it! who are the others?", "who are the others?"], ["That's great, but what if someone says no?", "what if someone says no?"], ["looks great but how much is the rent", "how much is the rent"],
+    ["Thanks! What happens now?", "What happens now?"], ["wow, is this real?", "is this real?"], ["it's great, can we get a garden?", "can we get a garden?"], ["ok cool, what happens to my data", "what happens to my data"], ["nice idea but is it legal", "is it legal"],
+  ]) assert.equal(asAsked(text), bare, text);
+  // Without a question behind it, praise may be a yes, and "sounds good" is one even with a question. "Great Yarmouth" is no praise.
+  for (const text of ["sounds good, when would we move?", "great, thanks", "that's great, go ahead", "love it, let's go", "nice!", "Great Yarmouth, is that on the list?", "Good, yes", "I like it", "perfect"]) assert.equal(asAsked(text), text, text);
+});
+
+test("a question in the shape of a statement is turned into one", () => {
+  for (const [text, bare] of [
+    ["so it's free?", "is it free?"], ["its free?", "is it free?"], ["it's all made up?", "is it all made up?"], ["That's safe?", "is That safe?"], ["you're a bot?", "are you a bot?"], ["I can still say no?", "can I still say no?"], ["that's amazing, and it's free?", "is it free?"],
+  ]) assert.equal(asAsked(text), bare, text);
+  // These may answer the page, or say something of a home.
+  for (const text of ["it's two bedrooms?", "It's a studio?", "it's £428?", "that's the Harbour?", "it's free", "we can manage two flights?", "it has a lift?"]) assert.equal(asAsked(text), text, text);
 });

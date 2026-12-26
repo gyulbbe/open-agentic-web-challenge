@@ -4,7 +4,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { forgive } from "../src/lib/assistant/small-models.js";
+import { agentsIn, forgive } from "../src/lib/assistant/small-models.js";
 import { use, upTo } from "./support/town.mjs";
 
 /** A visit up to one moment, with the visitor's next words and a model of their own. */
@@ -96,10 +96,15 @@ test("a question starts nothing, although a small model wants to send a helper o
   assert.deepEqual(await asks(undefined), ["door_knocker", { request: "Fetch the lists." }]);
 });
 
-/** What a front agent says that has called these tools and got these answers, or a helper with `inside`. */
+/** This page's network the way the runtime keeps it: the agents, and behind them the page's own actions. */
+const NETWORK = { config: { tools: [...["front_door", "door_knocker", "card_reader", "go_between"].map((name) => ({ name, instructions: "You help." })), ...["read_table", "take_note", "propose_ring"].map((name) => ({ name: `website_${name}`, toolbox: `website_${name}` }))] } };
+/** What a helper has said, as the runtime hands it to the agent that sent for it. */
+const said = (text) => JSON.stringify({ cruse: 1, text, presentation: null, source: { origin: "site.example", network: "round_the_houses", agent: "go_between", invocation: "cruse-2" } });
+
+/** What an agent says that has called these tools and got these answers. */
 async function after(page, results) {
   const llm = { chat: async () => ({ content: "In my own words.", toolCalls: [], finishReason: "stop", usage: {}, model: "m" }) };
-  forgive(llm, new Set(["door_knocker", "go_between"]), page);
+  forgive(llm, agentsIn(NETWORK), page);
   const calls = results.map(([name], i) => ({ id: `c${i}`, type: "function", function: { name, arguments: "{}" } }));
   const answers = results.map(([name, content], i) => ({ role: "tool", tool_call_id: `c${i}`, name, content }));
   return (await llm.chat({ messages: [{ role: "user", content: "yes" }, { role: "assistant", content: null, tool_calls: calls }, ...answers] })).content;
@@ -108,12 +113,18 @@ async function after(page, results) {
 test("what a helper brings goes out as it stands", async () => {
   const [small, large] = [await visit("lists", "yes please"), await visit("lists", "yes please", { modelIsLocal: false })];
   const german = await visit("lists", "Ja, bitte mach das für mich", { inEnglish: async () => "Yes, please do that for me" });
-  const brought = [["go_between", "Everybody has said yes."]];
+  const brought = [["go_between", said("Everybody has said yes.")]];
   assert.equal(await after(small, brought), "Everybody has said yes.");
   assert.equal(await after(large, brought), "In my own words.");
   assert.equal(await after(german, brought), "In my own words.");
   assert.equal(await after(small, [["go_between", "Error from tool 'go_between': It used all of its steps."]]), "In my own words.");
-  assert.equal(await after(small, [["go_between", "One."], ["door_knocker", "Two."]]), "In my own words.");
+  assert.equal(await after(small, [["go_between", said("One.")], ["door_knocker", said("Two.")]]), "In my own words.");
+});
+
+test("the page's own actions are no helpers: what they bring is there to work with", async () => {
+  assert.deepEqual([...agentsIn(NETWORK)], ["front_door", "door_knocker", "card_reader", "go_between"]);
+  const note = JSON.stringify({ action: "take_note", status: "succeeded", result: { ok: true, note: { card: "CQ-07", text: "…" }, now: "File card CQ-07 with website_file_note before you answer." } });
+  assert.equal(await after(await visit("lists", "yes please"), [["website_take_note", note]]), "In my own words.");
 });
 
 test("when the visitor takes a sheet away, the page says what has not happened, and what they can still do", async () => {

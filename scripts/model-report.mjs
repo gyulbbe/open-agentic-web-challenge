@@ -8,6 +8,8 @@
 //                                                   format is that of docs/evidence/unseen/round-1.json
 //   npm run report -- --stand-in 12                 a script with the habits of a large model,
 //                                                   which thinks for 12 seconds before each answer
+//   npm run report -- --stand-in 0 --local          the same script as a model on this computer, for
+//                                                   which the page speaks itself wherever it can
 //   npm run report -- --browser firefox             or webkit, the engine of Safari. Playwright brings
 //                                                   them: npx playwright-core install firefox webkit
 //
@@ -23,7 +25,7 @@ import { NO_NUMBER } from "../src/lib/swap-card.js";
 import { DOOR, FIFTH, FIRST, PEOPLE, QUESTIONS, STORY, TALKS, WORLD } from "./model-report-tasks.mjs";
 import { standIn } from "./stand-in.mjs";
 
-const { values: options } = parseArgs({ options: { "stand-in": { type: "string" }, router: { type: "string", default: "" }, model: { type: "string", default: "" }, site: { type: "string", default: "http://localhost:4100/" }, part: { type: "string", default: "first,cards,talks,notes,questions,story,fifth,door" }, runs: { type: "string", default: "1" }, share: { type: "string", default: "1/1" }, tasks: { type: "string", default: "" }, browser: { type: "string", default: "chrome" }, verbose: { type: "boolean", default: false } } });
+const { values: options } = parseArgs({ options: { "stand-in": { type: "string" }, local: { type: "boolean", default: false }, router: { type: "string", default: "" }, model: { type: "string", default: "" }, site: { type: "string", default: "http://localhost:4100/" }, part: { type: "string", default: "first,cards,talks,notes,questions,story,fifth,door" }, runs: { type: "string", default: "1" }, share: { type: "string", default: "1/1" }, tasks: { type: "string", default: "" }, browser: { type: "string", default: "chrome" }, verbose: { type: "boolean", default: false } } });
 if (!options.site.endsWith("/")) options.site += "/";
 const read = async (file) => JSON.parse(await readFile(new URL(`../${file}`, import.meta.url), "utf8"));
 const [share, shares] = options.share.split("/").map(Number);
@@ -58,8 +60,8 @@ class Visit {
     if (withFifth) for (const button of ["Make my desk", "Put its door on the ring road"]) await visit.page.click(`text=${button}`);
     await visit.page.waitForFunction(() => window.page?.room?.engine && !window.page.room.isBusy);
     if (options.model) await visit.page.evaluate((setup) => window.page.room.useOwnModel(setup), { key: process.env.MODEL_KEY || "local", router: options.router, model: options.model });
-    // The stand-in plays a provider, although it runs on this computer.
-    if (helper) await visit.page.evaluate(() => Object.defineProperty(window.page.room, "isLocal", { value: false }));
+    // The stand-in runs on this computer. It plays a provider, unless somebody asks for a local model.
+    if (helper && !options.local) await visit.page.evaluate(() => Object.defineProperty(window.page.room, "isLocal", { value: false }));
     return visit;
   }
 

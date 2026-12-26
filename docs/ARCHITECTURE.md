@@ -254,6 +254,10 @@ keep that off the card.
 consent sheet, where the visitor still decides, and once more in what the page says next. "Yes, but what does it cost?" wants to hear
 something first, so nothing goes ahead. The same holds for "yes, only if Walter agrees".
 
+**A wish in the shape of a question.** "Can we have a garden?" and "Any chance of a balcony?" want no explanation. Before the lists are in, such a
+wish goes on the card. With the lists on the table the page tries it out on them first, like "What if ...", says what it would open or close, and
+files nothing. "Nice, but is it legal?" and "So it's free?" are read as the bare question that they hold.
+
 **What a word means depends on what came before.** "April" or "as soon as possible" is a whole answer when the page has just said that the
 card has no dates, and says nothing of a move anywhere else ([`when.js`](../src/site/js/when.js)). "Yes, I have a question" is no yes
 ([`agrees.js`](../src/site/js/agrees.js)). And "undo that" takes back what the message just before has changed, and nothing older.

@@ -64,10 +64,11 @@ async function answersTo(questions, table, first = () => "") {
 
 const WORD = /^\W*(?:(?:and|so|but|also) )*(\w+)(?: (?:it|this|that|they|he|she|those|these|(?:any|every)(?:thing|one|body))\b)?/i;
 /** "What would they need?" leans on what was asked before it. */
-const LEANS = /^\W*(?:[\w']+\W+){1,3}(?:it|this|that|they|them|those|these|he|she|one)\b(?:\W+[\w']+){0,3}\W*$/i;
+const LEANS = /^\W*(?:[\w']+\W+){1,4}(?:it|this|that|they|them|those|these|he|she|one)\b(?:\W+[\w']+){0,3}\W*$/i;
+const WHAT_ABOUT = /^\W*(?:(?:and|so|but) )?(?:what|how) about\b/i;
 /** "Who has said yes so far, and who is still holding out?" and "What were they told, are they waiting?" ask about one thing. */
 const goesOn = ([first, second]) => {
-  if (LEANS.test(second)) return true;
+  if (LEANS.test(second) || WHAT_ABOUT.test(second)) return true;
   const [one, other] = [first, second].map((question) => WORD.exec(question) ?? []);
   return one[1]?.toLowerCase() === other[1]?.toLowerCase() || /\s/.test(other[0]?.trim() ?? "");
 };
@@ -77,10 +78,13 @@ export async function toEach(message, table) {
   const questions = questionsIn(message);
   if (questions.length < 2) return null;
   const { say, open } = await answersTo(questions, table);
-  if (!say.length || (say.length < 2 && (!open.length || goesOn(questions)))) return null;
+  if (!say.length || (say.length < 2 && !open.length)) return null;
   // Some answers need the whole message: "The trust said yes for her? Has anybody asked the woman herself?"
   const whole = await answerTo(message, table);
-  return whole && !say.includes(whole) ? null : { say: say.join("\n\n"), open, isHalf: say.length < 2 };
+  if (whole && !say.includes(whole)) return null;
+  // "How do you find a ring? Does the AI do that?" has one answer, and nothing is left over.
+  const isOne = say.length < 2 && goesOn(questions);
+  return isOne && whole ? null : { say: say.join("\n\n"), open: isOne ? [] : open, isHalf: say.length < 2 };
 }
 
 const NOT_PASSED_ON = "What you want to tell them does not go along: only rings, and the answers to them, go from household to household.";

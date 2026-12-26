@@ -10,7 +10,7 @@ import { DemoVoice } from "./demo-voice.js";
 import { KeyStore } from "./key-store.js";
 import { withNote, withoutNote } from "./page-note.js";
 import { isThisComputer, Patience } from "./provider.js";
-import { forgive } from "./small-models.js";
+import { agentsIn, forgive } from "./small-models.js";
 import { Visits } from "./visits.js";
 
 const TRANSLATE = "Translate the user's message into English. Write the translation and nothing else. Never answer the message.";
@@ -95,7 +95,7 @@ export class EngineRoom extends EventTarget {
     await engine.loadTop();
     // Without a provider's address the runtime would send a key to one of its own choice.
     if (key && engine.userRouter.baseUrl !== router.replace(/\/$/, "")) throw new Error("That address does not belong to a provider of models. Your key was not sent anywhere.");
-    forgive(engine.top.llm, new Set(engine.top.network.config.tools.map((one) => one.name)), this.page);
+    forgive(engine.top.llm, agentsIn(engine.top.network), this.page);
     this.setup = { key, router, model };
     this.engine = engine;
     this.emit("ready");

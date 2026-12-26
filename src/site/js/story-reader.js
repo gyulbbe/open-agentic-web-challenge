@@ -641,7 +641,7 @@ export class Story {
     const NOT_BEFORE = "(?:\\b(?:not|no earlier|never|nothing)|n't)(?! (?:\\w+ ){0,3}?wait(?:ing)?\\b)(?: \\w+){0,4} (?:before|until|till|than)";
     // "I owe them £85 from November" and "I have a job from March" are no days of the move.
     const SINCE = /\b(?:owe[ds]?|owing|arrears|debts?|behind (?:on|with)|been (?:here|living|in|with)|lived|jobs?|work(?:s|ed|ing)?|shifts?|school|course|pension|retire\w*)\b[^.!?;]*$/i;
-    const isAway = ({ start }) => /\b(?:away|abroad|on holiday|on leave|in hospital|out of (?:town|the country)|travelling|busy|at work|(?:not|n't) (?:here|around|free|available)|wait(?:ing)?)\b[^.,;!?\n]{0,30}$/i.test(this.text.slice(0, start));
+    const isAway = ({ start }) => /\b(?:away|abroad|on holiday|on leave|in hospital|out of (?:town|the country)|travelling|busy|at work|(?:not|n't) (?:here|around|free|available)|(?<!\b(?:can|could|happy to|willing to|able to|glad to|prepared to|fine to|mind) )wait(?:ing)?)\b[^.,;!?\n]{0,30}$/i.test(this.text.slice(0, start));
     // "In March or April" is any day of the two months, and "from March or April" is not.
     const [both] = this.find(new RegExp(`${DAY},? ?(?:to|until|till|through|thru|-|and) ?(?:the )?${DAY}|(?<=(?:\\b(?:in|during|around)|^|[.!?;,\n]) ?)${DAY} or (?:in )?${DAY}`, "gi")).filter((one) => !isAway(one));
     if (both) { this.file("move_from", first(both.hit[1] ?? both.hit[3]), both); this.file("move_to", last(both.hit[2] ?? both.hit[4]), both); }
@@ -653,7 +653,7 @@ export class Story {
       const [, how = "", day = until.hit[3]] = until.hit;
       this.file("move_to", /before/i.test(how) ? dayBefore(day) : /^by$/i.test(how) && day.length === 7 ? undefined : last(day), until);
     }
-    const [month] = this.facts.has("move_from") || this.facts.has("move_to") ? [] : this.find(/\b(?:mov(?:e|ing)|swap|go|free|when)\b[^.]{0,24}?(?: in|:| is) (?:the )?(\d{4}-\d\d)(?!-?\d)/gi);
+    const [month] = this.facts.has("move_from") || this.facts.has("move_to") ? [] : this.find(/\b(?:mov(?:e|ing)|swap|go|free|when)\b(?:(?!\b(?:due|baby|born|birth)\b)[^.!?;\n]){0,24}?(?: in|:| is) (?:the )?(\d{4}-\d\d)(?!-?\d)/gi);
     if (month) { this.file("move_from", first(month.hit[1]), month); this.file("move_to", last(month.hit[1]), month); }
   }
 }
