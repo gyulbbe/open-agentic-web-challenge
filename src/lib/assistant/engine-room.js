@@ -52,7 +52,13 @@ export class EngineRoom extends EventTarget {
     this.voice.install();
     const signedIn = (await OpenRouterConnect.finish()) || (await OtariConnect.finish());
     if (signedIn?.status === "connected") KeyStore.settle();
-    await this.start(KeyStore.load());
+    const start = () => this.start(KeyStore.load());
+    // Twice, because the host may have a bad moment. But a browser asks only once for a module
+    // that it could not import. Then the page has to load itself again (see again.js).
+    await start().catch(start).catch((error) => {
+      if (error instanceof TypeError) dispatchEvent(new Event("file-lost"));
+      throw error;
+    });
     return signedIn?.status === "connected" ? { ...signedIn, message: `Connected. ${this.connection}` } : signedIn;
   }
 

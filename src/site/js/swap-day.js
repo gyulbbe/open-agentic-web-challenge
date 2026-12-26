@@ -2,6 +2,7 @@
 
 import { dayWords } from "../lib/dates.js";
 import { h, fill } from "../lib/dom.js";
+import { getJson } from "../lib/get.js";
 import { RingFinder } from "../lib/ring-finder.js";
 import { TOWN_AREAS, TOWN_RULES } from "../lib/town-story.js";
 import { bestPairs, everyRing, evolve, mostMoves, ringsOn } from "../lib/swap-day.js";
@@ -165,6 +166,6 @@ class SwapDay {
   }
 }
 
-const load = async (name) => (await fetch(new URL(`../data/${name}`, import.meta.url))).json();
+const load = (name) => getJson(new URL(`../data/${name}`, import.meta.url));
 const [cards, best] = await Promise.all([load("town.json"), load("swap-day-best.json")]);
 window.swapDay = new SwapDay(cards, best);

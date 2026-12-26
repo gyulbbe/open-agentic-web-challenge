@@ -9,6 +9,8 @@ import { FILLED } from "../src/desk-kit/make-desk.js";
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const RUNTIME = "vendor/agentic-web/runtime";
 const TEMPLATE = "src/desk-kit/template";
+/** The runtime's optional loop. We never load it. */
+const UNUSED = /agent-runner|langchain/;
 
 const FONTS = [
   ["@fontsource/hammersmith-one", ["hammersmith-one-latin-400-normal"]],
@@ -25,7 +27,7 @@ async function allFiles(folder) {
   return entries.filter((entry) => entry.isFile()).map((entry) => path.join(entry.parentPath, entry.name));
 }
 
-/** Fonts with their licences, and the runtime without the optional loop that we never load. */
+/** Fonts with their licences, and the runtime. */
 async function commonFiles() {
   const files = [];
   for (const [name, faces] of FONTS) {
@@ -35,25 +37,28 @@ async function commonFiles() {
   }
   for (const file of await allFiles(path.join(ROOT, RUNTIME))) {
     const name = path.relative(path.join(ROOT, RUNTIME), file).replaceAll("\\", "/");
-    if (!/agent-runner|langchain/.test(name)) files.push([file, `runtime/${name}`]);
+    if (!UNUSED.test(name)) files.push([file, `runtime/${name}`]);
   }
   files.push([path.join(ROOT, "LICENSE"), "licenses/round-the-houses.txt"]);
   return files;
 }
 
-/** The shared modules that some modules import, directly or through others. */
-async function importedModules(entries) {
+/** Some modules with all that they import, directly or through others. `lies` says where to read one, or nothing for one to leave out. */
+async function withImports(entries, lies) {
   const seen = new Set();
   const open = [...entries];
   while (open.length) {
     const name = open.pop();
-    if (seen.has(name) || name.startsWith("runtime/")) continue;
+    const file = !seen.has(name) && lies(name);
+    if (!file) continue;
     seen.add(name);
-    const text = await readFile(path.join(ROOT, name.startsWith("lib/") ? "src" : TEMPLATE, name), "utf8");
-    for (const [, target] of text.matchAll(/(?:from|import)\s*\(?\s*"(\.[^"]+)"/g)) open.push(path.posix.join(path.posix.dirname(name), target));
+    for (const [, target] of (await readFile(file, "utf8")).matchAll(/(?:from|import)\s*\(?\s*"(\.[^"]+)"/g)) open.push(path.posix.join(path.posix.dirname(name), target));
   }
-  return [...seen].filter((name) => name.startsWith("lib/"));
+  return [...seen];
 }
+
+/** Every module that a page in a built site needs. */
+export const modulesOf = (folder, ...entries) => withImports(entries, (name) => !UNUSED.test(name) && path.join(folder, name));
 
 /**
  * Files as [from, to] pairs: `from` is a full path, `to` lies in the site's folder.
@@ -61,8 +66,9 @@ async function importedModules(entries) {
  */
 export async function deskFiles() {
   const own = (await allFiles(path.join(ROOT, TEMPLATE))).map((file) => [file, path.relative(path.join(ROOT, TEMPLATE), file).replaceAll("\\", "/")]).filter(([, name]) => !FILLED.includes(name));
-  const modules = await importedModules(own.map(([, name]) => name).filter((name) => name.endsWith(".js")));
-  return [...own, ...modules.sort().map((name) => [path.join(ROOT, "src", name), name]), ...await commonFiles()];
+  // No module imports again.js. The page itself starts it.
+  const modules = await withImports([...own.map(([, name]) => name).filter((name) => name.endsWith(".js")), "lib/again.js"], (name) => !name.startsWith("runtime/") && path.join(ROOT, name.startsWith("lib/") ? "src" : TEMPLATE, name));
+  return [...own, ...modules.filter((name) => name.startsWith("lib/")).sort().map((name) => [path.join(ROOT, "src", name), name]), ...await commonFiles()];
 }
 
 /** The main site gets every shared module, because it also packs desks. */

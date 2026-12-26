@@ -51,7 +51,7 @@ export class SettingsDialog {
       h("div", { class: "space-y-3 pt-3" },
         label("Provider address (OpenAI-compatible)", routerField),
         label("Model", modelField),
-        h("button", { type: "button", class: "link text-left", onclick: () => { fill({ router: "http://localhost:11434/v1", model: "" }); modelField.focus(); tell("Ollama also has to allow this page: set OLLAMA_ORIGINS to this site's address."); } }, "Use a model on this computer (Ollama)")));
+        h("button", { type: "button", class: "link text-left", onclick: () => { fill({ router: "http://localhost:11434/v1", model: "" }); modelField.focus(); tell("Ollama has to allow this page: set OLLAMA_ORIGINS to this site's address. If the browser asks whether this page may reach your computer or your network, allow that too."); } }, "Use a model on this computer (Ollama)")));
     const save = async () => {
       const wanted = { key: keyField.value.trim(), router: routerField.value.trim().replace(/\/$/, ""), model: modelField.value.trim(), keep: keep.checked };
       const address = parse(wanted.router);

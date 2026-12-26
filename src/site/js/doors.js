@@ -2,6 +2,7 @@
 // Saltmere, and stays as it is. A visitor can add any other landlord's desk by its address.
 // It joins the copy of the network that runs in this tab, under the same rules as the four.
 
+import { get, getJson } from "../lib/get.js";
 import { countWord } from "../lib/numbers.js";
 import { parseExternalAgent } from "../runtime/kernel.js";
 import { safeName } from "../runtime/runner.js";
@@ -59,8 +60,9 @@ export function checkDesk(about, folder, known = {}) {
 export async function findDesk(address, known) {
   let folders = [];
   try { folders = foldersFrom(address.trim()); } catch { throw new Error("That is not a web address."); }
-  for (const folder of folders) {
-    const about = await fetch(new URL("desk.json", folder), { credentials: "omit", signal: AbortSignal.timeout(10_000) }).then((response) => (response.ok ? response.json() : null)).catch(() => null);
+  const files = folders.map((folder) => getJson(new URL("desk.json", folder), { credentials: "omit", signal: AbortSignal.timeout(10_000) }).catch(() => null));
+  for (const [i, folder] of folders.entries()) {
+    const about = await files[i];
     if (about) return checkDesk(about, folder, known);
   }
   throw new Error("There is no swap desk at that address, or its host does not let other sites read its files.");
@@ -71,9 +73,8 @@ const LONGEST_FILE = 20_000_000;
 
 /** Read the public file with all the homes of a desk, as a table. */
 export async function readHomes({ url }) {
-  const response = await fetch(new URL("homes.json", url), { credentials: "omit", signal: AbortSignal.timeout(10_000) });
-  const text = response.ok ? await response.text() : "";
-  if (!text || text.length > LONGEST_FILE) throw new Error("There is no list, or a far too long one.");
+  const text = await (await get(new URL("homes.json", url), { credentials: "omit", signal: AbortSignal.timeout(10_000) })).text();
+  if (text.length > LONGEST_FILE) throw new Error("That list is far too long.");
   return toTable(JSON.parse(text));
 }
 

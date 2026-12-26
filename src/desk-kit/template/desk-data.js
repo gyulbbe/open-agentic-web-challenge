@@ -2,6 +2,7 @@
 // other sites load both use this one class, so they follow the same rules.
 
 import { today } from "./lib/dates.js";
+import { getJson } from "./lib/get.js";
 import { count } from "./lib/numbers.js";
 import { checkMove } from "./lib/ring-finder.js";
 import { checkPapers, ringCode } from "./lib/ring-terms.js";
@@ -16,11 +17,7 @@ export class Desk {
   /** Load the desk's three files once. They sit next to this module. */
   static load() {
     Desk.loading ??= (async () => {
-      const read = async (name) => {
-        const response = await fetch(new URL(`./${name}`, import.meta.url), { cache: "no-cache" });
-        if (!response.ok) throw new Error(`${name} answered ${response.status}.`);
-        return response.json();
-      };
+      const read = (name) => getJson(new URL(`./${name}`, import.meta.url), { cache: "no-cache" });
       const [about, homes, flex] = await Promise.all([read("desk.json"), read("homes.json"), read("flex.json")]);
       return new Desk(about, homes, flex);
     })();

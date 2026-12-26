@@ -5,6 +5,7 @@ import { h, fill } from "../lib/dom.js";
 import { countSwaps, gapWords, joinLists, lengthWords } from "../lib/count-swaps.js";
 import { ALSO, cardsFromCsv, sheetSays, sheetText } from "../lib/csv.js";
 import { today } from "../lib/dates.js";
+import { get } from "../lib/get.js";
 import { count } from "../lib/numbers.js";
 import { bedWords, FIELDS, LONGEST_LIST } from "../lib/swap-card.js";
 import { TOWN_AREAS, TOWN_RULES } from "../lib/town-story.js";
@@ -75,11 +76,7 @@ function about() {
   };
 }
 
-const text = async (path) => {
-  const response = await fetch(here(path));
-  if (!response.ok) throw new Error(`${path} answered ${response.status}.`);
-  return response.text();
-};
+const text = async (path) => (await get(here(path))).text();
 
 /** Read the sheet and show what the kit makes of it. */
 function check() {
@@ -99,7 +96,7 @@ function check() {
 /** Everything a desk needs besides its own files: shared code, the runtime, fonts, style. */
 async function sharedFiles() {
   const paths = JSON.parse(await text("kit/files.json"));
-  return Promise.all(paths.map(async ([from, to]) => [to, new Uint8Array(await (await fetch(here(from))).arrayBuffer())]));
+  return Promise.all(paths.map(async ([from, to]) => [to, new Uint8Array(await (await get(here(from))).arrayBuffer())]));
 }
 
 /** How many of these households could find a swap in their own list, and how many with the made-up town's lists. */

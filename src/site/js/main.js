@@ -3,6 +3,7 @@
 
 import { dayWords, spanWords } from "../lib/dates.js";
 import { h, fill } from "../lib/dom.js";
+import { getJson } from "../lib/get.js";
 import { count, countWord } from "../lib/numbers.js";
 import { inline } from "../lib/assistant/words.js";
 import { ChatPanel } from "../lib/assistant/chat-panel.js";
@@ -26,7 +27,7 @@ import { wakeFor } from "./try-desk.js";
 import { VISITORS } from "./visitors.js";
 
 const at = (selector) => document.querySelector(selector);
-const load = async (name) => (await fetch(new URL(`../data/${name}`, import.meta.url))).json();
+const load = (name) => getJson(new URL(`../data/${name}`, import.meta.url));
 const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
 /**

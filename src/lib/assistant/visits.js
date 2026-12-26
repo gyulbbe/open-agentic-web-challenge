@@ -87,7 +87,10 @@ export class Visits {
         }
         try {
           const until = Date.now() + PATIENCE_MS;
-          const session = await inTime(resolveRemote(ref, chain, span), () => until - Date.now(), "Nobody answers there.");
+          const left = () => until - Date.now();
+          const knock = () => inTime(resolveRemote(ref, chain, span), left, "Nobody answers there.");
+          // A visit needs some fifty small files. When the host has lost one of them, the second knock helps.
+          const session = await knock().catch((error) => { if (left() < 2000) throw error; return knock(); });
           const holdClock = (ask) => engine.askVisitor(ask, parts.composition);
           return Object.create(session, { invoke: { value: (request, options) => this.visit(visit, session, request, options, holdClock) } });
         } catch (error) {

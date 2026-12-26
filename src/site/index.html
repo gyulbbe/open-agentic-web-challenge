@@ -13,8 +13,11 @@
     <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" href="icon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="style.css">
+    <script src="lib/again.js"></script>
     <script type="module" src="js/theme.js"></script>
-    <script type="module" src="js/main.js"></script>
+    <link rel="modulepreload" href="lib/get.js">
+    <link rel="preload" href="js/start.json" as="fetch" crossorigin>
+    <script type="module" src="js/start.js"></script>
   </head>
   <body>
     <a class="sr-only focus:not-sr-only focus:absolute focus:z-10 focus:bg-panel focus:p-3" href="#table">Skip to the table</a>

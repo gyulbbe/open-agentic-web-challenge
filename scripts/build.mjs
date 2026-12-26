@@ -9,7 +9,7 @@ import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import path from "node:path";
 import { buildCss } from "./css.mjs";
-import { ROOT, copyFiles, deskFiles, siteFiles } from "./shared-files.mjs";
+import { ROOT, copyFiles, deskFiles, modulesOf, siteFiles } from "./shared-files.mjs";
 import { DESKS, TARGETS, folderOf } from "./targets.mjs";
 import { FILLED, makeDesk } from "../src/desk-kit/make-desk.js";
 import { networkFiles } from "../src/desk-kit/network-files.js";
@@ -89,6 +89,9 @@ class Build {
     await cp(path.join(ROOT, "src/site"), folder, { recursive: true, filter: (file) => !/network\.hocon$|agent-manifest\.json$/.test(file) });
     await this.kitFiles(folder);
     await Build.write(folder, files.set("style.css", this.css));
+    // What js/start.js brings in: the page's modules, those of its agents' actions, and the data that they read at once.
+    const data = ["desks", "cast", "swap-law", "readings", "town-numbers"].map((name) => `data/${name}.json`);
+    await Build.write(folder, new Map([["js/start.json", JSON.stringify([...await modulesOf(folder, "js/main.js", "site-actions.js"), ...data, "agent-manifest.json", `${network}.network.json`, "links.json"])]]));
     return { folder, network };
   }
 
