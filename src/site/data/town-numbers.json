@@ -26,5 +26,9 @@
       "count": 100
     }
   ],
-  "others": 16
+  "others": 16,
+  "sameDay": {
+    "most": 86,
+    "days": 26
+  }
 }

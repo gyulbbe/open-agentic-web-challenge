@@ -40,13 +40,33 @@
       <div id="score" aria-live="polite"></div>
       <figure class="panel p-2 sm:p-4"><p class="hidden px-2 pb-2 font-bold pointer-coarse:block">Swipe to see the whole town. Tap a house to see its ring.</p><div id="town"></div><figcaption class="px-2 pt-2 text-sm text-soft">Every house is one of 152 households. The two scams on the noticeboard are left out. Lit windows: they move that day. <span class="pointer-coarse:hidden">Point at a house to see its ring.</span></figcaption></figure>
       <div class="grid gap-8 lg:grid-cols-2">
-        <section aria-labelledby="rings-title"><h2 id="rings-title" class="mb-2 font-display text-2xl">The rings of the day</h2><div id="rings" class="max-h-96 overflow-y-auto"></div></section>
+        <section aria-labelledby="rings-title"><h2 id="rings-title" class="mb-2 font-display text-2xl">The rings of the day</h2><div id="rings" class="max-h-96 overflow-y-auto lg:max-h-[46rem]"></div></section>
         <section aria-labelledby="how-title" class="space-y-3"><h2 id="how-title" class="font-display text-2xl">How the search works</h2>
           <p>Choosing the best rings is a hard problem: once their length has a limit, nobody knows a quick way that always finds the best set. So plans have children here. Wherever two parents' rings compete for the same homes, the child takes the rings of the parent who did better there. Then a few new rings push in by chance.</p>
           <div id="curve"></div>
-          <p>Is it any good? We solved all 104 settings of this page beforehand with an exact solver, which takes no chances. The search found a best plan every time. <a class="link" href="https://github.com/gyulbbe/open-agentic-web-challenge/blob/main/scripts/prove-swap-day.mjs">Run the check yourself</a></p>
-          <p class="text-sm text-soft">A council would still ask every household first, as the main page does. This page shows what pooling lists could be worth, on a made-up town.</p></section>
+          <p>The grey line is chance alone: as many plans, but each one made from nothing.</p>
+          <p>Is it any good? We solved all 104 settings of this page beforehand with an exact solver, which takes no chances. The search on this page finds a best plan at every one of them. With other dice, ten runs for each setting:</p>
+          <table class="w-full text-left text-sm sm:text-base">
+            <thead><tr class="border-b-2 border-ink align-bottom"><th scope="col" class="py-1.5 pr-3">Way to search</th><th scope="col" class="py-1.5 pr-3">Found a best plan</th><th scope="col" class="py-1.5">At worst short by</th></tr></thead>
+            <tbody class="divide-y divide-line [&_td]:py-1.5 [&_td]:pr-3 [&_th]:py-1.5 [&_th]:pr-3 [&_th]:font-normal">
+              <tr><th scope="row">Two parents, as on this page</th><td><strong>1,034</strong> of 1,040</td><td>1 household</td></tr>
+              <tr><th scope="row">One parent, and a few changes</th><td><strong>1,008</strong> of 1,040</td><td>1 household</td></tr>
+              <tr><th scope="row">Chance alone</th><td><strong>827</strong> of 1,040</td><td>7 households</td></tr>
+              <tr><th scope="row">No search: always the ring with the fewest rivals</th><td><strong>54</strong> of 104</td><td>11 households</td></tr>
+            </tbody>
+          </table>
+          <p>In bigger towns it depends. Given a minute, the exact solver moved 3 to 6% more households than this search in towns of 400 and 800 homes. In towns of 1,600 it moved 4 to 9% fewer. <a class="link" href="https://github.com/gyulbbe/open-agentic-web-challenge/blob/main/docs/ARCHITECTURE.md#swap-day">All the numbers, and how to check them</a></p></section>
       </div>
+      <section aria-labelledby="more-title" class="grid gap-x-8 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+        <div class="space-y-3">
+          <h2 id="more-title" class="font-display text-2xl">What if more landlords open their lists?</h2>
+          <p>Here are 2,400 made-up households with 48 landlords, 50 homes each. Nobody moves in or out. All that changes is how many of the lists lie open to each other.</p>
+          <p class="text-lg font-bold text-balance">Every list that opens helps the tenants of all the others.</p>
+          <p><a class="button inline-block" href="make-a-desk.html">Open a list: make a desk</a></p>
+        </div>
+        <div id="more"></div>
+      </section>
+      <p class="text-sm text-soft">A council would still ask every household first, as the main page does. This page shows what pooling lists could be worth, on a made-up town.</p>
     </main>
   </body>
 </html>

@@ -1,0 +1,41 @@
+{
+ "day": "2027-05-03",
+ "homes": 50,
+ "rows": [
+  {
+   "lists": 1,
+   "homes": 2400,
+   "free": 1837,
+   "pairs": 30,
+   "rings": 89
+  },
+  {
+   "lists": 2,
+   "homes": 2400,
+   "free": 1837,
+   "pairs": 118,
+   "rings": 451
+  },
+  {
+   "lists": 4,
+   "homes": 2400,
+   "free": 1837,
+   "pairs": 214,
+   "rings": 955
+  },
+  {
+   "lists": 8,
+   "homes": 2400,
+   "free": 1837,
+   "pairs": 352,
+   "rings": 1247
+  },
+  {
+   "lists": 16,
+   "homes": 2400,
+   "free": 1837,
+   "pairs": 462,
+   "rings": 1389
+  }
+ ]
+}

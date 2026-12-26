@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { bestPairs, everyRing, evolve, mostMoves, ringsOn, seeded } from "../src/lib/swap-day.js";
+import { pooled } from "../scripts/more-lists.mjs";
 import { wholeTown } from "../scripts/town-numbers.mjs";
 
 const last = (steps) => { let end; for (const step of steps) end = step; return end; };
@@ -47,6 +48,23 @@ test("a plan for the town is legal, beats two-way swaps and stays under the ceil
   for (const ring of best) assert.ok(rings.includes(ring));
   assert.ok(moved(best) > 2 * moved(bestPairs(rings, homes)));
   assert.ok(moved(best) <= mostMoves(finder));
+});
+
+test("plans with parents get further than as many plans by chance", async () => {
+  const finder = await wholeTown();
+  const homes = finder.cards.length;
+  const rings = ringsOn(everyRing(finder), "2027-05-03");
+  const [two, one, none] = [2, 1, 0].map((parents) => last(evolve(rings, { homes, parents })).moved);
+  assert.ok(none < one && one <= two, `${none}, ${one}, ${two}`);
+});
+
+test("the table of more lists shows what its script counts", () => {
+  const { rows } = JSON.parse(readFileSync(new URL("../src/site/data/more-lists.json", import.meta.url), "utf8"));
+  assert.deepEqual(rows[0], pooled(1));
+  for (const [i, { lists, homes, free, pairs, rings }] of rows.entries()) {
+    assert.deepEqual([lists, homes, free], [2 ** i, rows[0].homes, rows[0].free], "the same households, and only the lists change");
+    assert.ok(pairs < rings && rings <= free && (i === 0 || (pairs > rows[i - 1].pairs && rings > rows[i - 1].rings)), `${lists} lists`);
+  }
 });
 
 test("the search reaches the best plan that the exact solver found", async () => {

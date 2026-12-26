@@ -32,7 +32,7 @@ const AREAS = {
 const SEED = 1948;
 
 /** Where each landlord's homes are, and how many it lists. */
-const DESKS = {
+export const DESKS = {
   "harbour-row": { key: "harbour_row", prefix: "HR", homes: 58, areas: { harbour: 5, northgate: 4, canalside: 3, ropewalks: 1 }, stairs: [2, 3, 3, 2, 1], lifts: 0.3 },
   millrace: { key: "millrace", prefix: "MC", homes: 40, areas: { millrace: 5, ropewalks: 4, canalside: 1 }, stairs: [3, 4, 2, 0, 0], lifts: 0.05 },
   "saint-brigids": { key: "saint_brigids", prefix: "SB", homes: 34, areas: { hill: 6, northgate: 2 }, stairs: [6, 2, 1, 0, 0], lifts: 0.45 },
@@ -225,7 +225,7 @@ function bend(dice, card, topic, elsewhere) {
 }
 
 /** Roll one household. The same id and try always give the same household. */
-function rollHousehold(folder, id, attempt) {
+export function rollHousehold(folder, id, attempt) {
   let seed = SEED * 7919 + attempt * 104_729;
   for (const letter of id) seed = Math.imul(seed ^ letter.charCodeAt(0), 16_777_619);
   return household(new Dice(seed), DESKS[folder], id);

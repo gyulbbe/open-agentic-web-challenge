@@ -39,29 +39,38 @@ export const ringsOn = (rings, day, { max = 5 } = {}) => rings.filter((ring) => 
  * solver has worked out: see scripts/prove-swap-day.mjs.
  *
  * @param {{homes:number[], worst:number}[]} rings from ringsOn
+ * @param {{homes:number, parents?:0|1|2}} options `parents` shows what the evolution is worth.
+ *   With one parent a child is a changed copy. With none, every plan is made from nothing, so
+ *   the same number of plans is tried by chance alone.
  * @yields {{generation:number, best:object[], moved:number}} after every generation
  */
-export function* evolve(rings, { homes, seed = 7, size = 96, generations = 160, risk = 0.1 } = {}) {
+export function* evolve(rings, { homes, seed = 7, size = 96, generations = 160, risk = 0.1, parents = 2 } = {}) {
   const random = seeded(seed);
   const any = (n) => Math.floor(random() * n);
   // Every household that moves counts one. Between plans that move equally many, the kinder
   // one wins: all the kindness together stays below one household.
   const worth = rings.map((ring) => ring.homes.length * (1 + (0.99 * ring.worst) / homes));
   const long = rings.map((ring) => ring.homes.length);
+  const inTheWay = new Int32Array(homes);
 
   /** Let rings into a plan. Earlier ones have the first choice, and each sees who is in its way. */
   const grow = (genes, fresh = 0) => {
     const holder = new Int32Array(homes).fill(-1);
     const put = (ring, value) => { for (const home of rings[ring].homes) holder[home] = value; };
+    // This runs ten million times for one day, so it makes no new lists.
     const push = (ring, always) => {
-      const out = [];
+      const own = rings[ring].homes;
+      let rivals = 0;
       let lost = 0;
-      for (const home of rings[ring].homes) {
-        const other = holder[home];
-        if (other >= 0 && !out.includes(other)) { out.push(other); lost += long[other]; }
+      for (let i = 0; i < own.length; i += 1) {
+        const other = holder[own[i]];
+        if (other === ring) return;
+        let known = other < 0;
+        for (let k = 0; k < rivals && !known; k += 1) known = inTheWay[k] === other;
+        if (!known) { inTheWay[rivals] = other; rivals += 1; lost += long[other]; }
       }
-      if (out[0] === ring || (!always && lost > long[ring] && (lost > long[ring] + 1 || random() > risk))) return;
-      for (const other of out) put(other, -1);
+      if (!always && lost > long[ring] && (lost > long[ring] + 1 || random() > risk)) return;
+      for (let k = 0; k < rivals; k += 1) put(inTheWay[k], -1);
       put(ring, ring);
     };
     for (const ring of genes) put(ring, ring);
@@ -101,8 +110,9 @@ export function* evolve(rings, { homes, seed = 7, size = 96, generations = 160, 
     yield { generation, best: best.plan.map((ring) => rings[ring]), moved: best.moved };
     if (generation >= generations || !rings.length) return;
     for (let born = 0; born < size; born += 1) {
-      const [a, b] = [any(size), any(size)];
-      const child = grow(cross(people[a], people[b]), 1 + any(3));
+      const a = any(size);
+      const b = parents > 1 ? any(size) : a;
+      const child = parents ? grow(parents > 1 ? cross(people[a], people[b]) : people[a].plan, 1 + any(3)) : grow([]);
       const place = people[a].value < people[b].value ? a : b;
       if (child.value >= people[place].value && !people.some((one) => one.value === child.value)) people[place] = child;
     }

@@ -23,9 +23,10 @@ export async function wholeTown({ notes = true } = {}) {
 
 /**
  * `unread` is `ring5` without the notes: what code finds when nobody has read anything.
- * `others` counts those who find a ring through somebody else's note.
+ * `others` counts those who find a ring through somebody else's note. `sameDay` is the best
+ * plan for one day on which everybody moves, on the best of the days of the Swap Day page.
  *
- * @returns {Promise<{households:number, rows:{key:string, count:number}[], others:number}>}
+ * @returns {Promise<{households:number, rows:{key:string, count:number}[], others:number, sameDay:{most:number, days:number}}>}
  */
 export async function townNumbers() {
   const { cards } = await wholeTown();
@@ -35,7 +36,9 @@ export async function townNumbers() {
   const writers = [cards, listed].map((some) => countSwaps({ cards: some, rules: TOWN_RULES }, "canal_quarter").upTo[5]);
   const own = Object.keys(TOWN_RULES).reduce((sum, desk) => sum + countSwaps({ cards: cards.filter((card) => card.desk === desk), rules: TOWN_RULES }).upTo[2], 0);
   const count = { own, pair: upTo[2], ring3: upTo[3], ring4: upTo[4], ring5: upTo[5], unread };
-  return { households, rows: Object.entries(count).map(([key, value]) => ({ key, count: value })), others: upTo[5] - unread - (writers[0] - writers[1]) };
+  const best = await read("site/data/swap-day-best.json");
+  const sameDay = { most: Math.max(...Object.values(best)), days: new Set(Object.keys(best).map((setting) => setting.split(" ")[0])).size };
+  return { households, rows: Object.entries(count).map(([key, value]) => ({ key, count: value })), others: upTo[5] - unread - (writers[0] - writers[1]), sameDay };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
