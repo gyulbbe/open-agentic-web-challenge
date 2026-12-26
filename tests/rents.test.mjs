@@ -58,6 +58,13 @@ test("other weeks leave a rent alone", () => {
   assert.equal(rentAMonth(428, "four hundred and something", "four hundred and something"), undefined, "no amount at all");
 });
 
+test("a rent in English words", () => {
+  assert.deepEqual(rentAMonth(611, "six hundred and eleven a month", "Rent's six hundred and eleven a month."), { value: 611, quote: "six hundred and eleven a month" });
+  assert.equal(rentAMonth(93, "ninety-three pound a week", "Rent's ninety-three pound a week").value, 403);
+  for (const said of ["I pay weekly, a hundred and ten quid", "I pay weekly, £110"]) assert.equal(rentAMonth(110, said.split(", ")[1], said).value, 477, said);
+  assert.equal(rentAMonth(500, "five hundred", "five hundred").value, 500);
+});
+
 test("a reader who files the £98, or does the sum, gets the same rent on the card", () => {
   const source = "One bed in Harbour, £98 a week. We could go up to £129.50 a week.";
   for (const [now, most] of [["98", "129.5"], ["98", "130"], ["425", "561"], ["425", "98"]]) {

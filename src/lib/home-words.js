@@ -2,23 +2,26 @@
 // stairs and lift, a garden or a balcony. their-words.js looks for them in what people write.
 // All of them are parts of patterns without accents, so a text has to go through `bare` first.
 
+import { END, oneOf } from "./word-list.js";
+
 const [NO_ACCENT, WITH_ACCENT] = ["ldoiLDOI", "łđøıŁĐØİ"];
 /** Many people leave the accents out: "z jedna sypialnia", "πρωτος οροφος". Every letter keeps its place. */
 export const bare = (text) => text.normalize("NFC").replace(/[\p{Script=Latin}\p{Script=Greek}]/gu, (letter) => NO_ACCENT[WITH_ACCENT.indexOf(letter)] ?? letter.normalize("NFD")[0]);
 
-const words = (lists) => bare(lists).trim().split(/\s*[,\n]\s*/).join("|");
+const words = (list) => oneOf(bare(list));
 export const OPEN = "(?<![\\p{L}\\p{M}])";
 export const CLOSED = "(?![\\p{L}\\p{M}])";
-/** Any ending that a language adds to a word. */
-const END = "[\\p{L}\\p{M}]*";
 
 export const BEDROOM = words(`
   bed-? ?rooms?, beds?, schlafzimmer, slaapkamers?, soveværelser?, sovrum${END}, soverom${END}, chambres?, habitaci[oó]n(?:es)?, dormit[oó]a?r${END}, recámaras?, quartos?, camer[ae](?: da letto)?, stanz[ae](?: da letto)?
   sypialni${END}, ložnic${END}, spáln${END}, spavać${END} sob${END}, spalnic${END}, hálószob${END}, hálós?, makuuhuone${END}, magamistoa${END}, miegam${END}, guļamistab${END}, dhoma${END} gjumi, dhom[eë]${END} gjumi
   yatak oda${END}, yatak odalı, od${END} razan${END}, y?stafell${END} wely, qol(?:ka)?(?: jiif)?${END}, phòng ngủ, kwarto, silid-tulugan, kamar tidur
   спал(?:ь|ен|н)${END}, спальн${END}, υπνοδωμ${END}, κρεβατοκ${END}, חדרי? שינה, غرف${END} نوم, [أا]وض${END} نوم, اتاق خواب, خواب${END}, بیڈ ?روم${END}, ژووری نووستن${END}
-  बेड ?रूम${END}, शयनकक्ष${END}, বেড ?রুম${END}, শোবার ঘর${END}, ਬੈ[ੱੰ]?ਡ ?ਰੂਮ${END}, બેડ ?રૂમ${END}, படுக்கையற${END}, పడక ?గద${END}, బెడ్ ?రూ${END}, መኝታ ክፍ${END}, ห้องนอน`);
-export const BEDROOM_SIGNS = "침실|방|寝室|部屋|卧室|臥室|睡房|房(?![租子价])|室";
+  ब[ेै]ड ?र[ूु]म${END}, शयनकक्ष${END}, सोने (?:का|के|वाला|वाले) कमर${END}, झोपण्याच${END} खोल${END}, सुत्ने कोठ${END}, বেড ?রুম${END}, শো(?:বার|য়ার|য়ার) ঘর${END}, ਬੈ[ੱੰ]?ਡ ?ਰੂਮ${END}, ਸੌਣ ਵਾਲ${END} ਕਮਰ${END}, બેડ ?રૂમ${END}, શયનખંડ${END}
+  படுக்கை(?:ய| அ)ற${END}, పడక ?గద${END}, బెడ్[ \u200c]?రూ${END}, ಮಲಗುವ ಕೋಣೆ${END}, ಬೆಡ್[ \u200c]?ರೂ${END}, കിടപ്പുമുറ${END}, ബെഡ്[ \u200c]?റൂ${END}, නිදන කාමර${END}, መኝታ (?:ክፍ|ቤት)${END}
+  magamistu${END}, спаваћ${END} соб${END}, спална соба, спални соби, y?stafell${END} g?wely, llofft${END}, habitacio(?:ns)?, sh?eomra${END} leapa, svefnherberg${END}, logel${END}, bilik tidur, (?:chumba|vyumba)(?: \\p{L}+)? [cv]ha? kulala, vyumba(?: \\p{L}+)? vya kulala, yataq ota${END}
+  ژووری (?:نووستن|نوستن|خەوتن|خەو)${END}, د خوب (?:خون|کوټ)${END}, سونے ک[اے] کمر${END}, საძინებ${END}, ննջ(?:ասենյակ|արան)${END}`);
+export const BEDROOM_SIGNS = "침실|방|寝室|ベッドルーム|部屋|卧室|臥室|睡房|房(?![租子价])|室|ห้องนอน";
 
 export const PERSON = words(`
   people, persons?, person(?:en|er|as|ne)?, personnes?, pessoas, persoane, adults?, os[oó]b${END}, lid[ií], ľud${END}, ljudi, žmon${END}, cilvēk${END}, inimes${END}, henkeä, henkilö${END}, fő(?:s|re|vel|nek)?, kişi${END}, veta, kes[aë], người, orang, tao, qof${END}
@@ -63,29 +66,49 @@ export const STOREYS = new RegExp(`${OPEN}(?:${STOREY})(?![\\p{L}\\p{M}\\d])`, "
 export const GROUND = new RegExp(`${OPEN}(?:${words(`
   ground floor, erdgeschoss, eg, parterre, hochparterre, rez[- ]de[- ]chaussée, rdc, planta baja, un bajo, piso bajo, r[eé]s[- ]do[- ]ch[aã]o, t[eé]rreo, pian ?terreno, piano terra, begane grond, parter${END}, zemin kat${END}, giriş kat${END}
   bottenvåning${END}, stueetage${END}, bottenplan, pohjakerro${END}, földszint${END}, přízem${END}, prízem${END}, prizem${END}, партер${END}, ισόγει${END}, ισογει${END}, קומת קרקע, (?:الطابق|الدور) الأرضي, (?:ال)?[أا]رضي, همکف, گراؤنڈ فلور
-  ग्राउंड फ़?्?लोर, भूतल, নিচ ?তলা${END}, নিচের তলা${END}, ਗਰਾਊਂਡ ਫਲੋਰ, ભોંયતળિ${END}, தரைத்தள${END}, tầng trệt, dabaqa (?:dhulka|hoose), kati${END} përdhes${END}, llawr gwaelod, qata erdê, نهۆمی زەمین${END}`)})${CLOSED}`, "iu");
+  ग्राउंड फ़?्?लोर, ग्राउन्ड फ़?्?लोर, भूतल, (?:निचली|नीचे की|नीचे वाली) म[ंँ]?ज़?़?िल, तळमजल${END}, भु[इई][ँं]?तल${END}, নিচ ?তলা${END}, নিচের তলা${END}, গ্রাউন্ড ফ্লোর, ਗਰਾਊ?ਂ?ਡ ਫ਼?ਲੋਰ, ਹੇਠਲੀ ਮੰਜ਼?ਿਲ, ભોંયતળિ${END}, ગ્રાઉન્ડ ફ્લોર, தரை(?:த்| )?தள${END}, గ్రౌండ్ ఫ్లోర్${END}, కింది అంతస్త${END}
+  ನೆಲ ?ಮಹಡ${END}, താഴത്തെ നില${END}, ഗ്രൗണ്ട് ഫ്ലോ${END}, බිම් (?:මහල|තට්ටු)${END}, ምድር ቤት${END}, መሬት (?:ላይ|ቤት), პირველ${END} სართულ${END}, առաջին հարկ${END}, գետնահարկ${END}, نچلی منزل, نهۆمی (?:زەمین|زەوی|خوارەوە)${END}, (?:ځمکنی|لاندې|لاندینی) پوړ
+  tầng trệt, dabaqa (?:dhulka|hoose), përdhes${END}, kati${END} përdhe, l?lawr gwaelod, qata (?:erd|jêr)${END}, birinci mərtəbə${END}, markplan${END}, gatuplan${END}, grunnplan${END}, bakkeplan${END}, gateplan${END}, stuelejlighed${END}, maantaso${END}, maan tasa${END}, katutaso${END}, pritličj${END}, призем(?:ље|љу|ен|ни|је|ие)${END}
+  planta baixa, baixos, bunurlár, urlár na talún, jarðhæð${END}, beheko (?:solairu|pisu)${END}, lantai (?:dasar|bawah|satu|1), tingkat bawah, aras bawah, ghorofa ya chini, sakafu ya chini, unang palapag`)})${CLOSED}|ชั้นล่าง|ชั้นหนึ่ง|ชั้น ?1(?!\\d)|底层|底層|地下[单單]位|住(?:喺|在)?地下(?![室鐵铁])`, "iu");
+/** Floors in languages for which code cannot tell how many flights lead up to them. */
+export const OTHER_STOREYS = new RegExp(`${OPEN}(?:${words(`
+  våning${END}, sprat${END}, спрат${END}, nadstropj${END}, кат(?:от|ови)?(?!\\p{L}), फ़?्?लोर, माल[ाे](?![\\p{L}\\p{M}]), मजल${END}, तल(?:्ल)?[ाे](?:मा|को|बाट|देखि|सम्म|मुनि)?(?![\\p{L}\\p{M}]), தள${END}, అంతస్త${END}, ಮಹಡ${END}, നില(?:യിൽ|യിലാ|യാണ്|കൾ|യും|യിലെ)?(?![\\p{L}\\p{M}]), තට්ටු${END}, මහල${END}, ፎቅ${END}, სართულ${END}, հարկ(?:ում|ի|ը|եր|երում)?(?!\\p{L}), [ובהל]?קומ(?:ה|ת)
+  mərtəbə${END}, نهۆم${END}, qat[ae]${END}, پوړ${END}, solairu${END}, pisu${END}, urlár${END}, hurlár, hæð${END}, palapag, lantai, tingkat, ghorofa${END}, lầu(?= ?\\d), (?<=(?:ail|trydydd|pedwerydd|un|dau) )lawr, (?<=(?:segon|tercer|quart|primer) )pis`)})|[二三四五六七八九十\\d] ?[樓楼层層]|ชั้น`, "iu");
 
 const STAIRS = words(`
   stairs, steps, treppen?, stufen, escaliers?, marches, (?<=(?<!\\p{L})(?:une?|aucune|seule|petite) )marche(?!\\p{L}), escaleras?, escadas?, scale, schod${END}, sch[uů]d${END}, trap(?:pen)?, trapp(?:or|er|a)?, portai${END}, lépcső${END}, stepenic${END}, stopnic${END}, laipt${END}, kāp${END}, trepp${END}, merdiven${END}, scări, scari
-  сход${END}, лестниц${END}, ступен${END}, стълб${END}, σκάλ${END}, σκαλ${END}, מדרגות, درج, سلالم, سلم, پله${END}, سیڑھ${END}, सीढ़?ि?${END}, সিঁড়ি${END}, ਪੌੜੀ${END}, દાદર${END}, படி${END}, cầu thang, jaranjaro${END}, shkall${END}, grisiau`);
-export const STAIRS_AT_ALL = new RegExp(`${OPEN}(?:${STAIRS})|계단|階段|楼梯|樓梯|บันได`, "iu");
+  сход${END}, лестниц${END}, ступен${END}, стълб${END}, стъпал${END}, степениц${END}, скали(?:те)?(?!\\p{L}), σκάλ${END}, σκαλ${END}, [ובהל]?מדרגות, (?:ال|ب|و)?درج(?!ة), (?:ال)?سلالم, (?:ال|ب)?سلم(?!\\p{L}), پله${END}, راه‌?پله${END}, سیڑھ${END}, زین[ېوه]${END}, پوړۍ
+  सीढ़?ि?${END}, सि[ँं]ढी${END}, भर[्\u200d]*याङ${END}, जिन[ाे]${END}, पाय(?:ऱ्|र्\u200d?)य${END}, সি[ঁ]?ড়ি${END}, সি[ঁ]?ড়ি${END}, ਪੌੜੀ${END}, દાદર${END}, સીડી${END}, પગથિય${END}, படி${END}, మెట్ల${END}, ಮೆಟ್ಟಿಲ${END}, പടി(?!ഞ്ഞാ)${END}, കോണിപ്പട${END}, ഗോവണ${END}, පඩි${END}, තරප්පු${END}, ደረጃ${END}
+  cầu thang, bậc thang, thang bộ, jaranjar${END}, shkall${END}, g?risiau, escalon(?:es)?, degraus?, gradin[io], trepte, basamak${END}, portaa${END}, rappus${END}, trepi${END}, stub(?:e|ama|išt${END})(?!\\p{L}), escales, gra[oó]ns, escaleiras?, chanzos?, staighr${END}, tröppu(?:r|m), eskailer${END}
+  tangga${END}, hagdan${END}, ngazi, derenc${END}, derince${END}, pêlekan${END}, pillə${END}, پلیکان${END}, پەیژ${END}, قادرم${END}, კიბე${END}, աստիճան${END}`);
+export const STAIRS_AT_ALL = new RegExp(`${OPEN}(?:${STAIRS})|계단|階段|楼梯|樓梯|台阶|台階|บันได`, "iu");
 
 export const LIFT = new RegExp(`${OPEN}(?:${words(`
   lif[tf]${END}, elevator${END}, aufzug${END}, aufzüge, fahrstuhl${END}, ascenseur, ascensor${END}, elevador, wind(?:a|y|ę|ą|zie), asansör${END}, asansor${END}, ashensor${END}, hiss${END}, heis${END}, výtah${END}, výťah${END}, dizal${END}, dvigal${END}, felvonó${END}, wiish${END}, thang máy
-  лифт${END}, ліфт${END}, асансьор${END}, ασανσ${END}, ανελκυστ${END}, מעלית, [وب]?(?:ال)?مصعد, [وب]?(?:ال)?[اأآ]سانسي?و?ر, لفٹ, लिफ़?्?ट${END}, লিফ${END}, ਲਿਫ਼?${END}, લિફ${END}, லிஃப்ட்${END}, లిఫ్ట్, ሊፍት, ئاسانس${END}`)})|엘리베이터|승강기|エレベーター|电梯|電梯|ลิฟต์`, "iu");
+  лифт${END}, ліфт${END}, асансьор${END}, ασανσ${END}, ανελκυστ${END}, [ובהלכ]?[ובהלכ]?מעלית, [وب]?(?:ال)?مصعد, [وب]?(?:ال)?[اأآ]سانسي?و?ر, لفٹ, لی?فټ, लिफ़?्?ट${END}, লিফ${END}, ਲਿਫ਼?${END}, લિફ${END}, லி(?:ஃப்|ப்)ட${END}, மின்தூக்கி${END}, లిఫ్ట${END}, ಲಿಫ್ಟ${END}, ലിഫ്റ്റ${END}, ලිෆ්ට${END}, විදුලි සෝපාන${END}, ሊፍት${END}, አሳንሰር${END}
+  ئاسانس${END}, مەسعەد, ლიფტ${END}, վերելակ${END}, lif, ardaitheoir${END}, igogailu${END}, lyftu`)})|엘리베이터|승강기|엘베|エレベータ|电梯|電梯|升降機|升降机|𨋢|ลิฟ[ตท]์`, "iu");
 
 export const GARDEN = new RegExp(`${OPEN}(?:${words(`
   gardens?, garten, gärten, jardins?, jard[ií]n${END}, jardim, quintal, giardin${END}, tuin, trädgård${END}, hage, (?:med|egen|en|lille|stor|uden|og|eller) have, puutarha${END}, ogr[oó]d${END}, zahrad${END}, záhrad${END}, vrt${END}, kert${END}, gr[aă]din${END}, bahçe${END}, sod${END}, dārz${END}, aed${END}, beer${END}, kopsht${END}, baxçe, gardd, vườn
-  сад(?!и)${END}, градин${END}, κήπο${END}, κηπο${END}, גינה, حديقة, باغ${END}, बगीच${END}, বাগান${END}, ਬਗੀਚ${END}, ਬਾਗ${END}, બગીચ${END}, தோட்ட${END}`)})${CLOSED}|정원|마당|庭|花园|花園`, "iu");
+  сад(?!и(?!к))${END}, градин${END}, башт${END}, κήπο${END}, κηπο${END}, κηπάκι${END}, גינה, גן(?= קטן), (?:ال|ب)?حديق[ةه], (?:ال|ب)?جنينة, باغ${END}, باخچ${END}, बगीच${END}, बग[ै]?[ँं]च${END}, बाग${END}, गार्डन${END}, लॉन, करेसाबारी, বাগান${END}, ਬਗੀਚ${END}, ਬਾਗ${END}, ਗਾਰਡਨ, બગીચ${END}, બાગ${END}, ગાર્ડન${END}
+  தோட்ட${END}, తోట${END}, గార్డెన్, ತೋಟ${END}, ಉದ್ಯಾನ${END}, (?:പൂന്)?തോട്ട${END}, ഗാർഡ${END}, (?:ගෙ)?වත්ත${END}, የ?አትክልት ቦታ${END}, ጓሮ${END}, ბაღ${END}, այգ${END}, պարտեզ${END}
+  gartens, gärtchen, tuin(?:tje|en), haven(?!['’]t), hagen, aia(?:ga|s|ta)?, (?:ng)?ardd, gerddi, jard[ií], jardinet, xard[ií]n${END}, gh?air[dD]ín${END}, garð${END}, lorategi${END}, bağça${END}, baxç${END}, bax(?:ek|ekî)?, bustani, hardin, halamanan, kebun${END}
+  (?<=(?:ada|punya|dengan|tanpa|sebuah|mau|perlu|butuh|dan|atau|ingin|memiliki|mempunyai) )taman, taman(?= (?:kecil|sendiri|belakang|atau|dan)(?!\\p{L}))`)})${CLOSED}|정원|마당|庭|花园|花園|สวน`, "iu");
 export const BALCONY = new RegExp(`${OPEN}(?:${words(`
   balcon${END}, balcón, balc[oõ]n?es, balk[oó]n${END}, balkong${END}, altan${END}, varanda${END}, veranda${END}, terra[sz]${END}, parveke${END}, erkély${END}, ban công
-  балкон${END}, μπαλκ${END}, מרפסת, شرف[ةه], بلكون[ةه], بالکن${END}, बा?ल्?कनी${END}, বারান্দা${END}, ਬਾਲਕ${END}, બાલ્ક${END}, பால்கனி${END}`)})${CLOSED}|발코니|베란다|ベランダ|バルコニー|阳台|陽台`, "iu");
+  балкон${END}, терас${END}, террас${END}, лодж[иі]${END}, μπαλκ${END}, βεράντ${END}, ταράτσ${END}, מרפסת, (?:ال|ب)?شرف[ةه], (?:ال|ب)?بلكون(?:[ةه]|ات)?, تراس, بالکن${END}, بالکون${END}, برنډه, ب[ەا]ڵکۆن${END}, बा?ल्?कनी${END}, बाल्कोनी${END}, बार्दली${END}, कौसी${END}, छज्ज${END}, गॅलरी${END}
+  বারান্দা${END}, ব্যালকনি${END}, ব্যালকনি${END}, ਬਾਲਕ${END}, બાલ્ક${END}, ગેલેરી${END}, பால்கனி${END}, బాల్కనీ${END}, బాల్కనీ${END}, ಬಾಲ್ಕನಿ${END}, ബാൽക്കണ${END}, බැල්කනි${END}, በረንዳ${END}, ባልኮኒ${END}, აივ[ა]?ნ${END}, պատշգամբ${END}
+  loggia, (?:dach|dak)terra[sz]${END}, teras${END}, terraco, taras(?:u|em|ie|y)?, sacadas?, parvek${END}, rõdu(?:ga|l|d)?, ballkon${END}, verand[ae]${END}, tarrac${END}, falconi, balco, bh?alcóin${END}, svalir, svölum, balkoi${END}, balakoon${END}, b[ae]randa, roshani, baraza, eyvan${END}, eywan${END}, sân thượng`)})${CLOSED}|발코니|베란다|테라스|ベランダ|バルコニー|テラス|阳台|陽台|露台|ระเบียง`, "iu");
 
 export const ANYWHERE = new RegExp(`(?:${words(`
   any (?:area|part|where), n['’]importe (?:quel|où), peu importe, indifferent[ei]?, da igual, cualquier${END}, tanto faz, tanto (?:me|nos) faz, qualquer${END}, qualunque, qualsiasi, egal, wszystko jedno, orice, oriunde, fark etmez, farketmez, olursa olsun, koi bhi, bet kur${END}, bárhol, mindegy
   не має значення, значення не має, неважно, не важно, вс[её] равно, все одно, все едно, οπουδήποτε, οπουδηποτε, אין העדפה, לא משנה, لا يهم, أي منطقة, فرقی نمی, کوئی بھی, कोई भी, যেকোনো, যে কোনো, ਕੋਈ ਵੀ, કોઈ પણ, எந்த${END}
-  مهما كان${END}, [أا]ي طابق, 상관 ?없, 아무 ?데나, 아무 ?층, 어디든, どこでも, 都可以, 都行, 无所谓, 無所謂, đâu cũng được`)})`, "iu");
-export const AREA = /area|part of|quartier|zon[ae]|barrio|bairro|viertel|gegend|stadtteil|dzielnic|okolic|cartier|mahalle|semt|rajon|kerület|alue|område|район|квартал|περιοχ|πόλη|πολη|אזור|منطقة|منطقه|محله|علاق|इलाक|এলাকা|ਇਲਾਕ|વિસ્તાર|பகுதி|지역|동네|地区|地區|区域|エリア|khu/iu;
+  مهما كان${END}, [أا]ي طابق, 상관 ?없, 아무 ?데나, 아무 ?층, 어디든, どこでも, 都可以, 都行, 无所谓, 無所謂, đâu cũng được
+  überall, spielt keine Rolle, donde sea, en cualquier, ovunque, maakt niet uit, waar dan ook, gdziekolwiek, wszędzie, bez znaczenia, obojętn${END}, indiferent, nu contează, neresi olursa, her yer, som helst, ingen roll, lige meget, ligegyldigt, samme hvor, missä tahansa, mikä tahansa, aivan sama, ihan sama
+  ükskõik, vienalga, nesvarbu, kdekoli${END}, jakákoli${END}, je mi to jedno, je nám to jedno, kdekoľvek, ktorákoľvek, bilo gdje, bilo koji, bilo koj[ae], svejedno, vseeno, kjerkoli, катерикол${END}, било кој${END}, било где, свеједно, bármelyik, akárhol, kudo, çdo zonë, s['’]ka rëndësi, nuk ka rëndësi, unrhyw, dim ots, áit ar bith, is cuma
+  fərqi yoxdur, hər hansı, ferq nake, li ku derê, هەر شوێن${END}, هەر ناوچ${END}, گرنگ نییە, בכל מקום, כל אזור, في أي مكان, أي مكان, هر جا, هرجا, کہیں بھی, कहीं भी, कुठेही, कोणत्याही, कोणताही, जहाँ पनि, कुनै पनि, কোথাও, যেখানেই, ਕਿਤੇ ਵੀ, ગમે ત્યાં, எங்க${END}, ఎక్కడైనా, ఏ ప్రాంత${END}, ಎಲ್ಲಿಯಾದರೂ, ಯಾವ ಪ್ರದೇಶ${END}, എവിടെ${END}, ഏത് (?:സ്ഥല|ഏരിയ|ഭാഗ)${END}, ඕනෑම, የትም, ማንኛውም
+  ნებისმიერ${END}, სულ ერთია, ցանկացած, կապ չունի, միևնույնն? է, di mana saja, mana saja, popote, yoyote, lolote, kahit saan, kahit alin, meel kasta, xaafad kasta, อะไรก็ได้, ที่ไหนก็ได้`)})`, "iu");
+export const AREA = /area|part of|quartier|zon[ae]|zonë|barrio|bairro|viertel|gegend|stadtteil|dzielnic|okolic|cartier|mahalle|semt|rajon|kerület|környék|alue|område|buurt|wijk|čtvrt|štvrt|oblast|naselj|četvrt|soseska|ardal|ceantar|kawasan|daerah|eneo|xaafad|lugar|taxê?|ərazi|район|квартал|област|насељ|област|περιοχ|πόλη|πολη|אזור|منطقة|منطقه|محله|علاق|ناوچ|इलाक|भाग|परिसर|ठाउँ|এলাকা|ਇਲਾਕ|વિસ્તાર|பகுதி|ప్రాంత|ಪ್ರದೇಶ|സ്ഥല|ഏരിയ|ප්‍රදේශ|ሰፈር|አካባቢ|უბან|თაղամաս|지역|동네|地区|地區|区域|區|エリア|khu|ย่าน/iu;
 
 /** Something is above the ground floor: "dos plantas por encima de la planta baja". */
 export const ABOVE = new RegExp(words(`
@@ -103,7 +126,9 @@ export const ROOM = new RegExp(`${OPEN}(?:${words(`
 /** Something outside, whatever it is. */
 export const OUTSIDE = new RegExp(`${OPEN}(?:${words(`
   outdoors?, outside, patio, yard, courtyard, roof, green, extérieur${END}, dehors, exterior, aire libre, draußen, freisitz, außen${END}, hof, fuori, esterno, cortile, buiten${END}, zewnątrz, podwór${END}, afară, curte${END}, dışarı${END}, avlu, ulkona, piha${END}, venku, dvor${END}, udvar${END}, kiem${END}
-  двор${END}, двір${END}, подвір${END}, αυλή${END}, αυλη${END}, חצר, حوش, فناء, حیاط${END}, صحن, आँगन, आंगन, উঠান`)})|야외|외부|室外|院子`, "iu");
+  двор${END}, двір${END}, подвір${END}, αυλή${END}, αυλη${END}, αυλούλ${END}, חצר, حوش, فناء, (?:ال)?ساح[ةه], حیاط${END}, صحن, انګړ, حویلۍ, حەوش${END}, आँगन, आंगन, अंगण${END}, উঠান, উঠোন, ਵਿਹੜ${END}, આંગણ${END}, முற்ற${END}, పెరడ${END}, ಅಂಗಳ${END}, മുറ്റ${END}, මිදුල${END}, ግቢ${END}, ეზო${END}, բակ${END}
+  (?:innen|hinter)hof, cour(?!\\p{L}), binnenplaats${END}, innergård${END}, bakgård${END}, uteplats${END}, uteplass${END}, gårdhave${END}, gårdsplads${END}, gårdsrom${END}, takapih${END}, hoov${END}, pagalm${END}, dvůr, oborr${END}, iard, buarth, ch?lós(?!\\p{L}), verönd, bakgarð${END}
+  halaman(?! web| ini), laman(?! web), bakuran, uwanja, barxad${END}, daarad${END}, hewş${END}, həyət${END}, sân (?:sau|trước|nhỏ|vườn|riêng|chơi)`)})|야외|외부|室外|院子|庭院|天井|ลานบ้าน|สนามหญ้า`, "iu");
 /** Words about who lives there. */
 export const FAMILY = new RegExp(`${OPEN}(?:${words(`
   us, me, alone, famil${END}, child${END}, kids?, bab(?:y|ies), toddlers?, sons?, daughters?, wife, husband, partner${END}, mum, mom, mother, dad, father, parents?, brothers?, sisters?, flatmates?, couple, gran, nan, single
@@ -116,7 +141,24 @@ export const FAMILY = new RegExp(`${OPEN}(?:${words(`
   дет${END}, діт${END}, дит${END}, муж${END}, чолов${END}, жен${END}, дружин${END}, син${END}, сын${END}, доч${END}, доньк${END}, деца, παιδ${END}, γυναίκ${END}, άντρ${END}, ילד${END}, أولاد${END}, أطفال${END}, زوج${END}, ابن${END}, بچ${END}, همسر${END}, بیٹ${END}, बच्च${END}, पत्नी, पति, बेट${END}, ছেলে${END}, মেয়ে${END}, বাচ্চ${END}, carruur${END}`)})${CLOSED}|아이|남편|아내|아들|딸|혼자|子供|子ども|夫|妻|孩子|老公|老婆|先生|太太`, "iu");
 /** Words about time that name no month: "after Christmas", "next month", "in zwei Wochen". */
 export const TIME = new RegExp(`${OPEN}(?:${words(`
-  weeks?, months?, spring, summer, autumn, winter, christmas, easter, new year, tomorrow, woche${END}, monat${END}, frühling, frühjahr, sommer${END}, herbst, weihnacht${END}, ostern, semaines?, mois, printemps, été, automne, hiver, noël, pâques
-  semanas?, mes(?:es)?, primavera, verano, otoño, invierno, navidad${END}, m[eê]s, verão, outono, natal, settiman${END}, mes[ei], estate, autunno, natale, pasqua, weken, maand${END}, lente, zomer, herfst, kerst${END}, tygod${END}, miesi${END}, wiosn${END}, lat(?:o|em|a), jesien${END}, świ[eę]t${END}
-  săptăm${END}, lun[aăi]${END}, primăvar${END}, var[aăi], toamn${END}, hafta${END}, ay${END}, yaz${END}, kış${END}, bahar${END}, veck${END}, månad${END}, sommar${END}, uke${END}, måned${END}, viik${END}, kuukau${END}, kesä${END}, syksy${END}, joul${END}
-  недел${END}, тиж${END}, месяц${END}, місяц${END}, весн${END}, лет${END}, літ${END}, осен${END}, осін${END}, зим${END}, εβδομ${END}, μήν${END}, άνοιξη, καλοκαίρι, חודש, שבוע, قיץ, شهر${END}, [أا]سبوع${END}, صيف, شتاء, ماه${END}, هفته${END}, تابستان, बहार, महीन${END}, हफ़्त${END}, গ্রীষ্ম${END}, মাস${END}`.replace("قיץ, ", ""))})|개월|다음 ?달|[春夏秋冬]|个月|個月|ヶ月|か月|来月|下个月`, "iu");
+  weeks?, fortnight, months?, spring, summer, autumn, winter, christmas, easter, new year, tomorrow, woche${END}, monat${END}, frühling, frühjahr, sommer${END}, herbst, weihnacht${END}, ostern, neujahr, semaines?, quinzaine, mois, printemps, été, automne, hiver, noël, pâques
+  semanas?, quincena, quinzena, mes(?:es)?, primavera, verano, otoño, invierno, navidad${END}, m[eê]s, verão, verán, outono, natal, settiman${END}, setman${END}, mes[ei], estate, estiu, autunno, tardor, inverno, hivern, natale, nadal, pasqua, weken, maand${END}, lente, zomer, herfst, kerst${END}
+  tygod${END}, miesi${END}, wiosn${END}, lat(?:o|em|a), jesien${END}, świ[eę]t${END}, zim(?:a|ą|y|ie|ę|ě|u|i|o|ou)(?!\\p{L}), týd(?:en|n${END}), týžd${END}, měsíc${END}, mesiac${END}, (?<=(?:na|do|od) )jar[aeou]?(?!\\p{L}), let(?:o|e|u|em|om)(?!\\p{L}), podzim${END}, jese[nň]${END}, vánoc${END}, vianoc${END}, velikono${END}, veľk\\p{L}+ noc${END}
+  tjed(?:an|n${END}), mj?esec${END}, prolj?eć${END}, ljet(?:o|a|u|om)(?!\\p{L}), boži[ćč]${END}, nov(?:a|e|u|i|o) (?:godin|leto)${END}, teden${END}, tedn${END}, s?pomlad${END}, polet(?:i|ja|je|u)(?!\\p{L}), pozimi, nedel${END}, m[ēė]nes${END}, mēneš${END}, nākammēnes, pavasar${END}, vasar${END}, ruden${END}, ziem(?:a|u|as|os|oje|ai)(?!\\p{L}), ziemassvētk${END}, savait${END}, kalėd${END}
+  săptăm${END}, lun[aăi]${END}, primăvar${END}, var[aăi], toamn${END}, iarn${END}, crăciun${END}, (?:de|după|la) pa[sș]ti, hafta${END}, həft${END}, ay${END}, yaz${END}, yay(?:da|ın)(?!\\p{L}), kış${END}, qış${END}, bahar${END}, (?:ilk|son)bahar${END}, payız${END}, y[ıi]lbaş${END}, bayram${END}, novruz${END}
+  veck${END}, månad${END}, sommar${END}, uke${END}, uge(?:r|n|rs)?(?!\\p{L}), måned${END}, (?:till|om|på|til) våren, (?:i|till|på|under) höst(?:en)?(?!\\p{L}), høst${END}, forår${END}, efterår${END}, vinter${END}, jul(?:en|a)?(?!\\p{L}), viik${END}, kuukau${END}, (?:ensi|tässä) kuu${END}, kevä${END}, kesä${END}, syksy${END}, talv${END}, joul${END}
+  (?:järgmis\\p{L}+|kahe|ühe|paari|selle) kuu${END}, nädal${END}, kevad${END}, suv(?:el|eks|i|e)(?!\\p{L}), sügis${END}, jõul${END}, mánuð${END}, mánað${END}, vik(?:u|ur|na|um)(?!\\p{L}), í vor, vorið, sumar(?:ið|s|inu)?(?!\\p{L}), haust(?:ið|i|s|inu)?(?!\\p{L}), vet(?:ur|r)${END}, jól(?:in|a|um)?(?!\\p{L})
+  hónap${END}, (?<=(?:jövő|ezen a|két|pár|három) )h[ée]t${END}, h[ée]t(?= múlva), tavas[sz]${END}, nyár${END}, őssz?el, ősz(?:re|ig)(?!\\p{L}), télen, télre, karácsony${END}, húsvét${END}, muaj${END}, jav(?:ë|a|ës|ësh|ën)(?!\\p{L}), pranver${END}, (?<=(?:këtë|në|gjatë|pas) )ver(?:ë|ës|ën)(?!\\p{L}), vjesht${END}, dim(?:ër|ri)${END}, vitit? (?:të|e) ri
+  (?:mis|fis) nesaf, [pb]h?ythefnos, wythnos${END}, g?wanwyn, haf(?!\\p{L}), hydref, g?aeaf, nadolig, mhí(?!\\p{L}), s[eh]?eachtain${END}, sheachtain${END}, earrach, sh?amhradh, fh?ómhar, gh?eimhreadh, hilabete${END}, hilean, aste(?:tan|an|buru\\p{L}+)(?!\\p{L}), udaberri${END}, uda(?:n|ren|rako)(?!\\p{L}), udazken${END}, negu(?:an|ko|ra)(?!\\p{L}), gabon${END}
+  meh(?:a|ê|an)(?!\\p{L}), hefte(?:y\\p{L}+)?(?!\\p{L}), bihar${END}, havîn(?:a|ê|an)?(?!\\p{L}), payîz${END}, zivistan${END}, newroz${END}, bulan(?= (?:depan|ini|lagi|hadapan|januari|februari)), minggu, musim${END}, lebaran, (?:hari|selepas|lepas) raya, tahun (?:depan|baru), mwezi, miezi, wiki(?! ?pedia), majira, vuli, kiangazi, masika, krismasi, pasaka
+  bisha, bilood, toddobaad${END}, isbuuc${END}, gu['’]ga, xagaa${END}, dayr(?:ta)?(?!\\p{L}), jiilaal${END}, ciidd${END}, buwan, linggo, tag-?(?:init|ulan|lamig|araw), tagsibol, taglagas, pasko, bagong taon, tháng (?:sau|tới|này|trước), tuần, mùa (?:xuân|hè|hạ|thu|đông), tết, giáng sinh
+  недел${END}, недељ${END}, тиж${END}, месяц${END}, місяц${END}, месец${END}, седмиц${END}, весн${END}, навесні, пролет${END}, пролећ${END}, лет${END}, літ${END}, влітку, лят[оа]${END}, осен${END}, осін${END}, восени, наесен, јесен${END}, зим${END}, взимку, назима, нов\\p{L}\\p{L}?\\p{L}? (?:год|рок|рік|годин)${END}, рождеств${END}, різдв${END}, колед${END}, божић${END}, пасх${END}, великод${END}
+  εβδομ${END}, μήν${END}, άνοιξη, καλοκαίρι${END}, φθινόπωρ${END}, χειμών${END}, χριστούγενν${END}, χριστουγέννων, πάσχα, [ובהלמש]?[ובהל]?(?:חודש|שבוע|אביב|קיץ|סתיו|חורף|פסח|חגים|חנוכה)${END}, ראש השנה
+  (?:ال|ب|بال|لل)?(?:شهر|[أا]شهر|[أا]سبوع|[أا]سابيع|ربيع|صيف|خريف|شتا)${END}, (?:ال)?ع[يی]د(?!\\p{L}), رمضان, ر[أا]س السنة, ماه${END}, هفته${END}, بهار, بہار, تابست[او]ن, پاییز, زمست[او]ن, نوروز, سال (?:نو|آینده|دیگه), مہین${END}, ہفت${END}, گرمیوں, سردیوں, خزاں, (?:اگلے|نئے) سال
+  مانگ${END}, هەفت${END}, بەهار${END}, هاوین${END}, پایز${END}, زستان${END}, نەورۆز${END}, جەژن${END}, میاشت${END}, اونۍ, اونیو, پسرلي, دوبي, اوړي, په مني, ژمي, اختر
+  बहार, मह[ीि]न${END}, हफ़?्?त${END}, हप्ता${END}, सप्ताह${END}, आठवड${END}, वस[ंन]्?त${END}, गर्मियों, गर्मीमा, उन्हाळ${END}, पावसाळ${END}, हिवाळ${END}, पतझड़, शरद${END}, सर्दियों, जाडो${END}, द[ीि]वा[लळ]ी${END}, दस[ैे]ं${END}, दशैं${END}, तिहार${END}, होली, ईद, (?:नए|अगले) साल, नवीन वर्ष, नयाँ वर्ष
+  গ্রীষ্ম${END}, মাস${END}, সপ্তাহ${END}, বসন্ত${END}, গরমে${END}, শর[ৎত]${END}, শীত(?:ে|কাল)${END}, ঈদ${END}, প[ূু]জ${END}, (?:নতুন|আগামী) বছর, ਮਹੀਨ${END}, ਹਫ਼?ਤ${END}, ਬਸੰਤ, ਗਰਮੀਆਂ, ਸਰਦੀਆਂ, ਪਤਝੜ, ਵਿਸਾਖੀ, ਦ[ੀਿ]ਵਾਲੀ, ਨਵੇਂ ਸਾਲ, મહિન${END}, અઠવાડિ${END}, વસંત${END}, ઉનાળ${END}, શિયાળ${END}, ચોમાસ${END}, પાનખર${END}, દિવાળી${END}, નવરાત્રિ
+  மாத(?!ிர)${END}, வார(?:ம்|த்|ங்)${END}, கோடை${END}, குளிர்கால${END}, மழைக்கால${END}, இலையுதிர்${END}, வசந்த${END}, பொங்கல${END}, தீபாவளி${END}, புத்தாண்டு${END}, నెల${END}, వార(?:ం|ా)${END}, వేసవి${END}, చలికాల${END}, వర్షాకాల${END}, వసంత${END}, శరదృతు${END}, సంక్రాంతి${END}, దసరా${END}, దీపావళి${END}, ఉగాది${END}
+  ತಿಂಗಳ${END}, ವಾರ${END}, ಬೇಸಿಗೆ${END}, ಚಳಿಗಾಲ${END}, ಮಳೆಗಾಲ${END}, ವಸಂತ${END}, ದೀಪಾವಳಿ${END}, ಯುಗಾದಿ${END}, മാസ(?!്)${END}, [\\p{L}\\p{M}]*ആഴ്ച${END}, [\\p{L}\\p{M}]+ാഴ്ച${END}, വേന[ൽല]${END}, ശൈത്യ${END}, മഴക്കാല${END}, വസന്ത${END}, ഓണ(?:ം|ത്ത)${END}, വിഷു${END}, මාස${END}, සති${END}, වසන්ත${END}, ගිම්හාන${END}, ශීත${END}, අවුරුද්ද${END}, නත්තල${END}
+  [በከለየእ]?(?:ወር|ሳምንት|በጋ|ክረምት|መኸር|ፀደይ|ፋሲካ|ገና|መስከረም|ጥቅምት|ኅዳር|ህዳር|ታኅሣሥ|ታህሳስ|የካቲት|መጋቢት|ሚያዝያ|ግንቦት|ሰኔ|ሐምሌ|ነሐሴ)${END}, თვე${END}, კვირ${END}, გაზაფხულ${END}, ზაფხულ${END}, შემოდგომ${END}, ზამთ${END}, ახალი წლ${END}, შობ${END}, ամիս${END}, ամս${END}, շաբաթ${END}, գարնան${END}, գարուն, ամռ${END}, ամառ${END}, աշն${END}, աշուն, ձմռ${END}, ձմեռ${END}, նոր տար${END}`)
+})|개월|(?:다음|이번|내|한|두) ?달|\\d ?주(?! ?일에)|주 ?(?:안에|뒤|후|내|전)|봄(?:에|부터|까지)|여름|가을|겨울|설날|설 (?:전|후|지나|쇠)|추석|연말|내년|올해|새해|[春夏秋冬]|[个個ヶか箇]月|来月|來月|下个月|下個月|週間|周内|周后|下周|下週|礼拜|禮拜|星期|过年|過年|春节|春節|圣诞|聖誕|年底|年初|明年|来年|正月|年明け|年末|เดือน|สัปดาห์|อาทิตย์|ฤดู|หน้า(?:ร้อน|หนาว|ฝน)|ปีใหม่|ปีหน้า|สงกรานต์`, "iu");

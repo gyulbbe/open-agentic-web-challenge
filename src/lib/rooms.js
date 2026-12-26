@@ -5,7 +5,11 @@
 import { plainDigits } from "./numbers.js";
 
 /** One room for everything. */
-const STUDIO = "studio(?! space)|bed-?sit(?:ter)?|estudio|est[úu]dio|monoambiente|kitnete?|quitinete|gar[sz]on\\p{L}*|stüdyo|kawaler\\p{L}+|hybel|студи[яюией]\\p{L}*|στούντιο|γκαρσονιέρα|원룸|스튜디오|ワンルーム|استوديو|ستوديو|स्टूडियो|স্টুডিও";
+const STUDIO = [
+  "studio(?! space)|bed-?sit(?:ter)?|estudio|est[úu]dio|estudi(?!\\p{L})|monoambiente|kitnete?|quitinete|gar[sz][oó]n\\p{L}*|st[üuûú]dyo|studi[yj]\\p{L}*|st[úu]di[óo]|stúdíó|stiúideo|stiwdio|istuudiyo|stuudio\\p{L}*|ühetoali\\p{L}*|vienistab\\p{L}*|vieno kambario|kawaler\\p{L}+|hybel|(?<=(?:min|vår|liten) )etta|enrummar\\p{L}*",
+  "студ[иі][яюиейїі]\\p{L}*|гостинк\\p{L}+|гарсо[нњ]\\p{L}+|боксониер\\p{L}+|στούντιο|γκαρσονιέρα|სტუდიო|ստուդիո|סטודיו|דירת חדר(?! שינה)|ا?ستوديو|استودیو|سوئیت|ا?سٹوڈیو|سټوډیو|ستۆدیۆ",
+  "स्ट[ुू]डि[यओ]ो?|वन आर ?के|স্টুডিও|ਸਟੂਡੀਓ|સ્ટુડિયો|ஸ்டுடியோ|స్టూడియో|ಸ್ಟುಡಿಯೋ|സ്റ്റുഡിയോ|ස්ටූඩියෝ|ስቱዲዮ|원룸|스튜디오|ワンルーム|单间|單間|开间|開間|開放式(?!廚|厨)|劏房|(?:ห้อง)?สตูดิโอ",
+].join("|");
 
 /** "Um T2" has two bedrooms in Lisbon. "Un T2" has one in Lyon, and a language model knows which is which. */
 const PORTUGAL = /(?<!\p{L})[tf][0-6](?![\p{L}\d])/iu;

@@ -31,6 +31,10 @@ function countOf(words) {
   return sum;
 }
 
+/** The amounts from twenty up that a text has in English words, such as "six hundred and eleven", and where they stand. */
+export const amountsInWords = (text) => (/ty\b|hundred|thousand/i.test(text) ? [...text.matchAll(new RegExp(`\\b${NUMBER}\\b`, "gi"))] : [])
+  .filter(({ index, 0: words }) => /ty\b|hundred|thousand/i.test(words) && !/^(?: and)? (?:something|odd)\b/i.test(text.slice(index + words.length))).map(({ index, 0: words }) => ({ amount: countOf(words), start: index, end: index + words.length }));
+
 /** A day as YYYY-MM-DD, or a whole month as YYYY-MM. The town lives in 2027. */
 function dateOf(day, name, year = "2027") {
   const month = MONTHS.findIndex((one) => one.startsWith(name.toLowerCase().slice(0, 3))) + 1;
@@ -60,7 +64,7 @@ const RULES = [
   [/[\u2018\u2019\u201a\u02bc`´]/g, "'"], [/[\u2010-\u2015]/g, "-"], [/(?<=\d)[,.](?=\d{3}(?!\d))/g, ""], [/([a-z])(?=(?:Rent|Beds?|Stairs|Lift|Area)\b)/g, (one) => `${one} `],
   [/(?<!\b(?:says?|said|pets?|answer(?:ed)?|is|was|,|a) )\bno\.(?= ?\d(?! ?-?(?:bed|b\/?r|double|flight))| is\b)/gi, "number"],
   // How people type.
-  word("im", "I'm"), word("ive", "I've"), word("(?:id)(?= (?:like|love|need|want|prefer|take|be|pay|go))", "I'd"), word("weve", "we've"), word("theres|thers", "there's"), word("its(?! own)", "it's"), word("(do|does|did|ca|wo|is|are|have|has|could|would|should|ai)nt", (_, verb) => `${verb}n't`), word("dnt", "don't"), word("jst", "just"), word("cannot|can not", "can't"), word("dinnae", "don't"), word("willnae", "won't"), word("nae", "no"), word("(can|did|is|was|have|has|could|would|does)nae", (_, verb) => `${verb.replace(/can/i, "ca")}n't`),
+  word("im", "I'm"), word("ive", "I've"), word("(?:id)(?= (?:like|love|need|want|prefer|take|be|pay|go))", "I'd"), word("weve", "we've"), word("theres|thers", "there's"), word("(that|what|he|she|who|where)s", (_, who) => `${who}'s`), word("its(?! own)", "it's"), word("(do|does|did|ca|wo|is|are|have|has|could|would|should|ai)nt", (_, verb) => `${verb}n't`), word("dnt", "don't"), word("jst", "just"), word("cannot|can not", "can't"), word("dinnae", "don't"), word("willnae", "won't"), word("nae", "no"), word("(can|did|is|was|have|has|could|would|does)nae", (_, verb) => `${verb.replace(/can/i, "ca")}n't`),
   [/(?<!\b(?:we|you|they|there|who|which|that) )\bwere (?=(?:\w+ing|in an?|on the|after)\b)|(?<=(?:^|[.,;!?\n]) ?(?:(?:and|but|so|as|cos|because|since) )?)\bwere (?=(?:now |all |just )?(?:[2-9]|two|three|four|five|six|seven|eight|nine)\b)/gi, "we're "],
   [/ ?& ?| \+ ?|(?<=\w)\+(?=\w)| 'n'? | n /gi, " and "], [/\bw\/o\b ?/gi, "without "], [/\bw\/ ?/gi, "with "], [/>= ?/g, "at least "], [/<= ?/g, "up to "],
   // How people talk, and how they fill in a form.

@@ -3,12 +3,13 @@
 // in the languages that this site knows. What it cannot find there is still dropped.
 
 import { countPattern } from "./counts.js";
-import { ABOVE, ANYWHERE, AREA, BALCONY, bare, BEDROOM, BEDROOM_SIGNS, CLOSED, FAMILY, FLIGHT, FLIGHT_SIGNS, FLOORS_FROM_THE_GROUND, GARDEN, GROUND, LIFT, NO_MATTER, OPEN, ORDINALS, OUTSIDE, PERSON, PERSON_SIGNS, RELIES, ROOM, STAIRS_AT_ALL, STOREY, STOREYS, TIME } from "./home-words.js";
+import { ABOVE, ANYWHERE, AREA, BALCONY, bare, BEDROOM, BEDROOM_SIGNS, CLOSED, FAMILY, FLIGHT, FLIGHT_SIGNS, FLOORS_FROM_THE_GROUND, GARDEN, GROUND, LIFT, NO_MATTER, OPEN, ORDINALS, OTHER_STOREYS, OUTSIDE, PERSON, PERSON_SIGNS, RELIES, ROOM, STAIRS_AT_ALL, STOREY, STOREYS, TIME } from "./home-words.js";
 import { languageOf } from "./language.js";
 import { dayBefore, fromOrUntil, monthDay, namesOneMonth } from "./months.js";
 import { saysNot } from "./not.js";
 import { plainDigits } from "./numbers.js";
 import { aboutPermission, forbids, petsIn } from "./pets.js";
+import { remember } from "./remember.js";
 import { rentsIn } from "./rents.js";
 import { bedroomsIn, namesBedrooms } from "./rooms.js";
 import { around, halvesOf, partsOf } from "./sentences.js";
@@ -180,10 +181,10 @@ const FLOOR = new RegExp(`${OPEN}(?:${FLIGHT}|${STOREY})${CLOSED}|${FLIGHT_SIGNS
 const SINCE = /(?<!\p{L})(?:since|seit|depuis|sinds|sedan|siden) /iu;
 const says = (...patterns) => (part) => { const plain = bare(plainDigits(part)); return patterns.some((one) => stands(one, plain)); };
 /** Whether the words of a part of a sentence name a topic at all. */
-const NAMES = {
+const NAMES = Object.fromEntries(Object.entries({
   beds: (part) => says(COUNTED.bedrooms.things, ROOM)(part) || namesBedrooms(part) || bedroomsIn(part).length > 0,
   people: says(COUNTED.people.things, FAMILY),
-  stairs: says(FLOOR, GROUND, STAIRS_AT_ALL, LIFT, ...FLOORS_FROM_THE_GROUND),
+  stairs: says(FLOOR, OTHER_STOREYS, GROUND, STAIRS_AT_ALL, LIFT, ...FLOORS_FROM_THE_GROUND),
   lift: says(LIFT),
   outdoor: says(GARDEN, BALCONY, OUTSIDE),
   pets: (part) => petsIn(part) !== undefined,
@@ -191,11 +192,11 @@ const NAMES = {
   areas: says(AREA, ANYWHERE),
   // "Haftada 120" is a rent by the week.
   date: (part) => (monthDay(part) !== undefined || (says(TIME, /(?<!\d)\d{1,2}[./]\d{1,2}(?!\d)|\d{4}-\d\d/)(part) && !rentsIn(part).length)) && !SINCE.test(part),
-};
+}).map(([topic, names]) => [topic, remember(names)]));
 /** Topics with a number. */
 const HOW_MANY = ["beds", "stairs", "people"];
 /** "Bez windy" tells that there is no lift, and not how many stairs there are or may be. */
-export const onlyNoLift = (words) => NAMES.lift(words) && saysNot(words) && !says(FLOOR, GROUND, STAIRS_AT_ALL, ...FLOORS_FROM_THE_GROUND)(words);
+export const onlyNoLift = (words) => NAMES.lift(words) && saysNot(words) && !says(FLOOR, OTHER_STOREYS, GROUND, STAIRS_AT_ALL, ...FLOORS_FROM_THE_GROUND)(words);
 
 /** Whether some words hold what a question about a field asks for, in any language: "Bir" tells how many bedrooms, and "£96 la semana" what the rent is. */
 export function answersIt(field, words) {

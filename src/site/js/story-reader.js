@@ -25,6 +25,8 @@ const ANYWHERE = all(
 );
 /** "Anywhere but the Hill" names the one area that is out. "I don't want to live anywhere but the Hill" names the only one. */
 const EXCEPT = new RegExp(`(?<!${NOT}[^.,;!?]{0,40})\\b(?:any ?(?:where|area)|everywhere|any (?:part|side|corner)|all)(?: (?:of|in) (?:the )?(?:town|city|saltmere))?(?: else| at all)?,? (?:but|bar|except(?: for)?|apart from|other than|(?:just |but )?not)(?: in| on)? ${A}(?:(?:, | or | and )${A})*`, "giu");
+/** "I won't look elsewhere", "we wouldn't live anywhere else": the area that they live in is the one. */
+const STAYS_PUT = all(`${NOT}(?: \\w+){0,2} (?:look(?:ing)?|liv(?:e|ing)|mov(?:e|ing)|go(?:ing)?|want(?:ing)?|consider(?:ing)?|be|settle|swap(?:ping)?)(?: (?:to|for|at|in|to \\w+))? (?:elsewhere|any ?where else|any other (?:area|part))\\b(?!,? (?:but|than|except|apart|bar|if|unless|until|till|yet|before)\\b)`);
 /** "Don't forget the Hill" and "why not the Hill?" ask for it. */
 const NOT_DENIED = `(?<!${NOT} (?:(?:want|like|have|need) to |ever |just |even )?)`;
 /** "I can't move to the Hill before March" only puts it off. */
@@ -198,6 +200,9 @@ export class Story {
     const MOVES = /\b(from )?(?:an? |my |our )?(\d) (?:bed(?: \w+| (?:(?:in|on|at) )?@\S+)? to (?:an? |at least )?(\d)(?: bed)?|to (\d) bed)\b/gi;
     const moves = this.find(MOVES).map((one) => ({ ...one, now: one.hit[2], next: one.hit[3] ?? one.hit[4] })).filter(({ hit, now, next, before }) => now > next || (hit[3] && (now === "0" || /(?:^|[.;:!?\n])\W*$/.test(before))) || (hit[1] || !before) && /\b(?:downsiz\w*|upsiz\w*|go|going|mov\w+|swap\w*|trad\w+|exchang\w+|upgrad\w+|chang\w+)(?: up| down)? $/i.test(before));
     const NOT_SO = /(?:\b(?:not|never|no longer|than)|n't(?: \w+){0,2})(?: just| in| another| have)? (?:an? |another )?$/i;
+    // "One bedroom, in Ropewalks, Canalside or Millrace": nobody lives in three areas.
+    const rows = this.find(IN_A_ROW).filter(({ words }) => /\bor\b|\//.test(words) && this.namesIn(words).length > 1);
+    const inSeveral = ({ end }) => rows.some(({ start }) => start >= end && /^,? ?(?:(?:(?:some|any)where )?(?:in|on|at|near|around|by) )?(?:either )?$/i.test(this.text.slice(end, start)));
     const FEWEST = /\b(?:at least|min(?:imum)?(?: of)?|(?:no|not) (?:less|fewer) than|even(?: with| if it has)?(?: only| just)?) (?:an? )?$/i;
     const OR_MORE = /^(?:(?: \w+)? ?(?:or (?:more|bigger|larger)|min(?:imum)?\b|at least|\+|plus\b)|,? (?:and )?(?:not|no|never) (?:(?:one|a single one|any) )?(?:less|fewer)\b)/i;
     // "Four bedrooms again, please."
@@ -224,7 +229,7 @@ export class Story {
       if (needs && counts.length === 1 && Number(needs.replace(/one/i, "1")) !== counts[0] && !/\b(?:need|want|look|like|prefer|either|or)\b[^.;!?\n]*$/i.test(one.before)) return { ...one, min: counts[0], max: counts[0], key: String(counts[0]), lean: "home" };
       if (NO_LONGER(one)) return { ...one, min: Math.max(...counts), max: Math.max(...counts), key: counts.join(), lean: "home" };
       const open = FEWEST.test(one.before) || /: (?:at least|min)/i.test(one.words) || OR_MORE.test(one.after);
-      return { ...one, min: Math.min(...counts), max: Math.max(...counts), open, key: counts.join(), lean: open || counts.length > 1 || ENOUGH.test(one.after) || AGAIN.test(one.after) ? "want" : TOO_SMALL.test(one.after) ? "home" : undefined };
+      return { ...one, min: Math.min(...counts), max: Math.max(...counts), open, key: counts.join(), lean: open || counts.length > 1 || ENOUGH.test(one.after) || AGAIN.test(one.after) || inSeveral(one) ? "want" : TOO_SMALL.test(one.after) ? "home" : undefined };
     });
     for (const { hit, start, end, now, next } of moves) for (const [n, lean] of [[now, "home"], [next, "want"]]) mentions.push({ hit, start, end, words: hit[0], before: "", after: "", min: Number(n), max: Number(n), open: lean === "want" && /at least/i.test(hit[0]), key: n, lean });
     // "That makes it three bedrooms, up from the two we've got."
@@ -232,12 +237,15 @@ export class Story {
     // "We have too many bedrooms (4)."
     mentions.push(...this.find(/\bbed \((\d)\)/gi).map((one) => ({ ...one, min: Number(one.hit[1]), max: Number(one.hit[1]), key: one.hit[1] })));
     const [first] = mentions;
-    const wish = (pattern, countIn) => mentions.push(...this.find(pattern).map((one) => ({ ...one, n: countIn(one) })).filter(({ n, start }) => n < 9 && start > (first?.start ?? -1)).map((one) => ({ ...one, min: one.n, max: one.n, key: String(one.n), lean: "want" })));
+    const wish = (pattern, countIn) => mentions.push(...this.find(pattern).map((one) => ({ ...one, n: countIn(one) })).filter(({ n, start }) => n < 9 && start > (first?.start ?? -1)).map((one) => ({ ...one, min: one.n, max: one.n, open: /\b(?:at least|(?:less|fewer) than|min)/i.test(one.words), key: String(one.n), lean: "want" })));
     // "We have two. We need three", and "one would be enough".
     const HAVE_AND_NEED = /\b(?:i|we)(?:'ve| have)(?: got)?(?: only| just)? (\d|one)(?: now)?,? (?:and |but )?(?:(?:i|we) )?(?:really )?(?:need|want|require) (?:at least )?(\d|one)(?=\s*(?:[.,;!\n]|$))|\b(\d) (?:now|currently|at present|at the moment)[,;]? (?:and |but )?(\d) (?:would|will|is|next)\b/gi;
     const alone = this.asked.includes("_beds") || /\bmore bed\b/i.test(this.text) || (!first && /\bbed\b/i.test(this.text) && this.find(HAVE_AND_NEED).length > 0);
-    if (alone || first) mentions.push(...this.find(alone ? /\b(?:i|we)(?:'ve| have)(?: got)?(?: only| just)? (\d)(?=\s*(?:[.,;!\n]|$|now\b))|\b(\d) (?:now|currently|at present|at the moment)(?=[,;] (?:and |but )?\d (?:would|will|is|next)\b)/gi : /\b(?:i|we)(?:'ve| have)(?: got)?(?: only| just)? (\d|one)(?= (?:now|at the moment|at present|currently)\b)/gi).map((one) => ({ one, n: Number((one.hit[1] ?? one.hit[2]).replace(/one/i, "1")) })).map(({ one, n }) => ({ ...one, min: n, max: n, key: String(n), lean: "home" })));
-    if (first || alone) wish(/\b(?:need|want|require|(?:must|have to|has to|had to) have|(?:would|'d) (?:like|love)|make it|(?<=\b(?:swap|giving up|trade|exchange)\b[^.]*)for) (?:at least |only |just )?(\d|one)(?=\s*(?:[.,;!\n]|$|please|next|again|as well|and (?:an?|the|some|no) ))|\b(\d|one) (?:(?:would|will) (?:do|be (?:enough|plenty|fine|great|perfect|lovely|right|ideal|better))|next(?: time)?(?=\s*(?:[.,;!\n]|$|as well|too|please))|is the (?:fewest|least|minimum)|(?:is |are )(?:plenty|enough|all (?:i|we) need|what (?:i|we) (?:need|want))|(?:is |are )?(?:needed|wanted|required))\b|\b(?:happy|fine|ok|okay|content|manage|do|cope) with (?:just |only )?(\d|one)(?=\s*(?:[.,;!\n]|$))|\bwhat (?:i|we)(?:'re|'m)? (?:need|want|after|looking for|hoping for|would like) is (?:at least |just |only )?(\d|one)(?=\s*(?:[.,;!\n]|$))/gi, ({ hit }) => Number(hit.slice(1).find(Boolean).replace(/one/i, "1")));
+    if (alone || first) mentions.push(...this.find(alone ? /\b(?:i|we)(?:'ve| have)(?: got)?(?: only| just)? (\d)(?=\s*(?:[.,;!\n]|$|now\b))|\b(\d) (?:now|currently|at present|at the moment)(?=[,;] (?:and |but )?\d (?:would|will|is|next)\b)/gi : /\b(?:(?:i|we)(?:'ve| have)(?: got)?|there(?:'s| is| are))(?: only| just)? (\d|one)(?= (?:now|at the moment|at present|currently)\b)/gi).map((one) => ({ one, n: Number((one.hit[1] ?? one.hit[2]).replace(/one/i, "1")) })).map(({ one, n }) => ({ ...one, min: n, max: n, key: String(n), lean: "home" })));
+    if (first || alone) wish(/\b(?:need|want|require|(?:i|we)(?:'m|'re| am| are) after|(?:must|have to|has to|had to) have|(?:would|'d) (?:like|love)|make it|(?<=\b(?:swap|giving up|trade|exchange)\b[^.]*)for) (?:(?:at least|only|just|(?:not|no) (?:less|fewer) than|(?:a |the )?min(?:imum)?(?: of)?) )?(\d|one)(?=\s*(?:[.,;!\n]|$|please|next|again|as well|and (?:an?|the|some|no) ))|\b(\d|one) (?:(?:would|will) (?:do|be (?:enough|plenty|fine|great|perfect|lovely|right|ideal|better))|next(?: time)?(?=\s*(?:[.,;!\n]|$|as well|too|please))|is the (?:fewest|least|minimum)|(?:is |are )(?:plenty|enough|all (?:i|we) need|what (?:i|we) (?:need|want))|(?:is |are )?(?:needed|wanted|required))\b|\b(?:happy|fine|ok|okay|content|manage|do|cope) with (?:just |only )?(\d|one)(?=\s*(?:[.,;!\n]|$))|\bwhat (?:i|we)(?:'re|'m)? (?:need|want|after|looking for|hoping for|would like) is (?:at least |just |only )?(\d|one)(?=\s*(?:[.,;!\n]|$))/gi, ({ hit }) => Number(hit.slice(1).find(Boolean).replace(/one/i, "1")));
+    // "My sister and I want a bedroom each." With children in it, such a sentence may be about them alone.
+    const { people = 0 } = householdIn(this.text) ?? {};
+    if (people > 1 && people < 7) mentions.push(...this.find(/\b(?:(?:an?|our own|separate) )?(?:bed|room) (?:each|apiece)\b/gi).filter((one) => !/\d $/.test(one.before) && /\b(?:we|us|and (?:i|me|myself))\b/i.test(this.told(one)) && !/\b(?:kids|child(?:ren)?|boys|girls|sons|daughters|twins|teen\w*)\b/i.test(this.told(one))).map((one) => ({ ...one, min: people, max: people, key: String(people) })));
     // "We'd need 3 or even 4."
     if (first || alone) mentions.push(...this.find(/\b(?:need|want|require|like|love) (?:at least )?(\d) or (?:even |maybe |possibly |perhaps |better )?(\d)(?= ?(?:[.,;!\n]|$))/gi).map((one) => ({ ...one, min: Number(one.hit[1]), max: Number(one.hit[2]), key: `${one.hit[1]},${one.hit[2]}`, lean: "want" })).filter(({ min, max }) => min < max));
     wish(/\ba (?:2nd|second|3rd|third|4th|fourth) bed\b/gi, ({ words }) => 2 + ["2|sec", "3|th", "4|fo"].findIndex((one) => new RegExp(`^a (?:${one})`, "i").test(words)));
@@ -317,12 +325,12 @@ export class Story {
     const DOOR = "(?:my|our|the) (?:own )?(?:front )?(?:door|floor|landing)";
     const no = this.find(all(
       "\\b(?:no|without|(?:is|has|have|was|are)n't(?: got| been)?|never (?:had|put|been|got|seen)|nobody ever put|not)(?: an?| any)?(?: \\w+)? lift\\b", "\\blift(?: \\w+){0,3} (?:none|not there|there is not|taken out|removed|missing)\\b", "\\blift (?:no|not)\\b(?! (?:good|problem|use|issue|needed|necessary|required|\\w+ed\\b))", "\\blift (?:simply |just |really )?(?:doesn't|does not) exist\\b", "\\b(?:an? )?lift[.,?] (?:we|i) (?:don't|haven't)(?: have| got)?(?: one| any)?(?= ?(?:[.,;:!?]|$|and\\b|but\\b))", "\\b(?:take(?:n|s)?|took|taking|ripped)(?: \\w+)? lift (?:out|away)\\b", "\\b(?:(?:taken|took|taking|ripped) (?:out|away)|removed|removing|scrapped|got rid of)(?: \\w+)? lift\\b", "\\blift ?: ?(?:none|no)\\b", "\\b(?:stairs only|only stairs|just stairs)\\b",
-    )).filter((one) => !/\bflight (?:if there (?:is|'s) |when there (?:is|'s) |where there (?:is|'s) )?$/i.test(one.before) || !/\b(?:up to|at most|max(?:imum)?(?: of)?|than|only|manage|above|over) (?:\d|one) flight/i.test(this.told(one))).map((one) => ({ ...one, value: "no", lean: FOR_US.test(one.after) ? "want" : floor?.n > 0 && NEXT_TO_IT.test(this.text.slice(floor.end, one.start)) && NO_LIFT.test(one.words + one.after) ? "home" : undefined }));
+    )).filter((one) => !/\bflight (?:if there (?:is|'s) |when there (?:is|'s) |where there (?:is|'s) )?$/i.test(one.before) || !/\b(?:up to|at most|max(?:imum)?(?: of)?|than|only|manage|above|over) (?:\d|one) flight/i.test(this.told(one))).map((one) => ({ ...one, value: "no", lean: FOR_US.test(one.after) || (/^ either\b/i.test(one.after) && /\bfor (?:me|us|him|her|them),? (?:and )?$/i.test(one.before)) ? "want" : floor?.n > 0 && NEXT_TO_IT.test(this.text.slice(floor.end, one.start)) && NO_LIFT.test(one.words + one.after) ? "home" : undefined }));
     const distrust = this.find(all(
       "\\b(?:don't|won't|can't|not|nor|never|no|nothing|hate|scared|afraid|terrified|panics?|stuck|trapped|shut|refuses?)\\b(?: [\\w']+){0,5}? (?:trust|rely|relies|depends?|use|go in|(?:go|get|come) near|like|stand|face|take|in|of|on)(?: on| in)?(?: an?| the)? lift\\b",
       "\\b(?:not|nor|never|no|nothing|nowhere|n't)\\b(?: [\\w']+){0,8}? (?:trust|rely|relies|depends?)(?: on)?(?: an?| the)? lift\\b", "\\blift (?:is|are|was|would be|will be|'s) (?:of )?(?:no (?:good|use|help)|useless|not (?:an option|an answer|good enough|for (?:me|us|him|her|them)))\\b", "\\blift (?:frighten|scare|terrif|upset|worr|bother)\\w* (?:me|us|him|her|them)\\b",
       "\\b(?:won't|will not) (?:have|get in|set foot in|touch|accept|consider)(?: an?| any| the)? lift\\b", "\\b(?:don't|do not) (?:offer|give|suggest|send|want|like)(?: me| us)?(?: an?| any| the)? lift\\b",
-      "\\b(?:never|not|don't|won't|refuses? to)\\b(?: [\\w']+){0,7} (?:rely|depend|count) on (?:one|it)\\b", "\\blift\\b[^.]{0,40}\\bpanic", "\\b(?:no lift for (?:me|us|him|her)|never (?:again )?(?:an?|another|in an?) lift)\\b",
+      "\\b(?:never|not|don't|won't|refuses? to)\\b(?: [\\w']+){0,7} (?:rely|depend|count) on (?:one|it)\\b", "\\blift\\b[^.]{0,40}\\bpanic", "\\b(?:no lift for (?:me|us|him|her)|never (?:again )?(?:an?|another|in an?) lift)\\b", "\\blift\\b[^.;!?]{0,60}\\b(?:trapped|stuck|shut) in (?:one|it)\\b[^.;!?]{0,30}\\bnever again\\b",
     )).map((one) => ({ ...one, value: "no", lean: "want" }));
     const yes = this.find(all(`(?:\\b(?:an?|the|with|working|or) )*\\blift\\b(?: (?:\\w+ ){0,3}(?:to|outside|at|by|on|beside|reaches|serves) ${DOOR})?`))
       .filter((one) => !no.some(({ start, end }) => one.start < end && one.end > start) && !distrust.some((other) => this.told(other) === this.told(one) && !new RegExp(`${DOOR}$`, "i").test(one.words)))
@@ -335,11 +343,13 @@ export class Story {
 
   /** The areas that a text names, one after the other: "Harbour or the Hill" is one mention with two names. */
   areaMentions(aside) {
-    return this.find(IN_A_ROW, aside).map((one) => {
+    // "I live in Millrace and Millrace is where I'm staying": the same name twice is no list.
+    const rows = this.find(IN_A_ROW, aside).flatMap((one) => (new Set(this.namesIn(one.words)).size < this.namesIn(one.words).length ? this.find(new RegExp(A, "giu"), aside).filter(({ start, end }) => start >= one.start && end <= one.end) : one));
+    return rows.map((one) => {
       const names = this.namesIn(one.words);
       const near = one.before.split(/[.;!?\n]/).at(-1);
       const reason = /^ for (?:(?:the|my|his|her|our|their) )?(?:\w+ )?(?:hospital|clinic|surgery|schools?|college|university|shops?|markets?|sea|beach|park|river|canal|bus(?:es)?|trains?|station|port|docks|work|job|family|grandchildren|grandkids|mosque|church|temple|gurdwara|synagogue|view|quiet|peace)\b/i.test(one.after);
-      const only = reason || /^,? (?:only|nowhere else|or (?:nowhere|nothing|bust)|it is|(?:is|would be) (?:my|our|the) (?:only|first|top) (?:choice|option|wish))\b/i.test(one.after) || /\bonly (?:in |on )?$/i.test(near);
+      const only = reason || /^,? (?:only|nowhere else|or (?:nowhere|nothing|bust)|it is|(?:is|would be) (?:my|our|the) (?:only|first|top) (?:choice|option|wish|(?:flat|area|part|one|spot) (?:that )?(?:for (?:me|us)|(?:i|we)(?:'m|'re|'d|'ll| am| are| would| will| can| could| want| need))))\b/i.test(one.after.replace(/^'s\b/, " is")) || /\bonly (?:in |on )?$/i.test(near);
       // "From Harbour to the Hill" goes from one home to the other.
       const from = /\b(?:mov\w+|swap\w*|exchang\w*|relocat\w+|away|out|go(?:ing)?|get|transfer\w*)(?: \w+){0,2} from $/i.test(near);
       const to = /\b(?:mov\w+|swap\w*|relocat\w+|go(?:ing)?|get)(?: \w+){0,2} from @\S+ to $/i.test(near);
@@ -381,7 +391,7 @@ export class Story {
     const without = (out) => areaNames.filter((name) => !out.some((one) => name.includes(one) || one.includes(name)));
     const [but] = this.find(EXCEPT);
     if (but) return { ...but, value: without(this.namesIn(but.words)).join(", ") };
-    const [any] = this.find(ANYWHERE);
+    const [any] = this.find(ANYWHERE, this.find(STAYS_PUT));
     const found = this.find(TURNED_DOWN).filter((one) => !this.onlyTells(one));
     if (!found.length) return any ? { ...any, value: "any" } : null;
     const out = found.flatMap(({ words }) => this.namesIn(words));
@@ -408,6 +418,8 @@ export class Story {
     const mentions = this.areaMentions(taken);
     // "Northgate for the hospital, or the Hill next door."
     mentions.forEach((one, i) => { const last = mentions[i - 1]; if (last?.lean === "want" && !one.lean && this.told(one) === this.told(last) && /^[^.;:]{0,40}\bor (?:else |maybe |perhaps )?$/i.test(this.text.slice(last.end, one.start))) one.lean = "want"; });
+    // "We live Canalside and we are staying Canalside."
+    mentions.forEach((one, i) => { if (/\b(?:staying|stopping|remaining)(?: put)?(?: (?:in|on|at|by|with))? $/i.test(one.before) && mentions.slice(0, i).some(({ key }) => key === one.key)) one.lean = "want"; });
     // "Northgate, therefore we would like to live there", and "I live on it".
     // "Two bedrooms here, two bedrooms there" is about the two homes.
     for (const there of this.find(/\b(?:live|be|move|go|get|settle|stay|living|\d bed|flat|something|one) (?:there|(?:on|in) it)\b/gi).filter(({ before }) => !/\bhere\b[^.;!?\n]*$/i.test(before))) {
@@ -433,23 +445,24 @@ export class Story {
     // Somebody who names no wish, but another area than their own, means that one.
     const other = home && !near.length && placed.filter((one) => one.key !== home.key && one.far.home >= 1).slice(0, 1);
     const wants = (near.length ? near : other || []).sort((a, b) => a.start - b.start);
+    const puts = this.find(STAYS_PUT);
     const here = home && (this.find(/\bstay(?:ing)? (?:here|put|where (?:i am|we are))\b|\bsame (?:area|part|neighbou?rhood)\b/gi).find((one) => this.distances(one).want < 1)
       // "Can I swap within the same area?", and "I'm in Northgate and won't leave it".
-      ?? this.find(/\b(?:swap|swapping|exchange|mov(?:e|ing)|stay(?:ing)?|remain(?:ing)?|something|somewhere|flat|bed)(?: \w+){0,2} (?:with)?in the same (?:area|part|neighbou?rhood)\b|(?:\b(?:not|never)|n't)(?: (?:want(?: to)?|going to|be|ever|really))* leav(?:e|ing) (?:it|here|this area|the area)\b(?! (?:without|unless|until|till|before|empty|for (?:less|anything))\b)/gi)[0]);
+      ?? this.find(/\b(?:swap|swapping|exchange|mov(?:e|ing)|stay(?:ing)?|remain(?:ing)?|something|somewhere|flat|bed)(?: \w+){0,2} (?:with)?in the same (?:area|part|neighbou?rhood)\b|(?:\b(?:not|never)|n't)(?: (?:want(?: to)?|going to|be|ever|really))* leav(?:e|ing) (?:it|here|this area|the area)\b(?! (?:without|unless|until|till|before|empty|for (?:less|anything))\b)/gi)[0] ?? puts[0]);
     // "We want out of Northgate. Anywhere else will do."
-    const [else_] = home?.names.length === 1 && !all && !near.length ? this.find(/\b(?:(?:any|every|some)where else|elsewhere)\b(?! (?:in|on|near|around|but|except|that|where|(?:i|we)\b))/gi) : [];
+    const [else_] = home?.names.length === 1 && (!all || (all.value === "any" && /^ else\b/i.test(this.text.slice(all.end)))) && !near.length ? this.find(/\b(?:(?:any|every|some)where else|elsewhere)\b(?! (?:in|on|near|around|but|except|that|where|(?:i|we)\b))/gi, puts) : [];
     if (else_) this.file("want_areas", areaNames.filter((name) => tokenOf(name) !== tokenOf(home.names[0])).join(", "), else_);
     if (all && !all.ofHome) this.file("want_areas", all.value, all);
     else if (wants.length || here) this.file("want_areas", [...new Set([...wants.flatMap(({ names }) => names), ...(here ? [home.names[0]] : [])])].join(", "), wants[0] ?? here);
   }
 
   rents() {
-    const MOST = /\b(?:up to|at most|(?:max(?:imum)?|top|highest|most)(?: rent)?(?: (?:that )?(?:i|we)(?: can| could| will| would|'d|'ll) (?:pay|afford|spend|manage|do))?(?: of| is|:| to)?|limit(?: of| is|:)?|budget(?: of| is|:| ends at)?|ceiling(?: of| is|:)?|cap(?: of| is|:)?|(?:stops?|ends?|tops? out|maxes? out|capped) at|afford(?:able)?:?|(?:stretch|arrive|reach|go|come|get)(?: up)? to|(?:no|not) (?:more|higher) than|(?:no|not|never|\w+n't)\b[^.,;]{0,24}\b(?:more|higher|over|above)(?: than)?|(?:not|never|\w+n't)(?: \w+)? (?:top|exceed|go beyond)|(?:not|penny|anything) (?:over|above)|under|below|less than|as much as|(?:can|could|will|'ll) (?:find|pay|do)) (?:about |around |maybe )?$/i;
-    const AT_MOST = /^(?:,? ?(?:max(?:imum)?\b(?!(?: is| of|:)? ?£?\d)|tops\b|(?:and |but )?(?:not|no) (?:a penny )?(?:more|higher|over)\b|or (?:less|under|below)|(?:limit|ceiling|cap)\b(?!(?: is| of|:)? ?£?\d)|absolute (?:max|tops)\b(?!(?: is| of|:)? ?£?\d)|(?:is|'s|would be|will be) (?:the|my|our|as much as|all)(?: \w+){0,2}? (?:limit|max(?:imum)?|most|ceiling|can|could)|so that's my (?:ceiling|limit))|,?(?: \w+){0,5}? at (?:the )?(?:very |absolute )?(?:most|highest)\b)/i;
-    const PAID = /\b(?:pay|paying|paid:?|rent is|rent:?|rent now|charged?|costs?(?: me| us)?|costing|hand(?:ing)? over)(?: (?:about|around|only|just|now|me|us))* $/i;
+    const MOST = /\b(?:up to|at most|top whack(?: is|:)?|(?:max(?:imum)?|top|highest|most)(?: rent)?(?: (?:that )?(?:i|we)(?: can| could| will| would|'d|'ll) (?:pay|afford|spend|manage|do))?(?: of| is|:| to)?|limit(?: of| is|:)?|budget(?: of| is|:| ends at)?|ceiling(?: of| is|:)?|cap(?: of| is|:)?|(?:stops?|ends?|tops? out|maxes? out|capped) at|afford(?:able)?:?|(?:stretch|arrive|reach|go|come|get)(?: up)? to|(?:no|not) (?:more|higher) than|(?:no|not|never|\w+n't)\b[^.,;]{0,24}\b(?:more|higher|over|above)(?: than)?|(?:not|never|\w+n't)(?: \w+)? (?:top|exceed|go beyond)|(?:not|penny|anything) (?:over|above)|under|below|less than|as much as|(?:can|could|will|'ll) (?:find|pay|do)) (?:about |around |maybe )?$/i;
+    const AT_MOST = /^(?:,? ?(?:max(?:imum)?\b(?!(?: is| of|:)? ?£?\d)|tops\b|(?:and |but )?(?:not|no) (?:a penny )?(?:more|higher|over)\b|or (?:less|under|below)|(?:limit|ceiling|cap)\b(?!(?: is| of|:)? ?£?\d)|absolute (?:max|tops)\b(?!(?: is| of|:)? ?£?\d)|top whack\b|(?:is|'s|would be|will be) (?:the|my|our|as much as|all)(?: \w+){0,2}? (?:limit|max(?:imum)?|most|ceiling|whack|can|could)|so that's my (?:ceiling|limit))|,?(?: [a-z]+){0,5}? at (?:the )?(?:very |absolute )?(?:most|highest)\b)/i;
+    const PAID = /\b(?:pay|paying|paid:?|rent is|rent's|rent:?|rent now|charged?|costs?(?: me| us)?|costing|hand(?:ing)? over)(?: (?:about|around|only|just|now|me|us))* $/i;
     /** "My rent has gone up to £540" is no limit. */
     const RISEN = /\b(?:gone|went|goes|going|risen|rose|jumped|put|raised|pushed|increased)(?: (?:up|it|the rent|my rent|our rent))* (?:up )?to $/i;
-    const ALSO_MOST = /^(?: a month| now)?,? (?:and|which|but) ?(?:that|it|this)?(?:'s| is)? (?:also |already |about |really )*(?:my|our|the|as much as) (?:\w+ )?(?:limit|max(?:imum)?|most|ceiling|top|i can|we can)\b/i;
+    const ALSO_MOST = /^(?: a month| now)?,? (?:and|which|but) ?((?:that|it|this)?(?:'s| is)? (?:also |already |about |really )*(?:my|our|the|as much as) (?:\w+ )?(?:limit|max(?:imum)?|most|ceiling|top|i can|we can)\b(?: (?:i|we) (?:can|could))?(?: (?:pay|manage|afford|do|find)\b)?)/i;
     const TO_PAY = /\b(?:can|could|to|would|'d|max|maximum|highest|will|'ll|not?|next)\b[^.,;]{0,20}$/i;
     /** "Between 500 and 560" ends with the most. */
     const RANGE = /^ ?(?:to|-|or) £?\d{3}/i;
@@ -487,7 +500,8 @@ export class Story {
     if (want) this.file("want_rent_max", want.month, want);
     const [noMore] = home ? this.find(/(?:\bcan't|\bwon't|\b(?:not|n't) (?:(?:want|wish|like|have|be able) to)|\brather not) (?:pay|afford|go|manage|spend)(?: (?!for\b)\w+){0,3} (?:more|higher)\b(?: than (?:that|this|now|(?:what )?(?:i|we) (?:pay|do)))?|\b(?:nothing|not|no|never)(?: \w+){0,2} (?:dearer|pricier|more expensive|higher|more) than (?:(?:what )?(?:i|we) (?:pay|have)(?: now| at the moment| already)?|(?:it is |the rent )?now|my (?:current |present )?rent)\b/gi) : [];
     const [asNow] = home ? this.find(this.asked === "want_rent_max" ? /\bwhat (?:i|we) pay(?: now)?\b|\b(?:same|similar) (?:rent|money|price)\b/gi : /\b(?:same|similar) (?:rent|money|price)\b/gi) : [];
-    if (home && ALSO_MOST.test(home.after)) this.file("want_rent_max", home.month, home);
+    const also = home && ALSO_MOST.exec(home.after);
+    if (also) this.file("want_rent_max", home.month, { ...home, start: home.end + also[0].length - also[1].trimStart().length, end: home.end + also[0].length });
     if (noMore ?? asNow) this.file("want_rent_max", home.month, noMore ?? asNow);
   }
 
@@ -500,12 +514,15 @@ export class Story {
     const NEEDED = /^(?: \w+){0,5},? ?(?:is |are |that's |would be )?(?:an? )?(?:absolute )?(?:must|essential|mandatory|needed|required|necessary|vital)\b/i;
     const mentions = this.find(new RegExp(`\\b${KIND}(?: ?(?:,|or|and|nor|/) (?:an? |any |the |no )?${KIND})*\\b`, "gi")).map((one) => {
       const near = one.before.split(/[.;!?\n]/).at(-1);
-      const cannot = CANNOT.test(near) || /\b(?:can't|couldn't) (?:do|live|manage|be|go) without(?: \w+){0,2} $/i.test(near) || /^[^.;]{0,30}\b(?:can't|couldn't) (?:do|live|manage|be|go) without\b/i.test(one.after);
+      const missed = /^[^.;]{0,30}\b(?:can't|couldn't) (?:do|live|manage|be|go) without\b/i.test(one.after);
+      const cannot = CANNOT.test(near) || /\b(?:can't|couldn't) (?:do|live|manage|be|go) without(?: \w+){0,2} $/i.test(near) || missed;
       const no = NO.test(near) && !cannot;
       const needless = !cannot && (NEEDLESS.some((words) => words.test(near)) || /^ ?:? ?(?:(?:is|are)(?:n't| not)|not)(?: at all)? (?:needed|necessary|required|important|essential)|^ (?:i|we) (?:do not|don't) (?:need|want)/i.test(one.after) || (no && /^ (?:is )?(?:needed|necessary|required)\b/i.test(one.after)));
       const kinds = [...new Set(one.words.toLowerCase().match(/garden|balcony/g) ?? [])];
-      return { ...one, no, needless, kinds, lean: needless || cannot || NEEDED.test(one.after) ? "want" : undefined };
+      return { ...one, no, needless, kinds, missed, lean: needless || cannot || NEEDED.test(one.after) ? "want" : undefined };
     });
+    // "We have a garden, and I couldn't live without one" tells of both homes.
+    for (const one of mentions.filter(({ missed }) => missed)) if (this.tellsOfHome(one)) mentions.push({ ...one, lean: "home" });
     // "Our place has a garden, which we will not need again" tells of both homes.
     for (const one of [...mentions]) if (!one.lean && !one.no && /^,? (?:which|that|but) (?:i|we) (?:do not|don't|will not|won't|no longer|wouldn't|never)(?: \w+)? (?:need|want|use|miss)\b/i.test(one.after)) mentions.push({ ...one, needless: true, lean: "want" });
     const { home, want, placed } = this.sort(mentions);
@@ -516,6 +533,9 @@ export class Story {
     // "We've no garden and the children need one", "a small garden, and we'd like to keep having one".
     const [one] = home && !want ? this.find(/\b(?:need|want|like|love|keep|miss)\b(?: \w+){0,2} one\b(?! (?:bed|flight|with))/gi).filter((words) => words.start > home.end && this.told(words) === this.told(home) && !this.find(/\b(?:lift|bed|pet|bath|parking)\b/gi).some(({ start }) => start > home.end && start < words.start)) : [];
     if (one) this.file("want_outdoor", "yes", one);
+    // "It has neither balcony nor garden, and I can do without either."
+    const [without] = home && !want ? this.find(/\b(?:i|we)(?:'d|'ll| can| could| would| will)(?: \w+)? (?:do|manage|live|cope|get by) without (?:either|one|both|it|them|that|those)\b/gi).filter((words) => words.start > home.end && this.told(words) === this.told(home) && !this.find(/\b(?:lift|bed|pet|bath|parking)\b/gi).some(({ start }) => start > home.end && start < words.start)) : [];
+    if (without) this.file("want_outdoor", "no", without);
   }
 
   pets() {
@@ -546,7 +566,7 @@ export class Story {
       `\\b(?:my|our|the)${SOME} pet\\b(?! (?:died|has died|is dead))`, `\\b(?:i|we)${BUSY}(?:'ve| have| own| keep)(?: got)?(?: (?:just|now|also))? (?:an?|\\d+|the|some)${SOME} pet\\b`, `\\b(?:bring|bringing|with|and|got|adopted|plus|take|taking)(?: along)? (?:an?|another|\\d+|my|our|the)${SOME} pet\\b`, "\\b(?:have|keep) an? pet with (?:me|us)\\b",
       `\\b(?:and|also|who) (?:have|got) (?:an?|\\d+)${SOME} pet\\b`, `\\b(?:get|getting|adopt|adopting|inherit|inheriting|rescued?|rescuing|left (?:me|us)|bringing home|taking in) (?:an?|\\d+|the|my|our|his|her)${SOME} pet\\b`, `\\bowns? (?:an?|\\d+)${SOME} pet\\b`, `\\b(?:my|our) (?:\\w+ )?(?:daughter|son|wife|husband|partner|kids|children|girl|boy) (?:have|has|got|keeps)(?: got)? (?:an?|\\d+)${SOME} pet\\b`,
       "\\bpet (?:(?:is|are|to|will|would|has to|must|needs to|be|also) ){0,3}(?:com(?:es?|ing)|mov(?:es?|ing)|bring|going|goes|lives? with (?:me|us)|in tow|included|too)\\b", "\\b(?:\\d+|one) pet\\b", "(?<=(?:^|[.,;:!?(\\n]) ?)(?:an? )?(?:(?!no\\b)\\w+ )?pet(?:,? (?:and|&|plus) (?:an? )?(?:\\w+ )?pet)*\\b(?= ?(?:$|[.,;:!?)\\n]))", "\\bpets? ?[:=] ?yes\\b",
-      `\\bpet (?:have to|must|has to|need to) be (?:${ALLOWED}|ok)\\b`, "\\b(?:accept|allow|allows|take|takes) pet\\b", "\\b(?:room|space) for (?:an?|my|our|the|\\d+)(?: \\w+)? pet\\b", "\\bpet (?:is |are )?a must\\b", "\\bkeep (?:my|our) pet\\b",
+      "(?<=\\bpet\\b[^.;\\n]{0,40}[?.,;!]? ?)\\bmine(?:'s| is| are) (?:called|named)\\b", `\\bpet (?:have to|must|has to|need to) be (?:${ALLOWED}|ok)\\b`, "\\b(?:accept|allow|allows|take|takes) pet\\b", "\\b(?:room|space) for (?:an?|my|our|the|\\d+)(?: \\w+)? pet\\b", "\\bpet (?:is |are )?a must\\b", "\\bkeep (?:my|our) pet\\b",
       "(?<=\\bpet\\b[^.;!?\\n]{0,60})\\b(?:he|she|it|they)(?:'s| is|'re| are|'ll| will)? (?:be )?(?:com(?:es?|ing)|mov(?:es?|ing)) (?:with (?:me|us)|too|along|as well)\\b",
       "\\b(?:not|won't|can't|'ll not) (?:part with|leave|be parted from) (?:my|our|her|his|the) pet\\b", "\\bno[ -]pet (?:\\w+ )?(?:is|are|would be) (?:useless|no good|no use|out|not an option)\\b",
     )).map((one) => ({ ...one, value: "yes" }));

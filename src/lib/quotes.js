@@ -5,6 +5,7 @@ import { fromOrUntil, namesOneMonth } from "./months.js";
 import { isOnlyNot, saysNot } from "./not.js";
 import { plainDigits } from "./numbers.js";
 import { aboutPermission, forbids } from "./pets.js";
+import { remember } from "./remember.js";
 import { rentAMonth } from "./rents.js";
 import { around } from "./sentences.js";
 import { FIELDS, parseValue } from "./swap-card.js";
@@ -31,7 +32,7 @@ const MARKS = [[/[\u2018\u2019\u201a\u02bc`´]/g, "'"], [/[\u201c\u201d\u201e\u0
  * A text made comparable: lower case, plain quotation marks and digits, single spaces. `from`
  * says for each of its letters where that letter stands in the original.
  */
-function comparable(written) {
+const comparable = remember((written) => {
   const original = plainDigits(written);
   // "£1,100", "1.100 €" and "£1100" are one amount.
   const groups = new Set([...original.matchAll(/(?<=\d)[,.'’](?=\d{3}(?!\d))/g)].map(({ index }) => index));
@@ -47,7 +48,7 @@ function comparable(written) {
     at += letter.length;
   }
   return { text, from };
-}
+});
 
 /**
  * Where `wanted` stands in `text` when up to `most` letters were copied wrongly: the

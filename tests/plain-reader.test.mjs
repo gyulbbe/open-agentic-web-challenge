@@ -78,6 +78,10 @@ for (const [question, answer, expected] of [
   ["", "I live in NL-02.", { home_number: "NL-02" }],
 ]) test(`"${answer}" answers "${question}"`, () => assert.deepEqual(values(answer, question), expected));
 
+test("two amounts in one breath, the rent and the limit", () => {
+  for (const text of ["It's £611 a month and we want 550 at the very most.", "The rent is six hundred and eleven a month, and we want five fifty at the very most."]) assert.deepEqual(values(text), { home_rent: "611", want_rent_max: "550" }, text);
+});
+
 test("the number of somebody's own home, and not of one that they ask about", () => {
   for (const [text, number] of [
     ["I live in HR-12", "HR-12"], ["My home is HR-12.", "HR-12"], ["we're in hr 12 now", "HR-12"], ["I am in home HR-12", "HR-12"], ["HR-12 is mine", "HR-12"], ["Our flat: MC-08", "MC-08"], ["my home number is SB-07", "SB-07"], ["I live with my two sons in HR-12", "HR-12"], ["We rent NL-02, a small flat", "NL-02"],

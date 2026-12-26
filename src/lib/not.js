@@ -3,9 +3,10 @@
 // "not", or it takes "Harbour ne serait pas mal" for a refusal. So code points at it.
 
 import { evenly } from "./spelling.js";
+import { oneOf } from "./word-list.js";
 
 /** A pattern for some lists of words. A "~" stands for any ending. */
-const words = (lists) => `(?<![\\p{L}\\p{M}])(?:${lists.trim().split(/\s*[,\n]\s*/).join("|").replaceAll("~", "[\\p{L}\\p{M}]*")})(?![\\p{L}\\p{M}])`;
+const words = (list) => `(?<![\\p{L}\\p{M}])(?:${oneOf(list)})(?![\\p{L}\\p{M}])`;
 
 /** In Romanian "ne" is "us": "să ne mutăm", "ne trebuie". */
 const NE = "(?<!(?<!\\p{L})să )ne(?![- ](?:am|ar|mut~|trebui~|dorim|place|ajunge|convine)(?!\\p{L}))";
@@ -18,15 +19,19 @@ const NOT = new RegExp(`${words(`
   no, not, never, none, neither, nor, nicht, kein, keine, keinen, keinem, keiner, nie, niemals, nein, weder
   non, ${NE}, n'\\p{L}+, pas, jamais, aucun, aucune, nunca, ningún, ninguno, ninguna, tampoco, não, nao, nenhum, nenhuma, nessun, nessuno, nessuna, ${NI}, né(?=.+(?<!\\p{L})né(?!\\p{L}))
   niet, geen, nooit, zaden, zadna, zadne, zadnych, zadny, neni, nemuzu, nemuzeme, degil, hayir, ningun, nera, asnje, necu, necemo, nocem, nocemo, żaden, żadna, żadne, żadnych, ani, nu, niciun~, nicio, nici, değil, yok, hayır, istemem, istemeyiz
-  ei, emme, eivät, en halua, en haluaisi, en voi, en tarvitse, en pysty, inte, ej, ingen, inget, inga, ikke, intet, nem, nincs, nincsenek
-  nemám, nemáme, nechci, nechceme, nemůžu, nemůžeme, není, žádný, žádné, nemam, nemamo, neću, nećemo, nema, nimam, nimamo, nočem, nočemo, neturiu, neturime, nenoriu, nenorime, nėra
-  nuk, s'ka, s'kam, s'kemi, asnjë, dim, ddim, tune, nîne, ma haysto, ma haysanno, ma haysno, ma leh, ma laha, malaha, nahi, nahin, nako, nathi, nei, illa, illai, ledu, mish, mesh, mafi, mafish, nadaram, nadarim, nist, nyet, nav, nevar~
-  hatuna, hakuna, hapana, hatutaki, sitaki, wala (?:kaming?|akong?|kong|po|na|pang|namang), hindi (?:kami|ako|namin|pwede|po)
-  не, нет, немає, нема, ні, ни, нету, нямам, нямаме, όχι, δεν, δε, μη, ούτε, κανένα~, καμία, לא, אין, [وف]?(?:لا|ليس|ليست|لن|لم), م[اف]?في?ش, ما ?في, نه, نیست, ندار~, نمی~, نمی‌~, نہیں, نہ
-  नहीं, नही, না(?! হয়), নেই, নয়, ਨਹੀਂ, નથી, નહીં, இல்லை, வேண்டாம், முடியாது, లేదు, వద్దు, አይ, የለ~, نییە, نیە, không, chưa`)}|\\p{L}m[ıiuü]yor|아니|없|않|(?<!\\p{L})(?:안|못) |싫|嫌|いや|ない|なく|なし|ません|[不没沒无無]|ไม่`, "iu");
+  ei, emme, eivät, en (?:halua|haluaisi|voi|tarvitse|pysty|kaipaa|jaksa|pärjää|pääse|ole|saa|käytä|välitä), pole, inte, ej, ingen, inget, inga, ikke, intet, nem, nincs(?:en~)?, sincs(?:en~)?, brak
+  nemám, nemáme, nechci, nechceme, nemůžu, nemůžeme, nepotřebuj~, nepotrebuj~, nemôže~, není, žádn~, žiad~, nemam, nemamo, neću, nećemo, nema, nije, nisu, nisam, nismo, nimam, nimamo, nisem, nočem, nočemo, neturi~, nenori~, nereik~, negali~, nėra
+  nuk, s'ka, s'kam, s'kemi, s'dua, s'duam, s'mund~, s'është, asnjë, dim, ddim, tune~, nîne, naxwaz~, nikar~, ma (?:jir|hayst?|hays?an|rab|lih|awood)~, ma leh, ma laha, malaha, nahi, nahin, nako, nathi, nei, illa, illai, ledu, mish, mesh, mafi, mafish, nadaram, nadarim, nist, nyet, nav, nevar~
+  hatuna, hakuna, hapana, hatutaki, sitaki, sina, siwezi, hatuwezi, hatuhitaji, sihitaji, walang, wala (?:kaming?|akong?|kong|po|na|pang|namang), ayaw, hindi (?:kami|ako|namin|pwede|po|ko|na|kailangan|kaya|importante|mahalaga|rin|naman), tidak, nggak, enggak, bukan, tiada, yoxdur, yox, deyil~, istəmir~, níl~, ekki, engin~, ekkert
+  не, нет, немає, нема(?:м|мо|ме)?, није, нису, нисам, нисмо, ні, ни, нету, няма~, никак~, жодн~, нічого, όχι, δεν, δε, μη, ούτε, κανένα~, καμία, לא, אין, [وف]?(?:لا|ليس|ليست|لن|لم), م[اف]?في?ش, ما ?في, ما (?:عند~|بد~|عنا|يوجد), (?:مو|مش|مب), نه, نیست, ندار~, نمی~, نمی‌~, نشته, نلر~, نہیں, نہ
+  नहीं, नही, मत, नाही~, नको~, नस(?:ले|ता|ला)~, नव्हे, छैन~, होइन~, [\\p{L}\\p{M}]+्दैन~, [\\p{L}\\p{M}]+(?:ँ|ं)दैन~, [\\p{L}\\p{M}]+्दिन(?:ँ|ं)?, না(?! হয়), নেই, নাই, নয়, নয়, ਨਹੀਂ?, નથી, નહીં, નહિ, இல்ல~, வேண்டாம், முடியாது, లేదు, వద్దు, కాదు, అక్కర్?లేదు, [\\p{L}\\p{M}]*లే(?:ను|ము|వు|రు), [\\p{L}\\p{M}]*[ಇಿ]ಲ್ಲ, ಬೇಡ~, ಅಲ್ಲ
+  [\\p{L}\\p{M}]*[ഇി]ല്ല, വേണ്ട(?:ാ)?, അല്ല, നැ, නැහැ, නැත, නෑ, එපා, බැහැ, බෑ, አይ, አይደለም, የለ~, አል\\p{L}+ም, አን\\p{L}+ም, نییە, نیە, نەخێر, نامەوێ~, ناتوان~, نیمە, არ, არა, არაა, ვერ, ոչ, (?!չոր|չափ)չ\\p{L}+, không, chưa`)}|\\p{L}m[ıiuü]yor|아니|없|않|(?<!\\p{L})(?:안|못) |싫|嫌|いや|ない|なく|なし|ません|不要|[不没沒无無冇]|唔(?!該|该|好意思)|ไม่`, "iu");
 
 /** "Without" is a not about something else: "Harbour ohne Aufzug". */
-const WITHOUT = "ohne, without, sans, sin, senza, sem, bez, zonder, fără, fara, ilman, utan, uten, uden, nélkül, be, без, χωρίς, χωρις, בלי, بدون, بلا, pa (?:asnjë|shkall~|ashensor~|kafsh~|ballkon~|kopsht~|lift~), la'aan, بغیر, bê, بێ, बिना, बग़ैर, बगैर, ছাড়া, ਬਿਨਾਂ?, વગર~, વિના, இல்லாத, இல்லாமல், లేని, లేకుండా";
+const WITHOUT = `
+  ohne, without, sans, sin, senza, sem, bez, brez, zonder, fără, fara, ilman, ilma, utan, uten, uden, nélküli?, be, pa (?:asnjë|shkall~|ashensor~|kafsh~|ballkon~|kopsht~|lift~), heb (?:lifft|r?g?risiau|g?ardd|[bf]alconi|c?gi|c?gath|anifail|anifeiliaid|unrhyw|ddim), la'aan, bê, bêyî, tanpa, olmadan, (?:asansör|bahçe|balkon|merdiven|lift|bağ|hayvan)s[ıiuü]z
+  bila (?:lifti|ngazi|bustani|roshani|balkoni|wanyama|mbwa|paka), sense (?:ascensor|escales|jardí|balcó|terrassa|animals|mascotes), gan (?:ardaitheoir|staighre|gairdín|balcóin|pheataí), sen (?:ascensor|escaleiras|xardín|balcón|mascotas)
+  без, χωρίς, χωρις, δίχως, בלי, ללא, بدون, بلا, من دون, من غير, بغير, بغیر, بێ, بەبێ, پرته, बिना, विना, बग़ैर, बगैर, [\\p{L}\\p{M}]*शिवाय, ছাড়া, ছাড়া, বিনা, ਬਿਨਾਂ?, ਬਗੈਰ, વગર~, વિના, இல்லாத, இல்லாமல், లేని, లేకుండా, [\\p{L}\\p{M}]*[ಇಿ]ಲ್ಲದೆ?, [\\p{L}\\p{M}]*[ഇി]ല്ലാ(?:തെ|ത്ത), නැතිව, නැතුව, නැති, ያለ (?:ሊፍት|አሳንሰር|ደረጃ|በረንዳ|እንስሳ), የሌለ~, გარეშე, առանց`;
 
 /** What turns a "not" round: not away from here, not bad, nothing against it, not only, why not. */
 const ROUND = new RegExp(`${words(`

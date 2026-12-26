@@ -172,3 +172,20 @@ test("one number of bedrooms with one place in the text belongs to one home", as
   assert.deepEqual(await filed("Mam kawalerkę w Harbour. Potrzebuję 1 sypialni.", [["home_beds", "1", "1 sypialni"], ["want_beds_min", "1", "1 sypialni"]]), { want_beds_min: 1, home_beds: 0 });
   assert.deepEqual(await filed("I live in Harbour and pay £725. I'd go down from 2 bedrooms to 1.", [["home_beds", "2", "from 2 bedrooms"], ["want_beds_min", "1", "down from 2 bedrooms to 1"]]), { home_beds: 2, want_beds_min: 1 });
 });
+
+test("a reader that makes no slips may know more than code does", async () => {
+  // The last words name no animal, and what stands before them is a brother. Whoever has read it all knows who "he" is.
+  const parrot = "Does anyone here like parrots? Biscuit is one, and he's lodging at my brother's. Wherever I land next, he lands too. £500 a month tops.";
+  const told = [["want_rent_max", "500", "£500 a month tops"], ["want_pets", "yes", "Wherever I land next, he lands too"]];
+  assert.deepEqual(await filed(parrot, told), { want_rent_max: 500, want_pets: true });
+  assert.equal((await filed(parrot, [...told, ["home_stairs", "2", "up two flights of stairs"], ["home_beds", "3", "a three bedroom house"]])).want_pets, undefined, "one that makes things up is not believed");
+  // A "no" needs a word that says so, and a day needs a word of time, whoever has read it.
+  assert.equal((await filed("My son is mad about the sea. He likes the water. I pay £480.", [["home_rent", "480", "£480"], ["want_outdoor", "no", "He likes the water"]])).want_outdoor, undefined);
+  assert.equal((await filed("I pay £480 and could be gone like a shot.", [["home_rent", "480", "£480"], ["move_from", "2027-01-01", "gone like a shot"]])).move_from, undefined);
+});
+
+test("the month in which somebody can move, in the forms that a sentence gives it", async () => {
+  for (const [text, words] of [["Платим 480 фунтов, можем переехать в июне.", "в июне"], ["Płacimy 480 funtów, przeprowadzka w czerwcu.", "w czerwcu"], ["Platíme 480 liber, stěhovat se můžeme v červnu.", "v červnu"], ["אנחנו משלמים 480 פאונד ויכולים לעבור ביוני.", "ביוני"], ["ندفع 480 جنيه ونقدر ننتقل في حزيران.", "في حزيران"], ["आम्ही 480 पाउंड भरतो, जूनमध्ये घर बदलू शकतो.", "जूनमध्ये"]]) {
+    assert.deepEqual(await filed(text, [["home_rent", "480", "480"], ["move_from", "2027-06-01", words]]), { home_rent: 480, move_from: "2027-06-01" }, text);
+  }
+});

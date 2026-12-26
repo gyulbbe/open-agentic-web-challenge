@@ -22,12 +22,14 @@ const CUES = {
       [0, `\\b(?:i|we)${BUSY} (?:live|rent|pay|occupy|share|stay|came to|moved (?:in)?to|took|hand over)\\b`],
       [0, `\\b(?:and|but|yet)${BUSY} (?:live|rent|pay)\\b`],
       [0, "\\b(?:me|myself|i),? (?:and )?my\\b[^.;]{0,60} (?:live|share|rent)\\b|\\bmy (?:[\\w']+ ){1,4}and (?:me|i|myself) (?:live|share|rent|are (?=(?:in|on|at)\\b))|\\b(?:presently|currently|now) (?:occupy|live|rent|share|pay)\\b"],
-      [0, `\\b(?:i'm|we're|i am|we are)${BUSY} (?:in|on|at|up|down|living|renting|paying|staying|stuck|sharing|moving out|leaving|giving up|being charged|squeezed|crammed|squashed|based|\\d+ flight)\\b`],
+      [0, `(?<!\\bwhere )\\b(?:i'm|we're|i am|we are)${BUSY} (?:in|on|at|up|down|(?:over|out|across|round|back) (?:in|on|at|by)|living|renting|paying|staying|stuck|sharing|moving out|leaving|giving up|being charged|squeezed|crammed|squashed|based|\\d+ flight)\\b`],
       // "Today: Millrace, two bedrooms". What such a word is about goes on for a while.
       [0, "(?<=^|\\n|[.;{,] ?)(?:from|today|now|have|(?:my |our )?current(?:ly)?(?: \\w+)?|here|(?:my |our |the )?starting (?:point|position)|as things stand|(?:his|her|their|my|our) (?:flat|place)(?: now)?) ?:"],
       [0, "\\b(?:it's|it is|that's|which is) (?:in|on|at) (?=@)"],
-      [0, "\\b(?:(?<!\\b(?:means?|mean|like|love|imagine|of|about) )living|renting|staying|sharing|stuck|squeezed|crammed|squashed|giving up|give up|leaving|moving out of|(?<!\\b(?:is|are) )out of(?! the question| hours)|occupying|ended up in|hand(?:ing)? over|paying|being charged|they charge)\\b"],
-      [0, "\\b(?:i|we)(?:'ve| have)(?: (?:got|only|just|now|currently|already|also))*\\b(?! (?:to|been|no idea|set)\\b)"],
+      [0, "\\b(?:(?<!\\b(?:means?|mean|like|love|imagine|of|about) )living|renting|(?<!\\bwhere (?:i'm|we're|i am|we are) )staying|sharing|stuck|squeezed|crammed|squashed|giving up|give up|leaving|moving out of|(?<!\\b(?:is|are) )out of(?! the question| hours)|occupying|ended up in|hand(?:ing)? over|paying|being charged|they charge)\\b"],
+      [0, "(?<!\\b(?:once|until|till|unless) )\\b(?:i|we)(?:'ve| have)(?: (?:got|only|just|now|currently|already|also))*\\b(?! (?:to|been|no idea|set)\\b)"],
+      // "The hospital won't send me back to a second floor flat."
+      [0, "\\b(?:send|sends|sent|sending|discharged?) (?:me|us|him|her|them) (?:(?:back|home) )+(?:in)?to\\b", HERE],
       [0.5, "\\bin (?:an? |the )?(?=\\d bed)"],
       [0, "\\b(?:have ?:|got\\b(?! (?:to|paid|rid|married|a pay)\\b)|\\d+ of us(?: \\w+){0,2} in(?= (?:an? |the |@|\\d)))"],
       [0, "(?<!(?:^|[.;!?,\\n]) ?(?:(?:so|please|just) )?)\\b(?:put|placed|housed|moved|settled) (?:me|us) (?:in|into|up)\\b|\\bgave (?:me|us)\\b"],
@@ -48,7 +50,7 @@ const CUES = {
       [0, "\\b(?:my|our) (?:present|current|existing|old) one\\b"],
       [0, "\\bwhere (?:i am|i'm|we are|we're|(?:i|we) live)(?= ?(?:[,.;!?)\\n]|$)| (?:now|at|today|and|but)\\b)"],
       [0, "(?<=[,;(\\n][^,;.(\\n]{0,30}(?:\\b(?:floor|\\d bed|£?\\d{3})|@\\w+)) now\\b(?= ?(?:[,;)\\n]|$))"],
-      [0, "\\b(?:(?<!\\b(?:anyone|anybody|someone|somebody|you|they|council|landlord)(?: can| could| to| might)? )offer(?:ed|ing|s)?|mine|current(?:ly)?|(?:at the|this) (?:moment|minute)|at present|right now)\\b"],
+      [0, "\\b(?:(?<!\\b(?:anyone|anybody|someone|somebody|you|they|council|landlord)(?: can| could| to| might)? )offer(?:ed|ing|s|(?! (?:me|us)\\b))|mine|current(?:ly)?|(?:at the|this) (?:moment|minute)|at present|right now)\\b"],
       [1, "\\b(?:it's|it is|there's|there is|there isn't|now|here|these days|nowadays|today)\\b"],
     ],
   },
@@ -57,10 +59,12 @@ const CUES = {
       [0, "(?<=^|\\n|[.;{,] ?)(?:to|tomorrow|next(?: \\w+)?|want(?:ed)?|goal|(?:his|her|their|my|our) (?:wish(?:es)?|goal)|requirements?|criteria|constraints?|conditions?) ?:"],
       [0, "(?<=\\b(?:any|some)(?:one|body) (?:who|that)\\b[^.;?!]{0,60}) (?:has|have|with|offers?|rents|lives)\\b"],
       [0, "\\b(?:any|some)(?:one|body)(?: \\w+){0,3} (?:swap|exchange|trade|give|offer)\\b(?! (?:with|places|flat|for|w)\\b| ?(?:[?!.,;:]|$))"],
-      [0, "\\b(?:(?<!\\bno longer |n't |\\bnot |\\bno )needs?(?! (?:to|out|an? (?:swap|exchange))\\b)|(?<=\\bno longer |n't |\\bnot )needs?(?! (?:to|it|them|that|any ?more)\\b| ?(?:[:.,;]|$))|ask(?:ing)? for(?! (?:an? )?(?:swap|exchange|help)\\b)|wants?(?! (?:to (?:get an? pet|swap|exchange|trade|leave|get out|move out|ask|know)|an? (?:swap|exchange))\\b)|wanting|requires?|requiring|seeking|seeks?|search(?:ing)?(?! ?:)|in search of|iso|look(?:ing)? for(?! (?:an? )?(?:swap|exchange|ring)\\b)|on the lookout for|wish(?:es|ing)?|hop(?:e|ing) (?:for|to)|dream(?:ing)?|prefer\\w*|fancy|(?:'m|'re) after|target)\\b"],
+      [0, "\\b(?:(?<!\\bno longer |n't |\\bnot |\\bno )needs?(?! (?:to|out|an? (?:swap|exchange))\\b)|(?<=\\bno longer |n't |\\bnot )needs?(?! (?:to|it|them|that|any ?more)\\b| ?(?:[:.,;]|$))|ask(?:ing)? for(?! (?:an? )?(?:swap|exchange|help)\\b)|wants?(?! (?:to (?:get an? pet|swap|exchange|trade|leave|get out|move out|ask|know)|an? (?:swap|exchange))\\b)|wanting|needing(?! (?:to|some|an? (?:bit|lick|coat|new)|repairs?|work|paint|attention|doing up)\\b)|requires?|requiring|seeking|seeks?|search(?:ing)?(?! ?:)|in search of|iso|look(?:ing)? for(?! (?:an? )?(?:swap|exchange|ring)\\b)|on the lookout for|wish(?:es|ing)?|hop(?:e|ing) (?:for|to)|dream(?:ing)?|prefer\\w*|fancy|(?:'m|'re) after|target)\\b"],
       [0, "(?:^|[.;!?:,\\n] ?)after\\b(?= ?:| (?:an? |the )?(?:\\d(?:-\\d)? bed|@))"],
       [0, "\\b(?:any(?:one|body)|some(?:one|body))(?: \\w+){0,2} (?:in|on|at|from|near)\\b"],
       [0, "\\b(?:give|find|get|offer|put(?! \\w+ (?:in|into|up)\\b)|show|swap) (?:me|us)\\b|\\b(?:any|a) chance of\\b|\\b(?:suggest|kindly)\\b"],
+      // "Once I have three bedrooms, I can take siblings."
+      [0, "\\b(?:once|until|till|unless) (?:i|we)(?:'ve| have)(?: got)?\\b(?! (?:to|been)\\b)", HERE],
       // "It'll be me and my daughter": that is not now.
       [0, "\\b(?:it'll|it will|there'll|there will|that'll|that will) be (?=(?:just |only )?(?:me|myself|us|the \\d|\\d (?:of us|people|adults))\\b)"],
       [0, "->|→|>>>|=>|\\byours\\b|\\b(?:downsiz|upsiz|trad)(?:e|ing) (?:(?:up|down) )?to\\b"],
@@ -74,12 +78,14 @@ const CUES = {
       [0, "\\b(?:add|include|consider|count in|(?:what|how) about(?! (?:me|us)\\b))\\b|\\b(?:as long as|so long as|provided(?: that)?|only if|if) (?:there(?:'s| is| are)|(?:it|they|one|that|this|the (?:flat|building|landlord)) (?:has|had|have|is|are|was|were|comes?|gets?|got|allows?))\\b"],
     ],
     both: [
-      [0, "\\bso (?=(?:an? |now |it's )?\\d bed)", HERE],
+      [0, "\\bso,? (?=(?:an? |now |it's )?(?:\\d bed|ground floor|no stairs)\\b)", HERE],
       [0, "\\b(?:needed|(?<!\\b(?:swap|exchange) )wanted|required|pref(?:erred|erably)?|ideal(?:ly)?|(?<!^)please(?! help)|enough|plenty|sufficient|(?:any|wh(?:at|ich)ever) (?:floor|area|part)|anywhere|on the table)\\b", HERE],
       [0, "\\b(?:i|we|he|she|they)(?:'d| would| should| could| can)(?: \\w+){0,2}? (?:like|love|take|go|settle|exchange|swap|live|stay|move|be (?:happy|glad|fine|content)|consider|accept|pay|have|manage|suit|get|afford|stretch)\\b"],
       [0, "\\b(?:would|should|could|can|will|won't)(?: \\w+)? (?:like|love|do|be|suit|take|pay|manage|go|move|stay|remain|afford|get|have|stretch|find|work|downsize|upsize)\\b"],
       [0, "\\b(?:must(?: \\w+)? (?:have|be|take|allow|accept|live|stay)|(?:has|have|had) to(?: \\w+)? (?:be|have|accept|allow|take)|needs to)\\b"],
       [0, "\\b(?:next(?! door| to\\b)|new (?:flat|building|landlord|one))\\b"],
+      // "Millrace is where I am, and Millrace is where I'm stopping."
+      [-0.5, "\\bwhere (?:i'm|we're|i am|we are) (?:stopping|staying|going|heading|headed|moving)\\b(?! (?:now|at (?:the moment|present)|currently|for now|until|till|from)\\b)", HERE],
       [1, "\\b(?:again|instead|suits?|do nicely|do (?:me|us)|minimum|min|at least|whatever|somewhere|something|anything|as long as|provided|as well|too(?! \\w))\\b"],
     ],
   },
@@ -156,7 +162,7 @@ export function cuesIn(text) {
 export const STOP = /(?<!\d)\.|\.(?!\d)|[!?;\n]|->|>>>/g;
 export const BREAK = /[,:()|/{}]|\s-\s|\b(?:and|but|so|because|since|as|though|although|while|whereas|yet|which|unless|if|(?<!\b(?:is|are) )where|when|then|plus|therefore)\b/g;
 /** "Northgate is where I want to live", "One bedroom is all we need", "Millrace, so that's where I need to be": what stands before such words is what they are about. */
-const POINTS_BACK = /^,?(?: \w+){0,2}(?:'s| is| are)(?:(?! (?:me|us|him|her|them)\b) \w+){0,2} (?:what|where|all|that)\b[^,;]*$/i;
+const POINTS_BACK = /^,?(?: \w+){0,2}(?:'s| is| are)(?:(?! (?:me|us|him|her|them)\b) \w+){0,2} (?:what|where|all|that)\b[^,;@]*$/i;
 
 /** How far it is over the end of a sentence, and over a comma or an "and": on to what follows, and back to what stands before. */
 export const OVER_A_STOP = 4;

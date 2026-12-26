@@ -871,7 +871,7 @@ export class Notebook extends EventTarget {
 
   /** The visitor's own card in two lines. */
   cardWords() {
-    return { is: homeLine(this.card, this.areas), wants: wantsLine(this.card, this.areas), dates: `${this.card.from || "not stated"} to ${this.card.to || "not stated"}` };
+    return { is: homeLine(this.card, this.areas), wants: wantsLine(this.card, this.areas), dates: this.card.from || this.card.to ? `${this.card.from || "not stated"} to ${this.card.to || "not stated"}` : "open" };
   }
 
   /** What the visitor should know before a yes, because their card does not say it: "No pets are allowed in HR-32." */

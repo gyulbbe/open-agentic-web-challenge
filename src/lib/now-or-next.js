@@ -2,7 +2,9 @@
 // file one and the same words under both, and the verbs in the text say which one is meant.
 
 import { bare } from "./home-words.js";
+import { remember } from "./remember.js";
 import { evenly } from "./spelling.js";
+import { oneOf } from "./word-list.js";
 
 const NOW = `
   i live, we live, i rent, we rent, i pay, we pay, i'm in, we're in, my rent, our rent, my flat, our flat, my home, our home, my house, our house, my place, our place
@@ -64,12 +66,12 @@ const NEEDS_ACCENTS = /^(?:płacę|cần|tìm|muốn|vēlos|divên?|(?:möcht|k�
 /** Many people leave the accents out: "szukam mieszkania, potrzebuje dwoch sypialni". */
 const bothWays = (phrase) => (bare(phrase) === phrase || NEEDS_ACCENTS.test(phrase.split(" ")[0]) ? [phrase] : [phrase, bare(phrase)]);
 /** A "~" in the lists stands for any ending. */
-const any = (phrases, joined) => new RegExp(`(?<![\\p{L}\\p{M}])(?:${phrases.trim().split(/\s*[,\n]\s*/).flatMap(bothWays).join("|").replaceAll("~", "[\\p{L}\\p{M}]*")})(?![\\p{L}\\p{M}])|${joined}`, "iu");
+const any = (phrases, joined) => new RegExp(`(?<![\\p{L}\\p{M}])(?:${oneOf(phrases.trim().split(/\s*[,\n]\s*/).flatMap(bothWays).join(","))})(?![\\p{L}\\p{M}])|${joined}`, "iu");
 const [SAYS_NOW, SAYS_NEXT] = [any(NOW, JOINED_NOW), any(NEXT, JOINED_NEXT)];
 
 /** "home" or "want" when a text has the words of only one of them, otherwise "". */
-export function nowOrNext(text) {
+export const nowOrNext = remember((text) => {
   const said = evenly(text);
   const [now, next] = [SAYS_NOW.test(said), SAYS_NEXT.test(said)];
   return now === next ? "" : now ? "home" : "want";
-}
+});

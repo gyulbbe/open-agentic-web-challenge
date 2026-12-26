@@ -2,6 +2,7 @@
 // A card holds rents by the month, so that sum is done here. A small model files 98.
 
 import { plainDigits } from "./numbers.js";
+import { amountsInWords } from "./plain-english.js";
 import { evenly } from "./spelling.js";
 
 /** What a rent a week makes in a month: 52 weeks in 12 months. */
@@ -28,19 +29,20 @@ const WHEN = /\b(?:in|on) (?:a |the |one )?weeks?\b/i;
 /** "My weekly rent is £98", "loyer hebdomadaire : 98", "I pay every week £98". */
 const BEFORE = new RegExp(`(?:\\b(?:weekly|(?:every|each) (?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:per|each|every|elke|iedere) week|(?:pro|jede|in der) woche|wekelijkse?|(?:par|chaque) semaine|(?:por|cada|a la) semana|(?:a|ogni|alla) settimana|každý týden)\\b|co tydzień|(?:кожен|на) тиждень|(?:каждую|в) неделю|한 주에|\\brent (?:(?:a|per|each|every) week|p\\.?/?w\\.?)|wochenmiete|wöchentlich\\p{L}*|hebdomadaire|semana(?:l|is)|settimanal\\p{L}*|tygodniow\\p{L}*|týdenn\\p{L}*|haftalık|haftada|недельн\\p{L}*|тижнев\\p{L}*|щотиж\\p{L}*|أسبوعي\\p{L}*|هفتگی|هفته(?:\u200c?ای)?|ہفت\\p{L}*(?: وار)?|साप्ताहिक|हफ़्ते|हफ्ते|सप्ताह|সাপ্তাহিক|সপ্তাহে|viikkovuokr\\p{L}*|veckohyr\\p{L}*|săptămânal\\p{L}*|heti|εβδομαδιαί\\p{L}*|주당|매주|일주일에|每周|每週|一周|一週|毎週|週)(?<between>[^\\d.,;!?、。，；！？\\n]{0,24})$`.normalize("NFC"), "iu");
 
-/** In front of a small amount any word for a week will do: "周租90镑", "herî zêde heftê 155 pound". */
-const ANY_WEEK_BEFORE = new RegExp(`(?:${WEEK})\\p{L}*(?<between>[^\\d.,;!?、。，；！？\\n]{0,24})$`.normalize("NFC"), "iu");
+/** In front of a small amount any word for a week will do: "周租90镑", "herî zêde heftê 155 pound", "I pay weekly, £110". */
+const ANY_WEEK_BEFORE = new RegExp(`(?:${WEEK})\\p{L}*,?(?<between>[^\\d.,;!?、。，；！？\\n]{0,24})$`.normalize("NFC"), "iu");
 
 /** "I clean weekly and pay £428" tells two things. */
 const AND = /(?<!\p{L})(?:and|but|while|und|aber|et|mais|y|pero|e|ma|i|ale|ve|ama|ja|mutta|og|och|men|en|maar|și|dar|és|и|но|а|і|та|але|و|لكن|ولی|اور|और|लेकिन|এবং|και|và)(?!\p{L})|하고|이고|지만/iu;
 /** Money by the week that is no rent: a wage, a pension or the bus fare. */
 const NO_RENT = /(?<!\p{L})(?:earn(?:s|ing)?|wages?|salary|income|take home|brings? in|(?:am|are|is|get|gets|(?:i|we|they|he|she)['’](?:m|re|s)) paid|pension|benefits?|allowance|credit|childcare|nursery|food|shopping|travel|fares?|bus|bills?|heating|electric(?:ity)?|council tax|verdien\p{L}*|lohn|gehalt|rente|gagn\p{L}+|salaire|retraite|gan(?:o|amos)|cobr(?:o|amos)|sueldo|salario|pensión|guadagn\p{L}+|stipendio|pensione|zarabia\p{L}+|pensj\p{L}*|emerytur\p{L}*|vydělá\p{L}+|maaş\p{L}*|kazan\p{L}+|заробля\p{L}+|зарплат\p{L}*|пенс\p{L}*|зарабаты\p{L}+|راتب\p{L}*|حقوق|درآمد|वेतन|कमात\p{L}*|loon|palkka\p{L}*|løn|lön|salariu\p{L}*)(?!\p{L})|월급|주급|급여|工资|工資|給料|給与/iu;
 
-/** The amounts in a text that could be a rent, such as 428.5 in "£428.50 a month", and where each one ends. */
-const amountsIn = (text) => [...plainDigits(text).matchAll(/(?<![\d.,])\d{1,2}[ ,.'’]\d{3}(?!\d)(?:[.,]\d{1,2}(?!\d))?|(?<![\d.,])\d{2,}(?:[.,]\d{1,2}(?!\d))?/g)].map((one) => {
+const inDigits = (text) => [...plainDigits(text).matchAll(/(?<![\d.,])\d{1,2}[ ,.'’]\d{3}(?!\d)(?:[.,]\d{1,2}(?!\d))?|(?<![\d.,])\d{2,}(?:[.,]\d{1,2}(?!\d))?/g)].map((one) => {
   const plain = one[0].replace(/^(\d{1,2})[ ,.'’](?=\d{3})/, "$1").replace(",", ".");
   return { amount: Number(plain), start: one.index, end: one.index + one[0].length };
 });
+/** The amounts in a text that could be a rent, such as 428.5 in "£428.50 a month" or 611 in "six hundred and eleven", and where they stand. */
+const amountsIn = (text) => [...inDigits(text), ...amountsInWords(text)].sort((a, b) => a.start - b.start);
 
 /** How often an amount is paid, by the words around it: "week", "month" or "". `end` is where those words end. */
 function unitOf({ amount, start, end }, text) {

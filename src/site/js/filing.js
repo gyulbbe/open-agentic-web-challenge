@@ -99,9 +99,10 @@ export class Filing {
     const { latest, asked } = this;
     const place = anywhere(latest, asked) ?? this.unwanted(notAreas, filed);
     const careless = madeUp || this.isCareless(filed);
-    // A number that nobody can place may still be right, if its words name no other topic. A yes or a no about something else never is, nor a day without a word of time.
-    const strict = (field) => careless || YES_OR_NO.test(field) || field.startsWith("move_");
-    const fits = (field, words) => (/_area/.test(field) && areasNamed(words).length > 0) || (field === asked && YES_OR_NO.test(field)) || (field !== asked && strict(field) ? isAbout(field, words, this.source) : !isAboutAnother(field, words));
+    const careful = !careless && this.isCareful(filed);
+    // A number that nobody can place may still be right, if its words name no other topic. A day without a word of time never is, nor is a yes or a no about something else, unless the reader makes no slips at all.
+    const strict = (field, words) => careless || field.startsWith("move_") || (YES_OR_NO.test(field) && !(careful && this.mayMean(filed.find((one) => one.field === field), words)));
+    const fits = (field, words) => (/_area/.test(field) && areasNamed(words).length > 0) || (field === asked && YES_OR_NO.test(field)) || (field !== asked && strict(field, words) ? isAbout(field, words, this.source) : !isAboutAnother(field, words));
     const checked = checkFacts([...this.placed(filed, place).map((one) => this.inTheirCount(one)), ...before], this.source, { ...this.reading, reread: (field, words) => this.reread(field, words), isAbout: fits, about: this.about, sure: Boolean(this.says), half: (fact) => this.halfOfWords(fact), both: (...facts) => this.tellsBoth(facts) });
     checked.kept.push(...this.agreed(checked.dropped));
     this.rightEnd(checked.kept);
@@ -323,6 +324,22 @@ export class Filing {
   /** A reader that fills the whole form with "none" and "any", or that quotes what nobody wrote, has not read closely. */
   isCareless(filed) {
     return filed.filter(({ quote }) => /[\p{L}\d]/u.test(quote) && !findWords(quote, this.latest)).length > 1;
+  }
+
+  /**
+   * A reader that copies every word as it stands, and files none where it has no business. When
+   * code knows no word for a topic in such a quote, the reader may well know more: "wherever I
+   * land next, he lands too" is about the parrot. Small models use some words twice, or three times.
+   */
+  isCareful(filed) {
+    const told = filed.filter(({ quote }) => /[\p{L}\d]/u.test(quote));
+    const elsewhere = (one) => told.some((other) => topicOf(other) !== topicOf(one) && sameWords(other, one));
+    return told.every((one) => findWords(one.quote, this.source) && !isAboutAnother(one.field, one.quote) && (!elsewhere(one) || isAbout(one.field, one.quote, this.source)));
+  }
+
+  /** Whether such words can say what a careful reader has filed. A "no" has a "not" beside it: "he likes the water" is none to a garden. */
+  mayMean({ field, value } = {}, words) {
+    return ![false, "none"].includes(parseValue(field, value, this.areas)) || this.partsWith(words).some(saysNot);
   }
 
   /**

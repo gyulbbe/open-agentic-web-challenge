@@ -18,7 +18,7 @@ const HOMES = {
   "Greek and Korean": [["δυάρι", 1], ["δύο υπνοδωμάτια"], ["원룸", 0], ["침실 1개"]],
   // Romanians count the living room too, unless they say that people sleep in all of them.
   Romanian: [["două camere", 1], ["apartament cu 3 camere", 2], ["patru camere", 3], ["trei camere de dormit"], ["două dormitoare"], ["garsonieră", 0], ["o cameră"]],
-  Persian: [["یک‌خوابه", 1], ["دوخوابه", 2], ["دو خوابه"], ["سه‌خوابه", 3], ["استودیو"]],
+  Persian: [["یک‌خوابه", 1], ["دوخوابه", 2], ["دو خوابه"], ["سه‌خوابه", 3], ["استودیو", 0]],
   Arabic: [["شقة بغرفتي نوم", 2], ["غرفتا نوم", 2], ["ثلاث غرف نوم"], ["استوديو", 0]],
   English: [["studio flat", 0], ["a bedsit", 0], ["2 bedrooms"], ["one bed"], ["two-room flat"], ["a studio... sorry, a one bed"]],
 };

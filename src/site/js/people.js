@@ -53,6 +53,8 @@ const TOTAL = new RegExp([
 ].join("|"), "gi");
 const at = (text, pattern) => [...text.matchAll(pattern)].map((hit) => ({ hit, start: hit.index, end: hit.index + hit[0].length }));
 
+/** "I'm a foster carer, and I can take siblings" tells of one person. */
+const OF_THE_WRITER = (before, list) => /\b(?:i'm|i am)(?: \w+){0,3} $/i.test(before) && /^(?:an? )?(?:\w+ )?\w+,? (?:and|plus) i$/i.test(list);
 /** Two people and nobody else. */
 const COUPLE = /^(?:(?:me|myself|i),? (?:and|with|plus) )?(?:with )?my (?:\w+ )?(?:partner|wife|husband|girlfriend|boyfriend|fianc[ée]e?|spouse)(?:,? (?:and|plus) (?:me|myself|i))?$/i;
 const OWN_CHILDREN = new RegExp(`\\b(?:i|we)(?:'ve| now| just| have| had)*(?: got)?(?: now| just)? ((?:an?|\\d+|twin) (?:(?:new|little|small|young) )?(?:baby|babies|newborns?|toddlers?|kids?|child(?:ren)?|sons?|daughters?|boys?|girls?|twins))\\b(?! (?:due|on the way|coming))`, "gi");
@@ -63,14 +65,18 @@ export function householdIn(text) {
   const movesAlone = alone.find(({ hit }) => /mov|just me going/i.test(text.slice(Math.max(0, hit.index - 20), hit.index + hit[0].length + 10)) || (/self\b|own\b/i.test(hit[0]) && /\b(?:looking for|need|want|seeking|searching for)\b[^.;!?]{0,40}$/i.test(text.slice(0, hit.index))));
   // "My boyfriend and I broke up."
   const parted = /\b(?:broke|broken|split|splitting|breaking) up\b|\b(?:separated|separating|divorc\w+)\b|\bmoved out\b/i;
-  const lists = at(text, HOUSEHOLD).map((one) => ({ ...one, people: headcount(one.hit[0]) })).filter(({ people, start }) => people && !/\b(?:late|ex) $/i.test(text.slice(0, start)) && !/\blate (?:husband|wife|partner)\b/i.test(text.slice(start, start + 24)) && !(parted.test(text) && SPOUSE.test(text.slice(start, start + 60))));
+  const lists = at(text, HOUSEHOLD).map((one) => ({ ...one, people: headcount(one.hit[0]) })).filter(({ people, start, end }) => people && !/\b(?:late|ex) $/i.test(text.slice(0, start)) && !OF_THE_WRITER(text.slice(0, start), text.slice(start, end)) && !/\blate (?:husband|wife|partner)\b/i.test(text.slice(start, start + 24)) && !(parted.test(text) && SPOUSE.test(text.slice(start, start + 60))));
   // "4 kids, 2 adults" are six, and so are "2 adults and 4 boys".
   const totals = at(text, TOTAL).map((one) => ({ ...one, people: Number(one.hit.slice(1).find(Boolean)) })).filter((one) => !lists.some(({ start, end, people }) => start <= one.start && end >= one.end && people > one.people));
   const count = totals.at(-1);
   const others = at(text, WITH).map((one) => ({ ...one, people: withThem(text, one) })).filter(({ people }) => people);
-  const names = at(text, /\b(?:we're|we are) (?!in\b)\p{Lu}\p{Ll}+ and \p{Lu}\p{Ll}+/gu).map((one) => ({ ...one, people: 2 }));
+  // "We're Pat and Lee", "there's only Gwyn and me to move". "It's just Biscuit and me now" may be about the cat.
+  const names = at(text, /\b(?:we're|we are) (?!in\b)\p{Lu}\p{Ll}+ and \p{Lu}\p{Ll}+|(?<=\b(?:only|just) )(\p{Lu}\p{Ll}+) and (?:me|I|myself)\b(?! (?:and|plus)\b)/gu)
+    .filter(({ hit }) => !hit[1] || !new RegExp(`\\bpet\\b[^.;!?\\n]{0,30}\\b${hit[1]}\\b|\\b${hit[1]}\\b[^.;!?\\n]{0,30}\\bpet\\b`).test(text.replace(hit[0], ""))).map((one) => ({ ...one, people: 2 }));
   const parent = at(text, /\b(?:mum|mom|mother|dad|father|parent) (?:of|to) (\d)\b(?! (?:and|bed)\b)/gi).map((one) => ({ ...one, people: 1 + Number(one.hit[1]) }));
   const couple = at(text, /\b(?:retired|young|old(?:er)?|elderly|married|(?:we're|we are|as) an?) couple\b/gi).map((one) => ({ ...one, people: 2 }));
+  // "It's only the pair of us." With a dog in the story, that may be the other one.
+  const pair = /\bpet\b/i.test(text) && !SPOUSE.test(text) ? [] : at(text, /(?<=\b(?:only|just|it's|it is|there's|for) )(?:the |a )?pair of us\b/gi).map((one) => ({ ...one, people: 2 }));
   const [most] = [...lists, ...others].sort((a, b) => b.people - a.people);
   // "Me and my boyfriend got a one bed, and we have a baby now."
   const [child] = most && !count && COUPLE.test(most.hit[0]) ? at(text, OWN_CHILDREN).filter(({ start, end }) => start >= most.end || end <= most.start) : [];
@@ -81,5 +87,5 @@ export function householdIn(text) {
     // How many are "us"? Nobody has said so.
     if (!known) return most || !joins.us ? { ...joins, people: (most?.people ?? 1) + joins.more } : undefined;
   }
-  return (movesAlone && { ...movesAlone, people: 1 }) || count || most || parent[0] || couple[0] || names[0] || (alone[0] && { ...alone[0], people: 1 });
+  return (movesAlone && { ...movesAlone, people: 1 }) || count || most || parent[0] || couple[0] || pair[0] || names[0] || (alone[0] && { ...alone[0], people: 1 });
 }

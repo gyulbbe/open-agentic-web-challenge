@@ -55,7 +55,7 @@ function ringLine(facts) {
 /** What the visitor's card says now. */
 const cardLine = ({ visitor: { home, is, wants, dates: days } }) => {
   if (![is, wants, days].some((words) => /\d|[A-Z]|studio|no steps|pets/.test(words))) return "Your card is still empty. Tell me about your home in your own words, and I fill it in.";
-  const open = days === "not stated to not stated" ? "The dates are open." : `Dates: ${days.replace(/\d{4}-\d\d-\d\d/g, (day) => dayWords(day)).replace(/^not stated to /, "until ").replace(/^(.+) to not stated$/, "from $1")}.`;
+  const open = days === "open" ? "The dates are open." : `Dates: ${days.replace(/\d{4}-\d\d-\d\d/g, (day) => dayWords(day)).replace(/^not stated to /, "until ").replace(/^(.+) to not stated$/, "from $1")}.`;
   return `Your card${home === NO_NUMBER ? "" : `, ${home},`} says: ${is}. You are looking for: ${wants}. ${open} If something is wrong, just say it again, or change it by hand under “Your card”.`;
 };
 const FACT = "(?:bedrooms?|rooms|beds|stairs|flights?|rent|areas?|pets?|people)";
