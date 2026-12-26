@@ -213,7 +213,7 @@ const SILENCE = /\b(?:if|when|suppose|and)\b.*(?:n't|\bnot|\bnever|\bnobody|\bno
 /** "Tomasz has changed his mind": the household that has said no is in no ring any more. */
 const comesBack = ({ answers, best_rings: [best] = [] }, request) => {
   const who = Array.isArray(answers) && answers.find(({ name, home, said }) => /^no/.test(said) && name && new RegExp(`\\b${asPattern(name)}\\b`, "i").test(request) && !best?.moves.includes(home));
-  if (!who || !/(?<!\bto )\bchang\w* (?:his|her|their) minds?\b|\b(?:wants?|agrees?|comes?|be|get|let|take|put)\b.*\b(?:in|back)\b|\bsays? yes\b|\bafter all\b/i.test(request)) return "";
+  if (!who || /\bwhy\b/i.test(request) || !/(?<!\bto )\bchang\w* (?:his|her|their) minds?\b|\bwants? (?:to (?:be|come|get|join) )?(?:back )?in\b|\b(?:comes?|be|get|(?:let|take|put|have|bring|want)(?: (?:him|her|them|tomasz))?) (?:come )?back\b|\brejoin|\bsays? yes\b(?! to\b)|\bafter all\b/i.test(request)) return "";
   return best ? `${who.name} (${who.home}) is not in this ring. It closes without that home, so nothing changes for you.` : `This page plays ${who.name}, and that no stays. If it were a real household, you could put the same ring to everybody once more.`;
 };
 

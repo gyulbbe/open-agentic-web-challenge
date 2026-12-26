@@ -218,7 +218,6 @@ const doorKnocker = role("You fetch swap lists", ({ tools, results }) => {
   const partners = tools.filter((name) => !name.startsWith("website_"));
   if (!results.length) return { calls: partners.map((name) => [name, { request: "Please share your swap list." }]) };
   const last = results.at(-1);
-  if (results.every(declined)) return { text: "All right, I knocked on no door. Nothing left this page." };
   if (last.tool !== "website_find_rings") return results.every((one) => declined(one) || failure(one)) ? { text: results.map(failure).filter(Boolean).join("\n") } : { calls: [["website_find_rings", {}]] };
   return { text: failure(last) || last.data.say };
 });
@@ -268,7 +267,6 @@ const goBetween = (desks) => role("You do one job per request.", ({ request, res
   const { data, tool } = last;
   if (tool === "website_ready_papers") return { calls: [[data.tool, { request: data.request }]] };
   if (tool === "website_propose_ring" || tool === "website_use_answer") return { text: last.data.say };
-  if (declined(last)) return { text: "All right, I asked nobody." };
   if (/^hand/i.test(request)) return { text: said(last) };
   return { calls: [["website_use_answer", {}]] };
 });

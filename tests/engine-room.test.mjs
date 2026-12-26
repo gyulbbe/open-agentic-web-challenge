@@ -7,7 +7,7 @@ import { EngineRoom } from "../src/lib/assistant/engine-room.js";
 
 /** A room whose model gives these answers, one for each try: {tools, text}. */
 function room(answers, { note = "Call the one tool that knows.", ownWords = async (did) => (did ? "Noted. What next?" : "Sorry. What next?") } = {}) {
-  const one = new EngineRoom({ base: "https://site.example/", dialogs: {}, note: async () => note, ownWords });
+  const one = new EngineRoom({ base: "https://site.example/", dialogs: {}, note: async () => note, page: { ownWords } });
   one.voice.isOn = false;
   one.heard = [];
   one.engine = {

@@ -19,21 +19,22 @@ const TRANSLATE_WITHIN = 6000;
 
 export class EngineRoom extends EventTarget {
   /**
-   * @param {{base:string, dialogs:object, roles:object[], note?:(text:string)=>Promise<string>, ownWords?:(didSomething:boolean)=>Promise<string>, memory?:number, goesAlong?:Function, comesBack?:Function}} options
+   * @param {{base:string, dialogs:object, roles:object[], note?:(text:string)=>Promise<string>, page?:{ownWords?:(didSomething:boolean)=>Promise<string>, speaksForItself?:boolean, lookUp?:{tool:string, args:object}|null, afterNo?:()=>Promise<string>}, memory?:number, goesAlong?:Function, comesBack?:Function}} options
    *   `base` is the folder with agent-manifest.json, `dialogs` asks the visitor (see
    *   dialogs.js), `roles` are the demo voice's scripts, `note` makes the line that the page
-   *   adds under each message (see page-note.js), `ownWords` is what the page says itself
-   *   when a model used no tool twice or has no words left, and `memory` is how many of the latest messages the
-   *   front agent gets to see again. `goesAlong` and `comesBack` say what may pass on a visit
-   *   to another site besides words (see visits.js).
+   *   adds under each message (see page-note.js), and `memory` is how many of the latest
+   *   messages the front agent gets to see again. `page` knows what the page says itself: its
+   *   "ownWords" when a model used no tool twice or has no words left, and more for small models
+   *   (see small-models.js). `goesAlong` and `comesBack` say what may pass on a visit to another
+   *   site besides words (see visits.js).
    */
-  constructor({ base, dialogs, roles = [], note = async () => "", ownWords, memory = Infinity, goesAlong, comesBack }) {
+  constructor({ base, dialogs, roles = [], note = async () => "", page = {}, memory = Infinity, goesAlong, comesBack }) {
     super();
     this.base = base.replace(/\/$/, "");
     this.dialogs = dialogs;
     this.visits = new Visits({ dialogs, goesAlong, comesBack, onSent: (visit) => this.emit("sent", visit) });
     this.note = note;
-    this.ownWords = ownWords;
+    this.page = page;
     this.memory = memory;
     this.voice = new DemoVoice(roles);
     this.engine = null;
@@ -94,7 +95,7 @@ export class EngineRoom extends EventTarget {
     await engine.loadTop();
     // Without a provider's address the runtime would send a key to one of its own choice.
     if (key && engine.userRouter.baseUrl !== router.replace(/\/$/, "")) throw new Error("That address does not belong to a provider of models. Your key was not sent anywhere.");
-    forgive(engine.top.llm, new Set(engine.top.network.config.tools.map((one) => one.name)));
+    forgive(engine.top.llm, new Set(engine.top.network.config.tools.map((one) => one.name)), this.page);
     this.setup = { key, router, model };
     this.engine = engine;
     this.emit("ready");
@@ -187,7 +188,7 @@ export class EngineRoom extends EventTarget {
   async spoken(result, note, last = false) {
     if (!note) return result;
     result.text = withoutNote(result.text);
-    if (this.ownWords && (result.tools ? !result.text : last)) result.text = await this.ownWords(result.tools > 0);
+    if (this.page.ownWords && (result.tools ? !result.text : last)) result.text = await this.page.ownWords(result.tools > 0);
     const said = this.engine.history.at(-1);
     if (said?.role === "assistant") said.content = result.text;
     return result;

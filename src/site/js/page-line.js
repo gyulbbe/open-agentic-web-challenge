@@ -53,6 +53,9 @@ const STEPS = { knock: "door_knocker with this request: Fetch the lists and look
 /** The call that a yes agrees to, in words, up to the end of the sentence. */
 export const stepWords = (call) => (call[1] ? call.join(" with this request: ").replace(/(?<![.?!])$/, ".") : `${call[0]}.`);
 
+/** The tools that only look something up. */
+export const LOOKS_UP = ["read_table", "what_if", "look_up_rights", "explain_page"];
+
 /** The one tool that a line names, when it names no other, and what it should tell "about": { tool: "explain_page", about: "scams" }. */
 export function toolIn(line) {
   const [, tool = "", about = ""] = /^[^:]+: call website_(\w+)(?: with about "(\w+)"[^.]*)?\. Then /.exec(line) ?? [];

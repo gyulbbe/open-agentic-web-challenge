@@ -76,6 +76,60 @@ test("the page speaks for a model that has used no tool or has no words left", a
   assert.match(await (await visit("ring", "who are the other people?", { modelIsLocal: false })).ownWords(true), /You would get CQ-05.*\n\nShall I put ring FNJV-K7XJ to everyone\?$/s);
 });
 
+test("a question starts nothing, although a small model wants to send a helper off", async () => {
+  const notebook = await visit("card", "who are the four doors?");
+  assert.deepEqual(notebook.lookUp, { tool: "read_table", args: {} });
+  assert.equal((await visit("card", "yes please")).lookUp, null);
+  assert.equal((await visit("card", "My rent is £430")).lookUp, null);
+  assert.equal((await visit("card", "who are the four doors?", { modelIsLocal: false })).lookUp, null);
+  assert.deepEqual((await visit("lists", "May I pay somebody to swap with me?")).lookUp, { tool: "look_up_rights", args: { country: "England", about: "money" } });
+
+  const knock = { id: "c1", type: "function", function: { name: "door_knocker", arguments: `{"request":"Fetch the lists."}` } };
+  const asks = async (page) => {
+    const llm = { chat: async () => ({ content: "", toolCalls: [structuredClone(knock)], finishReason: "tool_calls", usage: {}, model: "m" }) };
+    forgive(llm, new Set(["door_knocker"]), page);
+    const [{ function: { name, arguments: args } }] = (await llm.chat({ messages: [{ role: "user", content: "Who are the four doors?" }] })).toolCalls;
+    return [name, JSON.parse(args)];
+  };
+  assert.deepEqual(await asks(notebook), ["website_read_table", {}]);
+  assert.deepEqual(await asks(await visit("card", "yes please")), ["door_knocker", { request: "Fetch the lists." }]);
+  assert.deepEqual(await asks(undefined), ["door_knocker", { request: "Fetch the lists." }]);
+});
+
+/** What a front agent says that has called these tools and got these answers, or a helper with `inside`. */
+async function after(page, results) {
+  const llm = { chat: async () => ({ content: "In my own words.", toolCalls: [], finishReason: "stop", usage: {}, model: "m" }) };
+  forgive(llm, new Set(["door_knocker", "go_between"]), page);
+  const calls = results.map(([name], i) => ({ id: `c${i}`, type: "function", function: { name, arguments: "{}" } }));
+  const answers = results.map(([name, content], i) => ({ role: "tool", tool_call_id: `c${i}`, name, content }));
+  return (await llm.chat({ messages: [{ role: "user", content: "yes" }, { role: "assistant", content: null, tool_calls: calls }, ...answers] })).content;
+}
+
+test("what a helper brings goes out as it stands", async () => {
+  const [small, large] = [await visit("lists", "yes please"), await visit("lists", "yes please", { modelIsLocal: false })];
+  const german = await visit("lists", "Ja, bitte mach das für mich", { inEnglish: async () => "Yes, please do that for me" });
+  const brought = [["go_between", "Everybody has said yes."]];
+  assert.equal(await after(small, brought), "Everybody has said yes.");
+  assert.equal(await after(large, brought), "In my own words.");
+  assert.equal(await after(german, brought), "In my own words.");
+  assert.equal(await after(small, [["go_between", "Error from tool 'go_between': It used all of its steps."]]), "In my own words.");
+  assert.equal(await after(small, [["go_between", "One."], ["door_knocker", "Two."]]), "In my own words.");
+});
+
+test("when the visitor takes a sheet away, the page says what has not happened, and what they can still do", async () => {
+  const [no, cancelled] = ["The visitor declined to contact Harbour Row Homes. Continue without it.", JSON.stringify({ action: "propose_ring", status: "cancelled", message: "Customer declined; nothing was submitted." })];
+  for (const model of ["", "a model"]) {
+    const doors = Object.assign(await visit("card", "yes please"), { model });
+    assert.equal(await after(doors, [["harbour_row", no], ["millrace", no]]), "All right, nothing was sent. The button “Knock on the four doors” is there when you want it.");
+    assert.equal(await after(doors, [["harbour_row", no], ["millrace", "{}"]]), "In my own words.", "one of them has answered");
+    const ring = Object.assign(await visit("ring", "yes please"), { model });
+    const { ring: offered, code } = await ring.next();
+    ring.setAside(offered, code);
+    assert.match(await after(ring, [["website_propose_ring", cancelled]]), /^All right, I set ring FNJV-K7XJ aside\. If you change your mind, say “I want that one back”\. .*\?$/s);
+  }
+  assert.equal(await after(await visit("card", "yes please", { modelIsLocal: false }), [["harbour_row", no]]), "In my own words.");
+});
+
 test("a result that stands ends the turn, unless there are two of them", async () => {
   const llm = { asked: 0, async chat() { this.asked += 1; return { content: "In my own words.", toolCalls: [], finishReason: "stop", usage: {}, model: "m" }; } };
   forgive(llm);

@@ -22,7 +22,7 @@ import { landlordNamed, SOMEBODY_ELSE } from "./landlords.js";
 import { lawTopic } from "./law.js";
 import { bare } from "./nearby.js";
 import { itsAnswer } from "./own-words.js";
-import { pageLine, saysItself, stepWords, toolIn } from "./page-line.js";
+import { LOOKS_UP, pageLine, saysItself, stepWords, toolIn } from "./page-line.js";
 import { noted } from "./noted.js";
 import { livesIn, namesOwnHome, readPlainly } from "./plain-reader.js";
 import { readBetter, readValue, wordsFor } from "./second-opinion.js";
@@ -672,13 +672,14 @@ export class Notebook extends EventTarget {
    */
   turnDown({ do: offered, ring, code, desk, home }) {
     if (this.justDown || !["propose", "ask"].includes(offered)) return;
-    this.justDown = offered === "ask" ? `All right, I do not ask ${desk.name} about ${home}.` : `All right, I set ring ${code} aside. If you change your mind, say “I want that one back”.`;
     this.setAside(ring, code);
+    if (offered === "ask") this.justDown = `All right, I do not ask ${desk.name} about ${home}.`;
   }
 
   /** Offer this ring, or this question to a landlord, no more. */
   setAside(ring, code = "") {
     this.turnedDown.set(offerKey(ring), code);
+    this.justDown = `All right, I set ring ${code} aside. If you change your mind, say “I want that one back”.`;
     this.offered = null;
     this.refresh();
     this.changed("aside");
@@ -1040,6 +1041,13 @@ export class Notebook extends EventTarget {
     return this.modelIsLocal && !this.foreign;
   }
 
+  /** With such a model: the call that the page's line for the last message names, when that only looks something up. Otherwise null. */
+  get lookUp() {
+    const { tool, about } = this.pointedAt;
+    if (!this.speaksForItself || !LOOKS_UP.includes(tool)) return null;
+    return { tool, args: { ...(tool === "look_up_rights" && { country: "England" }), ...(about && { about }) } };
+  }
+
   /** The same, once: it goes along with what comes of the yes. */
   takeBeside() {
     const { beside } = this;
@@ -1248,6 +1256,16 @@ export class Notebook extends EventTarget {
     if (!call || this.sentOn) return "";
     this.sentOn = true;
     return plainAnswer(this.message) === "yes" ? `The visitor says yes to the last question: call ${stepWords(call)}` : "The visitor stated no fact for the card. Call website_read_table, and answer what they said.";
+  }
+
+  /**
+   * What the page says when the visitor has taken a sheet away without a yes. "" when their own
+   * model has to say it, because it is a large one or they speak another language.
+   */
+  async afterNo() {
+    if (this.model && !this.speaksForItself) return "";
+    const { button, say } = await this.next();
+    return this.justDown || !button ? `${this.justDown || "All right, nothing was sent."} ${say}` : `All right, nothing was sent. The button “${button}” is there when you want it.`;
   }
 
   /** What the page says itself when a model has twice said something without doing anything, or has done something and says nothing. */

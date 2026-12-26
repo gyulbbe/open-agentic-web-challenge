@@ -267,6 +267,7 @@ const QUESTIONS = {
     ["is there a garden?", [TABLE], /^Which home do you mean\?/],
   ],
   ring: [
+    ["Who moves where exactly? can you lay it out", [TABLE], /^You would get CQ-05: .* CQ-05 gets MC-08, MC-08 gets SB-07 and SB-07 gets your home\./],
     ["Walter wants out, what now", [TABLE], /^Then this ring will not close, because every household in it has to say yes\. Say “another one”/],
     ["What if Noor changes her mind?", ["website_explain_page"], /^A yes is no contract\./],
     ["Can I keep the cat?", [TABLE, TABLE], /^Yes\. CQ-05 takes pets\.\n- \*\*CQ-05\*\*/],
@@ -379,6 +380,8 @@ const QUESTIONS = {
     ["Don't mention my rent please", [TABLE], /^That has to stand there, because a household says yes to exactly these facts/],
   ],
   no: [
+    ["will Tomasz get in trouble with his landlord for backing out", [TABLE], /Nobody has to say yes, and nobody needs a reason for a no\./],
+    ["put Tomasz back in", [TABLE], /^This page plays Tomasz, and that no stays\./],
     ["Will he get in trouble?", [TABLE], /Nobody has to say yes, and nobody needs a reason for a no\./],
     ["Tomasz changed his mind!", [TABLE], /^This page plays Tomasz, and that no stays\./],
     ["what if one of them pulls out?", ["website_explain_page"], /^A yes is no contract\./],

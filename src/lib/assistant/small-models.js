@@ -74,6 +74,35 @@ export function sideBySide(toolCalls, helpers) {
   return toolCalls.filter((one, at) => at <= first || (kind(toolCalls[first]) === "partner" && kind(one) === "partner"));
 }
 
+/** What came back from the calls of the last step. */
+const lastStep = (messages) => messages.slice(messages.findLastIndex((one) => one.role !== "tool") + 1);
+
+/** A call that never ran, because the visitor has taken its sheet away without a yes. */
+const isTurnedDown = ({ name = "", content }) => (name.startsWith("website_") ? parsed(content)?.status === "cancelled" : /^The visitor declined to contact /.test(content));
+
+/** What a turn ends with when the page knows the words, so nobody asks the model. */
+const done = (content) => ({ content, toolCalls: [], finishReason: "stop", usage: null, model: "" });
+
+/** The words that end an agent's turn as they stand, or "" when the model has to go on (see `forgive`). */
+async function asItStands(messages, helpers, page) {
+  const { final, stands, say } = resultOf(messages.at(-1));
+  if (final) return say;
+  const results = lastStep(messages);
+  if (results.length && results.every(isTurnedDown)) return (await page.afterNo?.()) ?? "";
+  // Out of two results of one step somebody has to make one answer.
+  if (results.length !== 1) return "";
+  const [{ name, content }] = results;
+  if (stands) return say;
+  return page.speaksForItself && helpers.has(name) && !content.startsWith("Error from tool") ? content : "";
+}
+
+/** A question starts nothing. Where the page knows what looks up the answer, a call to a helper becomes that one. */
+function askedOnly(toolCalls, helpers, page) {
+  const [first] = toolCalls;
+  const named = helpers.has(first?.function.name) ? page.lookUp : null;
+  return named ? [{ ...first, function: { name: `website_${named.tool}`, arguments: JSON.stringify(named.args) } }] : toolCalls;
+}
+
 const LONGEST_LOOP = 300;
 
 /** Where a text has said something once and then only says it again and again, or -1. */
@@ -113,7 +142,7 @@ async function listen(chat, call) {
   } finally {
     call.signal?.removeEventListener("abort", pass);
   }
-  return { content: text.slice(0, loop).trim(), toolCalls: [], finishReason: "stop", usage: null, model: "" };
+  return done(text.slice(0, loop).trim());
 }
 
 /** What one of the page's own actions answered. Another site's answer never counts, because the runtime wraps it as plain text. */
@@ -189,8 +218,13 @@ const isNobody = ({ content, toolCalls, finishReason, usage, model }) => !conten
  * - a job marked "fresh" is seen without the ones before it;
  * - a result marked "final" is the agent's answer as it stands, so nobody is asked to say it again,
  *   and so is one that "stands", when it is the only one of its step.
+ *
+ * `helpers` are the names of the agents on this page. Where a `page` "speaksForItself", what a
+ * helper brings is the answer as it stands, too. No helper starts to work when the page names a
+ * call that looks up the answer, in "lookUp". And "afterNo" is what it says when the visitor
+ * has turned down every sheet of a step.
  */
-export function forgive(llm, helpers = new Set()) {
+export function forgive(llm, helpers = new Set(), page = {}) {
   const chat = llm.chat.bind(llm);
   const ask = async (call) => {
     const answer = await listen(chat, call);
@@ -198,15 +232,14 @@ export function forgive(llm, helpers = new Set()) {
     return answer;
   };
   llm.chat = async (request) => {
-    const { final, stands, say } = resultOf(request.messages.at(-1));
+    const words = await asItStands(request.messages, helpers, page);
+    if (words) return done(words);
     const job = openJob(request.messages);
-    // Out of two results of one step somebody has to make one answer.
-    if (final || (stands && request.messages.at(-2)?.tool_calls?.length === 1)) return { content: say, toolCalls: [], finishReason: "stop", usage: null, model: "" };
     const call = { ...request, messages: freshEyes(request.messages).map((one) => explain(one, request.tools)) };
     let answer = await ask(call);
     if (job && !answer.toolCalls?.length) answer = await ask({ ...call, messages: [...call.messages, { role: "user", content: `You are not done yet. ${job}` }] });
     fitCalls(answer.toolCalls, call.tools);
-    if (isStuck(answer.toolCalls ?? [], refusals(request.messages))) return { content: "", toolCalls: [], finishReason: "stop", usage: null, model: "" };
-    return { ...answer, content: (answer.content ?? "").replaceAll("\\n", "\n"), toolCalls: sideBySide(answer.toolCalls ?? [], helpers) };
+    if (isStuck(answer.toolCalls ?? [], refusals(request.messages))) return done("");
+    return { ...answer, content: (answer.content ?? "").replaceAll("\\n", "\n"), toolCalls: sideBySide(askedOnly(answer.toolCalls ?? [], helpers, page), helpers) };
   };
 }

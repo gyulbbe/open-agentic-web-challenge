@@ -13,13 +13,14 @@ import { LAW_TOPICS, lookUpLaw, namesNoCountry, placeIn } from "./js/law.js";
 import { ABOUT, ABOUT_TOPICS, whoAnswers } from "./js/about.js";
 import { noted } from "./js/noted.js";
 import { itsAnswer } from "./js/own-words.js";
+import { LOOKS_UP } from "./js/page-line.js";
 import { doors, tableFacts } from "./js/table-facts.js";
 
 const YEAR = 2027;
 /** The answer to one question holds up to three facts: "third floor, no lift". More are counted, not listed. */
 const A_FEW = 3;
 /** The tools with which the agent that talks with the visitor notes something or looks it up. */
-const LOOKS = ["save_card", "read_table", "what_if", "look_up_rights", "explain_page"];
+const LOOKS = ["save_card", ...LOOKS_UP];
 const text = (description, maxLength = 200) => ({ type: "string", maxLength, description });
 const nothing = { type: "object", properties: {}, additionalProperties: false };
 
@@ -98,10 +99,9 @@ export function actionsFor(notebook, laws) {
    */
   const asItStands = ({ name, execute }, all) => async (args, ...rest) => {
     if (!notebook.speaksForItself) return execute(args, ...rest);
-    const { tool, about } = notebook.pointedAt;
-    const isNamed = LOOKS.includes(tool) && tool !== "save_card";
-    const given = { ...(name === tool && args), ...(about && { about }), ...(tool === "look_up_rights" && { country: args.country ?? "England" }) };
-    const result = isNamed ? await all.find((one) => one.name === tool).execute(given, ...rest) : await execute(args, ...rest);
+    const named = notebook.lookUp;
+    const { about } = named?.args ?? {};
+    const result = named ? await all.find((one) => one.name === named.tool).execute({ ...named.args, ...(name === named.tool && args), ...(about && { about }) }, ...rest) : await execute(args, ...rest);
     if (!result.say || result.now) return result;
     const [open] = result.also_asked ?? [];
     return { ...result, say: open ? `${notebook.leftOver(open)}\n\n${result.say}` : result.say, stands: true };

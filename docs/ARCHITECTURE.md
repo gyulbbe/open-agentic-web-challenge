@@ -240,8 +240,9 @@ with all of them: words, pairs of words and pieces of words, and the rarer one i
 
 **With a model of the visitor's own.** The model decides what a message is about, and which tool it calls. A model at a provider gets the page's
 answer as `known`, beside the facts, and words it in the visitor's language. A model on the visitor's own computer is mostly a small one. Ours found
-the right tool, and then said something else than what came back. So there an English answer of the page goes out as it stands. When the page's
-note names one tool that only looks something up, that is the one that answers, whichever of them the model has called.
+the right tool, and then said something else than what came back. So there an English answer of the page goes out as it stands, and so does what
+a helper brings. When the page's note names one tool that only looks something up, that is the one that answers, whichever of them the model has
+called. A question never sends a helper off. And when the visitor takes a sheet away without a yes, the page says that nothing was sent.
 
 **Two things in one message.** "After Easter. Does my landlord see any of this?" is an answer and a question. [`asking.js`](../src/site/js/asking.js) splits a
 message into sentences, the card gets the one and [`several.js`](../src/site/js/several.js) answers the other. When the page has an answer to
