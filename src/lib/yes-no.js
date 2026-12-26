@@ -7,7 +7,7 @@ import { evenly } from "./spelling.js";
 /** How people begin when they agree, a line for each language. */
 const YES = `
   no problem, no worries, no objections?, not a problem, (?:i|we) (?:don't|do not|wouldn't) mind(?= *(?:at all|either|it|that|this)?[\\s\\p{P}]*$), (?:i )?can't wait(?! (?:\\p{L}+ )?(?:days?|weeks?|months?|years?|long(?:er)?|until|till|that|any)(?!\\p{L})), (?:i )?don't see why not, i wouldn't say no
-  yes, yeah, yep, yup, sure, ok, okay, alright, all right, go on, go ahead, do it, do that, please do, let's do it, let's do that, let's go, of course, sounds good, sounds great, looks good, looks great, that works, works for me, fine by me, fine with me, why not
+  yes, yeah, yep, yup, sure, ok, okay, alright, all right, go on, go ahead, do it, do that, please do(?! not(?!\\p{L})), let's do it, let's do that, let's go, of course, sounds good, sounds great, looks good, looks great, that works, works for me, fine by me, fine with me, why not
   (?:i|we)(?:'d| would| should) (?:really |very much )?(?:like|love) (?:that|it|this|to)(?: (?:very much|a lot|so much|indeed))?(?=[\s\p{P}]*$|[.;!])
   yess, yeh, yea, yh, aye, (?:ya|ye|kk?|deal|agreed|perfect|i'm in|finally)(?=[\\s\\p{P}]*$), kk?(?= (?:then|thx|thanks|cool|go|do|please)(?!\\p{L})), okey, righto, (?:absolutely|definitely|certainly)(?! not), by all means, be my guest, go for it, get on with it, off you go, crack on, fire away, count me in
   ja, jawohl, jo, gern, gerne, klar, einverstanden, mach das, mach es, nur zu, los geht's
@@ -30,7 +30,7 @@ const YES = `
 
 /** How they begin when they do not, or not yet. */
 const NO = `
-  no(?! (?:problem|worries|objections?)), nope, nah, skip, no need, another time, maybe tomorrow, let me think, not yet, not now, not today, later, maybe later, wait, stop, hold on, don't, rather not, never mind, nevermind, forget it, leave it, cancel
+  no(?! (?:problem|worries|objections?)), nope, nah, skip, no need, another time, maybe tomorrow, let me think, not yet, not now, not today, later, maybe later, wait, stop, hold on, (?:please )?don'?t(?! mind), (?:please )?do not(?! mind), rather not, never mind, nevermind, forget it, leave it, cancel
   not really, not for me, not keen, not interested, no way
   (?:absolutely|definitely|certainly) not, hang on, hold up, not so fast, slow down, scrap (?:it|that|this), call it off
   nein, nee, noch nicht, jetzt nicht, lieber nicht, später, warte, stopp, halt
@@ -50,32 +50,49 @@ const NO = `
 /** Words that turn a yes into something else, such as "OK, show me another", and words right after it that add something. */
 const BUT = /(?<!\p{L})(?:but|except|unless|if|first|instead|(?:an)?other|different|else|(?:show|tell|give) (?:me|us)|more|why|what|how|who|which|where|when|explain|aber|außer|wenn|zuerst|lieber|mais|sauf|d'abord|pero|salvo|primero|mas|primeiro|ma|però|prima di|maar(?= )|als|eerst|ale|jeśli|najpierw|dar|însă|dacă|ama|fakat|önce|men|först|først|mutta|ensin|ali|ako|prvo|pokud|але|якщо|спочатку|но|если|сначала|αλλά|όμως|אבל|لكن|لیکن|اما|ولی|लेकिन|কিন্তু|nhưng|먼저)(?!\p{L})|지만|그런데|けど|でも|但|不过|先/iu;
 
+/** What puts a yes off or takes it back in the same breath: "let's do it tomorrow". */
+const NOT_NOW = /(?<!\p{L})(?:not(?! a (?:problem|bother))|never|after(?! all)|until|till|tomorrow|later|next (?:week|month|year)|another (?:day|time))(?!\p{L})/iu;
+
 /** The "i" is a Polish "and", and it also catches the English "I": "No, I need two bedrooms" is more than a no. */
 const AND = /^[^\p{L}]*(?:and|also|und|et|y|e|en|i|oraz|și|ve|och|og|és|та|і|и|그리고|それと|还有|और|এবং|আর)(?!\p{L})/iu;
 
 /** "Stop, I want to think", "let me sleep on it", "not before I've asked my sister" and "give me a sec" put the step off, whatever the reason. */
-const PUTS_OFF = new RegExp(`^[^\\p{L}]*(?:(?:no|ok|okay|oh|u+m+|h+m+|well|sorry|please|actually|just)[^\\p{L}]+)*(?:${[
-  "wait|stop|later|maybe later|hold (?:on|up|your horses)|hang on|slow down", "not (?:yet|now|today|tonight|tomorrow|so fast|just yet|right now|for now|(?:until|till|before)(?! (?:(?:the|early|mid|late|end|start|beginning|middle|of) )*(?:january|february|march|april|may|june|july|august|september|october|november|december|spring|summer|autumn|winter|\\d))|this (?:week|month|year|time))",
+const PUTS_OFF = new RegExp(`^[^\\p{L}]*(?:(?:no|yes|yeah|sure|ok|okay|oh|u+m+|h+m+|well|sorry|please|actually|just)[^\\p{L}]+)*(?:${[
+  "wait|stop|later|maybe later|hold (?:on|off|up|your horses)|hang on|slow down", "(?:don't|do not|dont) (?:\\p{L}+ )?(?:(?:ask|send|knock|read|put|hand|submit|start|do|go)(?!\\p{L})[^.!?;:]*?|tell(?: \\p{L}+){0,3}? )(?<!\\p{L})(?:yet|until|till|before|now|today|for (?:now|the moment)|first)",
+  "not (?:yet|now|today|tonight|tomorrow|so fast|just yet|right now|for now|(?:until|till|before)(?! (?:(?:the|early|mid|late|end|start|beginning|middle|of) )*(?:january|february|march|april|may|june|july|august|september|october|november|december|spring|summer|autumn|winter|\\d))|this (?:week|month|year|time))",
   "(?:let me|(?:i|we)(?:'ll| will| need to| have to| must| should|'d like to| want to| would like to)) (?:(?:first|just) )?(?:think|sleep on (?:it|this|that)|have a think|(?:talk|speak) (?:to|with) (?:my|our) \\p{L}+|(?:ask|check with|consult) (?:my|our) (?!landlords?(?!\\p{L})|council(?!\\p{L}))\\p{L}+)",
   "(?:i|we)(?:'m|'re| am| are) (?:having second thoughts|not ready)|(?:i|we)(?:'ve| have)?(?: got)? second thoughts",
   "(?:maybe |perhaps )?(?:tomorrow|next (?:week|month|year)|(?:some other|another) (?:time|day)|after (?:christmas|new year|easter|the (?:holidays?|weekend)))(?= please|[\\s\\p{P}]*$)",
   "(?:i|we) need (?:(?:some|a|one|more|bit|little|of) )*(?:moment|minute|sec(?:ond)?|time|day|break)(?= (?:please|first|to (?:think|decide|talk))|[\\s\\p{P}]*$)",
   "(?:just )?give me (?:a|one|some) (?:day|moment|minute|sec(?:ond)?|bit|time)|(?:just )?(?:a|one) (?:moment|minute|sec(?:ond)?)(?= please|[\\s\\p{P}]*$)",
 ].join("|")})(?!\\p{L})`, "iu");
+/** "Don't tell them my name" and "please don't write to anybody" turn nothing down. They say how it may be done. */
+const KEEPS_QUIET = /^[^\p{L}]*(?:(?:no|yes|yeah|ok|okay|and|but|please|just|well|fine|sure)[^\p{L}]+)*(?:don'?t|do not|never|without) (?:ever )?(?:tell(?:ing)?|giv(?:e|ing)|mention(?:ing)?|shar(?:e|ing)|say(?:ing)?|reveal(?:ing)?|show(?:ing)?|writ(?:e|ing)|repl(?:y|ying)|pass(?:ing)? on) (?!me(?!\p{L})|us(?!\p{L}))\p{L}/iu;
 /** "I don't trust them, leave it" says so at the end. */
 const LEAVES_IT = /(?:^|[.,;!:]\s*|(?<!\p{L})(?:and|so|but|then) )(?:please )?(?:leave|skip|forget|drop|scrap) (?:it|them|that|this|those|these)(?: (?:out|alone|be|please|then|for now))*[\s\p{P}]*$/iu;
 /** "Omg yes" and "well, no" begin a little earlier. "Oh no" is no answer. */
-const LEAD = /^[^\p{L}]*(?:(?:omg|oo+h|wow|ah+|aw+|ha(?:ha)+|lol|well|u+m+|e+r+m*|h+m+|right|great|cool|nice|lovely|brilliant|fantastic|wonderful|amazing|gosh|goodness|oh(?! no(?!\p{L})))[^\p{L}]+)+(?=(?:yes|yeah|yep|yup|sure|ok|okay|please|no|nope|nah|not)(?!\p{L}))/iu;
+const LEAD = /^[^\p{L}]*(?:(?:omg|oo+h|wow|ah+|aw+|ha(?:ha)+|lol|well|actually|honestly|u+m+|e+r+m*|h+m+|right|great|cool|nice|lovely|brilliant|fantastic|wonderful|amazing|gosh|goodness|oh(?! no(?!\p{L})))[^\p{L}]+)+(?=(?:yes|yeah|yep|yup|sure|ok|okay|please|no|nope|nah|not)(?!\p{L}))/iu;
 /** What says more than that: a question, a number, or something to do instead. */
-const SAYS_MORE = /[\d?？؟]|(?:^|[.,;:!])[^\p{L}]*(?:(?:and|but|so) )?(?:(?:do|does|did|is|are|can|could|will|would|should) (?:i|we|you|he|she|they|(?<!do )(?:it|this|that)|these|those|there|the|my|our|your|his|her|their|any\p{L}*|every\p{L}*)|what|how|who|why|which|where|when)(?!\p{L})|(?<!\p{L})(?:(?:show|tell|give|explain) (?:me|us)(?! (?:a|one|some) (?:moment|minute|sec|bit|time))|instead|another|other)(?!\p{L})/iu;
+const SAYS_MORE = /[\d?？؟]|(?:^|[.,;:!])[^\p{L}]*(?:(?:and|but|so) )?(?:(?:do|does|did|is|are|can|could|will|would|should) (?:i|we|you|he|she|they|(?<!do )(?:it|this|that)|these|those|there|the|my|our|your|his|her|their|any\p{L}*|every\p{L}*)|(?:what|how|who|why|which|where|when)s?)(?!\p{L})|(?<!\p{L})(?:(?:show|tell|give|explain) (?:me|us)(?! (?:a|one|some) (?:moment|minute|sec|bit|time))|instead|another|other)(?!\p{L})/iu;
 
+/** What takes something back that was done or said before. */
+const BACK = `(?:${[
+  "(?:cancel|undo|withdraw|revoke|retract)(?: (?:it|that|this|everything|all of it|(?:the|my|our) (?:\\p{L}+ )?(?:ring|swap|thing|application|yes|signature)))?", "call (?:it|this|that|the (?:\\p{L}+ )?(?:ring|swap|thing)) off",
+  "(?:take|give me) (?:my|our|that|the) yes back|take (?:it|that|back my yes) ?(?:back)?", "(?:i|we)(?:'ve| have)? changed (?:my|our) minds?", "(?:i|we)(?:'ve| have) gone off (?:it|this|that|(?:the|this) (?:\\p{L}+ )?(?:idea|thing|plan|ring|swap|move))",
+  "(?:i|we) (?:want|need) (?:out|to (?:get|pull|back|step) (?:out|back)(?: of (?:it|this))?)|get me out(?: of (?:it|this|here))?", "(?:i|we) (?:don'?t|do not|no longer) want (?:it|this|that|to (?:swap|move|go))(?: any ?more| after all| now)",
+  "(?:i|we) (?:didn'?t|did not) (?:mean|want) to (?:send|hand|do|press|click|submit|say)(?: (?:it|this|that|yes|in))*", "(?:that|this|it) was (?:a |an |by )?(?:mistake|accident)",
+].join("|")})(?:,? (?:now|please|then|again|after all|for me))*`;
 /** "Undo that", "take my yes back" and "I changed my mind": somebody wants to step back. */
-const STEPS_BACK = /^[^\p{L}]*(?:(?:no|ok|okay|oh|sorry|please|actually|wait|well|but|h+m+|u+m+|(?:can|could) you|(?:i|we)(?:'d like to| want to| need to| have to|'ll| will)?|let's)[^\p{L}]+)*(?:(?:cancel|undo|withdraw|revoke|retract)(?: (?:it|that|this|everything|all of it|(?:the|my|our) (?:\p{L}+ )?(?:ring|swap|thing|application|yes|signature)))?|call (?:it|this|that|the (?:\p{L}+ )?(?:ring|swap|thing)) off|(?:take|give me) (?:my|our|that|the) yes back|take (?:it|that|back my yes) ?(?:back)?|(?:i|we)(?:'ve| have)? changed (?:my|our) minds?|(?:i|we) (?:want|need) (?:out|to (?:get|pull|back|step) (?:out|back)(?: of (?:it|this))?)|get me out(?: of (?:it|this|here))?|(?:i|we) (?:don'?t|do not|no longer) want (?:it|this|that|to (?:swap|move|go))(?: any ?more| after all| now)|(?:i|we) (?:didn'?t|did not) (?:mean|want) to (?:send|hand|do|press|click|submit|say)(?: (?:it|this|that|yes|in))*|(?:that|this|it) was (?:a |an |by )?(?:mistake|accident))(?:,? (?:now|please|then|again|after all|for me))*(?:[\s\p{P}]+(?:so |and )?(?:what|how) (?:now|next|do (?:i|we) do|happens?)(?!\p{L})[^?]{0,20})?[\s\p{P}]*$/iu;
+const STEPS_BACK = new RegExp(`^[^\\p{L}]*(?:(?:no|ok|okay|oh|sorry|please|actually|wait|well|but|h+m+|u+m+|(?:can|could) you|(?:i|we)(?:'d like to| want to| need to| have to|'ll| will)?|let's)[^\\p{L}]+)*${BACK}(?:[\\s\\p{P}]+(?:(?:and|so|then|please)[^\\p{L}]+)*${BACK})?(?:[\\s\\p{P}]+(?:so |and )?(?:what|how) (?:now|next|do (?:i|we) do|happens?)(?!\\p{L})[^?]{0,20})?[\\s\\p{P}]*$`, "iu");
 /** True when an English text takes something back that was done or said before. */
 export const stepsBack = (text) => STEPS_BACK.test(evenly(text).trim());
 
-/** A refusal in a whole sentence, which adds nothing to the no in front of it. */
-const RATHER_NOT = /^[^\p{L}]*(?:(?:no|nope|nah|sorry|thanks|thank you)[^\p{L}]+)*(?:i|we)(?:'d| would)? (?:rather not|(?:do not|don't|did not|didn't) (?:think so|want (?:to|that|this|it)|feel like it))[\s\p{P}]*$/iu;
+/** A refusal in a whole sentence, which adds nothing to the no in front of it: "I'd rather not", "I'm staying put", "let's not bother them". */
+const RATHER_NOT = new RegExp(`^[^\\p{L}]*(?:(?:no|nope|nah|sorry|thanks|thank you|actually|honestly|well|on second thoughts?)[^\\p{L}]+)*(?:${[
+  "(?:i|we)(?:'d| would)? (?:rather not|(?:do not|don't|did not|didn't) (?:think so|want (?:to|that|this|it)|feel like it))",
+  "(?:(?:i|we)(?:'m|'re| am| are) staying|(?:i|we)(?:'ll| will) stay|(?:i|we)(?:'d| would)? (?:(?:rather|sooner) (?:just )?stay|prefer to stay)) (?:put|here|at home|(?:right )?where (?:i am|we are))", "(?:i|we)(?:'d| would|'ll| will)? (?:(?:rather|sooner|just) )?keep (?:my|our) (?:home|flat|house|place)",
+  "let's not(?: (?!(?:and|but|until|till|before|yet)(?!\\p{L}))[\\p{L}']+){0,6}",
+].join("|")})(?:,? (?:after all|for now|then|thanks|thank you|instead))*[\\s\\p{P}]*$`, "iu");
 
 /**
  * What somebody says who turns down the one thing on offer and wants to see something else, in
@@ -132,6 +149,8 @@ const REFUSES = starts(NO, "いいえ|いや|まだ|後で|あとで|待って|�
 /** Han, Thai and the like stand without spaces, so two of their letters count for a word. */
 const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
 
+const OK_AT_THE_END = /(?:[^\p{L}]+(?:ok|okay|alright|all right|yeah|please|right|for me))+[\s\p{P}]*$/iu;
+
 /** "Yesss" and "nooo" are a yes and a no. */
 const calmly = (text) => evenly(text).trim().replace(/(\p{L})\1{2,}/giu, "$1");
 
@@ -160,8 +179,11 @@ export function plainAnswer(text) {
   const said = calmly(text).replace(LEAD, "");
   if (ASKS_WHY_NOT.test(said) || PLEASE_DO.test(said) || NOT_MIND.test(said)) return "yes";
   if (ASKS_NEXT.test(said)) return "next";
-  if (RATHER_NOT.test(said) || STEPS_BACK.test(said) || (said.length < 100 && [PUTS_OFF, LEAVES_IT].some((one) => one.test(said) && !SAYS_MORE.test(said.replace(one, ""))))) return "no";
+  // "Hold off for now, ok?" asks nothing.
+  const order = said.replace(OK_AT_THE_END, "");
+  if (RATHER_NOT.test(said) || STEPS_BACK.test(said) || (order.length < 100 && [PUTS_OFF, LEAVES_IT].some((one) => one.test(order) && !SAYS_MORE.test(order.replace(one, ""))))) return "no";
+  if (KEEPS_QUIET.test(said)) return "";
   const [answer, words] = REFUSES.test(said) ? ["no", REFUSES] : ["yes", AGREES];
   const rest = said.replace(words, "");
-  return rest === said || said.length > 60 || /\d/.test(said) || BUT.test(said) || AND.test(rest) || SAYS_MORE.test(rest) ? "" : answer;
+  return rest === said || said.length > 60 || /\d/.test(said) || BUT.test(said) || AND.test(rest) || SAYS_MORE.test(rest) || (answer === "yes" && NOT_NOW.test(rest)) ? "" : answer;
 }

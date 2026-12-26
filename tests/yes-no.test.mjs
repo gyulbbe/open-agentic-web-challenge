@@ -16,12 +16,13 @@ test("a plain yes, in many languages", () => {
 });
 
 test("a yes in the shape of a question", () => {
-  all("yes", ["Can you do that, please?", "Could you do that for me?", "Could you, please?", "can you go ahead", "Would you mind doing that?", "Yes, could you do that please?"]);
+  all("yes", ["Actually yes please", "yes, not a problem", "Can you do that, please?", "Could you do that for me?", "Could you, please?", "can you go ahead", "Would you mind doing that?", "Yes, could you do that please?"]);
   all("", ["Can you do that again?", "Can you do this in Polish?", "Would you do it for £300?", "Can you tell me more?", "Will you do that if I say no?"]);
 });
 
 test("a plain no, and not yet", () => {
   all("no", [
+    "Actually no, let's not bother anyone else", "No, I'd sooner stay put after all", "I'll stay where I am, thanks", "I'd rather keep my flat", "Hold off telling the others for now, ok?", "Don't send anything until I've spoken to my housing officer on Monday", "dont ask them yet", "please don't", "please do not send it", "I've gone off the idea, take back my yes", "yes, later",
     "nooo", "not really", "No way", "call it off", "Well, no", "Let me sleep on it", "stop. I want to think", "hold on, I need to ask my partner first", "not before I've talked to my sister", "Not this week please", "I'm having second thoughts", "give me a minute", "I need some time to think", "I don't trust them, leave it", "Undo that", "I changed my mind", "I didn't mean to send that!", "I don't want to move any more, what now?",
     "No", "No thanks.", "Not yet", "not now, maybe tomorrow", "Later", "wait", "Nein danke", "Noch nicht", "Non merci", "Pas encore", "Todavía no", "Não, obrigado", "Ainda não", "Più tardi", "Nee, dank je", "Nie, dziękuję", "Jeszcze nie", "Nu, mulțumesc", "Hayır", "Nej tack", "Ei kiitos",
     "Ні, дякую", "Нет, спасибо", "Не сейчас", "Όχι", "לא תודה", "لا شكرا", "जी नहीं", "না, ধন্যবাদ", "아니요", "아직", "나중에 할게요", "いいえ", "まだです", "不用了", "ไม่ค่ะ", "Dạ không",
@@ -35,6 +36,7 @@ test("a plain question for the next step", () => {
 test("whatever says more than yes or no is left to the model", () => {
   all("", [
     "Yes, but is a ring even legal in Scotland?", "OK, and what does this cost?", "Yes, and my rent is £431 now.", "Yes, but ask Noor first", "Yes, and we have a cat.", "Ja, und wir haben einen Hund", "네, 그리고 고양이가 있어요", "Ja, aber nicht heute", "Sí, pero primero la otra", "네, 하지만 먼저 물어봐 주세요", "Who is in CQ-05?", "Why not CQ-05?", "What happens next to CQ-05?", "What is the next home like?", "What now costs £500?", "Я не знаю, почему нет?", "One", "zwei", "dwie", "parter", "네 명이에요", "Harbour", "hello", "Dzień dobry", "Jó napot", "Si subo un poco la renta",
+    "let's do it tomorrow", "do it after Easter", "dont ask them yet!! whats the bathroom like", "I'll stay in Harbour", "I'd rather have two bedrooms", "I'm staying put until April", "I've gone off Harbour",
     "I can't wait months for this", "I can't wait that long", "not before March", "not until 1 April", "Oh no", "wait, do they get my name?", "I need a day off", "I need a minute's walk to the shops", "leave it to me, what do I do?",
     "I don't mind Northgate either", "We don't mind stairs", "I don't mind if it has no lift",
     "", "👍", "Yesterday I moved", "Noor would like that", "Nobody lives there", "Nice", "Okra", "Janet", "I would say yes to a home with a garden, and to one by the canal as well",

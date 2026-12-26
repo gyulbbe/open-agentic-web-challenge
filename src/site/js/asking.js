@@ -78,7 +78,7 @@ const WHAT_TO_GIVE = new RegExp([
   "\\b(?:what|how)\\b.*\\b(?:i|we)\\b.*\\b(?:increase|improve|raise|better) (?:my|our|the) (?:chances?|odds)\\b",
 ].join("|"), "i");
 /** "Would taking a home without a lift help?", and not "How does a ring work?" */
-const BY_GIVING = /^\W*(?:(?!(?:how|what|why|who|when|where|which)\b)\w+ )?(?:would|will|could|does|might) (?!an? (?:[\w-]+ ){0,3}(?:ring|swap|landlord|council|model|agent|page|site|desk|household|tenant|yes|no)\b)(?:allowing|accepting|taking|giving|going|doing|living|paying|dropping|adding|including|waiting|moving|agreeing|having|being|a |fewer|less|more|one)\b/i;
+const BY_GIVING = /^\W*(?:(?!(?:how|what|why|who|when|where|which)\b)\w+ )?(?:would|will|could|does|might) (?!an? (?:[\w-]+ ){0,3}(?:ring|swap|landlord|council|model|agent|page|site|desk|household|tenant|yes|no)\b)(?:allowing|accepting|taking|giving|going|doing|living|paying|dropping|adding|including|waiting|moving|agreeing|having|being|a |fewer|less|more|one|two|three|four|another|any (?:area|floor))\b(?!.*\bcosts?\b)/i;
 
 /** True when an English sentence only asks what a wish less, or a higher limit, would bring: "Would it help if I took one more flight?" */
 const isWhatIf = (text) => !A_YES.test(text) && (WHAT_TO_GIVE.test(text) || ((BY_GIVING.test(text) || (IF.test(text) && GIVES.test(text))) && GAINS.test(text)));

@@ -91,7 +91,7 @@ export function actionsFor(notebook, laws) {
 
   /** What goes to the visitor's landlord, once everybody has said yes. */
   const PAPERS = "the home numbers, what each home is like, the moves with their dates, and the signatures, but no names";
-  const toHandIn = () => ({ to_hand_in: { to: notebook.landlord.name, gets: PAPERS, reached_by: "The visitor types into that landlord's own window how to reach them." } });
+  const toHandIn = () => ({ to_hand_in: { to: notebook.landlord.name, gets: PAPERS, and_from_the_visitor: "The visitor types their name and tenancy number into that landlord's own window. They never reach this page." } });
 
   /** What the visitor's landlord has, once a ring is handed in. */
   const handedIn = async () => {

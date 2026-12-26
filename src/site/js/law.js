@@ -62,7 +62,7 @@ const ASKS = {
   permission: [
     /^(?=.*\b(?:law|legal(?:ly)?)\b).*\bwho(?:se)?\b.*\b(?:consents?|agrees?|approves?|approval|permission|allows?|signs?)\b/i,
     /\b(?:landlords?|councils?)\b.*\b(?:allows?|permits?|lets?) (?:me|us|it|this|a swap|swaps|swapping|tenants)\b/i,
-    /\b(?:landlords?|councils?)\b.*\b(?:refus(?:e[sd]?|al)|says? (?:no|yes)|said (?:no|yes)|agree[sd]?|object(?:s|ed)?|reject(?:s|ed)?|stops?|den(?:y|ies|ied)|blocks?|approves?|turn(?:s|ed|ing)?\b.{0,30}\bdown)\b/i,
+    /\b(?:landlords?|councils?)\b.*\b(?:refus(?:e[sd]?|al)|says? (?:no|yes)|said (?:no|yes)|agree[sd]?|consents?|object(?:s|ed)?|reject(?:s|ed)?|stops?|den(?:y|ies|ied)|blocks?|approves?|turn(?:s|ed|ing)?\b.{0,30}\bdown)\b/i,
     /\b(?:in writing|written (?:consent|permission|agreement))\b|\blegally\b.*\b(?:ok|okay|agree|approve|consent|sign (?:it )?off|refuse)\b|\b(?:on|for) what (?:grounds|reasons)\b/i,
     /\b(?:need|needs|get|ask for|without)\b.*\b(?:landlord|council|housing (?:association|office)|their|his|her)(?:['’]s)? (?:consent|approval|say-?so|ok|okay|permission)\b/i,
     /\b(?:ask|tell)\b.*\b(?:landlord|council) first\b/i,

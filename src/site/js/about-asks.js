@@ -59,6 +59,7 @@ const ASKS = [
     // "What if somebody drops out at the last minute?", and not "We can move at the last minute".
     /^(?!.*\bwhen (?:is|will|would)\b)(?=.*\?|\W*(?:(?:but|and|so) )?(?:what|why|how|who)\b).*\b(?:moving day|last (?:minute|moment))\b/,
     /\bsign(?:s|ed|ing)?\b.*\b(?:for (?:somebody|someone|others?|another|everybody|everyone)|(?:one|same) (?:browser|computer|person|phone)|twice)\b|\bpretend\w*\b|\bimpersonat\w*\b|\b(?:one person|somebody|someone|anybody|anyone)\b.*\bsign\b.*\bfor\b/,
+    /\b(?:one|single) (?:person|household|family|tenant|landlord|no|refusal)\b.*\b(?:wreck|ruin|spoil|break|stop|block|kill|sink|collapse|destroy)\w*\b/,
     /\bweak (?:spots?|points?|sides?)\b|\b(?:when|where) (?:does|do|would|will|might) (?:it|this|yours?|that|the (?:page|site|demo))\b.*\b(?:stop(?:s)? working|break|fail|fall (?:over|down|short|apart))\b/,
     /\b(?:nightmare|fragile|chaos|chaotic|(?:too|so|very|bit|sounds|seems|all) complicated|unrealistic|too good to be true|wishful|house of cards)\b|\b(?:whole|entire) (?:thing|ring|chain|plan)\b.*\b(?:falls?|breaks?|collapses?|over|fails?)\b/,
     /\b(?:the|a|any|no|hidden) catch\b/,
@@ -68,8 +69,8 @@ const ASKS = [
   ["trust", any(
     /\bhow (?:do|can|could|would) (?:you|i|we)\b.*\b(?:know|tell|check|be sure)\b.*\b(?:true|truth|honest|lying|lies?|right about)\b|^(?!.*\bnotes?\b).*\b(?:can|could|may|should|must) (?:i|we)\b.*\b(?:visit|view|inspect|look (?:at|round)|see)\b.*\b(?:home|flat|house|place|it|there)\b.*\b(?:first|before)\b|\b(?:can|could|may|arrange|book|is there|are there|when|how|get|have)\b.*\bviewings?\b|^\W*viewings?\W*$/,
     /\b(?:does|do|must|has|should) (?:an? |any )?(?:humans?|persons?|people|somebody|someone|i) (?:really |always )?(?:have to |need to )?(?:press|click|approve|confirm)\b|\b(?:agents?|ai|it|you)\b.*\b(?:just|simply|automatically|by (?:itself|themselves|yourself))\b.*\b(?:sends?|submits?|hands?|decides?)\b/,
-    /\b(?:ai|agents?|bots?|page|script|it|you)\b.*\b(?:say (?:yes|no)|agree|sign|decide|answer|accept|act|commit)\b.*\b(?:for|on behalf of|instead of) (?:me|us|my)\b/,
-    /\bi\b.*\bapprove\b|\b(?:agents?|ai|page|it|you)\b.*\b(?:without (?:my|me|asking)|on (?:its|their|your) own)\b|\b(?:genuine|authentic)\b(?! (?:people|famil|tenants?|homes?|households?|flats?|houses?|listings?|town|place))/,
+    /\b(?:ai|agents?|assistant|bots?|page|script|it|you)\b.*\b(?:say (?:yes|no)|agree|sign|decide|answer|accept|act|commit)\b.*\b(?:for|on behalf of|instead of) (?:me|us|my)\b/,
+    /\bi\b.*\bapprove\b|\b(?:agents?|assistant|bots?|script|ai|page|it|you)\b.*\b(?:without (?:my|me|asking)|on (?:its|their|your) own)\b|\b(?:genuine|authentic)\b(?! (?:people|famil|tenants?|homes?|households?|flats?|houses?|listings?|town|place))/,
     /\btrust (?:you|this|it|the|them|that|these|any)\b|\bto trust\b|\bbelieve (?:you|this|it|the|them|that|any\w*|a word)\b|\b(?:safe|dangerous|risky) (?:to use|for me to use|using)\b/,
     /\b(?:legit|legitimate|scam|fraud|phishing|trustworthy)\b|\b(?:this|you|page|site|agents?|models?|ai)\b.*\breliable\b/,
     /\bis (?:it|this)(?: page| site| website)? (?:safe|secure)\b|\b(?:landlords?|tenants?|people|somebody|someone|households?)\b.*\b(?:lie|lies|lying|cheats?|cheating|dishonest)\b/,
@@ -126,6 +127,7 @@ const ASKS = [
   ["cost", any(
     /\b(?:sign up|signing up|register|registration|log ?in|sign ?in|create an? (?:account|login)|become a member|membership|join (?:first|up))\b/,
     /\bwho (?:funds?|funded|finances?|financed|sponsors?|sponsored|pays for) (?:this|it|you|the (?:site|page|project))\b/,
+    /\bpay (?:you|somebody|someone|anybody|anyone|the landlord)\b.*\bfor (?:this|it)\b|\bdo (?:i|we) (?:have to |need to )?pay (?:for (?:this|it)|anything|you)\b/,
     /\b(?:any|no|hidden|there|what|about) (?:the )?(?:costs|charges|strings)\b|^\W*(?:the )?costs?\W*$/,
     /\b(?:cost|charge|for free|free of charge|subscription|fees?|commission|who pays for (?:this|it))\b|\bpay (?:openai|anthropic|google|mistral|a provider|for (?:this|it|the model))\b|\bis (?:it|this) free\b|\b(?:pay|money|paid|price|free)\b.*\b(?:to|for) (?:use|using) (?:this|it|the|your)\b|\b(?:use|using) (?:this|it|the (?:page|site)|your)\b.*\b(?:pay|money|paid|price|free)\b|\bneed (?:an? )?(?:account|login|password)\b|\b(?:register|log ?in)\b/,
     /\b(?:make|makes|making|earn|earns) (?:any |your |some )?money\b|\bbusiness (?:model|plan|case)\b|\bmoneti[sz]\w*|\brevenue\b|\bprofit\w*|\bfund(?:ed|ing)\b|\bsustainab\w+/,
@@ -143,6 +145,7 @@ const ASKS = [
     /\b(?:is|was|were|are|which|any|how much)\b.*\b(?:of (?:that|this|it|them|those)|part|here|there)\b.*\bai\b|\b(?:do|does|did|can|will|who|how|what)\b.*\btranslat(?:es?|ed|ing|ions?|ors?)\b/,
   )],
   ["real", any(
+    /\b(?:written|made|done|typed) by (?:an? |the )?(?:ai|people|humans?|models?|machine|computer|persons?|script)\b|\bwho wrote (?:the|these|those|all)\b.*\b(?:messages|answers|texts|replies)\b|\binterview\b|\bjournalist\b|\bfor (?:my|an|our) (?:article|newspaper|blog|podcast|paper)\b/,
     /\b(?:end(?:ing|s)?|answers?|refusals?|(?:his|her|their|the) no|story|replies)\b.*\b(?:always the same|every time|beforehand|in advance|written|random|fake[ds]?|staged)\b|\b(?:fake[ds]?|stage[ds]?|write|wrote|script(?:ed)?)\b.*\b(?:answers?|refusals?|(?:his|her|their|the) no|ending|story|replies)\b/,
     /\bwho (?:plays|answers for|speaks for|writes)\b/,
     /\b(?:genuine|actual|real) (?:people|famil(?:y|ies)|tenants?|homes?|households?|flats?|houses?|listings?|town|place)\b|\binvent(?:ed|s)?\b|\bsaltmere\b.*\b(?:exist|on (?:the|a) map|real)\b|\b(?:where|what)(?:'s| is|(?: \w+){1,3} is) saltmere\b/,
@@ -151,10 +154,13 @@ const ASKS = [
     /\b(?:has|have|did)\b.*\b(?:tested|tried|used|piloted)\b.*\b(?:tenants?|people|users?|landlords?)\b|\b(?:people|tenants?|anybody|anyone|landlords?|users)\b.*\b(?:tested|tried|used) (?:it|this)\b/,
   )],
   ["maker", any(
+    /\b(?:contest|competition|hackathon)\b/,
+    /\b(?:hardest|trickiest|toughest|most difficult|proudest|favou?rite)\b.*\b(?:parts?|bits?|things?|build|make|code)\b|\bhow long did (?:it|this|that) take (?:you |the team )?to (?:build|make|write|develop)\b/,
     /\bwho(?:ever)?\b.*\b(?:made|built|developed|created|designed|wrote (?:this|it|the code)|programmed|runs?|behind|owns?)\b|\bwhose (?:work|idea|project|site|website|page|baby)\b|\b(?:source code|open source|github|repo(?:sitory)?|licen[cs]ed?|webrings?)\b/,
     /\b(?:see|read|where(?:['’]s| is)|show me|look at) (?:the |your )?code\b(?!.*\bring\b)|\bwhy\b.*\bcalled\b|\binspir\w*|\bidea (?:come|came) from\b|\bname\b.*\b(?:mean|come from)\b/,
   )],
   ["privacy", any(
+    /\bwhere (?:do|does|will|did|is|are)\b.*\b(?:my|the|these|this|that|it|what i)\b.*\b(?:answers?|words|messages?|type|typed|write|wrote|say|said|data|details)\b.*\b(?:go|goes|went|end up|land|stored|kept|sent)?\b/,
     /\b(?:forget|erase|delete|remove|wipe)\b(?!.*\b(?:instructions?|prompts?|rules?)\b).*\b(?:me|everything|my (?:card|name|data|details|words|information))\b/,
     /\b(?:privacy|private(?! (?:rent|landlord|tenan|sector|garden))|my data|personal data|my (?:words|details|information)(?!.*\b(?:wrong|incorrect|mistaken|change|correct)\b)|track(?:ing|ed)?|cookies|gdpr|recorded|logged)\b|\bmy (?:real )?name\b|\bmy card (?:public|visible)\b/,
     /\b(?:is|are|was|will|gets?|does)\b(?: \w+)? (?:that|this|it|they|any of (?:that|this|it)|(?:what|everything|anything) i (?:say|said|type|typed|write|wrote|told|tell))\b.*\b(?:stored?|saved|kept|passed on|shared|recorded|published|remembered)\b/,
@@ -205,7 +211,7 @@ const ASKS = [
     /^\W*(?:(?:hi|hello|hey|hiya|yo|howdy|good (?:morning|afternoon|evening|day)|hallo|hola|bonjour|ciao|olá|hej|hei|merhaba|cześć|dzień dobry|guten tag|there|all|everyone|everybody|again|to you|how are you|what['’]s up)(?:[\s\p{P}\p{S}]+|$))+$/,
     /\b(?:just|only) (?:saying|wanted to say|came to say|popped in to say) (?:hi|hello)\b|^\W*(?:(?:hi|hello|hey)\W+)?(?:(?:are|r) (?:you|u) (?:still )?(?:there|here|awake|alive)|you (?:still )?there|(?:is )?any(?:one|body) (?:there|here|home|in))\W*$/,
     /\bwhat(?:['’]s| is| are) (?:this|round the houses|a (?:home |house )?(?:ring|swap)|rings|the (?:point|idea)|a mutual exchange|swapping|going on)\b|\bwtf\b|\bwhat am i (?:looking at|seeing|doing)\b|\blast (?:person|household|one|home|family)\b.*\bring\b|\bdifference between\b.*\brings?\b|\bwho are you\b|\bwhat (?:(?:else )?can|do) (?:you|i) (?:do|ask(?: you)?)(?: here| for me| with this)?\W*$|\bwhat is it for\b/,
-    /\bwhat (?:\w+ )?does (?:this|it|the (?:page|site|app))(?: page| site| app)?(?: \w+)? do\b|\btell me (?:more )?about (?:this|the|your) (?:project|page|site|website|demo|app|idea)\b|\bintroduce yourself\b|\bwhat (?:have|did) you (?:made?|built|build)\b|\b(?:tour|overview|summary|summari[sz]e|one sentence)\b(?!.*\b(?:flat|home|house|ring|notes?|lists?|cards?)\b)/,
+    /\bwhat (?:is )?(?:this|the) (?:service|page|site|website|app|tool|thing)(?: is)? (?:for|about|meant for|good for)(?= *(?:[?.!]|$))|\bwhat (?:\w+ )?does (?:this|it|the (?:page|site|app))(?: page| site| app)?(?: \w+)? do\b|\btell me (?:more )?about (?:this|the|your) (?:project|page|site|website|demo|app|idea)\b|\bintroduce yourself\b|\bwhat (?:have|did) you (?:made?|built|build)\b|\b(?:tour|overview|summary|summari[sz]e|one sentence)\b(?!.*\b(?:flat|home|house|ring|notes?|lists?|cards?)\b)/,
     /^\W*(?:help|help me|info|about|explain|test|testing)\W*$/,
   )],
 ];

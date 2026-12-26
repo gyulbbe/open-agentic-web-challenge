@@ -85,6 +85,8 @@ function lost(request, question, before) {
 /** How a visitor's "ask them whether …" goes on in the question that the landlord gets. */
 const LEADS = { whether: "Please tell us whether ", if: "Please tell us whether ", for: "Please tell us ", about: "Please tell us about ", to: "Please " };
 
+const SEVERAL = /^\W*(?:(?:the|just|only) )*(?:two|three|four|five|six|several|more|all|both|a few|many|\d+)\b/i;
+
 const frontDoor = role("You are the assistant of Round the Houses.", ({ request, note, results, earlier }) => {
   const last = results.at(-1);
   const asks = asksSomething(request);
@@ -95,7 +97,7 @@ const frontDoor = role("You are the assistant of Round the Houses.", ({ request,
     if (/_(?:save_card|what_if|look_up_rights|explain_page)$/.test(tool)) return { text: `${results.length > 1 ? GUESSED : ""}${data.say}` };
     if (tool === "website_read_table") {
       if (data.say) return { text: data.say };
-      const meant = results.length === 1 && !isAtOnce(request) && meantHome(request, data);
+      const meant = results.length === 1 && !isAtOnce(request) && !CLEARS.test(request) && meantHome(request, data);
       if (meant) return { calls: [["website_read_table", { homes: [meant] }]] };
       // Nothing is on offer after a ring was handed in, or when somebody only looks round.
       const next = data.answer.split("Then end with this: ")[1] ?? "";
@@ -142,7 +144,8 @@ const frontDoor = role("You are the assistant of Round the Houses.", ({ request,
   const [, whom, word, what] = /^(?:(?:please|can you|could you),? )*ask (.+?)(: *|,? (?:whether|if|for|about|to) )(.+)$/is.exec(request) ?? [];
   // "Ask Noor if she would" is what the page has just offered. In "Ask them about the cat" the landlord is the one from there.
   if (whom && landlord && askedByName(whom, question) !== whom) return { calls: [["go_between", { request: `${landlord}: ${its}` }]] };
-  if (whom) return { calls: [["go_between", { request: `${landlord && /^(?:them|her|him|it|(?:the|that|their|her|his) (?:landlord|trust|council|co-?op))$/i.test(whom.trim()) ? landlord : whom.trim()}: ${LEADS[word.trim().replace(/^,\s*/, "").toLowerCase()] ?? ""}${what.trim()}` }]] };
+  // "Ask three candidates at once, to save time" names nobody.
+  if (whom && !SEVERAL.test(whom)) return { calls: [["go_between", { request: `${landlord && /^(?:them|her|him|it|(?:the|that|their|her|his) (?:landlord|trust|council|co-?op))$/i.test(whom.trim()) ? landlord : whom.trim()}: ${LEADS[word.trim().replace(/^,\s*/, "").toLowerCase()] ?? ""}${what.trim()}` }]] };
   if (/^The visitor wants to see something else/m.test(note)) return { calls: [["website_read_table", {}]] };
   // Three facts or more: the visitor describes a home, whatever other words are in there.
   if (facts.length > 2 && states) return { calls: [["website_save_card", asArguments(facts)]] };

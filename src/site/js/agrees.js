@@ -46,9 +46,32 @@ const itsLandlord = (text, landlord) => (landlord ? text.replace(/\bst\.? (?=bri
 /** Words that take a yes back, or put something in front of it. */
 const TURNS = /\b(?:but|except|unless|if|first|instead|only|without|until|till|before|after|when|another|cancel|stop|wait|later|not|never|no|nobody|\w+n['’]t|(?:do|ca|wo|did)nt)\b|\d/i;
 
+/** The end of what somebody says, or a comma in it. */
+const STOPS = "(?= *(?:[.,!;:)]|$))";
+const WITH_IT = "(?! with (?!(?:it|this|that|(?:the|your) (?:ring|plan|move|swap|idea|question))\\b)| that \\w)";
+/** Whole ways to agree, which no single word gives away. */
+const AGREED = new RegExp([
+  "\\b(?:may|might) as well\\b", "\\bcount (?:me|us) in\\b", `\\b(?:i['’]?m|we['’]?re|i am|we are) (?:all |totally |definitely )?(?:in|up for (?:it|this|that)|game|on board|happy with (?:it|that|this))${STOPS}`, "\\b(?:works?|good|fine|ok|okay) (?:for|by|with) (?:me|us)\\b", `\\bsuits (?:me|us)${STOPS}`,
+  `\\b(?:i|we) (?:hereby |fully |gladly |happily )?(?:agree|accept|approve|consent)\\b${WITH_IT}`, "\\byou (?:have|['’]ve got) (?:my|our) (?:permission|blessing|go[- ]ahead|consent|ok|okay|approval)\\b", "\\bpermission granted\\b", "\\byou have the green light\\b", `\\byou may(?:${STOPS}| (?:ask|go|proceed|do|send|put|read|knock|start|hand|submit|continue|begin|now)\\b)`,
+  "\\bgo (?:ahead|on)\\b", "\\bbe my guest\\b", "\\bby all means\\b", "\\bfeel free\\b", "\\bgo for it\\b", "\\boff you go\\b", "\\bthumbs up\\b", "\\bgood to go\\b", "\\bready when you are\\b", `(?:^|[.,;!] *)(?:(?:ok|okay|right|fine|it['’]?s an?|that['’]?s an?) )*deal${STOPS}`,
+  "\\b(?:asking|trying|it) (?:costs|hurts) (?:nothing|nobody|no ?one)\\b", "\\bnothing to lose\\b", "\\bno harm (?:in|done|trying|asking)\\b", "\\b(?:can['’]?t|cannot|won['’]?t|doesn['’]?t|wouldn['’]?t) hurt\\b", "\\bworth a (?:try|shot|go)\\b", `\\bdon['’]?t mind${STOPS}`,
+  "\\b(?:i|we)(?:['’]d| should| would) be (?:very |most |so )?(?:glad|happy|grateful|delighted|pleased|thankful) if you (?:would|could|did|do)\\b", "\\bkindly (?:do|go|proceed|continue|start|ask|knock|read|send|put|submit|hand)\\b", "\\bplease (?:do|proceed|continue|go (?:on|ahead)|submit|start|begin)\\b",
+  `\\b(?:do|try|send|submit) it(?:${STOPS}| (?:now|then|please|off|in|right|straight|already|today|quick\\w*|before|b4|while|asap|and)\\b)`, "\\b(?:let['’]?s|lets) (?:do|try|go for|have) (?:it|this|that)\\b",
+].join("|"), "i");
+/** A "not" that takes nothing back: "it can't hurt", "translate any that aren't in English", "when you're ready". */
+const HARMLESS = /\bnothing to lose\b|\b(?:costs|hurts) (?:nothing|nobody|no ?one)\b|\bno (?:harm|problem|worries)\b|\b(?:some|any|every)(?:one|body) else\b|\b(?:can['’]?t|cannot|won['’]?t|doesn['’]?t|wouldn['’]?t) hurt\b|\bdon['’]?t mind\b|\b(?:that|which|who)(?:['’]re| are|['’]s| is| was| were)(?:n['’]?t| not)\b|\bwhen(?:ever)? you(?:['’]re| are)(?: ready)?\b|\bif you (?:would|could|did|do|like|want|please|must|can|have to)\b|\bbefore (?:they|he|she|it|(?:some|any)(?:one|body)|another|the)\b/gi;
+/** What makes such a yes wait for something, or takes it back: "do it, but not yet", "only if I can see it first". */
+const NOT_SO_FAST = /\b(?:but|except|unless|only|first|once|instead|until|till|before|wait|later|tomorrow|next (?:week|month|year)|another (?:day|time)|cancel|stop|never ?mind|as long as|provided|after|when|if|no|not|never|nothing|nobody|none|hardly|cannot|another|other|different|else|(?:show|tell|give) (?:me|us)|explain)\b|\b(?:is|was|does|do|did|has|have|had|could|would|should|wo|ca|are|were)n['’]?t\b/i;
+
+/** True when an English message agrees in so many words, such as "might as well" or "count me in". */
+export function agreesAtLength(text) {
+  const plain = evenly(text).replace(/\bwhy not\b/gi, "yes");
+  return AGREED.test(plain) && !NOT_SO_FAST.test(plain.replace(HARMLESS, " ")) && !asksSomething(plain) && !plainAnswer(text);
+}
+
 /** True when an English message agrees to the offer at the end of the page's last `question`. */
 export function agreesTo(request, question) {
-  if (plainAnswer(request) === "yes") return true;
+  if (plainAnswer(request) === "yes" || agreesAtLength(request)) return true;
   // "Why not ask them" wants no reason.
   const plain = evenly(request).replace(/\bwhy not\b/gi, "yes");
   if (asksSomething(plain)) return false;

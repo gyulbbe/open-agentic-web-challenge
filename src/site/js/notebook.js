@@ -17,6 +17,7 @@ import { Filing, withLift } from "./filing.js";
 import { pageLine, saysItself, stepWords } from "./page-line.js";
 import { livesIn, namesOwnHome, readPlainly } from "./plain-reader.js";
 import { readBetter, readValue, wordsFor } from "./second-opinion.js";
+import { doorsToChoose } from "./small-talk.js";
 
 /** The runtime lets one message reach this many other sites. */
 const DOORS_AT_ONCE = 4;
@@ -865,6 +866,9 @@ export class Notebook extends EventTarget {
     const { do: offered, button, say, states, message } = await this.next();
     if (this.justDown) return `${this.justDown} ${say}`;
     if (this.isHandedIn && stepsBack(this.said.at(-1) ?? "")) return this.toStepBack;
+    // "Don't knock at Harbour Row" is no "no" to the other doors.
+    const doors = offered === "knock" && doorsToChoose(this.said.at(-1) ?? "");
+    if (doors) return `${doors} ${say}`;
     const answer = plainAnswer(this.said.at(-1) ?? "");
     // Once the landlord has the ring, an "ok" can only be about that.
     if (answer === "next" || (answer === "yes" && offered === "done")) return say;

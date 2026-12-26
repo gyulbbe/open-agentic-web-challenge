@@ -5,7 +5,7 @@
 import { inOurWords } from "../lib/spelling.js";
 
 /** "Delete my card" and "start again" want something done, and "do you delete my data?" only wants to know. */
-export const CLEARS = /(?<!\b(?:ha(?:ve|s|d)|need(?:s|ed)?|must|do|does|did|will|would) (?:\w+ )?(?:to )?)\b(?:start (?:over|again|from (?:the )?(?:start|scratch))|restart|reset)\b|^\W*(?:(?:please|now|ok(?:ay)?|(?:can|could|would) (?:you|i|we)|(?:i|we)(?:['’]d| would)? (?:want|like) to|how (?:do|can) (?:i|we))[\s,]+)*(?:delete|erase|remove|wipe|clear|empty|get rid of) (?:(?:my|our|the|this) card|everything|it all|all of it|all my answers)\W*$/i;
+export const CLEARS = /(?<!\b(?:ha(?:ve|s|d)|need(?:s|ed)?|must|do|does|did|will|would) (?:\w+ )?(?:to )?)\b(?:start (?:over|again|from (?:the )?(?:start|scratch))|(?:run|play|go through) (?:it |this |that |everything |all |the (?:whole )?(?:thing|demo|story) )*(?:again|once more|over|from the (?:start|beginning))|restart|reset)\b|^\W*(?:(?:please|now|ok(?:ay)?|(?:can|could|would) (?:you|i|we)|(?:i|we)(?:['’]d| would)? (?:want|like) to|how (?:do|can) (?:i|we))[\s,]+)*(?:delete|erase|remove|wipe|clear|empty|get rid of) (?:(?:my|our|the|this) card|everything|it all|all of it|all my answers)\W*$/i;
 
 /** The page's last question, when it offers a step: "Shall I knock on the four doors?", "Shall I ask Millrace Housing Co-op: “Would …”" */
 export const OFFERED = /\b[Ss]hall I (?:(knock|read|put|hand)\b|ask (?:for|([^:“]+): “([^”]+)”))/;
@@ -18,17 +18,25 @@ const HOW_LONG = /^\W*(?:and |so )?how (?:long|much longer)\W*$|\bhow (?:long|mu
 const WHAT_GOES = new RegExp([
   "\\bwhat (?:will|would|do|are|exactly|precisely)\\b.*\\b(?:you|we|i)\\b.*\\bask(?:ing)?\\b", "\\bwhat(?:'s| is| would be) the question\\b", "\\bwhich question\\b",
   "\\bwhat\\b.*\\b(?:tell|send|say|give|share|show|pass on)\\b.*\\b(?:them|him|her|the (?:doors?|landlords?|others?|trust|council|union|households?)|every(?:one|body))\\b",
-  "\\b(?:do|does|did|will|would|can|could) (?:they|he|she|(?:the|my) (?:landlords?|others?|trust|council|doors?|households?)|any(?:one|body)|some(?:one|body))\\b(?!'s (?:answer|reply)).*\\b(?:get|see|know|learn|find out|hear|read|told)\\b(?! (?:me|us|back)\\b)",
+  "\\b(?:do|does|did|will|would|can|could) (?:they|he|she|(?:the|my) (?:new )?(?:landlords?|others?|trust|council|doors?|households?|neighbours?)|any(?:one|body)|some(?:one|body))\\b(?!'s (?:answer|reply)).*\\b(?:get|see|know|learn|find out|hear|read|told)\\b(?! (?:me|us|back)\\b)",
+  "\\bwhat\\b.*\\b(?:gets?|is|are|will be|being)\\b.*\\b(?:transmitted|sent|shared|passed on|disclosed|revealed|submitted)\\b", "\\bwhat\\b.*\\bends? up (?:in|with|at)\\b", "\\banonym\\w*",
   "\\bwho (?:\\w+ )?(?:gets|sees|reads|hears) (?:that|this|it|the question|my (?!home|flat|house|place)|what)\\b", "\\b(?:that|it|this) all (?:that )?(?:they|he|she|it) gets?\\b",
   "\\b(?:don't|do not|without|never) (?:mention|tell(?:ing)?|say(?:ing)?|repl(?:y|ying)|answer(?:ing)?|contact(?:ing)?|writ(?:e|ing)|give|giving|share|sharing|send(?:ing)?|pass(?:ing)? on)\\b",
 ].join("|"), "i");
 /** "I don't understand the question", "What does that mean?" */
 const SIMPLER = /\b(?:don['’]?t|do not|didn['’]?t|can['’]?t|cannot) (?:\w+ )?(?:understand|get|follow) (?:it|this|that|you|the question|a word|what (?:you|it|this|that))\b|^\W*(?:i )?(?:don['’]?t|do not|didn['’]?t) (?:understand|get it|follow)\W*$|\btoo (?:many (?:numbers|words|letters|codes)|much (?:text|to read|information|info)|complicated|confusing|difficult)\b|^\W*(?:(?:ok|sorry|but|no|oh)\W+)*(?:that|it|this)(?:['’]?s| is| was) (?:(?:a bit|way|far|much|all) )*too (?:long|much|hard)(?: for me)?\W*$|\b(?:tl;?dr|in short|(?:say|put|make|keep) (?:it|that|this) (?:\w+ )?short(?:er)?)\b|^\W*(?:shorter|too long)(?:,? please)?\W*$|\b(?:in|use) (?:plain|simple|simpler|easy|easier|other|normal) (?:words|english|terms|language)\b|\bmore simply\b|\bwhat (?:do(?:es)?|did) (?:that|this|it|you) mean\b(?! (?:for|to)\b)|\bconfus(?:ed|ing)\b/i;
 const PERSON = "(?:maya|walter|noor|tomasz|(?:the )?duartes?|him|her|that one|the (?:last|first|second|third|old) (?:one|man|woman))";
+/** "Skip Harbour Row", "only ask my own landlord": some of the doors, and not all. */
+const SOME_DOORS = /^(?!.*\b(?:my|our) (?:landlord|council) (?:says?|told|allows?|want)|.*\b(?:my (?:real )?name|about (?:me|us))\b)(?=.*\b(?:landlords?|council|union|trust|co-?op|harbour row|millrace housing|saint brigid['’]?s|canal quarter|doors?|desks?|websites?|sites?|lists?|(?:ask|knock (?:on|at)|contact|visit) millrace)\b).*(?:\b(?:only|just)\b.*\b(?:ask|knock|contact|visit|use|my own)\b|^\W*(?:but |ok(?:ay)? |yes |and )*(?:only|just) (?:the |my )?(?:\w+ )?(?:landlords?|council|union|trust|co-?op)\b|\bleave\b.*\bout\b|\b(?:ask|knock (?:on|at)|contact|visit)\b.*\b(?:only|just)\b|^\W*(?:(?:but|please|ok(?:ay)?|yes|yeah|sure|fine|and|then|just|go ahead)\W+)*(?:not|(?:don['’]?t|do not) (?:ask|knock|contact)|leave out|skip|without|everybody but|all but|except)\b)/i;
+const CHOOSE_DOORS = "You choose the doors. Before I knock, a sheet shows each one with a tick and the exact words for it. Take the tick away wherever I should not ask.";
+/** What to say to somebody who wants only some of the doors asked, or "". */
+export const doorsToChoose = (text) => (SOME_DOORS.test(inOurWords(text)) ? CHOOSE_DOORS : "");
+/** "Am I committing to anything if I say yes?" */
+const BINDS = /\b(?:am|are|do|does|will|would|is) (?:i|we|it|this|that|my yes)\b.*\b(?:commit\w*|bound|binding|binds?|oblige[ds]?|obligat\w*|stuck|on the hook|sign\w* up)\b|\bwhat am i (?:agreeing|committing|signing up) to\b/i;
 
 /**
  * What each step would do: how long it takes, what goes out with it, what comes after it, the
- * offer in simpler words, and what else people ask about it.
+ * offer in simpler words, whether a yes to it binds anybody, and what else people ask about it.
  */
 const STEPS = {
   knock: {
@@ -36,16 +44,22 @@ const STEPS = {
     goes: () => "I only ask each door for its list. Nothing about you goes along, and you read the exact words first.",
     then: "Then I look for rings through your home, in all the lists together.",
     simply: "Each of the four landlords keeps a list of tenants who want to swap. I would ask for those lists, and then look for a ring in them.",
-    more: [[/\b(?:if|when|suppose)\b.*(?:n't|\bnot|\bnever|\bnobody|\bno one)\b.*\b(?:answers?|opens?|repl(?:y|ies)|responds?|in|home|there|works?)\b/i, "Then I go on with the lists that came in, and tell you which door stayed shut."]],
+    binds: "No. I only ask for lists, and nobody hears of you.",
+    more: [
+      [SOME_DOORS, CHOOSE_DOORS],
+      [/\b(?:if|when|suppose)\b.*(?:n't|\bnot|\bnever|\bnobody|\bno one)\b.*\b(?:answers?|opens?|repl(?:y|ies)|responds?|in|home|there|works?)\b|\b(?:if|when|suppose)\b.*\b(?:slams?|shuts?|closes?|refuses?|says? no|declines?|turns? (?:you|us|me) (?:away|down))\b/i, "Then I go on with the lists that came in, and tell you which door stayed shut."],
+    ],
   },
   read: {
     takes: "A few seconds for each note.",
     goes: () => "I read them here, in this page. Nobody hears of it, and nobody gets an answer.",
     then: "Then I look for rings again, with what the notes say.",
     simply: "Some people have not filled in a form, but pinned up a note. What your ring still lacks may stand in a few of those, so I would read them.",
+    binds: "No. I only read what people have pinned up, and nobody hears of it.",
     more: [
       [/\bwhy\b.*\b(?:only|just|these|those|them|not (?:all|the others?|more)|six|\d)\b/i, "Because only these could close a ring for you, if they say the right thing. Whatever the others say, none of them could."],
-      [/^(?!.*\b(?:swap|person|household|somebody|someone)\b).*(?:\b(?:only|just)\b.*\b(?:first|one)\b|\b(?:first|one)\b.*\bonly\b)/i, "I read all of them in one go, because each could close a ring for you."],
+      [/^(?!.*\b(?:swap\w*|person|household|somebody|someone)\b).*(?:\b(?:only|just)\b.*\b(?:first|one)\b|\b(?:first|one)\b.*\bonly\b)/i, "I read all of them in one go, because each could close a ring for you."],
+      [/\b(?:people|they|those|writers?|tenants?|authors?)\b.*\b(?:ok(?:ay)?|fine|happy|mind|agree[ds]?|consent(?:ed)?|know|allow(?:ed)?|permission)\b.*\b(?:read\w*|computer|ai|machine|agent)\b/i, "They pinned their notes up so that others read them. I read them only here, in this page. No note leaves it, and nobody gets an answer."],
     ],
   },
   put: {
@@ -53,11 +67,13 @@ const STEPS = {
     goes: () => "Each household in the ring sees which homes are in it, who moves where and when, and your yes to your own move. Your name does not go along.",
     then: "Then each household says yes or no. Once everybody has said yes, you hand the ring in to your own landlord.",
     simply: "Everybody in the ring would move one home on. I would now ask each household whether it wants that. Nobody has to say yes.",
+    binds: "It is no contract. Your browser signs your yes to exactly this move, and you can step back until every landlord has agreed in writing.",
     more: [
       [/\b(?:she|he|they|lady|man|people|the others?|every(?:one|body)|noor|walter|duartes?)\b.*\b(?:can|may|could|free to|allowed to) (?:\w+ )?(?:say no|refuse|decline)\b/i, "Of course. Every household sees the facts of its new home first, and says yes or no itself."],
       [new RegExp(`\\b(?:except|without|but not|leave out|only|skip) ${PERSON}\\b|\\b${PERSON} (?:\\w+ )?(?:last|first|later)\\b`, "i"), "I ask all of them at once, because a ring only counts when everybody in it says yes."],
       [/\b(?:landlords?|council)\b.*\b(?:know|see|learn|hear|find out|told|involved|asked)\b|\b(?:tell|ask)\b.*\b(?:my|the) (?:landlord|council)\b/i, "Your landlord hears nothing yet. You hand the ring in yourself, once everybody has said yes."],
       [/\b(?:tell|say|give|send|pass on)\b.*\b(?:thanks|thank you|hello|hi|regards|greetings|love|sorry|a message)\b/i, "No greeting goes along, only the ring and your yes to it."],
+      [/\b(?:you|it|they) (?:said|promised|told (?:me|us))\b.*\b(?:last time|the first time|before|would work|was possible|as well)\b|\b(?:will|does|would|why should) (?:this|it)(?: one)? (?:really |even )?(?:work|hold)(?: out)? (?:this time|now)\b/i, "A ring is possible, and never certain: one no ends it. When that happens, I look for another one that keeps most of the moves."],
     ],
   },
   ask: {
@@ -65,10 +81,13 @@ const STEPS = {
     goes: (landlord) => `${landlord} gets this one question, word for word, and nothing else.`,
     then: "Then I look for rings again, with the answer.",
     simply: (landlord) => `Somebody there may want your home, but its card does not say so for sure. I would ask ${landlord} about that, and nothing else.`,
+    binds: "No. It is one question about two homes, and nobody says yes to anything yet.",
     more: [
-      [/\b(?:say|write|put|pretend|claim|mention|tell (?:them|him|her|it))\b.*\b(?:there(?: is|'s)|it has|we have|i have|that (?:the|my|our|it))\b|\badd\b.*\bto (?:the|that|your|this) question\b|\bsounds? better\b|\b(?:lie|fib|cheat)\b/i, "The question says what stands on the two cards, and nothing else, because people say yes to exactly that. If your card is wrong, tell me."],
+      [/\b(?:say|write|put|pretend|claim|mention|tell (?:them|him|her|it))\b.*\b(?:there(?: is|'s)|it has|we have|i have|that (?:the|my|our|it))\b|\btell (?:them|him|her|it) (?:the|my|our|there|it|we|i)\b|\badd\b.*\bto (?:the|that|your|this) question\b|\bsounds? better\b|\b(?:lie|fib|cheat)\b/i, "The question says what stands on the two cards, and nothing else, because people say yes to exactly that. If your card is wrong, tell me."],
       [/\bhow (?:did|do|does)\b (?!i\b|we\b).*\b(?:find|found|know|come up with|think of|work (?:it |this |that )?out|pick|choose)\b|\bwhy (?:this|that) (?:question|one)\b|\bbrute[- ]?force\b|\breason(?:ed|ing)?\b/i, "Code found it, not a model. It looks for rings in which just one household would have to bend, on just one thing, and this question is about the best of them."],
       [/\b(?:reword|rephrase|word it|put it) ?(?:it|that|this)?\b|\bchange the (?:question|wording|words)\b|\bask (?:it )?(?:differently|another way|nicely)\b/i, (landlord) => `Type the question your own way, beginning with “Ask ${landlord}:”. You read the exact words once more before they go.`],
+      [/\b(?:two|three|four|five|several|more|all|both|a few|many|\d)\b.*\bat (?:once|the same time)\b/i, "One question at a time. Each goes to one landlord, and its answer may close a ring already."],
+      [new RegExp(`\\b(?:give|let|wait for) ${PERSON}\\b.*\\b(?:days?|time|weeks?|think|chance)\\b|\\b(?:he|she|they|tomasz) (?:may|might|could|will) (?:\\w+ )?(?:come (?:round|around)|reconsider|think again|change (?:his|her|their) mind)\\b`, "i"), "No. A no is a no, and nobody gets pushed here. I can only look for a ring that goes round without them."],
     ],
   },
   hand: {
@@ -77,7 +96,10 @@ const STEPS = {
     goes: () => "",
     then: "Then your landlord gives you a reference, and each of the others hands the same ring in to its own landlord.",
     simply: "Everybody in the ring wants to move. Now the landlords have to agree. I would take the ring to yours, and the others take it to theirs.",
-    more: [],
+    binds: "Not yet. What binds everybody is the paper that each landlord signs. Until then you can step back.",
+    more: [
+      [/\b(?:put|add|write|include|mention|slip)\b.*\b(?:lines?|notes?|sentences?|words?|that (?:i|we)|because)\b/i, "Nothing can be added to the ring, because everybody has signed exactly these words. Your landlord gives you a reference. Write to them with that, and tell them what matters to you."],
+    ],
   },
 };
 
@@ -92,8 +114,8 @@ export function aboutTheStep(request, question, isCard = false) {
   const [, name] = (isCard && ONLY_A_NAME.exec(said)) || [];
   if (name) return `To go through it as ${name}, press that name above the picture. Your own card can stay empty.`;
   if (!offered) return isCard && HOW_LONG.test(said) ? THE_CARD_TAKES : "";
-  const { takes, goes, then, simply, more } = STEPS[step ?? (landlord ? "ask" : "knock")];
-  const [, answer = SIMPLER.test(said) && simply] = more.find(([asks]) => asks.test(said)) ?? [];
+  const { takes, goes, then, simply, binds, more } = STEPS[step ?? (landlord ? "ask" : "knock")];
+  const [, answer = (BINDS.test(said) && binds) || (SIMPLER.test(said) && simply)] = more.find(([asks]) => asks.test(said)) ?? [];
   if (answer) return typeof answer === "string" ? answer : answer(landlord);
   return AFTER.test(said) ? then : HOW_LONG.test(said) ? takes : WHAT_GOES.test(said) ? goes(landlord) : "";
 }
@@ -103,24 +125,54 @@ export const CHANCES = /\bwho(?:'d| would| will|'s going to| is going to)? (?:ev
 
 /** Answers that go before every topic and before the law, because a word in the question would lead astray: "my landlord is private" is not about privacy. */
 export const AT_ONCE = [
+  [/\bwhy\b.*\b(?:say|says|call|calls|called|am i|you)\b.*\bmaya\b|\b(?:i['’]?m|i am|my name is|my name['’]s) (?:not maya|called)\b/i,
+    "You are going through this as Maya, who is made up. To use the page as yourself, press “myself” above the picture. Your card has no line for a name, so you need not tell me yours."],
+  [/^\W*(?:(?:and|but|so|ok|wait)\W+)*(?:do|does|are|is|will)\b.*\b(?:lists?|cards?|notes?|they|those|adverts?)\b.*\b(?:include|have|hold|contain|show|say|carry|give|come with)\b.*\b(?:names?|phone (?:numbers?|no)|addresses|personal (?:data|details|information))\b(?!.*\b(?:my|me)\b)|^\W*(?:are|is) there\b.*\bnames?\b.*\b(?:on|in) (?:the|these|those) (?:lists?|cards?|notes?)\b/i,
+    "No. A list holds home numbers, what each home is like and what its tenant looks for, but no names, no phone numbers and no addresses."],
+  [/\b(?:text|letters|font|writing|print|buttons?)(?: \w+){0,4} (?:bigger|larger|too small|tiny)\b(?! (?:flat|home|house|place|one))|\b(?:bigger|larger) (?:text|letters|font|print|writing)\b|\bhard to read\b|\bcan['’]?t read (?:the (?:text|letters|buttons?|screen)|(?:it|this) on)\b|\bzoom (?:in|out)\b/i,
+    "Your browser can make everything here bigger: hold Ctrl, or Command on a Mac, and press the plus key. On a phone, spread two fingers."],
+  [/^(?!.*\bsaltmere\b).*(?:\bmaps?\b|\bpicture person\b|\b(?:lines?|arrows?|vans?|circle|drawing|diagram|picture)\b.*\b(?:shows?|means?|stands? for|crosses)\b)/i,
+    "There is no map, because Saltmere is made up. The picture shows the ring road instead: each house on it is a home or a landlord's door. Once there is a ring, each van drives to the home that its household would get."],
+  [/\b(?:(?<!\bno )stress(?:ed|ful|ing)?|anxious|nervous|desperate|exhausted|overwhelm\w*|panick?\w*|upset|at my wits['’]? end|can['’]?t cope|in tears|crying)\b/i,
+    "That sounds hard, and I am sorry. I take one small step at a time, and nothing happens before you say yes. Only a date I cannot promise, because that depends on people and on their landlords."],
+  [/^\W*(?:(?:please|just|ok|okay|and|then|no|yes|maybe|(?:you|we|i) (?:could|can|should))\W+)*(?:offer|pay|give|slip|bribe)\b.*\b(?:him|her|them|walter|noor|tomasz|duartes?)\b.*(?:£ ?\d|\b(?:\d+ ?(?:quid|pounds?|euros?)|fifty|hundred|quid|cash|money)\b)/i,
+    "No. Never pay or take money for a swap: in England it is a ground for losing the tenancy. And a no is a no, so I look for a ring that goes round without them. This is information, not legal advice."],
+  [/\b(?:refus\w*|say(?:s|ing)? no|said no|(?:his|her|their|my|a) no|declin\w*)\b.*\b(?:(?:count(?:s|ed)?|held|used?|work|go) against|trouble|punish\w*|penal\w*|consequences?|black ?list\w*|bad mark)\b|\b(?:trouble|punish\w*|penal\w*|consequences?)\b.*\b(?:refus\w*|say(?:s|ing)? no|said no)\b/i,
+    "No. Everybody may say no and needs no reason, and this page tells no landlord about it. Only a ring to which everybody has said yes gets handed in."],
+  [/^(?!.*\b(?:[A-Z]{2}-\d\d|notes?|my landlord)\b).*\b(?:push(?:ed|ing)?|forc(?:ed?|ing)|kick(?:ed|ing)?|throw(?:n|ing)?|chuck(?:ed|ing)?|driven)\b(?: \w+){0,4} out\b|\b(?:forced?|made?|push(?:ed)?|pressured?) (?:\w+ )?to (?:move|leave)\b/i,
+    "Nobody has to move who does not want to. Every household sees the facts of its new home first, and says yes or no itself."],
+  [/\bswap (?:\w+ )?(?:just |only |directly )?with (?:maya|walter|noor|tomasz|the duartes?|him|her|them)\b/i,
+    "Only if your home suits that household, and theirs suits you. I look for swaps of two homes as well, and here it takes the others to make it fit."],
+  [/\b(?:visit|view|inspect)(?:ing)?\b(?! (?:my|our)\b).*\b(?:flat|home|house|place|it|there|[A-Z]{2}-\d\d)\b.*\b(?:first|before|in person|my own eyes|for myself|then)\b|\b(?:see|look at) (?:the|that|this|my new) (?:new )?(?:flat|home|house|place)\b.*\b(?:first|before|in person|my own eyes|for myself)\b/i,
+    "Do see it before you sign anything, because nobody has checked what a household says about its home. This page cannot arrange a visit, but the landlord of that home can. A yes here is no contract yet, and you can step back until every landlord has agreed in writing."],
+  [/\b(?:is there|are there|does|do|will|has|have|did)\b.*\b(?:humans?|person|people|anybody|anyone|somebody|someone)\b.*\b(?:check(?:s|ed|ing)?|review\w*|approv\w*|oversee\w*) (?:this|it|that|any of (?:this|it)|what you)\b|\bhuman in the loop\b/i,
+    "You do. You read the exact words before anything leaves this page, and you press the button yourself. After that each household decides for itself, and every landlord checks the ring."],
+  [/^(?!.*\bask(?:s|ed|ing)? (?:me|us)\b).*\b(?:my|our|the|old) deposits?\b.*\b(?:move[sd]?|back|transfer\w*|with (?:me|us)|follows?|happens?|goes?|comes?|return\w*|refund\w*|lose|lost)\b|\bwhat (?:happens?|will happen|becomes?) (?:to|with|of) (?:my|our|the) deposits?\b/i,
+    "That is between you and the landlords. Ask yours what happens to your deposit, and the new one whether it wants one. Nobody else in a ring may ask you for money."],
   [/\b(?:i|we) own (?:my|our|a) (?:own )?(?:home|house|flat|place)\b|\b(?:home ?|house |flat |owner[- ]?)(?:owners?|occupiers?)\b/i,
     "A home that you own cannot go into a ring, because a swap is between tenants, and their landlords have to agree. You can still watch how it goes: press “Maya” above the picture."],
-  [/\bhomeless\b|\b(?:i|we)(?:['’]ve| have)? (?:no|lost (?:my|our)|(?:don['’]?t|do not) have (?:a|any)) (?:home|flat|house|place|tenancy|roof)\b(?! number)|\bnowhere to (?:live|go|stay)\b|\bsleeping rough\b|\bsofa[- ]surfing\b|\b(?:on|join|jump|skip) (?:the|a) (?:waiting|housing) list\b/i,
+  [/\bhomeless\b|\btemporary accommodation\b|\b(?:in|at|from) (?:a|the) (?:hostel|shelter|b ?& ?b)\b|\bneed (?:any|a) (?:home|place|roof) at all\b|\b(?:i|we)(?:['’]ve| have)? (?:no|lost (?:my|our)|(?:don['’]?t|do not) have (?:a|any)) (?:home|flat|house|place|tenancy|roof)\b(?! number)|\bnowhere to (?:live|go|stay)\b|\bsleeping rough\b|\bsofa[- ]surfing\b|\b(?:on|join|jump|skip) (?:the|a) (?:waiting|housing) list\b/i,
     "I am sorry, this page cannot find anybody a first home. A swap needs a home on both sides. Please ask your council, or a housing charity near you."],
   [/\blandlords? (?:is|are) (?:a )?private\b|\bprivate(?:ly)? (?:landlords?|rent(?:al|ed|ing|er)?s?|tenan(?:t|cy)|lets?|sector)\b|\brent(?:ing|ed)? privately\b/i,
     "This page is made for tenants of councils, housing associations and co-ops, because their landlords know such swaps. A private landlord would have to agree of its own free will. You can still watch how it goes: press “Maya” above the picture."],
-  [/\b(?:i|we|i'm|we're|i've|we've|my|our)\b.*\b(?:arrears|rent debts?)\b|\b(?:i|we)(?:'m| am|'re| are)? (?:still )?(?:owe(?! you\b)|behind (?:with|on) (?:the |my |our )?(?:rent|payments?|bills?))\b/i,
+  [/\b(?:i|we|i'm|we're|i've|we've|my|our)\b.*\b(?:arrears|rent debts?)\b|^(?!.*\b(?:landlords?|councils?)\b).*\b(?:tenants?|somebody|someone|people|households?)\b.*\b(?:arrears|rent debts?)\b|\b(?:i|we)(?:'m| am|'re| are)? (?:still )?(?:owe(?! you\b)|behind (?:with|on) (?:the |my |our )?(?:rent|payments?|bills?))\b/i,
     "It can be a problem. In England a landlord may make its yes depend on the rent being paid first. So tell your landlord early. This is information, not legal advice."],
   [/\b(?:give|gave|giving|hand(?:ing)? in) (?:\w+ )?notice\b|\b(?:cancel|end|terminate|quit|give up) (?:my|our|the) (?:tenancy|lease|contract|flat|home|house)\b|\b(?:start|begin) (?:\w+ )?pack(?:ing)?\b|\bbook (?:\w+ ){0,3}(?:van|lorry|truck|movers?|removals?)\b/i,
     "Not yet. Give no notice, book no van and pay nobody before every landlord in the ring has agreed in writing."],
-  [/\bwhy\b.*\bpets?\b|\bpets? allowed\b.*\b(?:why|what|mean)\b|\bwhat\b.*\bpets? allowed\b/i,
+  [/\bwhy\b.*\bpets?\b|\bpets? allowed\b.*\b(?:why|what|mean)\b|\bwhat\b.*\bpets? allowed\b|\bwhat\b.*\bpets?\b.*\b(?:got )?to do with\b|\b(?:do|does|would) pets? (?:\w+ )?matter\b/i,
     "“Pets allowed” is about a home: whether its next household may bring one. Somebody with a cat or a dog can only move into such a home, so it decides which rings close."],
-  [/\bremind (?:me|us)\b(?! (?:what|who|where|which|why|how|about|of) )|\breminders?\b|\b(?:my|the) calendar\b|\bnotif(?:y|ied|ications?)\b|\b(?:text|message|email|e-mail|sms|call|phone|ping) (?:me|us)\b.*\b(?:when|once|as soon as)\b|\b(?:tell|let) (?:me|us)\b.*\b(?:when|once|as soon as|if) (?:they|she|he|it|(?:some|any|every)(?:one|body)|the (?:others?|trust|landlords?|union)|my landlord|walter|noor|the duartes)\b.*\b(?:repl\w+|answer\w*|respond\w*|sa(?:y|ys|id)|decided?|agreed?|(?:gets?|is|are) back|news)\b|\b(?:by|as an?|per|via) (?:text(?: message)?|sms|e-?mail|whatsapp)\b/i,
+  [/\bremind (?:me|us)\b(?! (?:what|who|where|which|why|how|about|of) )|\breminders?\b|\bkeep (?:me|us) (?:posted|updated|informed|in the loop|up to date)\b|\b(?:my|the) calendar\b|\bnotif(?:y|ied|ications?)\b|\b(?:text|message|email|e-mail|sms|call|phone|ping) (?:me|us)\b.*\b(?:when|once|as soon as)\b|\b(?:tell|let) (?:me|us)\b.*\b(?:when|once|as soon as|if) (?:they|she|he|it|(?:some|any|every)(?:one|body)|the (?:others?|trust|landlords?|union)|my landlord|walter|noor|the duartes)\b.*\b(?:repl\w+|answer\w*|respond\w*|sa(?:y|ys|id)|decided?|agreed?|(?:gets?|is|are) back|news)\b|\b(?:by|as an?|per|via) (?:text(?: message)?|sms|e-?mail|whatsapp)\b/i,
     "This page cannot text, email or remind you. It has no address of yours, and it forgets you when you close the tab. So write down what you want to keep."],
   [/\b(?:talk|win|bring) (?:him|her|them|tomasz|noor|walter) (?:round|over|into)\b|\b(?:persuade|convince|pressure|push|beg|bribe)\b.*\b(?:him|her|them|tomasz|noor|walter|the duartes)\b(?!.*\b(?:join|use|adopt|sign up|take part)\b)|\bmake (?:him|her|them) (?:change|say|do|move)\b|\bask (?:him|her|them|tomasz) again\b/i,
     "No. A no is a no, and nobody gets pushed here. I can only look for a ring that goes round without them."],
-  [/\b(?:phone|telephone|mobile|e-?mail|contact|surname|last name|full name|address)\b.*\b(?:of|for) (?:noor|walter|tomasz|the duartes?|them|him|her|the others?)\b|\b(?:noor|walter|tomasz|duarte|his|their)(?:['’]?s)? (?:\w+ )?(?:phone|telephone|mobile|e-?mail|address|number|contact|surname|last name|full name)\b|\bher (?:\w+ )?(?:phone|telephone|mobile|e-?mail|address|number|surname|last name|full name)\b|\b(?:call|phone|text|write to|e-?mail|contact|meet|message|talk to|speak to) (?:noor|walter|tomasz|the duartes?|them directly|her directly|him directly)\b/i,
+  [/\b(?:phone|telephone|mobile|e-?mail|contact|surname|last name|full name|address)\b.*\b(?:of|for) (?:noor|walter|tomasz|the duartes?|them|him|her|the others?)\b|\b(?:noor|walter|tomasz|duarte|his|their)(?:['’]?s)? (?:\w+ )?(?:phone|telephone|mobile|e-?mail|address|number|contact|surname|last name|full name)\b|\bher (?:\w+ )?(?:phone|telephone|mobile|e-?mail|address|number|surname|last name|full name)\b|\b(?:call|phone|text|write to|e-?mail|contact|meet|message|talk to|speak to) (?:noor|walter|tomasz|(?:the )?duartes?|them directly|her directly|him directly)\b/i,
     "That I do not know, and they do not learn yours. The cards carry home numbers, but no phone numbers and no addresses. A name comes only with somebody's own answer."],
+  [/\b(?:phone|call|ring up|telephone) (?:them|the (?:landlords?|council|doors?)|my landlord|people|somebody|everyone)\b(?! (?:what|a|an)\b)/i,
+    "I cannot phone anybody. I only write, and you read the exact words before they go out. You can always call your own landlord yourself."],
+  [/\b(?:tell|say|give|send|pass on|let)\b.*\b(?:him|her|them|walter|noor|tomasz|duartes?|neighbours?|every(?:one|body)|the others?)\b.*\b(?:hard feelings|thanks|thank you|hello|hi|hey|sorry|good luck|congrat\w*|regards|greetings|best wishes|happy (?:birthday|new year|christmas)|welcome|kiss|hug|flowers)\b|\bsay (?:thanks|thank you|hello|hi|sorry) to\b/i,
+    "That is kind, but I cannot pass it on. Only rings, and the answers to them, go from household to household."],
+  [/\b(?:hold off|don['’]?t|do not|stop|wait with|no need to) (?:\w+ )?(?:tell(?:ing)?|inform(?:ing)?|notify(?:ing)?|contact(?:ing)?)\b.*\b(?:others?|them|anyone|anybody|people|every(?:one|body)|walter|noor|duartes?)\b/i,
+    "I tell nobody by myself. Nothing goes out before you have read the exact words and said yes."],
   [/\bwhy\b.*\b(?:union|noticeboard|canal quarter)\b/i,
     "Because its members pin up notes of their own there, in 15 languages. Those homes are on none of the landlords' lists."],
   [/\b(?:they|he|she|it|(?:the|my|a|that|new) (?:new )?landlord|council|trust|somebody|someone|anybody|anyone)\b (?:\w+ )?(?:put|raise|increase|change)s?\b.*\brents?\b|\brents? (?:\w+ )?(?:go(?:es)? up|rises?|increases?|stays? the same)\b/i,
@@ -141,15 +193,23 @@ export const AT_ONCE = [
     "A note proves nothing by itself. It only shows which home to ask about. Before anybody moves, that household has to say yes, and its landlord has to agree in writing. Notes that want money are set aside."],
   [/\b(?:proof|prove[ns]?|evidence|verif(?:y|ied|iable)|forge[ds]?)\b.*\b(?:agree[ds]?|yes(?:es)?|sign(?:ed|atures?)?|consent(?:ed)?)\b|\b(?:agree[ds]?|yes(?:es)?|sign(?:ed|atures?)|consent(?:ed)?)\b.*\b(?:proof|prove[ns]?|evidence|verif(?:y|ied|iable)|forge[ds]?)\b/i,
     "Yes. Each household's own browser signs its yes, for one exact move and its dates. This page checks every signature, and the landlord checks them all again. A signature shows that a browser agreed, so each landlord still checks who its own tenant is."],
-  [/^(?!.*\b(?:api|mcp|a2a|protocols?)\b).*\b(?:scrap(?:ed?|es|ing|ers?)|crawl\w*|robots\.txt)\b|^(?!.*\b(?:my|me|i)\b)(?=.*\b(?:agree[ds]?|consent(?:ed)?|permission|allow(?:ed|s)?|welcome)\b)(?=.*\b(?:landlords?|councils?|associations?|(?:web)?sites?|owners?|doors?|they|those|these)\b).*\b(?:bots?|agents?|ai|robots?)\b/i,
+  [/^(?!.*\b(?:mcp|a2a|protocols?)\b).*\b(?:scrap(?:ed?|es|ing|ers?)|crawl\w*|robots\.txt)\b(?! (?:it|that|this)\b)|^(?!.*\b(?:my|me|i)\b)(?=.*\b(?:agree[ds]?|consent(?:ed)?|permission|allow(?:ed|s)?|welcome)\b)(?=.*\b(?:landlords?|councils?|associations?|(?:web)?sites?|owners?|doors?|they|those|these)\b).*\b(?:bots?|agents?|ai|robots?)\b/i,
     "Nothing is scraped here. An agent knocks only where a landlord has put up a door for agents, and that door answers what its landlord lets it answer. These four landlords are made up. A real one would put up its own door, and can take it down again."],
-  [/\b(?:secure|lifetime|fixed[- ]term|assured|flexible|introductory|starter) (?:\w+ )?tenan(?:cy|cies|ts?)\b|\b(?:my|the) tenancy\b.*\b(?:changes?|same|afterwards|after|new|different)\b/i,
+  [/\b(?:secure|lifetime|fixed[- ]term|assured|flexible|introductory|starter) (?:\w+ )?tenan(?:cy|cies|ts?)\b|\b(?:my|the) tenancy\b.*\b(?:changes?|same|afterwards|after|new|different)\b|\b(?:new|old|same|own) (?:tenancy|lease|contract)\b|\btak(?:e|ing) over\b.*\b(?:tenancy|lease|contract)\b/i,
     "In England a swap usually means that you take over the tenancy of the home that you move into. Which kind that is, both landlords can tell you. Ask them in writing before you sign. This is information, not legal advice."],
   [/\b(?:statutory|statutorily|legally|law)\b.*\bovercrowd\w*|\bovercrowd\w*\b.*\b(?:statutory|legally|law|illegal)\b/i,
     "What the law calls overcrowded, a housing officer can tell you. A ring is a way out of it: every household in it gets as many bedrooms as it asked for."],
-  [/\b(?:heating|electric(?:ity)?|gas|council tax|service charges?|utilit(?:y|ies)|bills|furnished|furniture|wi-?fi|water (?:bills?|rates|included))\b|\b(?:other|extra|additional|further|moving) (?:costs|charges|expenses)\b|\b(?:what|anything) (?:else|more)\b.*\bpay\b/i,
+  [/\b(?:write|draft|compose|word)(?: (?:me|us))? (?:an?|some|the|my) (?:\w+ ){0,2}(?:text|message|letter|e-?mail|reply|application|complaint)\b/i,
+    "I write no letters, and I have nobody's address. What the others get from you is the ring itself: “Copy the ring as a link” under “Everyone's answer”. Your own words can go beside it."],
+  [/\bwhat (?:kind|sort|type|breed) of (?:pets?|animals?|cats?|dogs?)\b|\b(?:pythons?|snakes?|hamsters?|rabbits?|parrots?|spiders?|goldfish|guinea pigs?|chickens?)\b/i,
+    "The card does not say which animal. It only says whether a home takes pets, so ask its landlord whether yours is welcome."],
+  [/^(?!.*\b(?:photos?|pictures?|images?|floor ?plans?)\b).*(?:\b(?:bath(?:room|tub|s)?|kitchen|shower|toilet|cooker|oven|carpets?|curtains?|insulat\w*|parking|garage|cellar|attic|neighbou?rhood|shops?|bus(?:es)?|trams?|noisy|noise|quiet|sunny|metres?|meters?|centimet\w*|sofa|wardrobe|piano|washing machine|fridge)\b|\b(?:near(?:by)?|close|good)\b.*\bschools?\b|\bschools?\b.*\bnear)/i,
+    "No card here says that. The cards know bedrooms, stairs or a lift, the area, the rent, pets and outside space. Ask the landlord of a home about the rest, or look when you see it."],
+  [/^(?!.*\b[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}\b).*\b(?:heating|electric(?:ity)?|gas|council tax|service charges?|utilit(?:y|ies)|bills|furnished|furniture|wi-?fi|water (?:bills?|rates|included))\b|\b(?:other|extra|additional|further|moving) (?:costs|charges|expenses)\b|\b(?:what|anything) (?:else|more)\b.*\bpay\b/i,
     "The card does not say. It knows the rent, but no heating, no council tax and no moving costs. Ask the landlord of that home before you sign anything."],
-  [/\b(?:nothing|not a thing) (?:happens|happened|is happening|changes|works)\b.*\b(?:when|if|button|press|click|tap)\w*\b|\b(?:button|page|site|chat|it)\b (?:\w+ )?(?:doesn['’]?t|does not|isn['’]?t|is not|won['’]?t|stopped|not) (?:\w+ )?(?:respond(?:ing)?|react(?:ing)?|load(?:ing)?|do(?:ing)? anything|working when)\b|\bbuttons?\b (?:\w+ )?(?:does|did|do|is doing) nothing\b|\bbuttons?\b.*\b(?:broken|dead|(?:doesn['’]?t|not|won['’]?t) work(?:ing)?)\b/i,
+  [/\b(?:all|every(?:one|body)|we|people|they|each|move\w*)\b.*\bsame (?:day|time|date|weekend)\b/i,
+    "Best on one day, because each household moves into the home that another one leaves. The ring names the days that suit everybody in it, and the landlords agree on one of them."],
+  [/\b(?:nothing|not a thing) (?:happens|happened|is happening|changes|works)\b.*\b(?:when|if|button|press|click|tap)\w*\b|\b(?:click|press|tapp?|push|hit)(?:ed|ing|s)?\b.*\bnothing hap+en\w*|\b(?:button|page|site|chat|it)\b (?:\w+ )?(?:doesn['’]?t|does not|isn['’]?t|is not|won['’]?t|stopped|not) (?:\w+ )?(?:respond(?:ing)?|react(?:ing)?|load(?:ing)?|do(?:ing)? anything|working when)\b|\bbuttons?\b (?:\w+ )?(?:does|did|do|is doing) nothing\b|\bbuttons?\b.*\b(?:broken|dead|(?:doesn['’]?t|not|won['’]?t) work(?:ing)?)\b/i,
     "Then say it to me here: a yes in the chat does the same as the button. If that does not help either, load the page again. Your card stays, and only the lists have to be fetched once more."],
   [CHANCES,
     "Stairs, size and rent all count. But it takes only one household that does not mind your home the way it is, and somebody may even look for one like it. If no ring closes, I can show you which small change would open one."],
@@ -159,14 +219,23 @@ export const AT_ONCE = [
 export const SMALL_TALK = [
   [/^\W*(?:(?:i|we) (?:have|['’]ve got|got)|(?:can|may|could) (?:i|we) ask(?: you)?|(?:just )?(?:one|another|a)) (?:(?:a|one|another|some|quick|more|few|different) )*(?:questions?|things?)(?: (?:first|for you|to ask))?\W*$/i,
     "Ask away."],
-  [/^(?!.*\b(?:my|our) (?:landlord|council) (?:says?|told|allows?|want))(?=.*\b(?:landlords?|council|union|trust|co-?op|harbour row|millrace housing|saint brigid['’]?s|canal quarter|doors?|desks?|websites?|sites?|lists?|(?:ask|knock (?:on|at)|contact|visit) millrace)\b).*(?:\b(?:only|just)\b.*\b(?:ask|knock|contact|visit|use|my own)\b|^\W*(?:but |ok(?:ay)? |yes |and )*(?:only|just) (?:the |my )?(?:\w+ )?(?:landlords?|council|union|trust|co-?op)\b|\bleave\b.*\bout\b|\b(?:ask|knock (?:on|at)|contact|visit)\b.*\b(?:only|just)\b|^\W*(?:but |please )*(?:not|don['’]t (?:ask|knock|contact)|do not (?:ask|knock|contact)|leave out|skip|without|everybody but|all but|except)\b)/i,
-    "You choose the doors. Before I knock, a sheet shows each one with a tick and the exact words for it. Take the tick away wherever I should not ask."],
+  [/\b(?:somebody|someone) else['’]?s? (?:details|data|card|home|flat|answers|name)\b|\bskip the (?:questions?|questionnaire|form|card)\b|\bwithout (?:answering|filling|telling you|typing)\b/i,
+    "Press “Maya” above the picture. She has one bedroom, four flights of stairs and a baby on the way, and you go through everything with her. You can also be Walter, the Duartes or Noor there."],
+  [/\b(?:fill (?:in|out)|use|is there|have you|do you have|give me) (?:a |the |some |an? online )?(?:form|fields)\b|\binstead of (?:chatting|typing|talking|writing)\b|\b(?:hate|don['’]?t like) (?:chatting|chatbots?|typing)\b/i,
+    "Yes. Open “Your card” below the picture, and fill it in there by hand. The chat is only the quicker way. After that, every step has a button."],
+  [/\b(?:put|pin|post|stick|hang|write|leave)\w* (?:up )?(?:a|an|my|our|another|one) (?:own )?(?:\w+ )?(?:note|advert|ad|card)\b/i,
+    "You need no note here, because your own card does that job. On the board itself notes go up through the union. If you have an advert of somebody else, paste it under “The doors”, at “Add adverts from anywhere”."],
+  [/\b(?:my|a|our|some) (?:\w+ )?(?:friends?|neighbours?|sisters?|brothers?|mum|mother|dad|father|colleagues?|cousins?|aunt\w*|uncle|son|daughter|partner|husband|wife)\b.*\b(?:the link|this (?:page|site|website)|do (?:this|it)|use (?:this|it)|try (?:this|it)|(?:this|it) too)\b|\b(?:share|recommend|pass on|post|spread) (?:this|the|your) (?:page|site|website|link to (?:this|the page|the site))\b/i,
+    "Yes, just send them the address of this page. Everybody starts with an empty card, because yours stays in your own tab. A ring has a link of its own, under “Everyone's answer”."],
+  [SOME_DOORS, CHOOSE_DOORS],
   [/\b(?:living|sitting|dining|box|small|spare|front) ?room\b.*\b(?:counts?|counted|(?:used )?as an? (?:bed)?room|bedroom)\b|\bwhat counts as an? (?:bed)?room\b|\b(?:does|do|would|should) (?:that|it|this|they) count\b/i,
     "Give the number that your landlord writes in your papers. A living room with a bed in it usually does not count there, but it says a lot about what you need next."],
-  [/\b(?:the |my |our )?baby\b.*\b(?:coming|due|arriv\w+|born|here|early|earlier|later)\b/i,
+  [/\b(?:the |my |our )?baby\b.*\b(?:com(?:es?|ing)|due|arriv\w+|born|here|early|earlier|later)\b|\b(?:my|our) (?:circumstances|situation|plans?) changes?\b|\btoo (?:late|early|soon) for (?:me|us)\b|\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\b (?:is|would be|['’]s) (?:no good|too (?:late|early|soon)|bad|impossible)\b/i,
     "Your card only says from when and until when you can move. If that has changed, say it like this: “We can move from February to March”."],
   [/\bmost impressive\b|\b(?:show|see|where|what)\b.*\bimpressive\b|\bhighlights?\b|\bbest (?:bit|part|thing|feature)\b|\b(?:in a|no) (?:hurry|rush)\b|\bshort (?:of|on) time\b|\b(?:have|got|only|just)\b.*\b(?:\d+|a|one|two|five|few) (?:seconds?|secs?|minutes?|mins?)\b/i,
     "Then press “Maya” above the picture, and after that always the big button. The best moment comes when Tomasz says no and the ring is mended."],
+  [/\bcop(?:y|ies) (?:for|to) me\b|\b(?:on|to|via|over|by|in) (?:my |our |the )?(?:family )?(?:whatsapp|telegram|messenger|group chat)\b/i,
+    "This page sends nothing to a phone. But a ring travels as a link: press “Copy the ring as a link” under “Everyone's answer”, and paste it wherever you like."],
   [/\b(?:email|e-mail|forward|text|show) (?:it|this|that|the ring|the link|them)\b.*\b(?:my|our|a) (?!landlord|council)\p{L}+|\bi want (?:a |my |an? own )?copy\b/iu,
     "A ring travels as a link. When there is one, you find “Copy the ring as a link” under “Everyone's answer”. Send that to whom you like: whoever opens it sees the exact moves."],
   [/\b(?:photos?|pictures?|images?|floor ?plans?)\b.*\b(?:flat|home|house|place|it|there|inside|rooms?|kitchen)\b|\b(?:see|any|got|have) (?:a |any |some |the )?(?:photos?|pictures?|floor ?plans?)\b(?! (?:move|turn|again))/i,
@@ -187,12 +256,14 @@ export const SMALL_TALK = [
     "That is why you get a reference and a day by which your landlord answers. In England it has 42 days. This is information, not legal advice."],
   [/\b(?:tak(?:es?|ing)|took|lasts?) (?:forever|ages|(?:far |way |much )?too long|so long)\b|\b(?:too|so) (?:slow|many (?:steps|clicks|questions))\b|\b(?:a lot|lots) of (?:clicks|clicking|steps|questions|buttons)\b|\b(?:just|simply) (?:get|give|find) (?:me|us) (?:a|the|any) (?:flat|home|house|place)\b|\bhurry up\b|\bfed up\b/i,
     "I know, there are many small steps. Each one is a yes that only you can give, so that nothing happens behind your back."],
+  [/\b(?:confetti|fireworks|fanfare|drum ?roll|champagne|trumpets?|balloons?)\b/i,
+    "Keep it for moving day. The landlords still have to agree."],
   [/\bpart(?:y|ies)\b(?=.*\b(?:have|throw|when|after|neighbours?|all|everyone|together|celebrat\w*)\b)|\bcelebrat\w+\b|\bdrinks? on\b/i,
     "A good way to meet the new neighbours."],
   [/\bgood luck\b|\bfingers crossed\b|\bwish me luck\b/i, "Thank you. Luck helps, and so do the notes that people wrote."],
   [/\b(?:cats?|dogs?|pets?|baby|kitten|puppy)\b (?:\w+ )?(?:says?|said|thinks?|votes?|agrees?|disagrees?|approves?|objects?)\b/i,
     "Only the household itself can say yes or no here, though it may well ask the cat."],
-  [/\btoo (?:expensive|dear|pricey|costly)\b|\b(?:cheap(?:er|est)?|less expensive)\b|\b(?:can['’]?t|cannot|can not|couldn['’]?t) afford\b/i,
+  [/\btoo (?:expensive|dear|pricey|costly)\b|\b(?:cheaper|cheap|less expensive|cheapest(?! (?:one|home|flat|house|place)\b))\b|\b(?:can['’]?t|cannot|can not|couldn['’]?t) afford\b/i,
     "Then tell me the most that you could pay, such as “Up to £480”, and I look again."],
   [/\b(?:talk|speak|chat) (?:to|with) (?:(?:an?|the|some|real|actual|live|human) )*(?:person|humans?|people|advis[eo]r|operator|staff|someone|somebody|anyone|anybody)\b|\b(?:phone|telephone|contact) (?:number|line)\b|\bhelp ?(?:line|desk)\b|\bcustomer (?:service|support|care)\b|\b(?:someone|somebody|anyone|anybody|person|human|you|help)\b.*\b(?:on|by|over) the (?:tele)?phone\b|\b(?:can|could|may) (?:i|we) (?:call|phone|email|contact) (?:you|someone|somebody|anyone|anybody)\b|\bcall (?:me|us)(?: back)?\b/i,
     "Nobody sits behind this page, and it has no phone number. I take you through it with one short question at a time. To talk to a person, ask your own landlord or council, or a tenants' advice service near you."],
@@ -204,13 +275,13 @@ export const SMALL_TALK = [
     "Yes, paste it under “The doors”, at “Add adverts from anywhere”. It is read like a note on the board, by a model of your own in any language, and by this script only in simple English. Then the page looks for rings through that home."],
   [/\bwhy\b.*\b(?:need|ask(?:ing)?|want|know|tell|say|give)\b.*\b(?:bedrooms?|rent|stairs|area|dates?|pets?|how many|all (?:this|that)|so much)\b|\bwhy do you (?:need|have) to (?:ask|know)\b/i,
     "A ring closes only when every home suits the household that moves in. So I need to know what yours is like, and what you need next. Nothing of it leaves this page before you say yes."],
-  [/^(?!.*\bwhy\b).*\b(?:(?:swap|exchange|move)\b.*\b(?:directly|direct|one[- ]to[- ]one|with (?:just |only )?one (?:other )?(?:person|household|family|tenant))|two[- ]way swaps?)\b/i,
+  [/^(?!\W*(?:(?:but|so|and)\W+)?why\b).*\b(?:(?:swap(?:s|ped|ping)?|exchanged?|move)\b.*\b(?:directly|direct|one[- ]to[- ]one|with (?:just |only )?one (?:other )?(?:person|household|family|tenant))|two[- ]way swaps?)\b/i,
     "Yes, when somebody wants your home and you want theirs. That is rare, so I also look for rings of three, four and five homes."],
   [CLEARS,
     "For that, press “myself” above the picture. Your card is gone then, and you start with an empty one. This tab holds the only copy."],
   [/\b(?:my|our) own (?:home|flat|house|place|data)\b/i,
     "Of course. Tell me about it here in your own words, or fill in the card by hand under the picture. Nothing leaves this page before you say yes."],
-  [/^\W*(?:(?:ok(?:ay)?|please|just|can you|could you|go on)\W+)*show (?:me|us)(?: (?:how(?: (?:it|this) works?)?|what (?:you|it) (?:can )?do(?:es)?|round|around|please|then))*\W*$|\b(?:just|only) (?:looking|browsing|curious|testing|having a look|checking (?:it|this) out|looking a?round)\b|\b(?:show|give|see|run|try|start|play|watch|have) (?:me |us )?(?:a |an |the |another )?(?:demo|example|sample|story|walk-?through)\b|\b(?:be|become|play|am|as) (?:that |the |this )?(?:maya|walter|noor|duartes?)\b/i,
+  [/^\W*(?:(?:ok(?:ay)?|please|just|can you|could you|go on)\W+)*show (?:me|us)(?: (?:how(?: (?:it|this) works?)?|what (?:you|it) (?:can )?do(?:es)?|round|around|please|then))*\W*$|\b(?:just|only) (?:looking|browsing|curious|testing|having a look|checking (?:it|this) out|looking a?round)\b|\b(?:show|give|see|run|try|start|play|watch|have) (?:me |us )?(?:a |an |the |another )?(?:demo|example|sample|story|walk-?through)\b|\b(?:be|become|play|am|as) (?:that |the |this )?(?:maya|walter|noor|duartes?)\b|\b(?:from|through|at) (?:maya|walter|noor|the duartes?)(?:['’]?s?['’]?) (?:side|eyes|point of view|perspective|view|end|position)\b/i,
     "Press “Maya” above the picture. She has one bedroom, four flights of stairs and a baby on the way, and you go through everything with her. You can also be Walter, the Duartes or Noor there."],
   [/\b(?:asking|doing (?:this|it)|here|looking|writing|filling (?:this|it) in|this is|it's|on behalf|a swap|a home|help) (?:for|of) (?:my|our|an?) (?:\w+ )?(?:mum|mother|mom|dad|father|parents?|nan|gran\w*|aunt\w*|uncle|sister|brother|son|daughter|friend|neighbour|client|tenant|partner|husband|wife|cousin|boyfriend|girlfriend|family)\b/i,
     "Good. Then tell me about their home, as if they were writing. The yes at the end has to be their own."],
@@ -234,7 +305,7 @@ export const SMALL_TALK = [
     "Just say it again the right way, such as “My rent is £451” or “We'd take the Hill too”. You can also open “Your card” under the picture and change it by hand."],
   [/^(?!.*\?)[^]*\b(?:[Ii]|[Ww]e)(?:['’]m| am| live| rent|['’]re| are)\b[^.?!]* (?:in|from|near) \p{Lu}|\b(?:use|works?|swap|move|cover|available|homes|flats)\b[^.?!]* (?:in|for|to|near|outside|around) (?!Harbour|Ropewalks|Canalside|Millrace|S(?:ain)?t\b|Northgate|Saltmere)\p{Lu}\p{Ll}+/u,
     "This demo knows one town only, the made-up Saltmere. Imagine that you live there, or be Maya, Walter, the Duartes or Noor: their names are above the picture."],
-  [/^\W*(?:(?:ok(?:ay)?|great|cool|perfect|lovely|oh)\W+)?(?:many |a big )?(?:thanks?|thank you|thx|cheers)\b(?!.*\b(?:and|but|so|now)\W+(?:what|who|how|when|where|why|which|can|could|do|does|is|are|will)\b)[^?\d]{0,30}$/i, "You're welcome."],
+  [/^\W*(?:(?:ok(?:ay)?|great|cool|perfect|lovely|oh|wow|ah|brilliant|amazing|wonderful|fantastic|excellent|super|nice|good|well done|awesome|that['’]s (?:great|lovely|kind|perfect))\W+){0,2}(?:many |a big )?(?:thanks?|thank you|thx|cheers)\b(?!.*\b(?:and|but|so|now)\W+(?:what|who|how|when|where|why|which|can|could|do|does|is|are|will)\b)[^?\d]{0,30}$/i, "You're welcome."],
   [/^\W*(?:(?:ok(?:ay)?|great|thanks)\W+)?(?:good)?bye\b(?!.*\b(?:and|but|so|now)\W+(?:what|who|how|when|where|why|which|can|could|do|does|is|are|will)\b)[^?\d]{0,30}$/i, "Goodbye. Your card stays here until you close this tab."],
   [/^\W*(?:(?:ok(?:ay)?|oh|that(?:['’]s| is)|it(?:['’]s| is)|how|very|really|so)\W+)*(?:cool|great|good|nice|wow|awesome|amazing|impressive|perfect|lovely|brilliant|fantastic|excellent|well done|interesting|exciting|phew|whew|clever|smart|neat|sweet|superb|sorted|fab|genius|at last|yay|hooray|hurra[hy]|woo ?hoo|congrat\w*|(?:i )?(?:love|like) (?:it|this)|lol|haha)\b(?!.*\b(?:and|but|so|now)\W+(?:what|who|how|when|where|why|which|can|could|do|does|is|are|will)\b)[^?\d]{0,30}$/i, "Glad to hear it."],
   [/^\W*(?:(?:oh|ah|aw+|well|but|ok(?:ay)?)\W+)*poor (?!me\b|us\b|tomasz)(?:old |little )?\p{L}+/iu, "Nobody has to move who does not want to. Every household sees the facts of its new home first, and says yes or no itself."],

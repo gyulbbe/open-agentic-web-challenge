@@ -10,6 +10,7 @@ import { aboutPermission, petsIn } from "../lib/pets.js";
 import { answersIt } from "../lib/their-words.js";
 import { plainAnswer, saysMore } from "../lib/yes-no.js";
 import { aboutTopic } from "./about-asks.js";
+import { agreesAtLength } from "./agrees.js";
 import { homesIn } from "./area-names.js";
 import { asksSomething, asksWhatIf, asksWhatNext, endsAsking, onlyAsked } from "./asking.js";
 import { ANY } from "./filing.js";
@@ -100,7 +101,9 @@ export function pageLine(message, { do: now, say, field, call, papers, to = "" }
   const tells = !isEnglish && cardIsOpen && !asks && said.length > 60;
   // "What do I do now?" is about how a swap goes only as long as the page still asks for the card.
   const goesOn = !cardIsOpen && isEnglish && asksWhatNext(said);
-  const topic = told.length || tells || goesOn ? "" : aboutTopic(said);
+  // "Please do, and translate any that aren't in English" agrees first of all.
+  const agreed = Boolean(call) && isEnglish && !facts.length && agreesAtLength(said);
+  const topic = told.length || tells || goesOn || agreed ? "" : aboutTopic(said);
   if (topic) return `The visitor asks about this page: call website_explain_page with about "${topic}". ${then}`;
   // Code sees which area a message in another language names. Whether they want to live there, it can only guess.
   const places = foreign && (!cardIsOpen || field === "want_areas") && facts.every((one) => one.field === "want_areas") ? placesIn(message).map((name) => `“${name}”`).join(" or ") : "";
@@ -111,7 +114,7 @@ export function pageLine(message, { do: now, say, field, call, papers, to = "" }
   if (places && saysAlso(message, language) && !saysNot(message)) return `The visitor names one more area here: ${SAVE} want_areas ${places}. ${then}`;
   if (places) return `The visitor changes their wishes here: ${SAVE} not_areas ${places} if they do not want to live there, or with want_areas ${places} if they do. ${then}`;
   // A plain yes, no or "what now?" can only be about the step on offer. In "Nie mamy psa" a fact comes with the no.
-  const answer = facts.length ? "" : plainAnswer(message) || plainAnswer(said);
+  const answer = facts.length ? "" : plainAnswer(message) || plainAnswer(said) || (agreed ? "yes" : "");
   if (answer === "next" || (isEnglish && !told.length && asksWhatNext(said))) return `The visitor asks what comes next: ${TABLE}. ${then}`;
   if (call && answer && !(foreign && saysMore(message))) return `The visitor says ${answer} to the last question: call ${answer === "yes" ? step : "website_read_table."} ${then}`;
   if (cardIsOpen && said.length > 60 && !onlyAsks && (foreign || !asks || told.length)) return story;
