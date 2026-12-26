@@ -56,6 +56,9 @@ export function actionsFor(notebook, laws) {
   /** What to tell the visitor: what happened, and what the page offers next. After a long answer that gets a paragraph of its own. */
   const say = async (happened = "", offer = undefined) => {
     const next = offer ?? (await notebook.next()).say;
+    // Whoever says yes and asks something in one breath hears what came of the yes, and the answer.
+    const beside = notebook.takeBeside();
+    if (beside) return [happened, beside, next].filter(Boolean).join("\n\n");
     return `${happened}${!next || !happened ? "" : happened.includes("\n") || happened.length > 200 ? "\n\n" : " "}${next}`;
   };
   const refuse = async (reason) => ({ ok: false, say: await say(reason) });
@@ -109,7 +112,10 @@ export function actionsFor(notebook, laws) {
         const lost = dropped.filter(({ field }) => !notebook.filed.has(field));
         const left = lost.length ? ` I left out ${count(lost.length, "thing")} that I could not find in those words.` : "";
         // "After Easter. Does my landlord see any of this?" wants an answer too.
-        const { say: beside, open } = await notebook.besides();
+        const { say: answer, open } = await notebook.besides();
+        // What stands beside a yes is mostly the same question, and nobody wants to read two answers to it.
+        const spare = notebook.takeBeside();
+        const beside = answer || spare;
         const saved = kept.length > A_FEW ? `Saved ${count(kept.length, "fact")} from your own words.` : `Noted. ${noted(kept, notebook.card, notebook.areas)}`;
         const effect = [notebook.effect, notebook.justDown].filter(Boolean).map((one) => ` ${one}`).join("");
         const happened = kept.length ? `${saved}${left}${effect}` : `Your home is ${known}.${effect}`;
@@ -122,6 +128,7 @@ export function actionsFor(notebook, laws) {
       effect: "read",
       inputSchema: { type: "object", additionalProperties: false, properties: { homes: { type: "array", maxItems: 4, description: "The numbers of homes the visitor asked about, two letters and two digits. Leave it out when they named none.", items: text("A home number.") } } },
       execute: async ({ homes = [] }) => {
+        if (notebook.look) return { ok: true, say: await say(notebook.look, await notebook.offer()) };
         const short = await notebook.shortAnswer();
         if (short) return { ok: true, say: short };
         const offer = await notebook.offer();

@@ -280,8 +280,9 @@ export class RingFinder {
   /** How many homes would do for this household, how many might once their cards or notes say more, and how many households its own home would do for. */
   suiting(id) {
     const i = this.index.get(id);
-    const kinds = this.movesOf(i).map(({ kind }) => kind);
-    return { sure: kinds.filter((kind) => kind === "ready").length, open: kinds.filter((kind) => kind === "unread" || kind === "unclear").length, takers: this.moversInto(["ready"])[i].length };
+    const moves = this.movesOf(i);
+    const homes = moves.filter(({ kind }) => kind === "ready").map(({ to }) => this.cards[to]);
+    return { sure: homes.length, homes, open: moves.filter(({ kind }) => kind === "unread" || kind === "unclear").length, takers: this.moversInto(["ready"])[i].length };
   }
 
   /** Who could move into each home by moves of these kinds. It is the same for every search, so it is worked out once. */

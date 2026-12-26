@@ -137,11 +137,18 @@ function refusals(messages) {
 /** True when a model wants nothing but what has been refused more than once. It would go on until its steps are used up. */
 const isStuck = (toolCalls, before) => toolCalls.length > 0 && toolCalls.every(({ function: { name, arguments: args } }) => before.filter((one) => one.name === name && one.arguments === args).length >= ENOUGH);
 
-/** "Invalid arguments.about." does not say what would have been right. The tool's schema does. */
+/**
+ * "Invalid arguments.about." does not say what would have been right, and "Missing
+ * arguments.home_beds." names one field of twenty. The tool's schema knows them all.
+ */
 function explain(message, tools = []) {
   if (!refused(message)) return message;
-  const words = tools.find((one) => one.function?.name === message.name)?.function.parameters?.properties?.[/arguments\.(\w+)/.exec(message.content)?.[1]]?.enum;
-  return words ? { ...message, content: `${message.content} It can only be one of these: ${words.join(", ")}. If none of them fits, call another tool.` } : message;
+  const { properties = {}, required = [] } = tools.find((one) => one.function?.name === message.name)?.function.parameters ?? {};
+  const [, what, field] = /\b(Missing|Invalid) arguments\.(\w+)/.exec(message.content) ?? [];
+  const words = properties[field]?.enum;
+  if (words) return { ...message, content: `${message.content} It can only be one of these: ${words.join(", ")}. If none of them fits, call another tool.` };
+  if (what === "Missing" && required.filter((name) => isFact(properties[name])).length > 1) return { ...message, content: `${message.content} Send the whole form in one call, with all of these: ${required.join(", ")}. Each fact has words and value, and both stay empty for what is not stated.` };
+  return message;
 }
 
 /** What an agent still has to do before it may answer, or undefined. A refused call changes nothing about that. */

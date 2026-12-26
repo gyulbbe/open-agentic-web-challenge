@@ -8,15 +8,17 @@ import { inline } from "./words.js";
 
 export class Dialogs {
   /**
-   * @param {{explainVisit?:(info:object)=>{goes:string, not:string}, describe?:(item:object)=>object}} options
+   * @param {{explainVisit?:(info:object)=>{goes:string, not:string}, describe?:(item:object)=>object, beside?:()=>Node[]}} options
    *   `explainVisit` says what a visited site gets and what it does not. `describe` turns
    *   an action into {title, text, details, yes, no, onNo}, or {refusal} when it cannot
    *   run. It may return a promise. `onNo` runs when somebody presses no, and not when they
-   *   close the question.
+   *   close the question. `beside` answers what the visitor has asked together with their
+   *   yes. They read that before they decide.
    */
-  constructor({ explainVisit, describe } = {}) {
+  constructor({ explainVisit, describe, beside } = {}) {
     this.explainVisit = explainVisit || (() => ({ goes: "These words, and nothing else.", not: "Anything else in this chat." }));
     this.describe = describe || (() => null);
+    this.beside = () => { const words = beside?.() ?? []; return words.length ? h("div", { class: "space-y-2 border-l-4 border-accent pl-3" }, words) : null; };
   }
 
   /**
@@ -79,7 +81,7 @@ export class Dialogs {
     };
     const answer = await Dialogs.ask({
       title: one ? `May the assistant ask ${visits[0].peerLabel}?` : `May the assistant knock on ${visits.length} doors?`,
-      body: [list, alike ? terms(explained[0]) : null],
+      body: [this.beside(), list, alike ? terms(explained[0]) : null],
       buttons: [{ value: "yes", ready: counts }, { value: "", label: "Not now", quiet: true }],
     });
     return answer === "yes" ? visits.filter((visit) => boxes.get(visit).checked) : [];
@@ -95,7 +97,7 @@ export class Dialogs {
         h("pre", { class: "mt-2 p-3 bg-sunk whitespace-pre-wrap break-all font-mono text-xs" }, `${item.action} on ${item.origin}\n${JSON.stringify(item.arguments, null, 2)}`));
       const answer = await Dialogs.ask({
         title: about.title,
-        body: [h("p", {}, inline(about.text)), about.details || null, exact],
+        body: [this.beside(), h("p", {}, inline(about.text)), about.details || null, exact],
         buttons: [{ value: "yes", label: about.yes }, { value: "no", label: about.no, quiet: true }],
         wide: Boolean(about.details),
       });

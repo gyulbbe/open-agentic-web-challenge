@@ -5,13 +5,16 @@
 import { ABOUT } from "./about.js";
 import { aboutTopic } from "./about-asks.js";
 import { homesIn } from "./area-names.js";
-import { isLeftOpen, questionsBeside, questionsIn } from "./asking.js";
+import { asksSomething, isLeftOpen, OR, questionsBeside, questionsIn } from "./asking.js";
 import { lawTopic, lookUpLaw, placeIn } from "./law.js";
 import { filled } from "./ready-answers.js";
 import { asksOfRings } from "./ring-talk.js";
 import { aboutTheStep, AT_ONCE, isAtOnce, SMALL_TALK } from "./small-talk.js";
 import { asksAfterwards, asksWhatGoes, meantHome, tableTalk } from "./table-talk.js";
+import { isWorry, onlyJudges, worry } from "./worries.js";
 
+/** What the demo voice says to a question that has no answer here. */
+export const NO_ANSWER = "I am only a script, and have no answer to that.";
 /** More than that is a list of questions, and nobody reads all the answers at once. */
 const MOST = 3;
 
@@ -19,13 +22,14 @@ const MOST = 3;
  * What the page says to one English question, or "".
  *
  * @param {string} question
- * @param {{factsWith:(homes:string[]) => Promise<object>, laws:object[], offer:string, isCard:boolean, ready?:Map<string, string>, surely?:(question:string) => Promise<string>}} table
+ * @param {{factsWith:(homes:string[]) => Promise<object>, laws:object[], offer:string, isCard:boolean, ready?:Map<string, string>, surely?:(question:string) => Promise<string>, look?:(question:string) => string}} table
  *   the facts of the table with some homes, the laws, what the page has just asked, whether that was about the card, the
- *   known questions that bring their answer along, and the answer of the known question that a question surely means
+ *   known questions that bring their answer along, the answer of the known question that a question surely means, and
+ *   the homes for somebody who looks through the lists
  */
-export async function answerTo(question, { factsWith, laws, offer, isCard, ready }) {
+export async function answerTo(question, { factsWith, laws, offer, isCard, ready, look }) {
   if (ready?.has(question)) return filled(ready.get(question), await factsWith([]));
-  const step = aboutTheStep(question, offer, isCard);
+  const step = aboutTheStep(question, offer, isCard) || look?.(question);
   if (step) return step;
   const homes = homesIn(question);
   let facts = await factsWith(homes);
@@ -45,14 +49,20 @@ export async function answerTo(question, { factsWith, laws, offer, isCard, ready
 }
 
 /** The answers to all of these questions, each only once, and the questions that have none. `surely` knows more ways to ask than the patterns do. */
-async function answersTo(questions, table) {
-  const said = await Promise.all(questions.map(async (one) => (await table.surely?.(one)) || answerTo(one, table)));
+async function answersTo(questions, table, first = () => "") {
+  const said = await Promise.all(questions.map((one) => one.replace(OR, "")).map(async (one) => first(one) || (await table.surely?.(one)) || answerTo(one, table)));
   return { say: [...new Set(said.filter(Boolean))].slice(0, MOST), open: questions.filter((one, i) => !said[i] && isLeftOpen(one)) };
 }
 
 const WORD = /^\W*(?:(?:and|so|but|also) )*(\w+)(?: (?:it|this|that|they|he|she|those|these|(?:any|every)(?:thing|one|body))\b)?/i;
+/** "What would they need?" leans on what was asked before it. */
+const LEANS = /^\W*(?:[\w']+\W+){1,3}(?:it|this|that|they|them|those|these|he|she|one)\b(?:\W+[\w']+){0,3}\W*$/i;
 /** "Who has said yes so far, and who is still holding out?" and "What were they told, are they waiting?" ask about one thing. */
-const goesOn = ([first, second]) => { const [one, other] = [first, second].map((question) => WORD.exec(question) ?? []); return one[1]?.toLowerCase() === other[1]?.toLowerCase() || /\s/.test(other[0]?.trim() ?? ""); };
+const goesOn = ([first, second]) => {
+  if (LEANS.test(second)) return true;
+  const [one, other] = [first, second].map((question) => WORD.exec(question) ?? []);
+  return one[1]?.toLowerCase() === other[1]?.toLowerCase() || /\s/.test(other[0]?.trim() ?? "");
+};
 
 /** What the page says to a message that asks two things, and which of them it cannot answer, or null when one answer will do. */
 export async function toEach(message, table) {
@@ -65,8 +75,15 @@ export async function toEach(message, table) {
   return whole && !say.includes(whole) ? null : { say: say.join("\n\n"), open, isHalf: say.length < 2 };
 }
 
+/** What the page says to what somebody asks together with their yes: "How long do they have?" and "but don't tell them my name". It is about that step first of all. */
+export const withYes = (parts, table) => answersTo(parts.flatMap((one) => (asksSomething(one) && !isWorry(one) ? questionsIn(one) : [one])), table, (one) => aboutTheStep(one, table.offer, table.isCard));
+
 /** What the page says to the questions that stand beside the facts of a message. The facts are known by their words. */
 export async function besides(message, quotes, table) {
-  const { say, open } = await answersTo(questionsBeside(message, quotes), table);
+  const questions = questionsBeside(message, quotes);
+  // In "We are five, is that too many?" the question means the fact.
+  const worried = questions.every(onlyJudges) ? worry(message, await table.factsWith([])) : "";
+  if (worried) return { say: worried, open: [] };
+  const { say, open } = await answersTo(questions, table);
   return { say: say.join("\n\n"), open };
 }

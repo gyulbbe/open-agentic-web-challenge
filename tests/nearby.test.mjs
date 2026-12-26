@@ -23,8 +23,8 @@ test("every known question has its moment and words about it, and nearly all hav
   assert.ok(known.length > 280);
   assert.ok(known.filter(({ ways }) => ways.length >= 11).length > 280);
   assert.equal(new Set(known.map(({ ask: question }) => question)).size, known.length);
-  for (const { ask: question, at: moment, about, ways } of known) {
-    assert.ok(MOMENTS.includes(moment), question);
+  for (const { ask: question, at: moment, until = "handed", about, ways } of known) {
+    assert.ok(MOMENTS.includes(moment) && MOMENTS.indexOf(until) >= MOMENTS.indexOf(moment), question);
     assert.ok(about.length > 10, question);
     assert.equal(new Set(ways).size, ways.length, question);
   }
@@ -61,6 +61,12 @@ test("a question about a no is not known before somebody has said no", () => {
   // Whoever is not in the ring on the table is not named either.
   assert.ok(!at.lists.makesSense({ ask: "Why should Walter leave his house?", at: "ring" }));
   assert.ok(at.ring.makesSense({ ask: "Why should Walter leave his house?", at: "ring" }));
+});
+
+test("what has become clear is not asked again", () => {
+  const first = (moment) => index.nearest("Can Noor still say no?", moment, (one) => at[moment].makesSense(one))[0].ask;
+  assert.equal(first("mended"), "Can Noor still say no?");
+  assert.notEqual(first("signed"), "Can Noor still say no?", "by then Noor has said yes");
 });
 
 test("words that no pattern knows still find the question that they mean", async () => {

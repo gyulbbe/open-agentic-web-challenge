@@ -84,3 +84,22 @@ export function daysIn(written, open) {
 
 /** "As soon as possible", "now" and "any time": whoever answers that has no day in mind. */
 export const anyDay = (text) => /^[^\p{L}\d]*(?:(?:well|oh|ok(?:ay)?|yes|just|really|(?:i|we)(?:['’](?:m|re|d|ll))?|am|are|would|could|can|want|need|like|hope|to|move|go|swap|at|it|that|the|be|is)[ ,.!]+)*(?:asap|a\.s\.a\.p\.?|(?:as )?soon(?:est|er)?(?: as (?:i can|we can|possible|you can))?(?: the better)?|(?:as )?early as (?:possible|we can|i can)|(?:right|straight) ?away|immediately|now|any ?(?:time|day|date)|whenever|flexible|the (?:sooner|earlier) the better|yesterday|(?:i|we) (?:don['’]?t|do not) (?:mind|care)|no (?:preference|fixed dates?)|it doesn['’]?t matter)(?:[ ,.!'’]+(?:please|really|is fine|will do|works|suits (?:me|us)|for (?:me|us)|thanks?|thank you|if possible|you like|suits|that suits everyone))*[^\p{L}\d]*$/iu.test(text);
+
+/** Words between "we" and the move: "we'd ideally like to", "I really have to". */
+const WISHES = "(?:['’](?:d|ll|m|re|ve)|\\s+(?:am|are|would|will|want|need|have|has|must|can|could|may|might|should|hope|hoping|plan|planning|like|love|prefer|looking|aim|aiming|try|trying|to|be|get|really|ideally|definitely|absolutely|probably|preferably|all|both|also|only|just|going|gonna|wanna|gotta|got|ready|able|please))*";
+const MOVE = "(?:mov(?:e|ing)|(?:be|get) (?:out|gone)|out|leav(?:e|ing)|swap(?:ping)?)(?:\\s+(?:out|in(?= (?:by|before|after|in|from|during|around|some|any)\\b)|house|home|homes|away|somewhere(?: else)?|elsewhere|from here|of here))*";
+/** "We have to be out by April", "I'd like to move some time in spring": the time stands behind the move. */
+const MOVES_WHEN = new RegExp(`(?<![\\p{L}])(?:i|we)${WISHES}\\s+${MOVE}\\s+((?:(?:some|any) ?time )?(?:by|before|in|during|after|from|around|over|at)\\b[^.!?;,]{2,60})`, "iu");
+
+/** The ends of the move that somebody names behind the move itself, as facts, where nothing else has read them. */
+export function daysOfMove(written) {
+  const [, rest = ""] = MOVES_WHEN.exec(written) ?? [];
+  const words = rest.split(/(?<=\s)/).slice(0, 8);
+  // "By March because of the baby": the time ends where it still is nothing but a time.
+  for (let many = words.length; many > 1; many -= 1) {
+    const quote = words.slice(0, many).join("").trim();
+    const when = /^(?:by|before)\b.*\b(?:or|to|and)\b/i.test(quote) ? null : onlyWhen(quote);
+    if (when) return Object.entries(when).map(([field, value]) => ({ field, value, quote }));
+  }
+  return [];
+}

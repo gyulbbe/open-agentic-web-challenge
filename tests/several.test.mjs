@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isLeftOpen, questionsBeside, questionsIn } from "../src/site/js/asking.js";
-import { ask, open, upTo } from "./support/town.mjs";
+import { ask, open, upTo, use } from "./support/town.mjs";
 
 test("a message is cut where both halves ask, and only there", () => {
   const parts = {
@@ -55,4 +55,39 @@ test("a question beside a fact is answered, and the fact is filed", async () => 
 test("a question beside a fact that the script cannot answer is not passed over", async () => {
   const { text } = await ask(await open(), "One bedroom. What colour should I paint the hall?");
   assert.match(text, /^You also asked: “What colour should I paint the hall\?” I am only a script, and have no answer to that\.\n\nNoted\. Your home: 1 bedroom\./);
+});
+
+test("a yes with a question goes ahead, and the answer goes along with what comes of it", async () => {
+  const notebook = await upTo.ring();
+  const { tools, text } = await ask(notebook, "Yes please. Can I still pull out later?");
+  assert.deepEqual([tools, text], [["go_between"], "Put ring FNJV-K7XJ to everyone."]);
+  assert.match(notebook.beside, /It is no contract\./, "it stands on the sheet that asks for consent");
+  const { say } = await use(notebook, "find_rings");
+  assert.match(say, /It is no contract\..*\n\n.*Shall I/s, "and in the next answer");
+  assert.doesNotMatch((await use(notebook, "find_rings")).say, /It is no contract/, "once");
+});
+
+test("what somebody asks with a yes is about that step first of all", async () => {
+  const notebook = await upTo.card();
+  assert.deepEqual((await ask(notebook, "Yes please, but don't tell them my name")).tools, ["door_knocker"]);
+  assert.equal(notebook.beside, "I only ask each door for its list. Nothing about you goes along, and you read the exact words first.");
+});
+
+test("beside a yes, a question without an answer is named too", async () => {
+  const notebook = await upTo.card();
+  assert.deepEqual((await ask(notebook, "Yes! What is your favourite colour?")).tools, ["door_knocker"]);
+  assert.equal(notebook.beside, "You also asked: “What is your favourite colour?” I am only a script, and have no answer to that.");
+});
+
+test("a yes, a new fact and a question: the fact comes first, and one answer is enough", async () => {
+  const { tools, text } = await ask(await upTo.ring(), "Yes. My rent went up to £440, does that matter?");
+  assert.deepEqual(tools, ["website_save_card"]);
+  assert.match(text, /^Noted\. Your home: £440 a month\..*53 other homes on the lists have as many bedrooms as yours/s);
+  assert.equal(text.match(/Whoever moves into your home/g), null);
+});
+
+test("“is it free or do I have to pay?” asks one thing", async () => {
+  const { text } = await ask(await upTo.card(), "Is it free or do I have to pay?");
+  assert.match(text, /^This page costs nothing/);
+  assert.doesNotMatch(text, /You also asked/);
 });

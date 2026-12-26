@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agreesFirst, agreesTo, otherStep, refusesFirst } from "../src/site/js/agrees.js";
+import { agreesFirst, agreesTo, askedWithYes, otherStep, refusesFirst } from "../src/site/js/agrees.js";
 import { plainAnswer } from "../src/lib/yes-no.js";
 import { notPassedOn } from "../src/site/js/small-talk.js";
 
@@ -42,6 +42,20 @@ test("a yes that goes on, without taking anything back", () => {
   for (const [question, text] of [
     [KNOCK, "Yes, but only the union"], [KNOCK, "Yes, tomorrow"], [RING, "Yes, ask them. But if they refuse, what comes next?"], [RING, "Yes, unless Walter minds"], [RING, "hand it in"], [MEND, "ask everybody but the trust"], [HAND, "OK, what does it cost?"], [HAND, "Ja, aber erst morgen"],
   ]) assert.ok(!agreesFirst(text, question) && !agreesTo(text, question), text);
+});
+
+test("a sigh about the bad news stands in front of the answer, and is none", () => {
+  for (const text of ["Oh no. OK, try SB-19 then", "What a pity! Yes, ask them.", "poor Tomasz. yes please", "Aw, shame. Go ahead"]) assert.ok(agreesTo(text, MEND), text);
+  for (const text of ["Oh no.", "What a pity!", "poor Tomasz.", "Oh no, not again", "What a shame. Is there another one?"]) assert.ok(!agreesTo(text, MEND), text);
+});
+
+test("what somebody asks together with a yes", () => {
+  for (const [question, text, asked] of [
+    [KNOCK, "Yes please. How long do they have to answer?", ["How long do they have to answer?"]], [RING, "Yes go ahead, although I'm a bit nervous. Can I still pull out later?", ["Can I still pull out later?"]], [RING, "Sure, who is Walter?", ["who is Walter?"]],
+    [RING, "OK do it, but don't tell them I'm pregnant", ["but don't tell them I'm pregnant"]], [KNOCK, "Yes please. I smoke. Does that matter?", ["I smoke. Does that matter?"]], [HAND, "yes and what happens then?", ["what happens then?"]],
+  ]) { assert.ok(agreesFirst(text, question, true), text); assert.deepEqual(askedWithYes(text, question).map((one) => one.replace(/^and /, "")), asked, text); }
+  // Whoever wants to hear something first has not said yes yet.
+  for (const [question, text] of [[KNOCK, "Yes but what does it cost?"], [RING, "Yes, tell me more"], [RING, "Yes, only if Walter agrees?"], [HAND, "Yes. But first, what does it cost?"], [HAND, "yes, wait, what does it cost?"], [RING, "Is that safe?"], [RING, "Yes please"]]) assert.deepEqual(askedWithYes(text, question), [], text);
 });
 
 test("a no that only goes on with why", () => {

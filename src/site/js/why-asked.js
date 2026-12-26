@@ -24,8 +24,8 @@ const ASKS_WHY = [
   "\\bwhy\\b", "\\bwhat(?:['’]s| is| are| was)? .*\\b(?:reason\\b|for(?: (?:then|exactly|anyway|here|again|please))?\\W*$)", "\\bwhat(?:['’]s| has| have| does| do) .*\\b(?:got )?to do with\\b", "\\bwhat (?:do|does|would|will) (?:you|it|that) .*\\b(?:need|want|use|matter)",
   "\\b(?:do|does|will|would) (?:you|it|that|this) .*\\b(?:need|matter|have to know)", "\\b(?:do|does|will|would) (?:my|our|the) \\w+(?: \\w+)? (?:really |even )?matter", "\\bhow (?:does|do|is|are) .*\\b(?:matter|relevant|important)", "\\bis .*\\b(?:necessary|relevant|important|needed)\\b",
 ].join("|");
-/** "Why did he say no to my rent?" and "Why not Canalside?" want something else. */
-const OTHER = /\b(?:he|she|they|buttons?|pages?|another|others?|difference|walter|noor|tomasz|duartes?|landlords?|council|trust|union|no ring|nobody|none|not|say|said|says|so (?:high|low|much)|law|legal|costs?|cheap\w*|expensive|truth\w*|lie|lies|lying|honest\w*|each|share|own (?:bed)?rooms?)\b|n['’]t\b|\b[A-Z]{2}-\d\d\b/i;
+/** "Why did he say no to my rent?", "Why would anyone want four flights?" and "Why not Canalside?" want something else. */
+const OTHER = /\b(?:any(?:one|body)|some(?:one|body)|he|she|they|buttons?|pages?|another|others?|difference|walter|noor|tomasz|duartes?|landlords?|council|trust|union|no ring|nobody|none|not|say|said|says|so (?:high|low|much)|law|legal|costs?|cheap\w*|expensive|truth\w*|lie|lies|lying|honest\w*|each|share|own (?:bed)?rooms?)\b|n['’]t\b|\b[A-Z]{2}-\d\d\b/i;
 const WANTS = /\b(?:need|want|ask\w*|matter\w*|know|use|relevant|important|necessary|for|do with|reason|tell|give|type|say)\b/i;
 const NAMED = REASONS.map(([, words, answer]) => [new RegExp(`(?:^|\\b)(?:${words})\\b`, "i"), answer]);
 const WHY = new RegExp(ASKS_WHY, "i");

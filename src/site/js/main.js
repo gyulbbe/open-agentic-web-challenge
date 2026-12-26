@@ -5,7 +5,7 @@ import { dayWords, spanWords } from "../lib/dates.js";
 import { h, fill } from "../lib/dom.js";
 import { getJson } from "../lib/get.js";
 import { count, countWord } from "../lib/numbers.js";
-import { inline } from "../lib/assistant/words.js";
+import { inline, words as inBlocks } from "../lib/assistant/words.js";
 import { ChatPanel } from "../lib/assistant/chat-panel.js";
 import { Dialogs } from "../lib/assistant/dialogs.js";
 import { EngineRoom } from "../lib/assistant/engine-room.js";
@@ -52,7 +52,7 @@ class Page {
     this.table = new RingTable(at("#ring"), { areas });
     this.reading = new Reading(at("#ring"), { areas, onEnd: () => this.draw() });
     this.steps = new Steps(at("#steps"), { notebook, areas, isDemo: () => this.room?.isDemo, onPaste: (field) => this.paste(field), onDoor: (address) => this.addDoor(address), linkFor: (ring) => this.ringLink(ring) });
-    this.dialogs = new Dialogs({ explainVisit: (info) => this.explainVisit(info), describe: (item) => this.describe(item) });
+    this.dialogs = new Dialogs({ explainVisit: (info) => this.explainVisit(info), describe: (item) => this.describe(item), beside: () => inBlocks(notebook.beside, (url) => this.knows(url)) });
     const askVisits = this.dialogs.askVisits.bind(this.dialogs);
     this.dialogs.askVisits = async (visits) => {
       const allowed = await askVisits(visits);

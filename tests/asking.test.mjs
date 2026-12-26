@@ -39,8 +39,9 @@ test("somebody who waits asks what comes next", () => {
 test("words that only stand in a question tell nothing", () => {
   for (const [text, words] of [
     ["Suppose the computer gets it wrong and puts me down for a fourth floor when I said ground. Then what?", "fourth floor"], ["Is SB-30 upstairs or on the ground floor?", "ground floor"], ["any three beds on them lists", "three beds"],
+    ["March or April, is that realistic?", "March or April"], ["If I had two bedrooms, would that help?", "two bedrooms"],
   ]) assert.equal(onlyAsked(text, words), true, text);
   for (const [text, words] of [
-    ["We have two bedrooms. Is that enough?", "two bedrooms"], ["What about the Hill? Put it in as well.", "the Hill"], ["Can you make it three bedrooms?", "three bedrooms"], ["Two bedrooms, or could I get three bedrooms?", "somewhere else"],
+    ["We have two bedrooms. Is that enough?", "two bedrooms"], ["We have two bedrooms, is that enough?", "two bedrooms"], ["It's a studio, does that count as one?", "a studio"], ["What about the Hill? Put it in as well.", "the Hill"], ["Can you make it three bedrooms?", "three bedrooms"], ["Two bedrooms, or could I get three bedrooms?", "somewhere else"],
   ]) assert.equal(onlyAsked(text, words), false, text);
 });

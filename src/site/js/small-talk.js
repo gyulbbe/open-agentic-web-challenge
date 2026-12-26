@@ -12,6 +12,9 @@ import { whyAsked } from "./why-asked.js";
 /** "Delete my card" and "start again" want something done, and "do you delete my data?" only wants to know. */
 export const CLEARS = /(?<!\b(?:ha(?:ve|s|d)|need(?:s|ed)?|must|do|does|did|will|would) (?:\w+ )?(?:to )?)\b(?:start (?:over|again|from (?:the )?(?:start|scratch))|(?:run|play|go through) (?:it |this |that |everything |all |the (?:whole )?(?:thing|demo|story) )*(?:again|once more|over|from the (?:start|beginning))|restart|reset)\b|^\W*(?:(?:please|now|ok(?:ay)?|(?:can|could|would) (?:you|i|we)|(?:i|we)(?:['’]d| would)? (?:want|like) to|how (?:do|can) (?:i|we))[\s,]+)*(?:delete|erase|remove|wipe|clear|empty|get rid of) (?:(?:my|our|the|this) card|everything|it all|all of it|all my answers)\W*$/i;
 
+/** "Put in that we'd like to move in April", "Can you add a line about my knees?" */
+export const ADDS_WORDS = /^(?!.*\b(?:of (?:my|our) own|noticeboard|board)\b).*\b(?:put|add|write|include|mention|slip)\b.*\b(?:lines?|notes?|sentences?|words?|that (?:i|we)|because)\b/i;
+
 /** The page's last question, when it offers a step: "Shall I knock on the four doors?", "Shall I ask Millrace Housing Co-op: “Would …”" */
 export const OFFERED = /\b[Ss]hall I (?:(knock|read|put|hand)\b|ask (?:for|([^:“]+): “([^”]+)”))/;
 
@@ -26,11 +29,16 @@ const WHAT_GOES = new RegExp([
   "\\bwhat\\b.*\\bg[eo]ts? to (?:see|know|read|hear|learn)\\b", "(?!.*\\b(?:in|about) (?:mine|my (?:flat|home|house|lease|contract|building))\\b)\\b(?:does|do|did|will|would) (?:it|that|this|they|the (?:message|request|question)s?) (?:\\w+ )?(?:say|mention|tell|include|contain|give away|reveal)\\b[^.?!;]*\\b(?:that|about|i|i['’]?m|my|me|she|she['’]?s|her|we|our)\\b",
   "\\b(?:do|does|did|will|would|can|could) (?:they|he|she|(?:the|my) (?:new )?(?:landlords?|others?|trust|council|doors?|households?|neighbours?)|any(?:one|body)|some(?:one|body))\\b(?!'s (?:answer|reply)).*\\b(?:get|see|know|learn|find out|hear|read|told)\\b(?! (?:me|us|back)\\b)",
   "\\bwhat\\b.*\\b(?:gets?|is|are|will be|being)\\b.*\\b(?:transmitted|sent|shared|passed on|disclosed|revealed|submitted)\\b", "\\bwhat\\b.*\\bends? up (?:in|with|at)\\b", "\\banonym\\w*",
+  "\\bwhat (?:they|he|she|the (?:landlords?|others?|trust|council|doors?|households?)|every(?:one|body)) (?:(?:actually|really|all) )?(?:(?:will|would|can|could) )?(?:gets?|sees?|knows?|learns?|hears?|reads?)\\b(?! wrong\\b)",
   "(?<!\\bsame (?:flat|home|house|place|one)\\b.*)\\bwho (?:\\w+ )?(?:gets|sees|reads|hears) (?:that|this|it|the question|my (?!home|flat|house|place)|what)\\b", "\\b(?:that|it|this) all (?:that )?(?:they|he|she|it) gets?\\b",
   "\\b(?:don't|do not|without|never) (?:mention|tell(?:ing)?|say(?:ing)?|repl(?:y|ying)|answer(?:ing)?|contact(?:ing)?|writ(?:e|ing)|give|giving|share|sharing|send(?:ing)?|pass(?:ing)? on)\\b(?![^.!?]*\\b(?:yet|for now|until|till)\\b)",
 ].join("|"), "i");
 /** "I don't understand the question", "What does that mean?" */
 const SIMPLER = /^(?!.*\bwho\b.*\bwhere\b).*(?:\b(?:don['’]?t|do not|didn['’]?t|can['’]?t|cannot) (?:\w+ )?(?:understand|get|follow) (?:it|this|that|you|the question|a word|what (?:you|it|this|that))\b|^\W*(?:i )?(?:don['’]?t|do not|didn['’]?t) (?:understand|get it|follow)\W*$|\btoo (?:many (?:numbers|words|letters|codes)|much (?:text|to read|information|info)|complicated|confusing|difficult)\b|^\W*(?:(?:ok|sorry|but|no|oh)\W+)*(?:that|it|this)(?:['’]?s| is| was) (?:(?:a bit|way|far|much|all) )*too (?:long|much|hard)(?: for me)?\W*$|\b(?:tl;?dr|in short|(?:say|put|make|keep) (?:it|that|this) (?:\w+ )?short(?:er)?)\b|^\W*(?:shorter|too long)(?:,? please)?\W*$|\b(?:in|use) (?:plain|simple|simpler|easy|easier|other|normal) (?:words|english|terms|language)\b|\bmore simply\b|\bwhat (?:do(?:es)?|did) (?:that|this|it|you) mean\b(?! (?:for|to)\b)|\bconfus(?:ed|ing)\b)/i;
+/** "Tell me more", "Explain that please", "Any more details?" */
+const TELL_ME_MORE = /^\W*(?:(?:ok(?:ay)?|hm+|and|so|oh|yes|no|sorry|wait|well|but|first|please|(?:can|could|would|will) you)\W+)*(?:please )?(?:explain|elaborate|(?:tell me|say|give me|i (?:want|need|would like)|any|some) (?:a (?:bit|little) )?(?:more|details?)|details?|more(?= ?(?:info\w*|details?|please|\W*$)))(?: ?(?:info(?:rmation)?|details?|it|that|this|them|these|about|on|the offer|to me|please|first|then|a bit|properly))*\W*$/i;
+/** True when somebody wants the last words of the page in others, or more of them. */
+export const wantsItSimpler = (text) => { const said = inOurWords(text); return SIMPLER.test(said) || TELL_ME_MORE.test(said); };
 const PERSON = "(?:maya|walter|noor|tomasz|(?:the )?duartes?|him|her|that one|the (?:last|first|second|third|old) (?:one|man|woman))";
 /** "Skip Harbour Row", "only ask my own landlord": some of the doors, and not all. */
 const SOME_DOORS = /^(?!.*\b(?:my|our) (?:landlord|council) (?:says?|told|allows?|want)|.*\b(?:my (?:real )?name|about (?:me|us))\b)(?=.*\b(?:landlords?|council|union|trust|co-?op|harbour row|millrace housing|saint brigid['’]?s|canal quarter|doors?|desks?|websites?|sites?|lists?|(?:ask|knock (?:on|at)|contact|visit) millrace)\b).*(?:\b(?:only|just)\b.*\b(?:ask|knock|contact|visit|use|my own)\b|^\W*(?:but |ok(?:ay)? |yes |and )*(?:only|just) (?:the |my )?(?:\w+ )?(?:landlords?|council|union|trust|co-?op)\b|\bleave\b.*\bout\b|\b(?:ask|knock (?:on|at)|contact|visit)\b.*\b(?:only|just)\b|^\W*(?:(?:but|please|ok(?:ay)?|yes|yeah|sure|fine|and|then|just|go ahead)\W+)*(?:not|(?:don['’]?t|do not) (?:ask|knock|contact)|leave out|skip|without|everybody but|all but|except)\b)/i;
@@ -83,7 +91,7 @@ const STEPS = {
     more: [
       [/\b(?:she|he|they|lady|man|people|the others?|every(?:one|body)|noor|walter|duartes?)\b.*\b(?:can|may|could|free to|allowed to) (?:\w+ )?(?:say no|refuse|decline)\b/i, "Of course. Every household sees the facts of its new home first, and says yes or no itself."],
       [/^(?!.*\b(?:has|have|did|had|only|landlords?|trust|council)\b).*(?:\b(?:really|actually|for real|truly)\b.*\bask(?:ed|ing)?\b|\bask(?:ed|ing)?\b.*\b(?:really|actually|for real|real (?:people|tenants|households))\b)/i, "Nobody real is asked: Saltmere is made up, and the page plays the other households. In a real ring each of them opens it as a link in their own browser, and says yes or no there."],
-      [new RegExp(`^(?!.*\\byes(?:es)?\\b).*\\b(?:except|without|but not|leave out|only|skip) ${PERSON}\\b|\\b${PERSON} (?:\\w+ )?(?:last|first|later)\\b`, "i"), "I ask all of them at once, because a ring only counts when everybody in it says yes."],
+      [new RegExp(`^(?!.*\\byes(?:es)?\\b).*\\b(?:except|without|but not|leave out|only|skip) ${PERSON}\\b|^(?!.*\\bmind\\b).*\\b${PERSON} (?:\\w+ )?(?:last|first|later)\\b`, "i"), "I ask all of them at once, because a ring only counts when everybody in it says yes."],
       [/\b(?:landlords?|council)\b.*\b(?:know|see|learn|hear|find out|told|involved|asked)\b|\b(?:tell|ask)\b.*\b(?:my|the) (?:landlord|council)\b/i, "Your landlord hears nothing yet. You hand the ring in yourself, once everybody has said yes."],
       [/\b(?:tell|say|give|send|pass on)\b.*\b(?:thanks|thank you|hello|hi|regards|greetings|love|sorry|a message)\b/i, "No greeting goes along, only the ring and your yes to it."],
       [/\b(?:you|it|they) (?:said|promised|told (?:me|us))\b.*\b(?:last time|the first time|before|would work|was possible|as well)\b|\b(?:will|does|would|why should) (?:this|it)(?: one)? (?:really |even )?(?:work|hold)(?: out)? (?:this time|now)\b/i, "A ring is possible, and never certain: one no ends it. When that happens, I look for another one that keeps most of the moves."],
@@ -111,7 +119,7 @@ const STEPS = {
     simply: "Everybody in the ring wants to move. Now the landlords have to agree. I would take the ring to yours, and the others take it to theirs.",
     binds: "Not yet. What binds everybody is the paper that each landlord signs. Until then you can step back.",
     more: [
-      [/^(?!.*\b(?:of (?:my|our) own|noticeboard|board)\b).*\b(?:put|add|write|include|mention|slip)\b.*\b(?:lines?|notes?|sentences?|words?|that (?:i|we)|because)\b/i, "Nothing can be added to the ring, because everybody has signed exactly these words. Your landlord gives you a reference. Write to them with that, and tell them what matters to you."],
+      [ADDS_WORDS, "Nothing can be added to the ring, because everybody has signed exactly these words. Your landlord gives you a reference. Write to them with that, and tell them what matters to you."],
     ],
   },
 };
@@ -130,7 +138,7 @@ export function aboutTheStep(request, question, isCard = false) {
   if (why) return why;
   if (!offered) return isCard && HOW_LONG.test(said) ? THE_CARD_TAKES : "";
   const { takes, goes, then, simply, binds, more } = STEPS[step ?? (landlord ? "ask" : "knock")];
-  const [, answer = (BINDS.test(said) && binds) || (SIMPLER.test(said) && simply)] = more.find(([asks]) => asks.test(said)) ?? [];
+  const [, answer = (BINDS.test(said) && binds) || (wantsItSimpler(request) && simply)] = more.find(([asks]) => asks.test(said)) ?? [];
   if (answer) return typeof answer === "string" ? answer : answer(landlord);
   return AFTER.test(said) ? then : HOW_LONG.test(said) ? takes : WHAT_GOES.test(said) ? goes(landlord) : "";
 }
@@ -143,7 +151,7 @@ const AS_MAYA = "Press “Maya” above the picture. She has one bedroom, four f
 const A_ROOM_COUNTS = "Give the number that your landlord writes in your papers. A living room with a bed in it usually does not count there, but it says a lot about what you need next.";
 
 /** Whether a pet may come along, as long as nobody knows which home it will be. */
-const petsThere = ({ visitor: { wants } }) => `That depends on the home, and not only on its landlord: each card says whether pets are allowed there. ${/\bpets allowed\b/.test(wants) ? "Yours says that a pet comes along, so I show you only homes that take one." : "As soon as your card says that a pet comes along, I show you only homes that take one."}`;
+export const petsThere = ({ visitor: { wants } }) => `That depends on the home, and not only on its landlord: each card says whether pets are allowed there. ${/\bpets allowed\b/.test(wants) ? "Yours says that a pet comes along, so I show you only homes that take one." : "As soon as your card says that a pet comes along, I show you only homes that take one."}`;
 
 /** Answers that go before every topic and before the law, because a word in the question would lead astray: "my landlord is private" is not about privacy. */
 export const AT_ONCE = [
@@ -187,6 +195,8 @@ export const AT_ONCE = [
     "The lists. No real landlord has put up a door yet, though one can make it from a spreadsheet, and until then you can paste adverts. What nobody has tried either is how real tenants and landlords get on with it."],
   [/^(?!.*\b(?:number|reference|receipt|code)\b).*(?:\b(?:remember|forget|recogni[sz]e|know)\b.*\b(?:tomorrow|next (?:week|time|month)|another day|when i (?:come|am|get) back|if i (?:come|get) back)\b|\b(?:come|get|be|carry on|continue|pick (?:it|this) up|start) (?:back )?(?:again )?(?:tomorrow|later|another day|next week)\b.*\?|\bclose (?:the |my )?(?:lid|laptop|browser|tab|window|page|computer)\b)/i,
     "Only while this tab stays open. When you close it, the page forgets everything, so write down what you need. A ring you can keep as a link: press “Copy the ring as a link” under “Everyone's answer”."],
+  [/^(?!.*\broom\b).*\b(?:baby|babies|bump|pregnan\w*|child|toddler|kid|son|daughter)\b.*\bcounts?\b|\bcounts?\b.*\b(?:baby|babies|child|toddler|kid|son|daughter)\b/i,
+    "Yes. Count everybody who will live in the next home, also a baby on the way: “There will be three of us”. The landlords here allow at most two people for each bedroom."],
   [/\b(?:living|sitting|dining|box|small|spare|front) ?room\b.*\b(?:counts?|counted|(?:used )?as an? (?:bed)?room|bedroom)\b|\b(?:does|do|would|should) (?:a|an|my|our|the) (?:living|sitting|dining|box|small|spare|front) ?room\b.*\bcount\b|\bwhat counts as an? (?:bed)?room\b/i,
     A_ROOM_COUNTS],
   [/\bpets?\b.*\b(?:lease|permission|in writing|one small|small (?:animal|pet)|only (?:one|cats?|dogs?))\b|\b(?:lease|permission|in writing|one small|small (?:animal|pet)|only (?:one|cats?|dogs?))\b.*\bpets?\b/i,
@@ -292,7 +302,7 @@ export const SMALL_TALK = [
   [/^\W*(?:(?:and|so|but|then)\W+)*(?:can|could|may|will|would) (?:i|we)(?: be able to)? (?:still )?(?:bring|keep|take|have)\b.*\b(?:my|our|a|the|two|both|three) (?:\w+ )?(?:pets?|cats?|dogs?|animals?)\b/i, petsThere],
   [new RegExp(`^(?!.*\\?)\\W*(?:(?:and|also|well|ok|okay|oh)\\W+)*(?:(?:my|our|the|his|her|their) (?:own )?(?:landlord|council|trust|union|housing (?:association|office|officer))|${PERSON})\\b.*\\b(?:agree[sd]?|(?:said|says?) (?:yes|ok|okay)|(?:is|are|was|were) (?:\\w+ )?(?:fine|ok|okay|happy|in|on board))\\b`, "i"),
     "Good to know. What counts here is the yes that each household signs on its own page. The landlords answer once the ring is handed in."],
-  [/^(?!.*\?)\W*(?:(?:and|also|well|ok|okay|oh)\W+)*(?:my|our) (?:\w+ )?(?:partner|wife|husband|girlfriend|boyfriend|mum|mother|dad|father|son|daughter|kids|children|family|sister|brother)\b.*\b(?:agree[sd]?|(?:said|says?) (?:yes|ok|okay)|(?:is|are|was|were) (?:\w+ )?(?:fine|ok|okay|happy|in|on board|keen|excited))\b/i,
+  [/^(?!.*\?)\W*(?:(?:and|also|well|ok|okay|oh)\W+)*(?:my|our) (?:\w+ )?(?:partner|wife|husband|girlfriend|boyfriend|mum|mother|dad|father|son|daughter|kids|children|family|sister|brother)\b.*\b(?:agree[sd]?|(?:said|says?) (?:yes|ok|okay)|(?:is|are|was|were) (?:\w+ )?(?:fine|ok|okay|happy|in(?=\W*$)|on board|keen|excited))\b/i,
     "Good. Then your own yes is all that I need."],
   [/^\W*(?:(?:i|we) (?:have|['’]ve got|got)|(?:can|may|could) (?:i|we) ask(?: you)?|(?:just )?(?:one|another|a)) (?:(?:a|one|another|some|quick|more|few|different) )*(?:questions?|things?)(?: (?:first|for you|to ask))?\W*$/i,
     "Ask away."],
@@ -306,7 +316,7 @@ export const SMALL_TALK = [
   [SOME_DOORS, CHOOSE_DOORS],
   [PICKS_DOORS, CHOOSE_DOORS],
   [NOTES_READ_BY, ALL_MAY_READ],
-  [/\b(?:does|do|would|should) (?:that|it|this|they) count\b/i,
+  [/^(?!.*\b(?:studio|bed-?sit)\b).*\b(?:does|do|would|should) (?:that|it|this|they) count\b/i,
     A_ROOM_COUNTS],
   [/^(?!.*\b(?:see|know|find out|hear|learn)\b).*\b(?:the |my |our )?baby\b.*\b(?:com(?:es?|ing)|due|arriv\w+|born|here|early|earlier|later)\b|\b(?:my|our) (?:circumstances|situation|plans?) changes?\b|\btoo (?:late|early|soon) for (?:me|us)\b|\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\b (?:is|would be|['’]s) (?:no good|too (?:late|early|soon)|bad|impossible)\b/i,
     "Your card only says from when and until when you can move. If that has changed, say it like this: “We can move from February to March”."],
@@ -343,7 +353,7 @@ export const SMALL_TALK = [
   [/\bgood luck\b|\bfingers crossed\b|\bwish me luck\b/i, "Thank you. Luck helps, and so do the notes that people wrote."],
   [/\b(?:cats?|dogs?|pets?|baby|kitten|puppy)\b (?:\w+ )?(?:says?|said|thinks?|votes?|agrees?|disagrees?|approves?|objects?)\b/i,
     "Only the household itself can say yes or no here, though it may well ask the cat."],
-  [/\btoo (?:expensive|dear|pricey|costly)\b|\b(?:cheaper|cheap|less expensive|cheapest(?! (?:one|home|flat|house|place)\b))\b|\b(?:can['’]?t|cannot|can not|couldn['’]?t) afford\b/i,
+  [/^(?!\W*(?:(?:and|so|but) )?is (?:(?:my|our) rent|£? ?\d)).*(?:\btoo (?:expensive|dear|pricey|costly)\b|\b(?:cheaper|cheap|less expensive|cheapest(?! (?:one|home|flat|house|place)\b))\b|\b(?:can['’]?t|cannot|can not|couldn['’]?t) afford\b)/i,
     "Then tell me the most that you could pay, such as “Up to £480”, and I look again."],
   [/\b(?:talk|speak|chat) (?:to|with) (?:(?:an?|the|some|real|actual|live|human) )*(?:person|humans?|people|advis[eo]r|operator|staff|someone|somebody|anyone|anybody)\b|(?<!\bmy )\b(?:phone|telephone|contact) (?:number|line)\b|\bhelp ?(?:line|desk)\b|\bcustomer (?:service|support|care)\b|\b(?:someone|somebody|anyone|anybody|person|human|you|help)\b.*\b(?:on|by|over) the (?:tele)?phone\b|\b(?:can|could|may) (?:i|we) (?:call|phone|email|contact) (?:you|someone|somebody|anyone|anybody)\b|\bcall (?:me|us)(?: back)?\b/i,
     "Nobody sits behind this page, and it has no phone number. I take you through it with one short question at a time. To talk to a person, ask your own landlord or council, or a tenants' advice service near you."],
@@ -353,7 +363,7 @@ export const SMALL_TALK = [
     "A ring travels as a link. When there is one, you find “Copy the ring as a link” under “Everyone's answer”. Whoever opens the link sees the exact moves, and can sign, save or print them. Your card alone stays here and is gone when you close the tab."],
   [/\b(?:paste|add|use)\b.*\b(?:advert|listing|post)s?\b|\badverts? (?:from|on)\b/i,
     "Yes, paste it under “The doors”, at “Add adverts from anywhere”. It is read like a note on the board, by a model of your own in any language, and by the demo voice only in simple English. Then the page looks for rings through that home."],
-  [/\bwhy\b.*\b(?:need|ask(?:ing)?|want|know|tell|say|give)\b.*\b(?:bedrooms?|rent|stairs|area|dates?|pets?|how many|all (?:this|that)|so much)\b|\bwhy do you (?:need|have) to (?:ask|know)\b/i,
+  [/\bwhy\b.*\b(?:need|ask(?:ing)?|want|know|tell|say|give)\b.*\b(?:bedrooms?|rent|stairs|area|dates?|pets?|how many|all (?:this|that)|so much)\b|\bwhy do you (?:need|have) to (?:ask|know)\b(?! (?:them|him|her|every(?:one|body)|all|again|the (?:others?|duartes?|trust|landlords?)|walter|noor|tomasz)\b)/i,
     "A ring closes only when every home suits the household that moves in. So I need to know what yours is like, and what you need next. Nothing of it leaves this page before you say yes."],
   [/^(?!\W*(?:(?:but|so|and)\W+)?why\b).*\b(?:(?:swap(?:s|ped|ping)?|exchanged?|move)\b.*\b(?:directly|direct|one[- ]to[- ]one|with (?:just |only )?one (?:other )?(?:person|household|family|tenant))|two[- ]way swaps?)\b/i,
     "Yes, when somebody wants your home and you want theirs. That is rare, so I also look for rings of three, four and five homes."],
@@ -382,9 +392,9 @@ export const SMALL_TALK = [
     "This page works on a phone too, and with a keyboard alone. Every step has a button, so you do not have to type. If you mean a home without stairs, tell me how many flights you could manage."],
   [/\b(?:bigger|larger|smaller|more (?:space|room)|too (?:big|small|large)|downsiz\w+)\b/i,
     "That is what a ring is for: you get the size you need, and so does somebody else. Tell me about your home, step by step."],
-  [/\bmy (?:details|information|card|facts?)\b.*\b(?:wrong|incorrect)\b|\b(?:changed?|correct|edit|fix|update)\b.*\b(?:something|anything|card|rent|bedrooms?|area|dates?|details|wish(?:es)?)\b|\b(?:can|could|may) (?:i|we) (?:still )?(?:change|correct|edit|alter|update|redo) (?:it|this|that|them|things)\b|^(?!.*\b(?:why|what|how|if|something|anything|ha(?:s|ve)|is there)\b).*\b(?:mistake|(?<!\bwent )wrong|incorrect|not right|not true)\b/i,
+  [/\bmy (?:details|information|card|facts?)\b.*\b(?:wrong|incorrect)\b|\b(?:changed?|correct|edit|fix|update)\b.*\b(?:something|anything|card|rent|bedrooms?|area|details|wish(?:es)?)\b|\b(?:can|could|may) (?:i|we) (?:still )?(?:change|correct|edit|alter|update|redo) (?:it|this|that|them|things)\b|^(?!.*\b(?:why|what|how|if|something|anything|ha(?:s|ve)|is there)\b).*\b(?:mistake|(?<!\bwent )wrong|incorrect|not right|not true)\b/i,
     "Just say it again the right way, such as “My rent is £451” or “We'd take the Hill too”. You can also open “Your card” under the picture and change it by hand."],
-  [/^(?!.*\?)[^]*\b(?:[Ii]|[Ww]e)(?:['’]m| am| live| rent|['’]re| are)\b[^.?!]* (?:in|from|near) \p{Lu}|\b(?:use|works?|swap|move|cover|available|homes|flats)\b[^.?!]* (?:in|for|to|near|outside|around) (?!Harbour|Ropewalks|Canalside|Millrace|S(?:ain)?t\b|Northgate|Saltmere)\p{Lu}\p{Ll}+/u,
+  [/^(?!.*\?)[^]*\b(?:[Ii]|[Ww]e)(?:['’]m| am| live| rent|['’]re| are)\b[^.?!]* (?:in|from|near) \p{Lu}|\b(?:use|works?|swap|move|cover|available|homes|flats)\b[^.?!]* (?:in|for|to|near|outside|around) (?!Harbour|Ropewalks|Canalside|Millrace|S(?:ain)?t\b|Northgate|Saltmere|January|February|March|April|May|June|July|August|September|October|November|December|Easter|Christmas|Spring|Summer|Autumn|Winter)\p{Lu}\p{Ll}+/u,
     "This demo knows one town only, the made-up Saltmere. Imagine that you live there, or be Maya, Walter, the Duartes or Noor: their names are above the picture."],
   [/^\W*(?:(?:ok(?:ay)?|great|cool|perfect|lovely|oh|wow|ah|brilliant|amazing|wonderful|fantastic|excellent|super|nice|good|well done|awesome|that['’]s (?:great|lovely|kind|perfect))\W+){0,2}(?:many |a big )?(?:thanks?|thank you|thx|cheers)\b(?!.*\b(?:and|but|so|now)\W+(?:what|who|how|when|where|why|which|can|could|do|does|is|are|will)\b)[^?\d]{0,30}$/i, "You're welcome."],
   [/^\W*(?:(?:ok(?:ay)?|great|thanks)\W+)?(?:good)?bye\b(?!.*\b(?:and|but|so|now)\W+(?:what|who|how|when|where|why|which|can|could|do|does|is|are|will)\b)[^?\d]{0,30}$/i, "Goodbye. Your card stays here until you close this tab."],
@@ -399,8 +409,10 @@ const [HEARS, GREETS] = ["(?:tell|let|warn|inform|remind)", "(?:wish|thank|say (
 const SOMEBODY = "(?:walter|noor|tomasz|(?:the )?duartes?|him|her|them|every(?:one|body)|the (?:others?|rest|old \\w+|trust|landlords?|council|family|next \\w+))";
 const ONLY_THE_RING = "(?:know\\b *)?(?:(?:about|of) (?:it|this|that|the (?:ring|plan|swap|move))\\b|(?:that )?(?:i|we)(?:['’]re| are|['’]m| am)? (?:agree|in|happy|ready)\\b|yes\\b|(?:please|now|then|right away|asap)?[\\s\\p{P}]*$)";
 const TELLS_THEM = new RegExp(`\\b(?:${GREETS} ${SOMEBODY}\\b|${HEARS} ${SOMEBODY}\\b(?! *${ONLY_THE_RING}))`, "iu");
+/** "But don't tell them my name" passes nothing on. */
+const TELL_NOBODY = /\b(?:don['’]?t|do not|never|without) (?:ever )?(?:tell|say|mention|let|give|share|show|write)\w*\b[^.!?;]*/gi;
 /** What to say before the result of a yes, when somebody wanted more passed on with it, or "". */
-export const notPassedOn = (text) => (TELLS_THEM.test(inOurWords(text)) ? "What you wanted to tell them did not go along: only rings, and the answers to them, go from household to household.\n\n" : "");
+export const notPassedOn = (text) => (TELLS_THEM.test(inOurWords(text).replace(TELL_NOBODY, " ")) ? "What you wanted to tell them did not go along: only rings, and the answers to them, go from household to household.\n\n" : "");
 
 const isIn = (list) => (request) => { const said = inOurWords(request); return list.some(([asks]) => asks.test(request) || asks.test(said)); };
 /** True when a question has an answer here that goes before the topics and the law. */

@@ -8,6 +8,7 @@ export const HARD_SOURCES = {
   benefit: "https://www.gov.uk/housing-benefit/what-youll-get",
   changes: "https://www.gov.uk/housing-benefit/report-a-change-of-circumstances",
   kidneys: "https://arxiv.org/abs/1705.09328",
+  repairs: "https://england.shelter.org.uk/housing_advice/repairs/repairs_and_maintenance_in_council_and_housing_association_homes",
   tenancies: "https://www.gov.uk/council-housing/types-of-tenancy",
   act: "https://www.legislation.gov.uk/ukpga/1985/68/section/92",
 };

@@ -137,6 +137,16 @@ test("a refused call comes back with what would have fitted, and nobody makes it
   assert.equal((await llm.chat({ messages: again(2), tools: page })).toolCalls.length, 1, "another call may go ahead");
 });
 
+test("a form that comes back nearly empty hears of all its fields at once, and not of the next one only", async () => {
+  const fact = { type: "object", required: ["words", "value"], properties: { words: text, value: text } };
+  const page = [{ type: "function", function: { name: "website_file_note", parameters: { type: "object", required: ["card", "beds", "rent"], properties: { card: text, beds: fact, rent: fact } } } }];
+  const no = "Error from tool 'website_file_note': Missing arguments.beds.";
+  const sent = { id: "one", function: { name: "website_file_note", arguments: '{"card":"CQ-15"}' } };
+  const llm = scripted(calls(["website_file_note", '{"card":"CQ-15","beds":{"words":"due camere","value":"2"},"rent":{"words":"","value":""}}']));
+  await llm.chat({ messages: [{ role: "user", content: "Read the notes." }, { role: "assistant", content: null, tool_calls: [sent] }, { role: "tool", tool_call_id: "one", name: "website_file_note", content: no }], tools: page });
+  assert.equal(llm.asked[0].messages.at(-1).content, `${no} Send the whole form in one call, with all of these: card, beds, rent. Each fact has words and value, and both stay empty for what is not stated.`);
+});
+
 test("an answer that goes round in circles is cut off after the first round", async () => {
   const [start, round] = ["You have not told me yet. ", "How can I help you with that?\n"];
   assert.equal(loopAt(`${start}${round.repeat(3)}`), -1, "three times may be on purpose");

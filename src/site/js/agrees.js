@@ -7,10 +7,11 @@ import { mistyped } from "../lib/plain-english.js";
 import { languageOf } from "../lib/language.js";
 import { homeNumbersIn } from "../lib/swap-card.js";
 import { evenly } from "../lib/spelling.js";
-import { opening, plainAnswer } from "../lib/yes-no.js";
+import { afterSigh, keepsQuiet, opening, plainAnswer } from "../lib/yes-no.js";
 import { asksSomething, ORDERS, sentences } from "./asking.js";
 import { OFFERED } from "./small-talk.js";
 import { asPattern, calledBy } from "./table-talk.js";
+import { onlyJudges } from "./worries.js";
 import { VISITORS } from "./visitors.js";
 
 const words = (text) => text.toLowerCase().replaceAll("’", "'").match(/[\p{L}']+|\d+/gu) ?? [];
@@ -90,16 +91,34 @@ const WAITS = /\b(?:unless|until|till|instead|cancel|stop|wait|hold (?:on|off)|l
 /** "Ask everybody but Walter" */
 const ALL_BUT = /\b(?:every(?:one|body)|any(?:one|body)|all|them|four|three)(?: of them)?,? but (?!(?:please|be|tell|say|make|let|mention|do|keep|go|ask)\b)/i;
 
+/** "But what does it cost?" and "tell me more" want to hear something before the yes counts. "And tell me who was slowest" does not. */
+const HEARS_FIRST = /^\W*(?:(?:and|so|please|then|well)\W+)*(?:but|though|although|however|only|first|if|unless|once|before|after|when(?! (?:do|does|did|is|are|will|would|can|could|should|shall)\b)|until|provided|as long as|wait|stop|hold on|hang on)\b|^\W*(?:(?:so|please|then|well)\W+)*(?:(?:can|could|would|will) you )?(?:please )?(?:tell|show|explain|describe|give|read) (?:me|us|it|that|them)\b/i;
+/** What may stand beside a yes and takes nothing back: a question, and "but don't tell them my name". */
+const besideIt = (one) => (asksSomething(one) && !HEARS_FIRST.test(one)) || keepsQuiet(one);
+
 /**
  * True when an English message begins with a yes and goes on without taking it back: "Sure, all four. And be polite to Harbour Row."
  * With `mayAsk` it may ask something besides: "Yes! What is the cat called?"
  */
 export function agreesFirst(text, question, mayAsk = false) {
-  const [first, rest] = opening(text);
+  const [first, rest] = opening(afterSigh(text));
   if (!rest || languageOf(text) !== "en" || ALL_BUT.test(text) || otherStep(text, question)) return false;
-  if (A_NOD.test(first)) return agreesTo(rest, question);
+  if (A_NOD.test(first)) return agreesTo(rest, question) || (mayAsk && agreesFirst(rest, question, true));
   const agrees = plainAnswer(first) === "yes" || agreesAtLength(first) || onlyYes(inShort(first, question), new Set(DO));
-  return agrees && !WAITS.test(rest.replace(HARMLESS, " ")) && (mayAsk || !sentences(rest).some((one) => asksSomething(one) && !A_FAVOUR.test(one)));
+  const others = sentences(rest).filter((one) => !mayAsk || !besideIt(one));
+  return agrees && !WAITS.test(others.join(" ").replace(HARMLESS, " ")) && !others.some((one) => asksSomething(one) && !A_FAVOUR.test(one));
+}
+
+/**
+ * What the visitor wants to know together with a yes: "How long do they have?" in "Yes please. How long do they have?",
+ * part by part. "Is that a problem?" keeps the sentence before it, which says what they mean.
+ */
+export function askedWithYes(text, question) {
+  if (!agreesFirst(text, question, true)) return [];
+  const [first, rest] = opening(afterSigh(text));
+  if (A_NOD.test(first)) return askedWithYes(rest, question);
+  const all = sentences(rest);
+  return all.flatMap((one, i) => (besideIt(one) ? [i > 0 && onlyJudges(one) && !besideIt(all[i - 1]) ? `${all[i - 1]} ${one}` : one] : []));
 }
 
 /** Words that want something to be done. */
@@ -140,7 +159,8 @@ function takesItBack(text) {
 }
 
 /** True when an English message agrees to the offer at the end of the page's last `question`. */
-export function agreesTo(request, question) {
+export function agreesTo(said, question) {
+  const request = afterSigh(said);
   if (THEY_AGREE.test(request) || otherStep(request, question) || takesItBack(evenly(request))) return false;
   if (plainAnswer(request) === "yes" || agreesAtLength(request) || agreesFirst(request, question)) return true;
   // "Why not ask them" wants no reason.

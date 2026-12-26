@@ -19,8 +19,10 @@ import { lawTopic } from "./law.js";
 import { stated } from "./others.js";
 import { saysItself } from "./page-line.js";
 import { asArguments, asWholeNote, livesIn, onlyAnAmount, readPlainly } from "./plain-reader.js";
+import { NO_ANSWER } from "./several.js";
 import { aboutTheStep, AT_ONCE, CHANCES, CLEARS, isAtOnce, notPassedOn, OFFERED, SMALL_TALK } from "./small-talk.js";
 import { asksWhatGoes, meantHome, tableTalk } from "./table-talk.js";
+import { isWorry } from "./worries.js";
 
 const role = (opening, answer) => ({ knows: (instructions) => instructions.trimStart().startsWith(opening), answer });
 const CODE = /\b[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}\b/;
@@ -56,7 +58,6 @@ function failure({ data, status, text }) {
 
 const NOT_ENGLISH = "I am the demo voice, a script, and I read simple English only. A real model reads any language: open AI model settings to use one.";
 const NOT_KNOWN = "I am the demo voice, a script, and I did not understand that.";
-const NO_ANSWER = "I am only a script, and have no answer to that.";
 const TRY = "Try “Why agents?”, “Is this real?” or “Is a ring legal in England?”, or ask me about a home, a landlord, a ring or who sees your words.";
 const REAL_MODEL = "A real model understands far more: open AI model settings to use one.";
 /** So many words are few enough for an answer that only shares one of them, such as "What's in the notes?" */
@@ -137,7 +138,7 @@ const frontDoor = (isKnown, near) => role("You are the assistant of Round the Ho
       if (meant) return { calls: [["website_read_table", { homes: [meant] }]] };
       if (step) return { text: `${step} ${next}` };
       if (next && (ON.test(request) || asksWhatNext(request) || plainAnswer(request) === "yes")) return { text: kind && plainAnswer(request) ? `${ENOUGH[kind]} ${next}` : next };
-      if (next && WHAT_ELSE.test(request)) return { text: `${asksForFact(next) ? "I ask a few short questions, and then I can look. This is the next one:" : "Nothing else."} ${next}` };
+      if (next && WHAT_ELSE.test(request) && !isWorry(request)) return { text: `${asksForFact(next) ? "I ask a few short questions, and then I can look. This is the next one:" : "Nothing else."} ${next}` };
       // In a long question one word such as "note" says little. The known questions that come closest are worth more then.
       const known = tableTalk(request, data, [...AT_ONCE, ...SMALL_TALK], asks && request.trim().split(/\s+/).length > SHORT && Boolean(nearest.asks?.length)) || closest;
       return { text: known ? orElse(withNext(known)) : withNext(lost(request, next, String(earlier.at(-1)?.content || ""), nearest)) };
@@ -147,7 +148,7 @@ const frontDoor = (isKnown, near) => role("You are the assistant of Round the Ho
   if (isIt && closest) return { calls: [["website_read_table", {}]] };
   const code = CODE.exec(request)?.[0];
   if (code && /\b(?:put|ask|send|propose|try|take|yes|ok|go)\b/i.test(request)) return { calls: [["go_between", { request: `Put ring ${code} to everyone.` }]] };
-  if (/^The visitor (?:asks (?:about the rings? (?:on the table|that they have handed in)|what comes next|what goes to their landlord)|names their landlord|asks two things)/m.test(note)) return { calls: [["website_read_table", {}]] };
+  if (/^The visitor (?:asks (?:about the rings? (?:on the table|that they have handed in)|what comes next|what goes to their landlord)|names their landlord|asks two things|looks through the homes|wants to add something)/m.test(note)) return { calls: [["website_read_table", {}]] };
   const [, helper, order] = /^The visitor asks for another step than the one on offer: call (\w+) with this request: (.+?\.) Then /m.exec(note) ?? [];
   if (helper) return { calls: [[helper, { request: order }]] };
   const question = String(earlier.at(-1)?.content || "");
@@ -174,6 +175,8 @@ const frontDoor = (isKnown, near) => role("You are the assistant of Round the Ho
   // A plain yes agrees to the step that the page has just offered. "Go ahead and ask the landlords" says more, but nothing else.
   // "OK, we have a dog" tells something first.
   const agrees = offer && !news.length && homeNumbersIn(request).every((home) => question.includes(home)) && ((facts.length ? agreesFirst : agreesTo)(request, question) || /^The visitor says yes to the last question/m.test(note));
+  // The page answers by itself what somebody asks together with their yes.
+  if (agrees && /^The visitor says yes to the last question/m.test(note)) return { calls: [[offer[1], offer[1].startsWith("website_") ? {} : { request: offer[2] ?? request }]] };
   if ((!tells && (aboutTheStep(request, question, Boolean(asked)) || (!agrees && isAtOnce(request)) || (taker && asks && asksWhatGoes(request, taker)))) || (facts.length < 3 && (CLEARS.test(request) || (CHANCES.test(inOurWords(request)) && !asksWhatIf(request))))) return { calls: [["website_read_table", {}]] };
   if (closest && asks && !tells && !agrees && !homesIn(request).length && !ORDERS.test(request) && !asksWhatIf(request)) return { calls: [["website_read_table", {}]] };
   const law = lawTopic(request) || (/call website_look_up_rights with about "(\w+)"/.exec(note)?.[1] ?? "");

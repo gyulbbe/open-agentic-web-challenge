@@ -13,10 +13,11 @@ import { flightsTo } from "../lib/their-words.js";
 import { plainAnswer, stepsBack, undoes, wantsAnother, wantsBack } from "../lib/yes-no.js";
 import { makeSigner, moveTerms, ringCode, signYes, checkPapers } from "../lib/ring-terms.js";
 import { ABOUT } from "./about.js";
-import { agreesFirst, refusesFirst } from "./agrees.js";
+import { agreesFirst, askedWithYes, refusesFirst } from "./agrees.js";
 import { homesIn, learnDesk } from "./area-names.js";
-import { asksSomething, asksWhatNext, sentences } from "./asking.js";
+import { asksSomething, asksWhatNext, questionsIn, sentences } from "./asking.js";
 import { Filing, withLift } from "./filing.js";
+import { homesLike } from "./homes-like.js";
 import { landlordNamed, SOMEBODY_ELSE } from "./landlords.js";
 import { lawTopic } from "./law.js";
 import { bare } from "./nearby.js";
@@ -24,11 +25,12 @@ import { pageLine, saysItself, stepWords } from "./page-line.js";
 import { noted } from "./noted.js";
 import { livesIn, namesOwnHome, readPlainly } from "./plain-reader.js";
 import { readBetter, readValue, wordsFor } from "./second-opinion.js";
-import { doorsToChoose, isAtOnce } from "./small-talk.js";
+import { doorsToChoose, isAtOnce, wantsItSimpler } from "./small-talk.js";
 import { anyDay } from "./when.js";
-import { answerTo, besides, toEach } from "./several.js";
+import { answerTo, besides, NO_ANSWER, toEach, withYes } from "./several.js";
 import { tableFacts } from "./table-facts.js";
 import { ownAnswer } from "./table-talk.js";
+import { isVague, isWorry } from "./worries.js";
 
 /** The runtime lets one message reach this many other sites. */
 const DOORS_AT_ONCE = 4;
@@ -51,7 +53,7 @@ const STANDS_OUT = 0.05;
 /** A topic is a broad answer. The patterns that go before everything else are close ones, and most short questions have a pattern. */
 const leadOver = (own, message) => {
   const words = bare(message).split(" ").length;
-  return words < 7 || isAtOnce(message) ? 0.1 : TOPICS.has(own) ? 0.03 : words < 9 ? 0.06 : STANDS_OUT;
+  return words < 7 || isAtOnce(message) || isWorry(message) ? 0.1 : TOPICS.has(own) ? 0.03 : words < 9 ? 0.06 : STANDS_OUT;
 };
 const TOPICS = new Set(Object.values(ABOUT));
 const FOR_SURE = 0.08;
@@ -123,9 +125,11 @@ export class Notebook extends EventTarget {
     this.filed = new Map();
     /** True once somebody has said that no day matters to them. */
     this.anyDay = false;
-    /** What the page had asked before the last message came, and what it says when that one asks two things. */
+    /** What the page had asked before the last message came, and what it says when that one asks two things, looks through the lists, or asks something together with a yes. */
     this.before = { offer: "", isCard: true };
     this.toEach = null;
+    this.look = "";
+    this.beside = "";
     this.lists = new Map();
     this.asked = new Set();
     this.round = Object.values(this.desks);
@@ -1002,7 +1006,32 @@ export class Notebook extends EventTarget {
 
   /** Where the page looks for its own answers. */
   get asTable() {
-    return { ...this.before, laws: this.laws, ready: this.known?.says, factsWith: (homes) => tableFacts(this, homes), surely: (question) => this.surely(question) };
+    return { ...this.before, laws: this.laws, ready: this.known?.says, factsWith: (homes) => tableFacts(this, homes), surely: (question) => this.surely(question), look: (question) => this.lookThrough(question) };
+  }
+
+  /** What the page says to what the visitor asks together with a yes to its `offer`, or "". */
+  async answerWithYes(message, offer) {
+    const parts = askedWithYes(message, offer);
+    if (!parts.length) return "";
+    const { say, open: [open] } = await withYes(parts, this.asTable);
+    return [...say, ...(open ? [`You also asked: “${open}” ${this.model ? "Please ask me that once more, because I do one thing at a time." : NO_ANSWER}`] : [])].join("\n\n");
+  }
+
+  /** The same, once: it goes along with what comes of the yes. */
+  takeBeside() {
+    const { beside } = this;
+    this.beside = "";
+    return beside;
+  }
+
+  /** What the lists hold for somebody who only looks through them, such as "Which flats in Canalside have a lift?", or "". */
+  lookThrough(text) {
+    // Before that the same words can only be wishes, unless the card already says them all.
+    if (!this.lists.size && this.gaps().length) return "";
+    const { finder, card: { id } } = this;
+    const reach = this.isHandedIn ? [] : this.rings.map(({ moves }) => moves.find(({ from }) => from === id).to);
+    const says = homesLike(text, { cards: () => this.cards().slice(1), areas: this.areas, desks: Object.values(this.desks), suiting: () => (finder?.card(id) ? finder.suiting(id) : null), reach });
+    return says && !this.lists.size ? "I have no list yet, so I cannot show you any homes. Your card stays as it is." : says;
   }
 
   /** How far the visit is, in the words of nearby.js. */
@@ -1040,7 +1069,8 @@ export class Notebook extends EventTarget {
     const say = await answerTo(ask, table);
     // A question to press brings its answer along.
     if (bare(ask) === bare(message)) return { ask, asks: [], say: table.ready.has(ask) ? say : "", isIt: true, isClose: true, isOther: false };
-    const own = await answerTo(message, table);
+    // The answer to whatever no card has a line for is good enough only when nothing else comes near.
+    const own = await answerTo(message, table).then((says) => (isVague(says) ? "" : says));
     const isClose = close >= CLOSE;
     // Where the page's own patterns say the same, perhaps with a yes or a no before it, the answer goes its usual way.
     const isSame = own.endsWith(say);
@@ -1054,7 +1084,7 @@ export class Notebook extends EventTarget {
       const theirs = this.messages.has(one.ask) ? "" : await answerTo(one.ask, table);
       if (theirs && theirs !== (isRead ? say : own)) asks.push(one.ask);
     }
-    return { ask, asks, say: isRead ? say : "", isIt: false, isClose, isOpen: !isRead && own === "", isOther: isRead ? ahead < FOR_SURE : isClose && !isWarned && own !== "" && !isSame };
+    return { ask, asks, say: isRead ? say : "", isIt: false, isClose, isOpen: !isRead && own === "" && !isWorry(message), isOther: isRead ? ahead < FOR_SURE : isClose && !isWarned && own !== "" && !isSame };
   }
 
   /** The known question that one of several questions surely means, with its answer, or "". */
@@ -1114,18 +1144,21 @@ export class Notebook extends EventTarget {
     this.english = languageOf(translation, "en") === "en" ? translation : "";
     const next = await this.next();
     const said = this.foreign ? this.english : message;
-    this.heard = said ? readPlainly(said, next.say, this.lastNoted) : [];
+    // Whoever only looks through the lists has told nothing for the card.
+    this.look = said && !turnedDown && questionsIn(said).length < 2 ? this.lookThrough(said) : "";
+    this.heard = said && !this.look ? readPlainly(said, next.say, this.lastNoted) : [];
     this.before = { offer: next.say, isCard: next.do === "card" };
     if (openIn(next.say).includes("move_from") && anyDay(said)) this.anyDay = true;
-    this.toEach = turnedDown || landlord ? null : await toEach(said, this.asTable);
+    this.beside = next.call && said && !turnedDown && !landlord && !this.look ? await this.answerWithYes(said, next.say) : "";
+    this.toEach = turnedDown || landlord || this.look || this.beside ? null : await toEach(said, this.asTable);
     // In "Yes! Ask them both. What's the cat called?" only the last sentence asks.
     const [question = said, ...more] = agreesFirst(said, next.say, true) ? sentences(said).filter(asksSomething) : [];
     // "Hang on, my tenancy agreement is upstairs" asks for nothing but a moment.
     const isPlain = plainAnswer(said) !== "" && !asksSomething(said);
-    this.near = this.known && said && !isPlain ? await this.comesNear(more.length ? said : question) : null;
+    this.near = this.known && said && !isPlain && !this.look && !this.beside ? await this.comesNear(more.length ? said : question) : null;
     // The answer to one of two questions gives way to a known question that the whole message surely means.
     if (this.toEach?.isHalf && this.near?.say && !this.near.isOther) this.toEach = null;
-    return pageLine(message, next, { isNear: Boolean(this.near?.say), isOpen: Boolean(this.near?.isOpen), asksTwo: this.toEach ? (this.toEach.open.length ? "one" : "all") : "", foreign: this.foreign, language: this.language, english: this.english, last: this.lastNoted, turnedDown, goesBack: Boolean(goesBack && turnedDown), namesLandlord: Boolean(landlord && this.justDown), isKnown: (one) => this.isOnCard(one) });
+    return pageLine(message, next, { looks: this.look !== "", goesAhead: this.beside !== "", isNear: Boolean(this.near?.say), isOpen: Boolean(this.near?.isOpen), asksTwo: this.toEach ? (this.toEach.open.length ? "one" : "all") : "", foreign: this.foreign, language: this.language, english: this.english, last: this.lastNoted, turnedDown, goesBack: Boolean(goesBack && turnedDown), namesLandlord: Boolean(landlord && this.justDown), isKnown: (one) => this.isOnCard(one) });
   }
 
   /**
@@ -1143,8 +1176,8 @@ export class Notebook extends EventTarget {
     const answer = plainAnswer(last) || (atLength && offered !== "card" && this.heard.every((one) => this.isOnCard(one)) && refusesFirst(this.english || last) ? "no" : "");
     if (offered === "hand_in" && (answer === "next" || asksWhatNext(this.english || last))) return `Next the ring goes to ${to}, and the others hand it in to their own landlords. Each landlord checks it and answers in writing. When all have agreed, you all move on the same few days. ${say}`;
     if (whoTakes && last.length < 80 && (answer === "no" || (SOMEBODY_ELSE.test(last) && !ASKS.test(last)))) return "Then open the papers, to save, print or send them, and take them to your landlord yourself. The others hand the same ring in to theirs.";
-    // Once the landlord has the ring, an "ok" can only be about that.
-    if (answer === "next" || (answer === "yes" && offered === "done")) return say;
+    // Once the landlord has the ring, an "ok" can only be about that, and so can "What does that mean?"
+    if (answer === "next" || (offered === "done" && (answer === "yes" || wantsItSimpler(this.english || last)))) return say;
     // A card holds what the visitor has said, and a yes alone says too little.
     if (answer === "yes" && states) return `Then press “${button}”, or say it in your own words, such as “${message}”`;
     if (answer !== "no" || !button) return "";

@@ -21,6 +21,13 @@ const suiting = ({ finder, card }) => {
   return { homes_that_suit: sure, homes_that_might: open, households_that_your_home_suits: takers };
 };
 
+/** How the visitor's rent compares with that of all other homes on the lists that have as many bedrooms. */
+const rentsBeside = (notebook) => {
+  const { beds, rent } = notebook.card.home;
+  const rents = notebook.cards().slice(1).filter(({ home }) => home.beds === beds && home.rent !== null).map(({ home }) => home.rent);
+  return rent === null || !rents.length ? {} : { rents_of_homes_your_size: { homes: rents.length, cheaper: rents.filter((one) => one < rent).length, from: Math.min(...rents), to: Math.max(...rents) } };
+};
+
 /** The rings on the table, short enough for a small model. Once everybody has signed one, that is the only one that counts. */
 const ringReport = async (notebook) => {
   const signed = notebook.papers?.sealed || notebook.isHandedIn ? { said: "everybody in it has said yes" } : {};
@@ -28,7 +35,7 @@ const ringReport = async (notebook) => {
   const aside = notebook.aside.map(({ code }) => code);
   const { talkedOf: [best], card } = notebook;
   if (best) rings[0].your_new_landlord = notebook.whoLets(best.moves.find(({ from }) => from === card.id)?.to);
-  return { ...suiting(notebook), possible_rings: notebook.talkedOf.length, ...(rings.length > 1 && { fewest_homes: Math.min(...notebook.talkedOf.map(({ homes }) => homes.length)) }), best_rings: rings, ...(aside.length ? { set_aside_by_the_visitor: aside } : {}) };
+  return { ...suiting(notebook), ...rentsBeside(notebook), possible_rings: notebook.talkedOf.length, ...(rings.length > 1 && { fewest_homes: Math.min(...notebook.talkedOf.map(({ homes }) => homes.length)) }), best_rings: rings, ...(aside.length ? { set_aside_by_the_visitor: aside } : {}) };
 };
 
 /** Who said what to the last ring, and who said no to one before. */

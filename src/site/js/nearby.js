@@ -63,7 +63,7 @@ export class KnownQuestions {
   says = new Map();
 
   /**
-   * @param {{at:string, ask:string, about:string, ways:string[], say?:string}[]} known
+   * @param {{at:string, until?:string, ask:string, about:string, ways:string[], say?:string}[]} known `until` is the last moment at which somebody can still ask that
    * @param {() => Promise<void>} [breathe] lets the page do something else in between
    */
   static async from(known, breathe = async () => {}) {
@@ -79,13 +79,13 @@ export class KnownQuestions {
     }
     // A word that many questions share says little about any of them.
     index.rare = (piece) => Math.log(1 + known.length / (spread.get(piece) ?? 1));
-    for (const [i, { at, ask }] of known.entries()) {
+    for (const [i, { at, until = "handed", ask }] of known.entries()) {
       if (i % AT_ONCE === 0) await breathe();
       const middle = new Map();
       // The words that say what a question is about count as much as five ways to ask it.
       texts[i].forEach((pieces, n) => { for (const [piece, weight] of index.weigh(pieces)) middle.set(piece, (middle.get(piece) ?? 0) + weight * (n ? 1 : 5)); });
       for (const [piece, weight] of middle) middle.set(piece, weight ** 0.7);
-      index.known.push({ ask, at, moment: MOMENTS.indexOf(at), middle, long: long(middle) });
+      index.known.push({ ask, at, moment: MOMENTS.indexOf(at), last: MOMENTS.indexOf(until), middle, long: long(middle) });
     }
     return index;
   }
@@ -107,7 +107,7 @@ export class KnownQuestions {
     const now = MOMENTS.indexOf(at);
     const words = bare(text);
     const weights = this.weigh(piecesOf(text));
-    return this.known.filter((one) => one.moment <= now && fits(one))
+    return this.known.filter((one) => one.moment <= now && now <= one.last && fits(one))
       .map(({ ask, moment, middle, long: size }) => {
         let common = 0;
         // A question to press comes back in its very words.

@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { anyDay, onlyWhen } from "../src/site/js/when.js";
+import { anyDay, daysOfMove, onlyWhen } from "../src/site/js/when.js";
 import { ask, open, use } from "./support/town.mjs";
 
 const NOW = "2026-12-27";
@@ -28,6 +28,14 @@ test("a message that names nothing but a time says when somebody can move", () =
 test("some answers mean that no day matters", () => {
   for (const text of ["asap", "as soon as possible", "we'd like to move as soon as possible", "any time is fine", "whenever", "I'm flexible", "the sooner the better", "right away please"]) assert.ok(anyDay(text), text);
   for (const text of ["now what?", "now I pay £500", "soon the baby comes", "April", "any lift?"]) assert.ok(!anyDay(text), text);
+});
+
+test("a time behind the move says when somebody can move, too", () => {
+  for (const [text, days] of [
+    ["We have to be out by April", { move_to: "2027-04-01" }], ["I'd like to move some time in spring", { move_from: "2027-03-01", move_to: "2027-05-31" }], ["we need to be out by the summer, two kids", { move_to: "2027-06-01" }],
+    ["I need to get out by February because of the baby", { move_to: "2027-02-01" }], ["We're hoping to swap homes after Easter", { move_from: "2027-03-29" }],
+  ]) assert.deepEqual(Object.fromEntries(daysOfMove(text).map(({ field, value }) => [field, value])), days, text);
+  for (const text of ["We moved here in March 2020", "I want to move in with my boyfriend", "I'd like to move in to a bigger place", "We don't want to move in winter", "My sister wants to move in June", "I need to move by Friday", "I have to leave the house by eight"]) assert.deepEqual(daysOfMove(text), [], text);
 });
 
 test("a time alone fills in the dates that the page has just called open", async () => {

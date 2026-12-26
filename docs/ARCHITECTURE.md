@@ -226,9 +226,11 @@ by the script or by a model.
 | [`law.js`](../src/site/js/law.js) | rights, from records with quotes and links |
 | [`table-talk.js`](../src/site/js/table-talk.js), [`ring-talk.js`](../src/site/js/ring-talk.js) | what lies on the table: homes, notes, doors, rings, who said what, what comes next |
 | [`hard-questions.js`](../src/site/js/hard-questions.js), [`project-questions.js`](../src/site/js/project-questions.js) | for those who want to know exactly: ranking, signatures, scale, how it was made |
+| [`homes-like.js`](../src/site/js/homes-like.js) | the homes on the lists, for somebody who only wants to look: "Which flats in Canalside have a lift?" |
+| [`worries.js`](../src/site/js/worries.js) | whether something stands in the way: "There are five of us, is that too many?" |
 | [`small-talk.js`](../src/site/js/small-talk.js), [`why-asked.js`](../src/site/js/why-asked.js) | everything around a visit, also what the page cannot know or do |
 
-**The nearest known question.** Patterns only find what somebody foresaw. So the page also keeps [302 questions](../src/site/data/known-questions.json), each
+**The nearest known question.** Patterns only find what somebody foresaw. So the page also keeps [306 questions](../src/site/data/known-questions.json), each
 with the moment of the visit from which it makes sense, and 3,383 other ways to ask them. [`nearby.js`](../src/site/js/nearby.js) compares a message
 with all of them: words, pairs of words and pieces of words, and the rarer one is, the more it counts. When one question is well ahead of the others, the demo voice says
 "I read that as ..." and answers it. When none is, it offers the three nearest ones to press. A visitor's own model gets the answer as
@@ -240,6 +242,10 @@ message into sentences, the card gets the one and [`several.js`](../src/site/js/
 only one of two questions, it says which one it leaves open. Somebody who wonders aloud, talks of their sister's flat or repeats what the
 page has just said tells us nothing about their own home. [`remarks.js`](../src/site/js/remarks.js) and [`others.js`](../src/site/js/others.js)
 keep that off the card.
+
+**A yes with a question.** "Yes please. How long do they have to answer?" is a yes, so the page goes ahead. The answer stands on top of the
+consent sheet, where the visitor still decides, and once more in what the page says next. "Yes, but what does it cost?" wants to hear
+something first, so nothing goes ahead. The same holds for "yes, only if Walter agrees".
 
 **What a word means depends on what came before.** "April" or "as soon as possible" is a whole answer when the page has just said that the
 card has no dates, and says nothing of a move anywhere else ([`when.js`](../src/site/js/when.js)). "Yes, I have a question" is no yes

@@ -70,6 +70,8 @@ const PUTS_OFF = new RegExp(`^[^\\p{L}]*(?:(?:no|yes|yeah|sure|ok|okay|oh|u+m+|h
 const ASKS_ON = /^[^\p{L}]*(?:(?:and|but|so) )?(?:does|did|is|are|can|could|will|would|has|have|should|was|were) (?!not(?!\p{L}))\p{L}/iu;
 /** "Don't tell them my name" and "please don't write to anybody" turn nothing down. They say how it may be done. */
 const KEEPS_QUIET = /^[^\p{L}]*(?:(?:no|yes|yeah|ok|okay|and|but|please|just|well|fine|sure)[^\p{L}]+)*(?:don'?t|do not|never|without) (?:ever )?(?:tell(?:ing)?|giv(?:e|ing)|mention(?:ing)?|shar(?:e|ing)|say(?:ing)?|reveal(?:ing)?|show(?:ing)?|writ(?:e|ing)|repl(?:y|ying)|pass(?:ing)? on) (?!me(?!\p{L})|us(?!\p{L}))\p{L}/iu;
+/** True when somebody only says what is to stay between the two of them: "don't tell them my name". */
+export const keepsQuiet = (text) => KEEPS_QUIET.test(evenly(text).trim());
 /** "I don't trust them, leave it" says so at the end. */
 const LEAVES_IT = /(?:^|[.,;!:]\s*|(?<!\p{L})(?:and|so|but|then) )(?:please )?(?:leave|skip|forget|drop|scrap) (?:it|them|that|this|those|these)(?: (?:out|alone|be|please|then|for now))*[\s\p{P}]*$/iu;
 /** "Omg yes" and "well, no" begin a little earlier. "Oh no" is no answer. */
@@ -171,6 +173,11 @@ const OK_AT_THE_END = /(?:[^\p{L}]+(?:ok|okay|alright|all right|yeah|please|righ
 
 /** "Yesss" and "nooo" are a yes and a no. */
 const calmly = (text) => evenly(text).trim().replace(/(\p{L})\1{2,}/giu, "$1");
+
+/** What people say about bad news before they answer: "Oh no.", "What a pity!", "Poor Tomasz." */
+const SIGH = /^[^\p{L}]*(?:(?:oh|ah|aw+|well|ok|okay|hm+|and|but|so),? )*(?:oh (?:no|dear|well|man|god|gosh)|aw+|damn(?:\s?it)?|dammit|darn|argh+|ugh+|oof|ouch|bummer|rats|pity|shame|too bad|(?:what|that['’]?s|that is|such) (?:a |an |too |so |really |very )*(?:pity|shame|bummer|bad|sad|unlucky|unfortunate|disappointing|annoying)|how (?:sad|annoying|unlucky|disappointing)|(?:the )?poor (?:\p{L}+ )?(?:\p{L}+)|sorry to hear (?:that|it)|(?:i|we)(?:['’]m| am|['’]re| are) (?:so |very |really )?sorry(?: (?:for (?:him|her|them)|to hear (?:that|it)|about that))?)[\s\p{P}]*?[.!,;…–—-]+\s*(?=\S)/iu;
+/** A text without such a sigh in front of it, as long as it goes on. */
+export const afterSigh = (text) => text.replace(SIGH, "");
 
 /** The first words of a text, up to a comma, a full stop or a word such as "but". */
 const OPENING = /^([^.!?;:,\n]{1,70}?)(?:\s*[.!;:,\n]+|\s+[-–—]+|(?=\s+(?:but|and|because|cos|as|since|so)\s))\s*(?=\S)(.+)$/isu;

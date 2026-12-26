@@ -644,7 +644,8 @@ test("the page's line hears a question without a question mark, and a fact in on
   const line = (message) => notebook.stepForAgents(message);
   for (const text of ["if i could manage one more flight of stairs would that open anything up", "What if I gave a little? Which small change would open rings?", "no joy yet then. what could i give up to get things moving"]) assert.match(await line(text), /^The visitor asks what a small change would open: call website_what_if\./, text);
   for (const text of ["right thats my card filled in. what happens now", "What are we waiting for?", "what next"]) assert.match(await line(text), /^The visitor asks what comes next: call website_read_table\./, text);
-  assert.match(await line("any three beds on them lists"), /^Do not answer from memory\. Call the one tool that knows\. Then/);
+  assert.match(await line("any three beds on them lists"), /^The visitor looks through the homes on the lists: call website_read_table\./);
+  assert.match(await line("any idea what the mayor had for breakfast"), /^Do not answer from memory\. Call the one tool that knows\. Then/);
   for (const text of ["who's said yes so far and who's still holding out", "How many homes are on the lists?", "What have you got written down about me so far?"]) assert.match(await line(text), /^The visitor asks about the homes, the rings, the answers or their card here: call website_read_table\./, text);
   for (const text of ["Is SB-30 upstairs or on the ground floor?", "HR-41, how much is the rent on that one"]) assert.match(await line(text), /^The visitor asks about a (?:home|rent): call website_read_table/, text);
   assert.match(await line("Suppose the computer gets it wrong and puts me down for a fourth floor when I said ground. Then what?"), /call website_explain_page with about "mistakes"\./, "nobody lives on that fourth floor");
@@ -696,7 +697,8 @@ test("a question in another language goes through English, where code can point"
     ["Που βρισκόμαστε τώρα;", "What happens now?", /^The visitor asks what comes next: call website_read_table\./],
     ["¿Puedes hacerlo, por favor?", "Can you do that, please?", /^The visitor says yes to the last question: call door_knocker with this request: Fetch the lists and look for rings\./],
     ["Скільки спалень у MC-08?", "How many bedrooms does MC-08 have?", /^The visitor asks about a home: call website_read_table, or go_between/],
-    ["Welke woningen hebben een tuin?", "Which homes have a garden?", /^The visitor asks: “Which homes have a garden\?” Do not answer from memory\. Call the one tool that knows: website_what_if if /],
+    ["Welke woningen hebben een tuin?", "Which homes have a garden?", /^The visitor looks through the homes on the lists: call website_read_table\. Then translate all its sentences into Dutch\./],
+    ["Wat at de burgemeester als ontbijt?", "What did the mayor have for breakfast?", /^The visitor asks: “What did the mayor have for breakfast\?” Do not answer from memory\. Call the one tool that knows: website_what_if if /],
   ]) assert.match(await line(message, english), points, message);
   // A fact has to be in the visitor's own words, so an agent does not get to see the English ones.
   const dog = await line("Ja, wir haben einen Hund.", "Yes, we have a dog.");

@@ -8,11 +8,11 @@ import { PlainEnglish } from "../lib/plain-english.js";
 import { FIELDS, homeNumbersIn, openIn } from "../lib/swap-card.js";
 import { byMonth } from "../lib/rents.js";
 import { asNumber, homeNumberIn, PEOPLE } from "./area-names.js";
-import { asksSomething, onlyTheMark } from "./asking.js";
+import { asksSomething, onlyAsked, onlyTheMark } from "./asking.js";
 import { THE_WRITER, withoutOthers } from "./others.js";
 import { countsThem, isRemark } from "./remarks.js";
 import { blank, Story } from "./story-reader.js";
-import { daysIn } from "./when.js";
+import { daysIn, daysOfMove } from "./when.js";
 
 /** Words that ask for a home. "Tell me about MC-08" does not say where the writer lives. */
 const ASKS_FOR = new RegExp([
@@ -242,7 +242,7 @@ export function readPlainly(written, question = "", last = []) {
   const own = named && namesOwnHome(written, asNumber(named), full) ? named : livesIn(written);
   const number = own ? [{ field: "home_number", value: asNumber(own), quote: own }] : [];
   if (full && !THE_WRITER.test(story.text)) facts = facts.filter(({ field, value }) => !(field === "want_pets" && value === "yes" && SOMEBODYS_PET.test(story.text)));
-  if (!facts.some(({ field }) => field.startsWith("move_"))) facts.push(...days);
+  if (!facts.some(({ field }) => field.startsWith("move_"))) facts.push(...(days.length ? days : daysOfMove(written).filter(({ quote }) => !onlyAsked(written, quote))));
   // With the card filled in, an amount alone can be either rent.
   if (full && !open.length && !right.length && onlyAnAmount(written)) return number;
   if (asked.startsWith("want_") && sameAsNow(written)) facts = [{ field: asked, value: "same", quote: written.trim() }];

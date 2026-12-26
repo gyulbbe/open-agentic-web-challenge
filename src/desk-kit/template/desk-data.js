@@ -2,13 +2,11 @@
 // other sites load both use this one class, so they follow the same rules.
 
 import { today } from "./lib/dates.js";
+import { byRent, fitting } from "./lib/find-homes.js";
 import { getJson } from "./lib/get.js";
-import { count } from "./lib/numbers.js";
 import { checkMove } from "./lib/ring-finder.js";
 import { checkPapers, ringCode } from "./lib/ring-terms.js";
 import { blankCard, CARD_VERSION, homeLine, NO_NUMBER, toTable, wantsLine } from "./lib/swap-card.js";
-
-const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
 /** One message between two sites holds 64 KB, with a few words around the list. That is enough for some 400 homes. */
 const ONE_MESSAGE = 60_000;
@@ -62,11 +60,9 @@ export class Desk {
    * who wants no steps, a home at street level comes before one with a lift. A card that leaves
    * something open is no match, but the answer names it: "not stated" is not the same as "no".
    */
-  findHomes({ home, beds, no_steps, area, rent_max, pets, outside, garden, balcony } = {}) {
+  findHomes({ home, area, ...wishes } = {}) {
     const words = (card) => ({ home: card.id, is: `${homeLine(card, this.about.areas)}${card.home.beds !== null && card.home.pets === null ? ", pets not stated" : ""}`, wants: wantsLine(card, this.about.areas) });
-    // A card without a rent comes last.
-    const byRent = (a, b) => (a.home.rent ?? 1e9) - (b.home.rent ?? 1e9);
-    const byDoor = (a, b) => (no_steps ? Number(Boolean(a.home.lift)) - Number(Boolean(b.home.lift)) : 0);
+    const byDoor = (a, b) => (wishes.no_steps ? Number(Boolean(a.home.lift)) - Number(Boolean(b.home.lift)) : 0);
     if (home !== undefined) {
       const card = this.home(home);
       if (!card) return { ok: false, reason: `We have no home with the number ${home}.` };
@@ -74,28 +70,14 @@ export class Desk {
     }
     const slug = this.areaSlug(area);
     if (area && !slug) return { ok: false, reason: `There is no area called ${area}. We have ${Object.values(this.about.areas).join(", ")}.` };
-    const spaces = [garden && "garden", balcony && "balcony"].filter(Boolean);
-    const wishes = [
-      ["beds", beds !== undefined, (value) => value === beds, "how many bedrooms there are"],
-      ["stairs", no_steps, (value) => value === 0, "how you get in"],
-      ["area", slug, (value) => value === slug, "where the home is"],
-      ["rent", rent_max !== undefined, (value) => value <= rent_max, "what the rent is"],
-      ["pets", pets, (value) => value, "whether pets are allowed"],
-      ["outdoor", outside || spaces.length, (value) => (spaces.length ? spaces.includes(value) : value !== "none"), "what is outside"],
-    ].filter(([, asked]) => asked);
-    const open = ({ home }) => wishes.filter(([fact]) => home[fact] === null);
-    const fits = this.homes.filter(({ home }) => wishes.every(([fact, , ok]) => home[fact] === null || ok(home[fact])));
-    const found = fits.filter((card) => !open(card).length);
-    const unsure = fits.filter((card) => open(card).length);
-    const unsaid = new Set(unsure.flatMap(open).map(([, , , words]) => words));
+    const { found, unsure, open } = fitting(this.homes, { ...wishes, area: slug });
     const shown = [...found].sort(byRent).slice(0, 8).sort(byDoor);
-    const more = unsure.length > 8 ? ` and ${unsure.length - 8} more` : "";
     return {
       ok: true,
       found: found.length,
       homes: shown.map(words),
       ...(found.length > 1 ? { order: byDoor(shown.at(-1), shown[0]) ? "street level first, then those with a lift" : "the cheapest first" } : {}),
-      ...(unsure.length ? { not_stated: `${count(unsure.length, found.length ? "more card" : "card")} may fit, but ${unsure.length === 1 ? "does" : "do"} not say ${list.format(unsaid)}: ${unsure.slice(0, 8).map((card) => card.id).join(", ")}${more}.` } : {}),
+      ...(open && { not_stated: open }),
       ids: (found.length ? found : unsure).map((card) => card.id),
     };
   }

@@ -47,15 +47,28 @@ const asks = (sentence) => isQuestion(sentence.replace(WHY_NOT, "")) && !ORDERS.
 /** "What about the Hill? Put it in as well." */
 const PUT_IT_IN = /\b(?:add|put|include|count|save|note) (?:it|that|them|this)\b/i;
 
+const ABOUT_IT = new RegExp(`^(.*?\\w.*?)\\s*(?:[,;:]|\\s[-–—]\\s)\\s*(?:(?:and|but|so) )?${AUXILIARY} (?:that|this|it|they|those)\\b`, "i");
+/** Somebody of whom a sentence tells something. */
+const TELLS_OF = /\b(?:i|we|my|our|it|its|there|he|she|they)\b/i;
+/**
+ * "I have a dog, would that be a problem?" and "It's a studio, does that count?" tell something
+ * first, and then ask about it. "March or April, is that realistic?" does not, but "One bedroom,
+ * is that enough?" does when it `answers` the page's own question.
+ */
+export function tellsFirst(sentence, words, answers = false) {
+  const [, first = ""] = ABOUT_IT.exec(sentence) ?? [];
+  return first.includes(words) && first !== "" && (answers || TELLS_OF.test(first)) && !isQuestion(first) && !/^\W*(?:(?:and|but|so) )?(?:if|suppose|say|with|for)\b/i.test(first);
+}
+
 /** True when these words of an English text only stand in something that it asks or imagines: "Suppose it puts me on a fourth floor?" */
 export function onlyAsked(text, words) {
   if (PUT_IT_IN.test(text)) return false;
   const inside = sentences(text).filter((one) => one.includes(evenly(words)));
-  return inside.length > 0 && inside.every((one) => asks(one) || /^\W*(?:suppose|supposing|imagine|hypothetically|what if)\b/i.test(one));
+  return inside.length > 0 && !inside.some((one) => tellsFirst(one, evenly(words))) && inside.every((one) => asks(one) || /^\W*(?:suppose|supposing|imagine|hypothetically|what if)\b/i.test(one));
 }
 
 /** True when only a question mark makes a question of these words: "It's a bedsit, so zero??" */
-export const onlyDoubts = (text, words) => !onlyAsked(text.replace(/\?/g, "."), words);
+export const onlyDoubts = (text, words) => !onlyAsked(text.replace(/\?/g, "."), words) || sentences(text).some((one) => tellsFirst(one, evenly(words), true));
 
 /** True when a text ends in a question mark, and nothing else in it asks: "Two, I think?" */
 export const onlyTheMark = (text) => /\?\W*$/.test(text) && !asksSomething(text.replace(/\?/g, " "));
@@ -65,7 +78,7 @@ export const asksSomething = (text) => sentences(text).some(asks);
 
 /** Where a second question begins: "Is this real and who sees my rent?" */
 const ANOTHER = `(?=(?:how|whats?|what's|why|whos?|who's|whose|which|where|when|${AUXILIARY} ${SUBJECT})\\b)`;
-const JOINT = new RegExp(`(?:\\s*[,;:]|\\s+[-–—])?\\s+(?:and|but|also|plus|then|so)\\s+(?:(?:also|then|if so,?)\\s+)?${ANOTHER}|(?:\\s*[,;:]|\\s+[-–—])\\s+${ANOTHER}`, "gi");
+const JOINT = new RegExp(`(?:\\s*[,;:]|\\s+[-–—])?\\s+(?:and|but|also|plus|then|so)\\s+(?:(?:also|then|if so,?)\\s+)?${ANOTHER}|,?\\s+(?=or\\s+${AUXILIARY} ${SUBJECT}\\b)|(?:\\s*[,;:]|\\s+[-–—])\\s+${ANOTHER}`, "gi");
 /** "Is that ok?" and "you know?" want no answer of their own. */
 const TAG = /^\W*(?:(?:and|so|but|or) )?(?:(?:is|was|would|does|isn't|wasn't|won't) (?:that|this|it) (?:be )?(?:ok(?:ay)?|right|fine|alright|all right|enough|correct|good|clear|count|matter|help|do)|right|ok(?:ay)?|yes|no|you know|know what i mean|isn't it|innit|eh|huh|really|(?:what|anything) else|does that (?:help|make sense|count|work)|if that (?:makes sense|helps)|(?:can|could|will|would) you(?: do that)?)\W*$/i;
 const isWorthIt = (question) => !TAG.test(question) && question.split(/\s+/).length > 1;
@@ -94,10 +107,13 @@ export const questionsIn = (text) => sentences(text).filter(asks).reduce((all, s
   return all;
 }, []).filter(isWorthIt);
 
+/** "Is it free, or do I have to pay?" gets one answer to both halves, unless there is one for each. */
+export const OR = /^\W*or\s+/i;
+
 /** What the page's next line answers by itself, once some facts are filed: "Does that still work?", "Is there another one then?" */
 const OF_THE_FACTS = /\b(?:is|are|will|would) there (?:(?:still|now|then) )?(?:an?|any|another|some|more|other|something|anything)\b|\b(?:does|do|did|will|would|is|can|could) (?:that|this|it|those|they)\b.*\b(?:still|change[sd]?|work|help|open|fit|affect|enough|better|possible|count|any (?:good|use)|(?:a|any) (?:problem|difference|match))\b|\bwhat (?:have you got|(?:do|can|could) (?:i|we) (?:get|have)|comes up|is (?:there|left))\b/i;
 /** True when a question beside some facts waits for an answer of its own. */
-export const isLeftOpen = (question) => { const said = inOurWords(question); return beginsAsking(said) && !asksWhatNext(said) && !OF_THE_FACTS.test(said); };
+export const isLeftOpen = (question) => { if (OR.test(question)) return false; const said = inOurWords(question); return beginsAsking(said) && !asksWhatNext(said) && !OF_THE_FACTS.test(said); };
 
 /** The questions beside some facts, whose words are `quotes`: "It's a one bed, does that count for much?" */
 export const questionsBeside = (text, quotes) => {
@@ -120,6 +136,7 @@ const A_YES = /\b(?:i|we|you|he|she|they|people|(?:some|any|every)(?:one|body)|l
 const WHAT_TO_GIVE = new RegExp([
   "\\bwhat (?:would|could|can|might|should|do) (?:i|we) (?:(?:have|need) to )?(?:give up|give way on|bend on|budge on|drop|compromise on|do without|let go|offer|relax|change to)\\b",
   "\\bwhat (?:would|could|might|will|can) (?:help|make (?:it|things|this) (?:easier|work|move|possible)|open (?:a|more|another|something)|improve)\\b", "\\bwhat if (?:i|we) (?:gave|give|took|take|accepted?|could|paid|pay|went|managed|waited|moved|dropped|did without)\\b",
+  "\\bwhat if (?:i|we) (?:also |even |just )?(?:look(?:ed)?|search(?:ed)?|tr(?:y|ied)|consider(?:ed)?|add(?:ed)?|includ(?:e|ed)|widen(?:ed)?|extend(?:ed)?|open(?:ed)? up)\\b.*(?:\\b(?:areas?|elsewhere|(?:some|any)where else|more|other|another|further|wider)\\b|\\b(?:in|at|on|around) (?:the )?(?:harbour|ropewalks|canalside|millrace|northgate|hill|saint|st)\\b)",
   "\\b(?:am i|are we|i'm|we're)(?: just| being| simply)* (?:too|that|so) (?:fussy|picky|choosy|demanding|particular|greedy)\\b", "\\b(?:which|what) (?:one )?of (?:my|our) (?:demands|wishes|wants|needs|conditions|requirements)\\b",
   "\\b(?:small|little|slight|tiny) change\\b.*\\b(?:open|help|ring|difference)", "\\b(?:loosen|relax|soften|lower|widen)(?:s|ed|ing)?\\b.*\\b(?:wish(?:es)?|demands?|conditions?|requirements?|criteria)\\b", "\\bgave a little\\b", "\\b(?:bend|give(?! (?:me|us|you|it|him|her|them)\\b)|compromise|budge|flexible)\\b[^.;]*\\b(?:what|which|where|how)\\b",
   "\\b(?:what|how)\\b.*\\b(?:i|we)\\b.*\\b(?:increase|improve|raise|better) (?:my|our|the) (?:chances?|odds)\\b",

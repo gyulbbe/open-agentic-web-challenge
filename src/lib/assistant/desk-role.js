@@ -23,7 +23,7 @@ function factsIn(text, areas) {
   const facts = {};
   const beds = new RegExp(`\\b${N}[ -]?bed`, "i").exec(text);
   const stairs = new RegExp(`\\b${N}(?: more)? flights?`, "i").exec(text);
-  const rent = /£\s?(\d{2,4})/.exec(text);
+  const rent = /£\s?(\d{2,4})/.exec(text) ?? /\b(?:under|below|less than|up to|at most|max(?:imum)?(?: of)?|cheaper than|no more than|not more than) (?:about )?(\d{3,4})\b/i.exec(text);
   if (beds) facts.beds = number(beds[1]);
   else if (/\b(?:studios?|bed-?sits?)\b/i.test(text)) facts.beds = 0;
   if (stairs) facts.stairs = number(stairs[1]);
@@ -98,7 +98,7 @@ function rulesWords({ landlord, rules, answer_within_days: days, contact, handin
   return named.length ? named.join(" ") : `${rules.map((rule) => `- ${rule}`).join("\n")}\n\n${[answers, reach].filter(Boolean).join(" ")}`;
 }
 
-const CHEAPEST = /\bcheap(?:est|er)?\b|\b(?:lowest|least|smallest) (?:monthly )?rent\b|\bleast expensive\b/i;
+export const CHEAPEST = /\bcheap(?:est|er)?\b|\b(?:lowest|least|smallest) (?:monthly )?rent\b|\bleast expensive\b/i;
 
 /** The homes that a search found, and the cards that leave it open. */
 function foundWords({ found, homes, order, not_stated: open = "", note = "" }, wishes, request) {
@@ -127,6 +127,22 @@ function report({ tool, args, data, text }, request) {
   return foundWords(data, args, request);
 }
 
+/** True when somebody looks for homes without pets. */
+export const wantsNoPets = (request) => NO_PETS.test(request.replace(HAS_NONE, ""));
+
+/** What somebody looks for in a list, the way website_find_homes takes it. */
+export function wishesIn(request, areas) {
+  const { beds, stairs, area, rent, outdoor } = factsIn(request, areas);
+  return {
+    ...(beds !== undefined && { beds }),
+    ...(stairs === 0 && { no_steps: true }),
+    ...(area && { area }),
+    ...(rent && { rent_max: rent }),
+    ...(/\bpets?\b|\bdog|\bcat\b/i.test(request.replace(HAS_NONE, "")) && { pets: true }),
+    ...(outdoor ? { [outdoor]: true } : /\b(?:outside|outdoors?) space|sit outside/i.test(request) && { outside: true }),
+  };
+}
+
 /** The script of a desk's agent. `areas` are the desk's own: the short word and the printed name of each. */
 export const deskRole = (areas) => ({
   knows: (instructions) => /^\s*You are the swap desk of /m.test(instructions),
@@ -142,17 +158,8 @@ export const deskRole = (areas) => ({
     if (/swap list|knock|whole list|your list/i.test(request)) return { calls: [["website_read_swap_list", {}]] };
     if (home) return { calls: [["website_find_homes", { home }]] };
     if (asksRules(request)) return { calls: [["website_read_house_rules", {}]] };
-    const facts = factsIn(request, areas);
-    const wishes = {};
-    if (facts.beds !== undefined) wishes.beds = facts.beds;
-    if (facts.stairs === 0) wishes.no_steps = true;
-    if (facts.area) wishes.area = facts.area;
-    if (facts.rent) wishes.rent_max = facts.rent;
-    const pets = request.replace(HAS_NONE, "");
-    if (NO_PETS.test(pets)) return { text: "I can only look for homes where pets are allowed. Ask me about one home by its number, and I tell you what its card says." };
-    if (/\bpets?\b|\bdog|\bcat\b/i.test(pets)) wishes.pets = true;
-    if (facts.outdoor) wishes[facts.outdoor] = true;
-    else if (/\b(?:outside|outdoors?) space|sit outside/i.test(request)) wishes.outside = true;
+    if (wantsNoPets(request)) return { text: "I can only look for homes where pets are allowed. Ask me about one home by its number, and I tell you what its card says." };
+    const wishes = wishesIn(request, areas);
     if (Object.keys(wishes).length || CHEAPEST.test(request) || /home|house|flat/i.test(request)) return { calls: [["website_find_homes", wishes]] };
     return { text: "I can look for homes on our list, read you our rules, or check whether one of our households would take a certain home. What would you like?" };
   },

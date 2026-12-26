@@ -7,7 +7,7 @@ import { areaPattern } from "../lib/areas.js";
 import { mistyped, PlainEnglish } from "../lib/plain-english.js";
 import { byMonth } from "../lib/rents.js";
 import { areaNames, PEOPLE } from "./area-names.js";
-import { ORDERS } from "./asking.js";
+import { ORDERS, tellsFirst } from "./asking.js";
 import { BREAK, BUSY, cuesIn, distances, FAR, OVER_A_STOP, STOP } from "./cues.js";
 import { householdIn } from "./people.js";
 
@@ -207,7 +207,7 @@ export class Story {
     const asks = (one) => this.text[this.sentence(one)[1]] === "?" && !ORDERS.test(this.told(one)) && !/\b(?:add|put|include|count) (?:it|that|them)\b/i.test(this.text);
     if (facts.length > A_FEW || facts.filter((one) => !asks(one)).length > 1) return;
     // "My rent is £451, is that a problem?" states it first.
-    const states = (one) => /\b(?:i|we)(?:'ve| have| live| rent| pay| need| want|'m|'re)\b/i.test(this.told(one)) || /^\W*(?:(?:and|but|so) )?(?:my|our) (?:\w+ ){1,3}?(?:is|are|has|have|costs?)\b/i.test(this.beside(one)[0]);
+    const states = (one) => /\b(?:i|we)(?:'ve| have| live| rent| pay| need| want|'m|'re)\b/i.test(this.told(one)) || /^\W*(?:(?:and|but|so) )?(?:my|our) (?:\w+ ){1,3}?(?:is|are|has|have|costs?)\b/i.test(this.beside(one)[0]) || tellsFirst(this.told(one), this.text.slice(one.start, one.end));
     for (const one of facts) if (asks(one) && !states(one)) this.facts.delete(one.field);
   }
 
@@ -639,11 +639,13 @@ export class Story {
     const dayBefore = (day) => (day === lastOf(day.slice(0, 7)) ? day : new Date(Date.parse(`${first(day)}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10));
     // "I'm not waiting till February" is in a hurry, and "I'm away 3rd to 12th Feb" cannot come then.
     const NOT_BEFORE = "(?:\\b(?:not|no earlier|never|nothing)|n't)(?! (?:\\w+ ){0,3}?wait(?:ing)?\\b)(?: \\w+){0,4} (?:before|until|till|than)";
+    // "I owe them £85 from November" and "I have a job from March" are no days of the move.
+    const SINCE = /\b(?:owe[ds]?|owing|arrears|debts?|behind (?:on|with)|been (?:here|living|in|with)|lived|jobs?|work(?:s|ed|ing)?|shifts?|school|course|pension|retire\w*)\b[^.!?;]*$/i;
     const isAway = ({ start }) => /\b(?:away|abroad|on holiday|on leave|in hospital|out of (?:town|the country)|travelling|busy|at work|(?:not|n't) (?:here|around|free|available)|wait(?:ing)?)\b[^.,;!?\n]{0,30}$/i.test(this.text.slice(0, start));
     // "In March or April" is any day of the two months, and "from March or April" is not.
     const [both] = this.find(new RegExp(`${DAY},? ?(?:to|until|till|through|thru|-|and) ?(?:the )?${DAY}|(?<=(?:\\b(?:in|during|around)|^|[.!?;,\n]) ?)${DAY} or (?:in )?${DAY}`, "gi")).filter((one) => !isAway(one));
     if (both) { this.file("move_from", first(both.hit[1] ?? both.hit[3]), both); this.file("move_to", last(both.hit[2] ?? both.hit[4]), both); }
-    const [from] = this.find(new RegExp(`(?:${NOT_BEFORE}|\\b(?:from|after|starting(?: from)?|as (?:of|from|early as)|once|mov(?:e|ing)[- ]in(?: date)? ?:|(?:earliest|first)(?: \\w+){0,8}? (?:is|:)|earliest:?|first (?:possible |free |available )?(?:day|date):?)) (?:about |around |the )?${DAY}|${DAY} (?:(?:is |at )?(?:the )?(?:very )?earliest|onwards?|or later)`, "gi")).filter(({ start }) => !/\b(?:ask|tell|call|write to) (?:them|him|her|every(?:one|body)|the \w+) $/i.test(this.text.slice(0, start)) && !isAway({ start }));
+    const [from] = this.find(new RegExp(`(?:${NOT_BEFORE}|\\b(?:from|after|starting(?: from)?|as (?:of|from|early as)|once|mov(?:e|ing)[- ]in(?: date)? ?:|(?:earliest|first)(?: \\w+){0,8}? (?:is|:)|earliest:?|first (?:possible |free |available )?(?:day|date):?)) (?:about |around |the )?${DAY}|${DAY} (?:(?:is |at )?(?:the )?(?:very )?earliest|onwards?|or later)`, "gi")).filter(({ start }) => !/\b(?:ask|tell|call|write to) (?:them|him|her|every(?:one|body)|the \w+) $/i.test(this.text.slice(0, start)) && !SINCE.test(this.text.slice(0, start)) && !isAway({ start }));
     if (from) this.file("move_from", first(from.hit[1] ?? from.hit[2]), from);
     const put = this.find(new RegExp(NOT_BEFORE, "gi"));
     const until = this.find(new RegExp(`\\b(until|till|by|before|no later than|latest(?: \\w+){0,6}? is|last(?: \\w+){0,6}? (?:is|to)|last (?:possible )?(?:day|date):?|latest:?|(?:ends?|expires?|runs? out|finishes)(?: on| in| at)?) (?:the )?${DAY}|${DAY} (?:(?:is |at )?(?:the )?(?:very )?latest)`, "gi")).find(({ start, end, hit }) => !isAway({ start }) && !put.some((one) => start >= one.start && start < one.end && end > one.start) && !/\b(?:go(?:es|ing)?|went|carr(?:y|ies|ied)|last(?:s|ed)?|drag(?:s|ged)?)(?: on)? $/i.test(this.text.slice(0, start)) && !(/^(?:end|expire|run|finish)/i.test(hit[1] ?? "") && /\b(?:before|after|until|till|once|when|since)\b[^.,;]*$/i.test(this.text.slice(0, start))));

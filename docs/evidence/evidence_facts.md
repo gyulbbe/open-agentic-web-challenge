@@ -141,5 +141,11 @@ Read on 27 December 2026 on legislation.gov.uk, "up to date with all changes kno
 - Section 92(4): "The landlord may not rely on any of the grounds set out in Schedule 3 unless he has, within 42 days of the tenant's application for the consent, served on the tenant a notice specifying the ground and giving particulars of it."
 - So a landlord that refuses has to name the ground and the particulars in writing. Our page says that, and that nobody should move before a landlord has agreed in writing, because the Act does not say that silence is consent.
 
+## 15. Repairs in the next home: PARTLY
+Read on 27 December 2026.
+- Shelter England, "Repairs in your council or housing association home", last updated on 30 November 2026: "Your landlord is responsible for most repairs in your home." Its list has "gas, pipes and boilers", "broken heating systems" and "roof, walls, windows and external doors". https://england.shelter.org.uk/housing_advice/repairs/repairs_and_maintenance_in_council_and_housing_association_homes
+- GOV.UK, "Council housing: Repairs and maintenance": "Your council is responsible for making sure" that, among other things, "the structure of your property is kept in good condition". https://www.gov.uk/council-housing/repairs-and-maintenance
+- NOT CONFIRMED: that somebody who swaps takes the home "as seen". No page that we could open says so in these words. So our page only says that this "may be another matter", and advises to look at the home first and to ask its landlord in writing what it will put right.
+
 ## Not opened / failed
 RAND R-1056 (403); NBER PDFs (403); House Exchange (no DNS); Southwark council report (403); Springer article on private swap platforms in Berlin, 10.1007/s00548-025-01019-y (503); Wiener Wohnen swap leaflet (404).
