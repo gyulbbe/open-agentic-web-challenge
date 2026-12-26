@@ -63,6 +63,27 @@ test("the visitor's model says in English what they wrote, or nobody does", asyn
   assert.equal((await english(new Error("too late")))[0], "", "the answer to the visitor will show what is wrong");
 });
 
+test("a message that fails tells what the provider said, also when the time ran out in its pause", async () => {
+  const failing = async (error, refusal) => {
+    const one = room([]);
+    one.engine.streamTurn = async function* () { yield { type: "turn.failed", error: error.message }; one.refusal = refusal; throw error; };
+    return one.ask("Is it free?").catch((thrown) => thrown);
+  };
+  const [refused, late] = [Object.assign(new Error("reached its limit"), { status: 429 }), new DOMException("90 seconds", "TimeoutError")];
+  assert.equal(await failing(refused, null), refused, "with its status, so the page knows what to offer");
+  assert.equal(await failing(late, refused), refused);
+  assert.equal(await failing(late, null), late);
+});
+
+test("another model of the same provider goes on with the conversation", async () => {
+  globalThis.localStorage = globalThis.sessionStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+  const one = room([]);
+  Object.assign(one, { setup: { key: "k", router: "https://models.example/v1", model: "a:free" }, started: [], start: async (setup) => { one.started.push(setup); one.engine = { history: [] }; } });
+  one.engine.history = [{ role: "user", content: "Hello" }];
+  await one.changeModel("a");
+  assert.deepEqual([one.started, one.engine.history], [[{ key: "k", router: "https://models.example/v1", model: "a" }], [{ role: "user", content: "Hello" }]]);
+});
+
 test("without a line from the page every answer stands as it is", async () => {
   const free = room([{ text: "" }], { note: "" });
   assert.equal((await free.ask("Hello")).text, "");

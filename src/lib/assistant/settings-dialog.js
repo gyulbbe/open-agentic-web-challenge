@@ -12,9 +12,11 @@ import { KeyStore } from "./key-store.js";
 const parse = (text) => { try { return new URL(text); } catch { return null; } };
 
 export class SettingsDialog {
-  constructor(room, { siteName }) {
+  /** `onSaved` hears where the messages go from now on. */
+  constructor(room, { siteName, onSaved = () => {} }) {
     this.room = room;
     this.siteName = siteName;
+    this.onSaved = onSaved;
   }
 
   open() {
@@ -64,6 +66,7 @@ export class SettingsDialog {
         // Local servers want some key in the header, although they do not check it.
         await this.room.useOwnModel({ ...wanted, key: wanted.key || "local" });
         this.dialog.close();
+        this.onSaved(this.room.connection);
       } catch (error) { tell(String(error.message || error), "warn"); }
     };
     this.dialog = h("dialog", { class: "sheet max-w-xl", "aria-labelledby": "settings-title" },
@@ -75,7 +78,7 @@ export class SettingsDialog {
           ? "The demo voice answers now. It is a script that uses the real tools, so you can try everything without a key. To talk freely, bring a model."
           : "Your own model answers now."),
         h("div", { class: "grid sm:grid-cols-2 gap-3" },
-          connect("OpenRouter", "Has free models. No key to paste.", () => { KeyStore.choose(keep.checked); OpenRouterConnect.connect(this.siteName, tell); }),
+          connect("OpenRouter", "No key to paste. Free but often busy, or about 2 cents a visit.", () => { KeyStore.choose(keep.checked); OpenRouterConnect.connect(this.siteName, tell); }),
           connect("Otari", "By Mozilla.ai. No key to paste.", () => otari("us"))),
         h("p", { class: "text-sm" }, "Is your Otari account in the EU? ", h("span", { class: "whitespace-nowrap" }, h("button", { type: "button", class: "link", onclick: () => otari("eu") }, "Connect there"), ".")),
         label("Or paste a key", keyField),

@@ -9,6 +9,7 @@ import { setActionWindowPrompt } from "../../runtime/action-transport.js";
 import { DemoVoice } from "./demo-voice.js";
 import { KeyStore } from "./key-store.js";
 import { withNote } from "./page-note.js";
+import { Patience } from "./provider.js";
 import { forgive } from "./small-models.js";
 import { Visits } from "./visits.js";
 
@@ -52,9 +53,13 @@ export class EngineRoom extends EventTarget {
     const signedIn = (await OpenRouterConnect.finish()) || (await OtariConnect.finish());
     if (signedIn?.status === "connected") KeyStore.settle();
     await this.start(KeyStore.load());
-    if (signedIn?.status !== "connected") return signedIn;
+    return signedIn?.status === "connected" ? { ...signedIn, message: `Connected. ${this.connection}` } : signedIn;
+  }
+
+  /** Where the visitor's messages go now, and what becomes of the key. */
+  get connection() {
     const { router, model } = this.setup;
-    return { ...signedIn, message: `Connected. Your messages now go to ${new URL(router).host}, to the model ${model}. The key ${KeyStore.isKept ? "stays in this browser until you forget it" : "is gone when you close this tab"}. You can change that under AI model settings.` };
+    return `Your messages now go to ${new URL(router).host}, to the model ${model}. The key ${KeyStore.isKept ? "stays in this browser until you forget it" : "is gone when you close this tab"}. You can change that under AI model settings.`;
   }
 
   async start({ key = "", router = "", model = "" } = {}) {
@@ -69,6 +74,17 @@ export class EngineRoom extends EventTarget {
     engine.onActionConfirm = (items) => this.dialogs.confirm(items);
     setActionWindowPrompt((request) => this.visits.openWindow(request));
     this.visits.guard(engine);
+    const patience = new Patience((refusal, seconds) => {
+      this.refusal = refusal;
+      this.emit("pause", { host: new URL(router).host, seconds });
+    });
+    // Another site's agents think with the visitor's model too, through a client of their own.
+    const { _compile: compile } = engine;
+    engine._compile = async (...args) => {
+      const compiled = await compile.apply(engine, args);
+      patience.teach(compiled.llm);
+      return compiled;
+    };
     await engine.loadTop();
     // Without a provider's address the runtime would send a key to one of its own choice.
     if (key && engine.userRouter.baseUrl !== router.replace(/\/$/, "")) throw new Error("That address does not belong to a provider of models. Your key was not sent anywhere.");
@@ -96,6 +112,13 @@ export class EngineRoom extends EventTarget {
     KeyStore.save({ key, router, model }, keep);
   }
 
+  /** Another model from the same provider, with the same key. The conversation goes on. */
+  async changeModel(model) {
+    const { history } = this.engine;
+    await this.useOwnModel({ ...this.setup, model, keep: KeyStore.isKept });
+    this.engine.history = history;
+  }
+
   /** Go back to the script and forget the key, in this tab and in this browser. */
   async useDemo() {
     KeyStore.forget();
@@ -114,6 +137,7 @@ export class EngineRoom extends EventTarget {
     this.visits.forget();
     this.isBusy = true;
     this.steered = false;
+    this.refusal = null;
     this.emit("busy");
     try {
       const note = await this.note(text);
@@ -172,8 +196,10 @@ export class EngineRoom extends EventTarget {
         onEvent(event);
         this.emit("event", event);
         if (event.type === "turn.completed") ({ result } = event);
-        if (event.type === "turn.failed") throw new Error(event.error?.message || event.error || "The assistant stopped.");
       }
+    } catch (error) {
+      // When the time ran out in a pause that the provider asked for, the visitor should read that.
+      throw error.name === "TimeoutError" && this.refusal ? this.refusal : error;
     } finally {
       // The page's line was true for this message only, so the history keeps none of it.
       for (const one of this.engine.history) if (one.content === words) one.content = text;

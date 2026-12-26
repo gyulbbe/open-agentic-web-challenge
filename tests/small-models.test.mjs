@@ -69,13 +69,6 @@ test("a call that needs another one's answer waits for the next step", () => {
   assert.equal(kept(), "");
 });
 
-test("a server error is tried once more, a refused key is not", async () => {
-  const failed = (status) => Object.assign(new Error("no"), { status });
-  assert.equal((await scripted(failed(500), words("hello")).chat({ messages: [] })).content, "hello");
-  await assert.rejects(scripted(failed(500), failed(500)).chat({ messages: [] }));
-  await assert.rejects(scripted(failed(401), words("hello")).chat({ messages: [] }));
-});
-
 test("a fresh job is seen without the ones before it", async () => {
   const note = (text, more) => JSON.stringify({ action: "file_note", result: { ok: true, note: text, ...more } });
   const did = (id, name) => ({ role: "assistant", content: null, tool_calls: [{ id, type: "function", function: { name, arguments: "{}" } }] });

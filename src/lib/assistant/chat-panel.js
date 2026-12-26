@@ -2,6 +2,8 @@
 // agents are doing right now.
 
 import { h } from "../dom.js";
+import { count } from "../numbers.js";
+import { paidOne } from "./provider.js";
 import { words } from "./words.js";
 
 export class ChatPanel {
@@ -19,6 +21,9 @@ export class ChatPanel {
     this.language = language;
     this.knows = knows;
     this.name = name;
+    this.onSettings = onSettings;
+    /** The message that got no answer, because the visitor's provider refused or broke off. */
+    this.unanswered = "";
     this.log = h("div", { class: "chat-log", role: "log", "aria-live": "polite", "aria-label": `Conversation with ${name}`, tabindex: "0" });
     this.status = h("p", { class: "min-h-6 text-sm text-soft flex items-center gap-2", role: "status" });
     this.hints = h("div", { class: "flex flex-wrap gap-2" });
@@ -40,9 +45,15 @@ export class ChatPanel {
     });
     new ResizeObserver(() => { if (!this.reading && this.log.childElementCount > 1) this.toEnd(); }).observe(this.log);
     const hello = this.add("them", greeting(true));
-    room.addEventListener("ready", () => { this.showVoice(); if (this.log.childElementCount === 1) hello.replaceChildren(...words(greeting(room.isDemo), knows)); });
+    room.addEventListener("ready", () => {
+      this.showVoice();
+      if (this.log.childElementCount === 1) hello.replaceChildren(...words(greeting(room.isDemo), knows));
+      // With another model there are other ways on.
+      if (this.ways?.isConnected) this.offer(this.ways.parentElement);
+    });
     room.addEventListener("busy", () => this.setBusy(true));
     room.addEventListener("idle", () => this.setBusy(false));
+    room.addEventListener("pause", ({ detail: { host, seconds } }) => this.setStatus(seconds ? `${host} is busy. The agents go on in ${count(seconds, "second")}.` : "The agents go on"));
   }
 
   showVoice() {
@@ -101,6 +112,40 @@ export class ChatPanel {
     return bubble;
   }
 
+  /** Say how a sign-in at a provider went, or where the messages go now. After a sign-in the page is a new one, and begins at its top. */
+  connected(message) {
+    this.offer(this.add("note", message));
+    this.log.parentElement.scrollIntoView({ block: "nearest" });
+  }
+
+  /**
+   * Show under a note what somebody can do about their model, as buttons. They go with the
+   * next answer, because by then they would mean something else.
+   */
+  offer(note) {
+    const { room, unanswered: text } = this;
+    const paid = paidOne(room.setup);
+    const again = async () => { if (text) await this.answer(text); };
+    const ways = [
+      paid && ["Use the paid one", async () => { await room.changeModel(paid.name); this.add("note", `Your messages now go to the model ${paid.name}.`); await again(); }],
+      text && ["Try again", again],
+      text && !room.isDemo && ["Forget the key, and use the demo voice", async () => { await room.useDemo(); await again(); }],
+      text && !room.isDemo && this.onSettings && ["AI model settings", this.onSettings],
+    ].filter(Boolean);
+    this.dropWays();
+    if (!ways.length) return;
+    this.ways = h("div", { class: "mt-2 space-y-2" }, paid ? h("p", {}, paid.why) : null,
+      h("div", { class: "flex flex-wrap gap-2" }, ways.map(([label, go]) => h("button", { type: "button", class: "chip", onclick: () => go() }, label))));
+    note.append(this.ways);
+    this.toEnd();
+  }
+
+  dropWays() {
+    // A button that goes would take the keyboard's place on the page with it.
+    if (this.ways?.contains(document.activeElement)) this.focus();
+    this.ways?.remove();
+  }
+
   /**
    * Send one message. While the agents work, it reaches them as an addition.
    *
@@ -125,6 +170,13 @@ export class ChatPanel {
       this.toEnd();
       return null;
     }
+    return this.answer(text);
+  }
+
+  /** Get the answer to a message that stands in the conversation. */
+  async answer(text) {
+    this.unanswered = "";
+    this.dropWays();
     const bubble = this.add("them", "");
     this.coming = bubble;
     bubble.hidden = true;
@@ -153,7 +205,8 @@ export class ChatPanel {
       return result;
     } catch (error) {
       bubble.remove();
-      this.add("note", ChatPanel.explain(error));
+      const note = this.add("note", ChatPanel.explain(error));
+      if (!this.room.isDemo) { this.unanswered = text; this.offer(note); }
       this.onError?.(error);
       return null;
     } finally {

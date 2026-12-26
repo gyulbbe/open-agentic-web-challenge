@@ -134,7 +134,7 @@ class DeskPage {
     const panel = h("section", { class: "panel flex h-[36rem] flex-col gap-3 p-4", "aria-labelledby": "ask-title" }, h("h2", { id: "ask-title", class: "font-display text-2xl" }, `Ask ${short}`));
     const dialogs = new Dialogs();
     const room = new EngineRoom({ base: new URL("./", document.baseURI).href, dialogs, roles: [deskRole(this.about.areas)], note: deskLine });
-    const settings = new SettingsDialog(room, { siteName: name });
+    const settings = new SettingsDialog(room, { siteName: name, onSaved: (message) => chat.connected(message) });
     const chat = new ChatPanel(panel, {
       room, name,
       greeting: () => `Hello, this is the desk's assistant. I can look for homes on our list, explain our rules, and tell you whether a household would bend on something.`,
@@ -143,7 +143,7 @@ class DeskPage {
       onSettings: () => settings.open(),
     });
     room.addEventListener("ready", () => { this.queries ||= chat.suggest(room.engine.top.network.config.metadata.sample_queries.slice(0, 3)); });
-    room.open().catch((error) => chat.add("note", `The assistant could not start: ${error.message} The list and the rules work without it.`));
+    room.open().then((connect) => connect?.message && chat.connected(connect.message)).catch((error) => chat.add("note", `The assistant could not start: ${error.message} The list and the rules work without it.`));
     return panel;
   }
 

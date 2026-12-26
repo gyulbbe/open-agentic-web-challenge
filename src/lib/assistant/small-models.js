@@ -158,8 +158,6 @@ const isNobody = ({ content, toolCalls, finishReason, usage, model }) => !conten
  * - a call that needs the answer of another one in the same step waits for the next step;
  * - an answer that goes round in circles ends after the first round;
  * - a line break that a model copies out of a tool's JSON, as \n, becomes one again;
- * - after a server error the page asks once more, because a tool call with a bracket too
- *   many makes a local model's own server fail;
  * - an address that answers without any model behind it is an error, and no empty answer;
  * - an agent that answers while its last result still names a job, in "now", is reminded once,
  *   also after a call that did not fit;
@@ -171,10 +169,7 @@ const isNobody = ({ content, toolCalls, finishReason, usage, model }) => !conten
 export function forgive(llm, helpers = new Set()) {
   const chat = llm.chat.bind(llm);
   const ask = async (call) => {
-    const answer = await listen(chat, call).catch((error) => {
-      if (!(error.status >= 500) || call.signal?.aborted) throw error;
-      return listen(chat, call);
-    });
+    const answer = await listen(chat, call);
     if (isNobody(answer)) throw new Error("This address does not answer like a provider of models. Open AI model settings and check it.");
     return answer;
   };

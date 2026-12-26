@@ -59,7 +59,7 @@ class Page {
       return allowed;
     };
     this.room = new EngineRoom({ base: new URL("./", document.baseURI).href, dialogs: this.dialogs, roles: demoRoles((await load("readings.json")).notes, { desks, areas }), note: (text) => this.prepare(text), ownWords: (didSomething) => notebook.ownWords(didSomething), memory: LAST_EXCHANGE, ...parcels(notebook) });
-    this.settings = new SettingsDialog(this.room, { siteName: "Round the Houses" });
+    this.settings = new SettingsDialog(this.room, { siteName: "Round the Houses", onSaved: (message) => this.chat.connected(message) });
     at("#settings").addEventListener("click", () => this.settings.open());
     this.chat = new ChatPanel(at("#chat"), {
       room: this.room,
@@ -93,7 +93,7 @@ class Page {
     this.draw();
     try {
       const connect = await this.room.open();
-      if (connect?.message) this.chat.add("note", connect.message);
+      if (connect?.message) this.chat.connected(connect.message);
     } catch (error) {
       this.chat.add("note", `The assistant could not start: ${error.message} You can still do every step with the buttons.`);
     }
