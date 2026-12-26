@@ -153,6 +153,8 @@ class Visit {
   }
 }
 
+/** What the noticeboard's own list says of every home. A note may say it once more. */
+const LISTED = ["home_beds", "home_area", "want_beds_min", "want_beds_max"];
 /** Lines of the card that the page fills in by itself. */
 const UNCOUNTED = ["home_number", "rooms_needed"];
 const plain = (value) => (Array.isArray(value) ? [...value].sort().join(" ") : value === true ? "yes" : value === false ? "no" : String(value));
@@ -273,8 +275,8 @@ const PARTS = {
       }
     }
     const { notes, aside, toldOf } = await visit.state();
-    for (const { id, facts } of board) mark(id, notes[id] || {}, Object.fromEntries(facts), sheet, toldOf[id]);
-    return { line: `${total(sheet)}, ${Object.keys(notes).length} of ${board.length} notes filed, set aside: ${aside.join(" ") || "none"}${aside.join() === risky.join() ? ", as it should be" : `, and it should be ${risky.join(" ")}`}, seen by the model itself: ${[...seen].join(" ") || "none"}${besides(sheet)}`, seconds: sheet.seconds / board.length };
+    for (const { id, facts } of board) mark(id, notes[id] || {}, Object.fromEntries(facts), sheet, aside.includes(id) ? [] : toldOf[id]?.filter(([field]) => !LISTED.includes(field)));
+    return { line: `${total(sheet)}, ${Object.keys(notes).length} of ${board.length} notes filed, set aside: ${aside.join(" ") || "none"}${aside.join() === risky.join() ? ", as it should be" : `, and it should be ${risky.join(" ")}`}, seen by the model itself: ${[...seen].join(" ") || "none"}, ${sheet.madeUp} more that the key does not have`, seconds: sheet.seconds / board.length };
   },
 
   questions: (browser) => ask(browser, questions, true),

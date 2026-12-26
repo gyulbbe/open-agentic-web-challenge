@@ -1,8 +1,8 @@
 // What a small model once filed for messages that nobody here had seen. This files the same
 // answers again: once at its word, and once through the checks of the page as they are today.
-// Neither a model nor a key is needed. The checks were improved with these messages later, so
-// the second number shows what they catch, and not how well they do on new ones. The blind
-// results stand in docs/MODELS.md.
+// Neither a model nor a key is needed. The checks were improved with the messages of rounds 1 to
+// 5 later, so there the second number shows what they catch, and not how well they do on new
+// ones. The blind results stand in docs/MODELS.md.
 
 import { readFileSync } from "node:fs";
 import { FIELDS, parseValue, readField } from "../../src/lib/swap-card.js";
@@ -81,6 +81,6 @@ async function play(Card, { round, people, talks }) {
 /** Both ways for all rounds, one after the other. */
 export async function replay() {
   const all = [];
-  for (const round of rounds) all.push({ round: round.round, page: round.page, believed: await play(Believer, round), checked: await play(Page, round) });
+  for (const round of rounds) all.push({ round: round.round, page: round.page, cards: round.people.length + round.talks.length, believed: await play(Believer, round), checked: await play(Page, round) });
   return all;
 }

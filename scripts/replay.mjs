@@ -10,6 +10,6 @@ const all = await replay();
 const row = (name, { right, wrong, missed, nobodySaid }) => ({ "": name, "facts right": `${right} of ${right + wrong + missed}`, wrong, missed, "nobody said it": nobodySaid });
 const sum = (way) => all.map((one) => one[way]).reduce((left, one) => Object.fromEntries(["right", "wrong", "missed", "nobodySaid"].map((key) => [key, (left[key] ?? 0) + one[key]])), {});
 
-console.log(`What ${model} filed for 150 people in ${all.length} rounds of messages that it and we had not seen:`);
+console.log(`What ${model} filed for ${all.reduce((sum, { cards }) => sum + cards, 0)} people in ${all.length} rounds of messages that it and we had not seen:`);
 console.table([...all.flatMap(({ round, believed, checked }) => [row(`round ${round}, at its word`, believed), row(`round ${round}, after our checks`, checked)]), row("all, at its word", sum("believed")), row("all, after our checks", sum("checked"))].map(({ "": name, ...rest }) => ({ cards: name, ...rest })));
-console.log("The checks were improved with these messages later. What the page made of each round on the first run stands in docs/MODELS.md.");
+console.log("The checks were improved with the messages of rounds 1 to 5 later. What the page made of each round on the first run stands in docs/MODELS.md.");

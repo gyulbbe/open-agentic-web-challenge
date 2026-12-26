@@ -11,6 +11,9 @@ noticeboard too, asks one polite question where a ring almost closes, collects e
 ring to your landlord.
 
 - **Try it:** <https://gyulbbe.github.io/open-agentic-web-challenge/> (no account, no key)
+- **Checked after every change:** [the challenge's conformance check](https://github.com/gyulbbe/open-agentic-web-challenge/actions/workflows/official-check.yml)
+  on all five live sites, and once a day until the judging ends. With the script as the voice, the whole story in Chrome, Firefox and
+  WebKit, the engine of Safari
 - Built for the [Open Agentic Web Challenge](https://cognizant-agenticweb.devpost.com/) on the open source
   [agentic-web runtime](https://github.com/cognizant-ai-labs/agentic-web)
 
@@ -60,7 +63,8 @@ demo come out of this kit. What comes out is a complete agentic site: it passes 
 **In the browser:** [Make a desk](https://gyulbbe.github.io/open-agentic-web-challenge/make-a-desk.html). Open a CSV file and press a button. The sheet that you
 have already will do: the page knows the usual column names, and says which columns stay out. The desk runs at once, in your own browser: put its door on
 the ring road and see which rings it opens. With the example, a fifth landlord with four homes, Maya gets a
-ring that the four lists alone do not have. Then download the desk as a ZIP file for any web host. Nothing is uploaded.
+ring that the four lists alone do not have. Then download the desk as a ZIP file for any web host. Nothing is uploaded. A desk may hold up to
+2,000 homes.
 
 **On the command line:**
 
@@ -92,11 +96,13 @@ Each of these can be used without the rest. The two libraries need no packages, 
 | --- | --- |
 | [The swap desk kit](#for-landlords-councils-and-tenants-groups-the-swap-desk-kit) | Turns a spreadsheet of homes into an agentic website, in the browser or with one command |
 | [The swap card](docs/SWAP_CARD.md) | A small open format: one home, one household's needs, no names, and nothing assumed that nobody said |
-| [`ring-finder.js`](src/lib/ring-finder.js) | Finds rings of two to five homes, mends a broken one, and says which small change would open one |
+| [`ring-finder.js`](src/lib/ring-finder.js) | Finds rings of two to five homes, mends a broken one, and says which small change would open one. It counts a list of 2,000 homes in a second |
 | [`quotes.js`](src/lib/quotes.js) | "Quote or drop": a fact that an agent files counts only if its words are in the text |
 | [`small-models.js`](src/lib/assistant/small-models.js) | Puts right the usual slips of a small model in the agentic-web runtime |
 | [The gate for visits](src/lib/assistant/visits.js) | Lets words and data out to another site only after the visitor has read them and said yes |
+| [`again.js`](src/lib/again.js) | Gets a page of many small files over the one that its host has just lost. It is one script tag |
 | [The model report](docs/MODELS.md) | Plays a whole story in Chrome with any model, and checks what the agents did |
+| [Messages with answer keys](docs/evidence/unseen/README.md) | 524 tests in 49 languages, written by agents that had never seen our code, and what a 4B model filed for 180 of them |
 
 ## Swap Day
 
@@ -121,6 +127,7 @@ npm test
 | `npm run build:github` | The same for GitHub Pages |
 | `node scripts/build.mjs own` | The same for any other hosts. `SITE_AT` is the main site's address, and `DESKS_AT="https://{desk}.example.org"` gives every desk an address of its own |
 | `npm run report` | Plays Maya's story in Chrome and checks what the agents did. Every push plays it in Firefox and in WebKit, the engine of Safari, too. With `--model` it is [a report card for any model](docs/MODELS.md) |
+| `npm run replay` | Files the recorded answers of the 4B model once more: at its word, and through our checks. Needs no model |
 | `npm run town` | Makes the town again, counts its rings, and proves the best Swap Day plans (needs Python with scipy) |
 
 ## Read more

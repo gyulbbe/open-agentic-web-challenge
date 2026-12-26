@@ -31,11 +31,15 @@ the matching happens there. No landlord learns who is looking, or for what.
 
 **3. Lists travel past the model.** A partner's answer has two parts: a sentence for the agent, and the list
 itself in the runtime's private channel (`sly_data`). The model never sees 154 homes, so a small model can do the
-job, and no stranger's text gets near an agent that can act.
+job, and no stranger's text gets near an agent that can act. One message holds some 400 homes. A longer list stays in the desk's
+[public file](SWAP_CARD.md#a-desks-list), and the page reads it there. It takes up to 2,000 homes from each landlord. In Chrome on our PC the
+search then holds the page up for less than a second.
 
 **4. Quote or drop.** A fact is filed only with the words it came from. [`quotes.js`](../src/lib/quotes.js) looks those
 words up in the note or in the visitor's message. If they are not there, the fact is dropped and the page says so. The
-words also correct the value: *"£428 a month"* cannot become a rent of 482. Answers about the law work the same way: the
+words also correct the value: *"£428 a month"* cannot become a rent of 482. And they have to be about the right thing. A small model likes to file
+*"one flight up"* as one bedroom too, so code knows what people call bedrooms, stairs, lifts, rents and pets in 69 languages
+([`home-words.js`](../src/lib/home-words.js), [`filing.js`](../src/site/js/filing.js)). Answers about the law work the same way: the
 agent picks the country and the topic, and code writes the answer from [records with quotes and links](evidence/). So do
 answers about the page itself. There are 25 of them, from "what is real here?" to "why agents?" ([`about.js`](../src/site/js/about.js)).
 
@@ -92,9 +96,12 @@ What the [minimum specification](https://github.com/cognizant-ai-labs/agentic-we
 | 5. Security and privacy | consent with the exact address and words before each contact, [one gate](#when-another-site-misbehaves) for everything that passes between two sites, notes treated as data, limits on calls and time from the runtime |
 
 `node conformance/check_site.mjs` from the organisers' repository passes for all five addresses. It also passes for a desk fresh from the
-kit, made in the browser from the example spreadsheet and unpacked on another host.
+kit, made in the browser from the example spreadsheet and unpacked on another host. After every publishing, and once a day until the judging ends,
+GitHub asks it again: about the five live sites, and about a new desk made with the command line ([`official-check.yml`](../.github/workflows/official-check.yml),
+[its runs](https://github.com/gyulbbe/open-agentic-web-challenge/actions/workflows/official-check.yml)).
 
-Every push plays Maya's story and the one with a fifth landlord to the end in Chrome, Firefox and WebKit, the engine of Safari
+Every push plays Maya's story and the one with a fifth landlord to the end in Chrome, Firefox and WebKit, the engine of Safari, once with the
+demo voice and once with [a stand-in for a large model](MODELS.md#large-models-have-habits-too)
 ([`pages.yml`](../.github/workflows/pages.yml), [`browsers.yml`](../.github/workflows/browsers.yml)).
 
 ## When a note gives orders
@@ -120,8 +127,9 @@ gate, [`visits.js`](../src/lib/assistant/visits.js):
 - The visitor sees each address, the exact words and what goes along with them. The gate lets out nothing else, whatever an
   agent on either side asks for.
 - Only one thing ever goes along: the signed ring, to the visitor's own landlord, in the visit that hands it in.
-- A desk speaks for itself only. Its list and its answers count for its own homes, whatever name it writes on them. A receipt counts
-  only from the landlord who was just given that ring ([`doors.js`](../src/site/js/doors.js)).
+- A desk speaks for itself only. Its list and its answers count for its own homes, whatever name it writes on them. A list too long for a
+  message is read in the desk's own folder, whatever address the message names. A receipt counts only from the landlord who was just given that
+  ring ([`doors.js`](../src/site/js/doors.js)).
 - A partner's network may think with its own agents and use its own site's actions. One that wants to call a third site
   is not run, because nobody has asked the visitor about that one.
 - A site that does not answer within 20 seconds is left alone. It may open a window only while something is handed to it.
@@ -135,11 +143,26 @@ We played the other side ourselves, with desks that borrow a landlord's name, pa
 receipt, send a broken list, or never answer. [`visits.test.mjs`](../tests/visits.test.mjs) and
 [`notebook.test.mjs`](../tests/notebook.test.mjs) keep what we learned.
 
+## When the host loses a file
+
+The page is a hundred small files, the same ones as in this repository, so anybody can read them in a browser too. But a browser runs none of
+them when a single one is missing, and every host has bad moments. GitHub Pages answered "503" for one of ours when the organisers' check
+opened the page. So the page helps itself:
+
+- [`start.js`](../src/site/js/start.js) asks for all files at once, up to three times for each, and then starts the page. The browser no
+  longer finds them one after another. When a host takes 0.2 seconds for each file, the assistant is ready after 1.5 seconds instead of 3.
+- When a part is missing even so, the page loads itself again, up to three times ([`again.js`](../src/lib/again.js)). So do the other
+  pages and every desk.
+- A desk that does not answer is knocked on a second time.
+
+We let our own server lose three of every hundred files and went through Maya's story ten times. Every time it ended with the landlord's receipt.
+[`bad-moments.test.mjs`](../tests/bad-moments.test.mjs) keeps this.
+
 ## What leaves the page
 
 | When | To | What |
 | --- | --- | --- |
-| Knocking | each desk the visitor ticks | "Please share your swap list." |
+| Knocking | each desk the visitor ticks | "Please share your swap list." If the list is too long for a message, also a request for the desk's public file |
 | Asking | one desk | one question about one household, by home number. When it is about the visitor's home, the question describes that home: bedrooms, stairs, area, rent, pets |
 | Handing in | the visitor's own landlord | the signed ring: home numbers, what each home is like, dates, signatures. No names |
 | Adding a landlord | that landlord's site | a request for its public file. Nothing about the visitor |
@@ -169,10 +192,18 @@ file, like the list itself. A landlord who wants to keep them private needs a se
 `agent-manifest.json` names a demo voice as the default model. It is a script that answers inside the page, in the same
 streaming format as a provider ([`demo-voice.js`](../src/lib/assistant/demo-voice.js)). The network, the tools, the
 questions to the visitor and the calls to the other sites are all real. What a model would do is scripted: which tool to call, and
-what a text says. The script finds plain English patterns only, and it cannot read a note. So for the noticeboard's 22 cards it files what
+what a text says.
+
+What visitors write in English it reads in three steps. It brings the text into one spelling, so that "2nd flr", "two bedder" and "£98pw" become
+"2nd floor", "2 bed" and "£98 a week" ([`plain-english.js`](../src/lib/plain-english.js)). It finds every number, area, lift, garden and pet. And it
+gives each one to the home that somebody has or to the next one, by the words around it: "I'm in", "we'd like", "my sister pays"
+([`cues.js`](../src/site/js/cues.js), [`story-reader.js`](../src/site/js/story-reader.js)). What stays unclear it leaves out, and the page asks. From 40
+messages that we had never seen, it got 252 of 266 facts right and 3 wrong ([how we measured](MODELS.md#messages-that-we-had-not-seen)).
+
+It reads no other language, and it cannot read a note. So for the noticeboard's 22 cards it files what
 Qwen3-VL 4B filed in one of our test runs, on 25 December 2026 ([`readings.json`](../src/desks/canal-quarter/readings.json)). Nothing was put right by hand.
-The page checks these facts like those of any model, fills in what a note's own words make plain, and says where they come from. Then 242 of
-251 facts are right, 5 are wrong and 4 are missing, and both scams are noticed.
+The page checks these facts like those of any model, fills in what a note's own words make plain, and says where they come from. Then 243 of
+251 facts are right, 5 are wrong and 3 are missing, 5 more are not in our key, and both scams are noticed.
 
 With a key from any OpenAI-compatible provider, or a model on the visitor's own computer, the same network runs on that
 model. The key goes straight from the browser to the provider whose address stands in the settings, and to nobody else. When the page
