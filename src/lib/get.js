@@ -18,8 +18,11 @@ export async function get(address, options) {
     if (pause) await new Promise((resolve) => { setTimeout(resolve, pause); });
     const response = await fetch(address, options).catch((error) => { why = error; });
     if (response?.ok) return response;
-    if (response) why = new Error(`${String(address).split("/").at(-1)} answered ${response.status}.`);
-    if (response && isFinal(response)) break;
+    if (!response) continue;
+    why = new Error(`${String(address).split("/").at(-1)} answered ${response.status}.`);
+    // Nobody reads the host's excuse. Left lying there, it would keep the line busy.
+    response.body?.cancel().catch(() => {});
+    if (isFinal(response)) break;
   }
   throw why;
 }

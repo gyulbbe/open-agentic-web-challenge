@@ -9,7 +9,7 @@ import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import path from "node:path";
 import { buildCss } from "./css.mjs";
-import { ROOT, copyFiles, deskFiles, modulesOf, siteFiles } from "./shared-files.mjs";
+import { ROOT, copyFiles, deskFiles, neededBy, siteFiles } from "./shared-files.mjs";
 import { DESKS, TARGETS, folderOf } from "./targets.mjs";
 import { FILLED, makeDesk } from "../src/desk-kit/make-desk.js";
 import { networkFiles } from "../src/desk-kit/network-files.js";
@@ -19,6 +19,14 @@ import { parseExternalAgent } from "../vendor/agentic-web/runtime/kernel.js";
 import { safeName } from "../vendor/agentic-web/runtime/runner.js";
 
 const VENDOR = path.join(ROOT, "vendor/agentic-web");
+const NETWORK = "round_the_houses";
+/** The pages of the main site, each with what it reads at once besides the modules that it imports. */
+const PAGES = {
+  "js/main.js": ["site-actions.js", ...["desks", "cast", "swap-law", "readings", "town-numbers"].map((name) => `data/${name}.json`), "agent-manifest.json", `${NETWORK}.network.json`, "links.json"],
+  "js/ring-page.js": [],
+  "js/swap-day.js": ["data/town.json", "data/swap-day-best.json"],
+  "js/make-a-desk.js": [],
+};
 const runtime = { parseHocon, AgentNetwork, validateNetwork };
 const read = (file) => readFile(path.join(ROOT, file), "utf8").then((text) => text.replace(/\r\n/g, "\n"));
 const readJson = async (file) => JSON.parse(await read(file));
@@ -65,7 +73,7 @@ class Build {
 
   async site() {
     const folder = path.join(this.out, folderOf(this.target, "site"));
-    const network = "round_the_houses";
+    const network = NETWORK;
     const words = { site: this.places.site, origins: [...new Set(Object.values(this.places.desks).map((url) => new URL(url).origin))].map((origin) => `"${origin}"`).join(", ") };
     for (const name of DESKS) {
       const { key } = this.abouts[name];
@@ -89,9 +97,8 @@ class Build {
     await cp(path.join(ROOT, "src/site"), folder, { recursive: true, filter: (file) => !/network\.hocon$|agent-manifest\.json$/.test(file) });
     await this.kitFiles(folder);
     await Build.write(folder, files.set("style.css", this.css));
-    // What js/start.js brings in: the page's modules, those of its agents' actions, and the data that they read at once.
-    const data = ["desks", "cast", "swap-law", "readings", "town-numbers"].map((name) => `data/${name}.json`);
-    await Build.write(folder, new Map([["js/start.json", JSON.stringify([...await modulesOf(folder, "js/main.js", "site-actions.js"), ...data, "agent-manifest.json", `${network}.network.json`, "links.json"])]]));
+    const needed = await Promise.all(Object.entries(PAGES).map(async ([page, others]) => [page, await neededBy(page, others, (name) => path.join(folder, name))]));
+    await Build.write(folder, new Map([["start.json", JSON.stringify(Object.fromEntries(needed))]]));
     return { folder, network };
   }
 

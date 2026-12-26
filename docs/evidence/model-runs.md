@@ -6,9 +6,18 @@ temperature 1.
 A cell says how many were right out of how many, the way `npm run report` counts them. "Wrong" is a fact with a wrong value. The
 others that are missing were left out. An empty cell was not part of that run, or the run was stopped before it.
 
+## `7f147a5`, on 26 December
+
+The page that is online today does the same with a message.
+
+| Run | First messages | Questions | At a landlord's door | Notes | Story | Fifth landlord |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 21/21 | 15/15 | 16/16 |  | 7/7, 58 s | 5/5, 22 s |
+| 2 |  |  |  | 242/251, 2 wrong |  |  |
+
 ## `d814358`, on 26 December
 
-The page that is online has one more rule: the words of a rent are no demand for money. Run 21 in the next table shows why.
+This page and the next one read, ask and answer like the one above. That one only has a rule more: the words of a rent are no demand for money. Run 21 in the next table shows why.
 
 | Run | First messages | Questions | At a landlord's door | Cards | Talks | Notes | Story | Fifth landlord |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -21,7 +30,7 @@ The page that is online has one more rule: the words of a rent are no demand for
 
 ## `9412894`, on 26 December
 
-This page reads, asks and answers like the one above. It only could not take lists of more than 400 homes, or get over a file that the host had lost.
+This page could not take lists of more than 400 homes, or get over a file that the host had lost.
 
 | Run | First messages | In 19 languages | Questions | At a landlord's door | Cards | Talks | Notes | Story | Fifth landlord |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

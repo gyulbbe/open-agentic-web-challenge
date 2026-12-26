@@ -17,7 +17,9 @@
     <link rel="stylesheet" href="style.css">
     <script src="lib/again.js"></script>
     <script type="module" src="js/theme.js"></script>
-    <script type="module" src="js/ring-page.js"></script>
+    <link rel="modulepreload" href="lib/get.js">
+    <link rel="preload" href="start.json" as="fetch" crossorigin>
+    <script type="module" src="lib/start.js" data-page="js/ring-page.js"></script>
   </head>
   <body>
     <header class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-3 px-4 py-5 sm:px-6 print:hidden">

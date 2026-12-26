@@ -62,6 +62,7 @@ class Page {
     this.room = new EngineRoom({ base: new URL("./", document.baseURI).href, dialogs: this.dialogs, roles: demoRoles((await load("readings.json")).notes, { desks, areas }), note: (text) => this.prepare(text), ownWords: (didSomething) => notebook.ownWords(didSomething), memory: LAST_EXCHANGE, ...parcels(notebook) });
     this.settings = new SettingsDialog(this.room, { siteName: "Round the Houses", onSaved: (message) => this.chat.connected(message) });
     at("#settings").addEventListener("click", () => this.settings.open());
+    at("#settings").disabled = false;
     this.chat = new ChatPanel(at("#chat"), {
       room: this.room,
       name: "the assistant",

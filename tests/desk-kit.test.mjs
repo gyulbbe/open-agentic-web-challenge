@@ -13,6 +13,7 @@ import { aboutProblems, FILLED, makeDesk } from "../src/desk-kit/make-desk.js";
 import { checkLink, letter, wayOf } from "../src/desk-kit/template/bridge/delivery.js";
 import { Desk } from "../src/desk-kit/template/desk-data.js";
 import { makeSigner, moveTerms, signYes, unpackLink } from "../src/lib/ring-terms.js";
+import { deskFiles, neededBy } from "../scripts/shared-files.mjs";
 import { AgentNetwork, parseHocon, validateNetwork } from "../vendor/agentic-web/runtime/index.js";
 
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
@@ -167,6 +168,15 @@ test("a desk is a valid agent network that shares only what it says", () => {
   assert.deepEqual(manifest.allowed_peers, []);
   assert.ok(files.has(".well-known/harbour-row.json"));
   for (const [name, text] of files) assert.doesNotMatch(text, /<<|>>/, `${name} has an empty place`);
+});
+
+test("a desk asks at once for every file that it needs, and for no other", async () => {
+  const { files } = makeDesk({ about, homes, flex, template, bridgePage, runtime });
+  const copied = new Map((await deskFiles()).map(([from, to]) => [to, from]));
+  const names = JSON.parse(files.get("start.json"))["desk-page.js"];
+  const data = names.filter((name) => name.endsWith(".json"));
+  assert.deepEqual(names, await neededBy("desk-page.js", ["site-actions.js", ...data], (name) => copied.get(name)));
+  assert.deepEqual(names.filter((name) => !copied.has(name) && !files.has(name)), []);
 });
 
 test("a desk that takes in no rings does not offer it", () => {

@@ -7,7 +7,7 @@ import { cardProblems, RESERVED } from "../lib/swap-card.js";
 import { fillText, networkFiles } from "./network-files.js";
 
 /** Template files that hold <<placeholders>>. All the others are copied as they are. */
-export const FILLED = ["index.html", "icon.svg", "network.hocon", "agent-manifest.json"];
+export const FILLED = ["index.html", "icon.svg", "network.hocon", "agent-manifest.json", "start.json"];
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ADDRESS = /^https:\/\/|^http:\/\/(?:localhost|127\.0\.0\.1)[:/]/;
@@ -95,6 +95,7 @@ export function makeDesk({ about, homes, flex = {}, ringCallers = [], webring = 
   });
   files.set("index.html", fillText(template["index.html"], words, { html: true }));
   files.set("icon.svg", fillText(template["icon.svg"], words, { html: true }));
+  files.set("start.json", fillText(template["start.json"], words));
   files.set("desk.json", `${JSON.stringify({ ...about, ringCallers, webring }, null, 2)}\n`);
   files.set("homes.json", `[\n${homes.map((card) => `  ${JSON.stringify(card)}`).join(",\n")}\n]\n`);
   // A landlord whose own system answers does not want the answers to lie in a public file.

@@ -15,7 +15,9 @@
     <link rel="stylesheet" href="style.css">
     <script src="lib/again.js"></script>
     <script type="module" src="js/theme.js"></script>
-    <script type="module" src="js/swap-day.js"></script>
+    <link rel="modulepreload" href="lib/get.js">
+    <link rel="preload" href="start.json" as="fetch" crossorigin>
+    <script type="module" src="lib/start.js" data-page="js/swap-day.js"></script>
   </head>
   <body>
     <p class="bg-ink px-4 py-1.5 text-center text-sm text-panel">Saltmere and its 152 households are made up. The arithmetic runs live in your browser.</p>

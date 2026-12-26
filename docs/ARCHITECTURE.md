@@ -147,16 +147,16 @@ receipt, send a broken list, or never answer. [`visits.test.mjs`](../tests/visit
 
 The page is a hundred small files, the same ones as in this repository, so anybody can read them in a browser too. But a browser runs none of
 them when a single one is missing, and every host has bad moments. GitHub Pages answered "503" for one of ours when the organisers' check
-opened the page. So the page helps itself:
+opened the page. So all our pages, and every desk that the kit makes, help themselves:
 
-- [`start.js`](../src/site/js/start.js) asks for all files at once, up to three times for each, and then starts the page. The browser no
-  longer finds them one after another. When a host takes 0.2 seconds for each file, the assistant is ready after 1.5 seconds instead of 3.
-- When a part is missing even so, the page loads itself again, up to three times ([`again.js`](../src/lib/again.js)). So do the other
-  pages and every desk.
+- [`start.js`](../src/lib/start.js) asks for all files at once, up to three times for each, and then starts the page. The browser no
+  longer finds them one after another. When a host takes 0.2 seconds for each file, the assistant is ready after 1.5 seconds instead of 3,
+  and a desk shows its homes after 1.1 instead of 2.1.
+- When a part is missing even so, the page loads itself again, up to three times ([`again.js`](../src/lib/again.js)).
 - A desk that does not answer is knocked on a second time.
 
-We let our own server lose three of every hundred files and went through Maya's story ten times. Every time it ended with the landlord's receipt.
-[`bad-moments.test.mjs`](../tests/bad-moments.test.mjs) keeps this.
+We let our own server lose three of every hundred files. Maya's story, played ten times, ended with the landlord's receipt every time. A desk,
+opened thirty times, always came up, and had to load itself again once. [`bad-moments.test.mjs`](../tests/bad-moments.test.mjs) keeps this.
 
 ## What leaves the page
 

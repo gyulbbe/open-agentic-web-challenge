@@ -57,8 +57,15 @@ async function withImports(entries, lies) {
   return [...seen];
 }
 
-/** Every module that a page in a built site needs. */
-export const modulesOf = (folder, ...entries) => withImports(entries, (name) => !UNUSED.test(name) && path.join(folder, name));
+/**
+ * What lib/start.js brings in for a page, as start.json lists it: all modules that it imports,
+ * those of the `others` that it loads later on, and the data among them as they are.
+ */
+export async function neededBy(page, others, lies) {
+  const isModule = (name) => name.endsWith(".js");
+  const modules = await withImports([page, ...others.filter(isModule)], (name) => !UNUSED.test(name) && lies(name));
+  return [...modules.sort(), ...others.filter((name) => !isModule(name))];
+}
 
 /**
  * Files as [from, to] pairs: `from` is a full path, `to` lies in the site's folder.
@@ -66,8 +73,8 @@ export const modulesOf = (folder, ...entries) => withImports(entries, (name) => 
  */
 export async function deskFiles() {
   const own = (await allFiles(path.join(ROOT, TEMPLATE))).map((file) => [file, path.relative(path.join(ROOT, TEMPLATE), file).replaceAll("\\", "/")]).filter(([, name]) => !FILLED.includes(name));
-  // No module imports again.js. The page itself starts it.
-  const modules = await withImports([...own.map(([, name]) => name).filter((name) => name.endsWith(".js")), "lib/again.js"], (name) => !name.startsWith("runtime/") && path.join(ROOT, name.startsWith("lib/") ? "src" : TEMPLATE, name));
+  // No module imports these two. The page itself starts them.
+  const modules = await withImports([...own.map(([, name]) => name).filter((name) => name.endsWith(".js")), "lib/again.js", "lib/start.js"], (name) => !name.startsWith("runtime/") && path.join(ROOT, name.startsWith("lib/") ? "src" : TEMPLATE, name));
   return [...own, ...modules.filter((name) => name.startsWith("lib/")).sort().map((name) => [path.join(ROOT, "src", name), name]), ...await commonFiles()];
 }
 

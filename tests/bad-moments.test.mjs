@@ -33,6 +33,15 @@ test("after three times it says which file is missing, and why", async (t) => {
   assert.equal(asked.length, 3);
 });
 
+test("the excuse of a busy host does not keep the line busy", async (t) => {
+  const busy = new Response("Too many visitors", { status: 503 });
+  const answers = [busy, new Response("{}")];
+  t.mock.method(globalThis, "fetch", async () => answers.shift());
+  t.mock.method(globalThis, "setTimeout", (go) => { queueMicrotask(go); return 0; });
+  await getJson("https://homes.example/one/homes.json");
+  assert.equal(busy.bodyUsed, true);
+});
+
 test("a file that is not there is asked for once", async (t) => {
   const asked = host(t, 404);
   await assert.rejects(get("https://homes.example/desk.json"), /desk\.json answered 404/);

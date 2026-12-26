@@ -9,7 +9,9 @@
     <link rel="icon" href="icon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="style.css">
     <script src="lib/again.js"></script>
-    <script type="module" src="desk-page.js"></script>
+    <link rel="modulepreload" href="lib/get.js">
+    <link rel="preload" href="start.json" as="fetch" crossorigin>
+    <script type="module" src="lib/start.js" data-page="desk-page.js"></script>
   </head>
   <body>
     <a class="sr-only focus:not-sr-only focus:absolute focus:z-10 focus:bg-panel focus:p-3" href="#homes">Skip to the homes</a>

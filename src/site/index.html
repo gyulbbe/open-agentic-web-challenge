@@ -16,8 +16,8 @@
     <script src="lib/again.js"></script>
     <script type="module" src="js/theme.js"></script>
     <link rel="modulepreload" href="lib/get.js">
-    <link rel="preload" href="js/start.json" as="fetch" crossorigin>
-    <script type="module" src="js/start.js"></script>
+    <link rel="preload" href="start.json" as="fetch" crossorigin>
+    <script type="module" src="lib/start.js" data-page="js/main.js"></script>
   </head>
   <body>
     <a class="sr-only focus:not-sr-only focus:absolute focus:z-10 focus:bg-panel focus:p-3" href="#table">Skip to the table</a>
@@ -33,7 +33,7 @@
       </nav>
       <div class="ml-auto flex flex-wrap justify-end gap-2">
         <button type="button" id="theme" class="button-quiet">Night</button>
-        <button type="button" id="settings" class="button-quiet">AI model settings</button>
+        <button type="button" id="settings" class="button-quiet" disabled>AI model settings</button>
       </div>
     </header>
 

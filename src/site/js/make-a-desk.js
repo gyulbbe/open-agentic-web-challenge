@@ -168,3 +168,4 @@ document.querySelector("#file").addEventListener("change", async (event) => {
 });
 fill(document.querySelector("#columns"), Object.entries(ALSO).map(([name, words]) => h("tr", {}, h("th", { scope: "row", class: "py-1 pr-4 text-left align-top font-normal" }, name === "ref" ? "Number of the home" : name === "note" ? "The household's own words" : `${name.startsWith("want_") ? "Next: " : ""}${FIELDS[name].label}`), h("td", { class: "py-1 font-mono text-sm wrap-anywhere" }, [name, ...words.split(" ")].join(", ").replaceAll("_", " ")))));
 check();
+for (const control of form.querySelectorAll("[disabled]")) control.disabled = false;
