@@ -112,3 +112,16 @@ test("“is it free or do I have to pay?” asks one thing", async () => {
   assert.match(text, /^This page costs nothing/);
   assert.doesNotMatch(text, /You also asked/);
 });
+
+test("the button on offer asks nothing besides, whatever its words are", async () => {
+  for (const at of ["card", "lists", "ring", "no", "mended", "signed"]) {
+    const notebook = await upTo[at]();
+    const { message } = await notebook.next();
+    notebook.hear(message);
+    await notebook.stepForAgents(message);
+    assert.deepEqual([notebook.beside, notebook.toEach, notebook.near], ["", null, null], message);
+  }
+  const typed = await upTo.no();
+  assert.match((await ask(typed, "Yes, ask them. What does SB-19 look like?")).text, /./);
+  assert.match(typed.beside, /SB-19/, "a question that the visitor types gets its answer on the sheet");
+});

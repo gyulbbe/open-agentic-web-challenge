@@ -1219,13 +1219,15 @@ export class Notebook extends EventTarget {
     this.heard = said && !this.look && !this.supposes ? readPlainly(said, next.say, this.lastNoted) : [];
     this.before = { offer: next.say, isCard: next.do === "card" };
     if (openIn(next.say).includes("move_from") && anyDay(said)) this.anyDay = true;
-    this.beside = next.call && said && !turnedDown && !landlord && !this.look && !this.supposes ? await this.answerWithYes(said, next.say) : "";
-    this.toEach = turnedDown || landlord || this.look || this.beside || this.supposes ? null : await toEach(said, this.asTable);
+    // The words of the button on offer ask nothing besides: "Ask Saint Brigid's Trust: Would SB-19 take HR-12?"
+    const isButton = written.trim() === next.message;
+    this.beside = next.call && said && !isButton && !turnedDown && !landlord && !this.look && !this.supposes ? await this.answerWithYes(said, next.say) : "";
+    this.toEach = isButton || turnedDown || landlord || this.look || this.beside || this.supposes ? null : await toEach(said, this.asTable);
     // In "Yes! Ask them both. What's the cat called?" only the last sentence asks.
     const [question = said, ...more] = agreesFirst(said, next.say, true) ? sentences(said).filter(asksSomething) : [];
     // "Hang on, my tenancy agreement is upstairs" asks for nothing but a moment.
     const isPlain = plainAnswer(said) !== "" && !asksSomething(said);
-    this.near = this.known && said && !isPlain && !this.look && !this.beside && !this.supposes ? await this.comesNear(more.length ? said : question) : null;
+    this.near = this.known && said && !isButton && !isPlain && !this.look && !this.beside && !this.supposes ? await this.comesNear(more.length ? said : question) : null;
     // The answer to one of two questions gives way to a known question that the whole message surely means.
     if (this.toEach?.isHalf && this.near?.say && !this.near.isOther) this.toEach = null;
     const line = pageLine(message, next, { looks: this.look !== "", supposes: this.supposes !== null, goesAhead: this.beside !== "", isNear: Boolean(this.near?.say), isMeant: Boolean(this.near?.isIt && this.near.say), isOpen: Boolean(this.near?.isOpen), isAnswered: Boolean(this.near && !this.near.isOpen), asksTwo: this.toEach ? (this.toEach.open.length ? "one" : "all") : "", foreign: this.foreign, language: this.language, english: this.english, last: this.lastNoted, turnedDown, goesBack: Boolean(goesBack && turnedDown), namesLandlord: Boolean(landlord && this.justDown), isKnown: (one) => this.isOnCard(one) });
