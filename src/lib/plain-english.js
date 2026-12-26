@@ -93,7 +93,7 @@ const RULES = [
   [new RegExp(`\\b(?!one\\b(?! (?:hundred|thousand)\\b))${NUMBER}(?![\\p{L}\\d_])`, "giu"), (all) => String(countOf(all))],
   [/\b(\d+)[- ]year[- ]olds?\b/gi, "child"], [/\baged? \d+(?:(?:,| and) \d+)*|\b\d+ (?:years?|months?|weeks?)(?: old\b|(?= and\b))/gi, "old"],
   // One word for each thing.
-  word("(?:studio|bed-?sit(?:ter)?)(?:[- ](?:flat|apartment|room))?", "0 bed"), [/(?<=\d) ?-? ?(?:b\/?rs?|bdr?ms?|bhks?|bedders?|bed(?:room(?:ed|s)?|s|ded)?|doubles?|double bedrooms?)\b/gi, " bed"], word("bedrooms?|beds|bdrms?|(?:sleeping|sleep) rooms?|rooms? (?:to sleep in|for sleeping)", "bed"),
+  word("(?:studio|bed-?sit(?:ter)?)(?:[- ](?:flat|apartment|room))?", "0 bed"), [/(?<=\d) ?-? ?(?:b\/?rs?|bdr?ms?|bhks?|bedders?|bed(?:room(?:ed|s)?|s|ded)?|doubles?|double bedrooms?)\b/gi, " bed"], word("bedrooms?|beds|bdrms?|(?:sleeping|sleep) rooms?|rooms? (?:to sleep in|for sleep(?:ing)?)", "bed"),
   [/\b(\d|one) or (?:more|fewer|less) bed\b/gi, (said, n) => `${n.replace(/one/i, "1")} bed or ${said.split(" ")[2]}`],
   [/\bground(?: floor)? ?(?:to|-|or up to) (?:the )?(\d+(?:st|nd|rd|th)) floor\b/gi, (_, which) => `up to ${which} floor`],
   [/\bfloor (\d) (?:or|to|-) (\d)\b/gi, (_, one, other) => `${one} flight or ${other}`], [/\bwith or without(?: an?| the)? lift\b/gi, "lift ok"],

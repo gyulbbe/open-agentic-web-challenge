@@ -7,13 +7,14 @@ import { nowOrNext } from "../lib/now-or-next.js";
 import { PlainEnglish } from "../lib/plain-english.js";
 import { FIELDS, homeNumbersIn, openIn } from "../lib/swap-card.js";
 import { byMonth } from "../lib/rents.js";
-import { asNumber, homeNumberIn } from "./area-names.js";
+import { asNumber, homeNumberIn, PEOPLE } from "./area-names.js";
 import { asksSomething, onlyTheMark } from "./asking.js";
+import { THE_WRITER, withoutOthers } from "./others.js";
 import { blank, Story } from "./story-reader.js";
 
 /** Words that ask for a home. "Tell me about MC-08" does not say where the writer lives. */
 const ASKS_FOR = new RegExp([
-  "\\b(?:tell|show|give) (?:me|us)\\b", "\\babout (?:home |flat )?[A-Z]{1,4}-\\d", "\\b(?:like|liked|love|loved|fancy|prefer|interested in|curious about)\\b(?! to (?:swap|exchange|trade|leave)\\b)", "\\d (?:sounds|looks|seems)\\b", "^\\W*(?:please |(?:can|could|would) you (?:please )?)?ask\\b",
+  "\\b(?:tell|show|give) (?:me|us)\\b", "\\babout (?:home |flat )?[A-Z]{1,4}-\\d", "\\b(?:like|liked|love|loved|fancy|prefer|interested in|curious about)\\b(?! to (?:swap|exchange|trade|leave)\\b)", "\\d (?:sounds|looks|seems)\\b", "\\b(?:visit(?:ing)?|view(?:ing)?|inspect|see(?:ing)?|look(?:ing)? (?:at|round|around)|mov(?:e|ing) (?:in ?)?to|swap(?:ping)? (?:with|for)|get|want|take|choose|pick|offered?|new home,?|future home,?) (?:home |flat |the |your )?[A-Z]{1,4}-\\d", "^\\W*(?:please |(?:can|could|would) you (?:please )?)?ask\\b",
   "(?<!\\p{L})(?:zeig|erzähl|muéstr|enséñ|cuént|montrez|mostr|pokaż|powiedz|vertel)\\p{L}*", "(?<!\\p{L})(?:sag|sagen|montre|dime|dimmi|dis-moi|dites-moi|diga-me|toon|laat)(?!\\p{L})",
 ].join("|"), "iu");
 const clauses = (text) => text.split(/[.!?,;\n]/);
@@ -24,7 +25,7 @@ const OFFER = /\bYou would get \S+: ([^.]+)\./;
 /** "Yes, a lift!" and "£498 is a lot" repeat words of the offer. They say nothing about the home that the writer has. */
 function repeats(quote, question) {
   const [, offer = ""] = OFFER.exec(question) ?? [];
-  const words = (text) => text.toLowerCase().match(/\d+|\p{L}{3,}/gu) ?? [];
+  const words = (text) => text.toLowerCase().match(/\d+|\p{L}{3,}|\bno\b/gu) ?? [];
   const its = new Set(words(offer));
   return its.size > 0 && words(quote).every((one) => its.has(one));
 }
@@ -32,10 +33,15 @@ function repeats(quote, question) {
 const TO_A_DOOR = /\b(?:ask|asking|call|calling|contact|contacting|email|emailing|phone|ring|visit|visiting|skip|write to|(?:knock|knocking) (?:on|at)) (?:(?:only|just|the) )*$/i;
 /** "£498 is £70 more than I pay now" says what neither of the two homes costs alone. */
 const COMPARED = /£? ?\d[\d.,]*(?: (?:a month|pcm|per month))?,? (?:is|would be|means|makes)(?: (?:about|only|just|nearly|almost|some|over))* £? ?\d[\d.,]*(?: (?:a month|pcm|per month|pounds|quid))? (?:more|less|higher|lower|dearer|cheaper)\b/i;
-const THE_WRITER = /\b(?:i|i'm|i've|we|we're|we've|my|our|me|us|mine|ours)\b/i;
+/** "Canalside floods every winter" and "Northgate has no shops" tell what an area is like. Only what speaks well of it is a wish. */
+const REMARK = /^ (?:(?:always|often|still|also|really|just|never|only|usually) )*(?:floods?|smells?|stinks?|has|had|gets?|used to|lacks?|feels?|looks?|sounds?|seems?|is|was|isn't|wasn't|hasn't)\b(?! (?:(?:also|perfectly|quite|really|just|so|very|too|absolutely|totally|a|the|my|our|like) )*(?:fine|ok|okay|good|great|nice|lovely|perfect|ideal|best|better|brilliant|beautiful|pretty|all ?right|possible|option|choice|favourite|dream|first|where (?:i|we)|what (?:i|we)|heaven|paradise|works?)\b)/i;
 
-/** True when a text says that the writer lives in this home. "HR 12" is HR-12. */
-export function namesOwnHome(text, number) {
+/** A home number that stands by itself, at one end of a message: "HR-12, one bedroom", "it's HR 12", "£428 a month, HR-12". */
+const APART = new RegExp(`^\\W*(?:(?:no|yes|sorry|home|flat|house|number|it's|its|hi|hello|${PEOPLE}|here)\\W+)*[a-z]{1,4}[ -]?\\d{1,5}(?: ?[,.:;\\n]|\\W*$)|[,;:.] ?[a-z]{1,4}[ -]?\\d{1,5}\\W*$`, "i");
+
+/** True when a text says that the writer lives in this home. "HR 12" is HR-12. With a number on their card (`known`), an English text has to speak of the writer too: "MC-08 has three bedrooms" does not. */
+export function namesOwnHome(text, number, known = false) {
+  if (known && !THE_WRITER.test(text) && !APART.test(text)) return false;
   const named = new RegExp(`\\b${number.replace("-", "[ -]?")}\\b`, "i");
   return clauses(text).some((part) => named.test(part) && !ASKS_FOR.test(part));
 }
@@ -167,7 +173,7 @@ const CORRECTS = /^.{1,60}?(?<!\p{L})(?:no,? wait|wait,? no|(?:no,? )?sorry,? (?
 /** "Any, but with a lift" is not any number of stairs. The page asks again, about the stairs alone. */
 const IF_THERE_IS_A_LIFT = /\b(?:with|has|have|having|if|as long as|provided|only|needs?|must)\b[^.;!?]*\blift\b(?! ok\b)/i;
 /** "2?" and "studio, so none really?" are answers of somebody who is not sure. */
-const A_NUMBER_FIRST = /^[^\p{L}\d]*(?:(?:about|maybe|like|just|only|i think|it's|erm*|um+) )*(?:£?\d+(?![\p{L}\d])|(?:one|none|zero|ground)(?!\p{L})).{0,30}$/iu;
+const A_NUMBER_FIRST = /^[^\p{L}\d]*(?:(?:about|maybe|like|just|only|i think|it's|its|an?|erm*|um+) )*(?:£?\d+(?![\p{L}\d])|(?:one|none|zero|ground)(?!\p{L})).{0,30}$/iu;
 /** What a message says to the page's questions about some `fields` with a number or a word alone. The words of the facts that it tells anyway do not answer them as well. */
 function answersIn(story, fields, putsRight) {
   const { written } = story.plain;
@@ -194,6 +200,8 @@ export const WITHOUT = /(?<!\p{L})(?:no|not|none|without|nicht|keine?n?|ohne|sin
  */
 export function readPlainly(written, question = "", last = []) {
   const asked = Object.keys(FIELDS).find((field) => FIELDS[field].ask && question.includes(FIELDS[field].ask)) || "";
+  // "A studio?" is an answer too.
+  if (asked && onlyTheMark(written) && A_NUMBER_FIRST.test(new PlainEnglish(written).text)) return readPlainly(written.replace(/\?/g, " "), question, last);
   const [before = ""] = (asked && CORRECTS.exec(written)) || [];
   const better = before ? readPlainly(written.slice(before.length), question, last) : [];
   if (better.some(({ field }) => field === asked)) return [...readPlainly(before, question, last).filter(({ field }) => !better.some((one) => one.field === field)), ...better];
@@ -204,13 +212,15 @@ export function readPlainly(written, question = "", last = []) {
   const story = new Story(written, { asked, wish, full: Boolean(question) && !asked && !right.length });
   const [compared = ""] = COMPARED.exec(written) ?? [];
   let facts = story.read().filter(({ field, quote }) => !(/_areas?$/.test(field) && TO_A_DOOR.test(written.slice(0, written.indexOf(quote)))) && !(field.includes("_rent") && compared.includes(quote)));
+  const full = Boolean(question) && !asked;
+  if (full) facts = withoutOthers(written, facts);
   // Whoever only asks something means a home of somebody else, unless they say that they live there.
   const named = asksSomething(written) && !facts.some(({ field }) => field.startsWith("home_")) ? undefined : clauses(written).filter((part) => !ASKS_FOR.test(part)).map(homeNumberIn).find(Boolean);
-  const own = named ?? livesIn(written);
+  const own = named && namesOwnHome(written, asNumber(named), full) ? named : livesIn(written);
   const number = own ? [{ field: "home_number", value: asNumber(own), quote: own }] : [];
-  if (question && !asked && !THE_WRITER.test(story.text)) facts = facts.filter(({ field, value, quote }) => !(field === "want_pets" && value === "yes" && SOMEBODYS_PET.test(story.text)) && !(field.startsWith("home_") && repeats(quote, question)));
+  if (full && !THE_WRITER.test(story.text)) facts = facts.filter(({ field, value, quote }) => !(field === "want_pets" && value === "yes" && SOMEBODYS_PET.test(story.text)) && !(field.startsWith("home_") && repeats(quote, question)));
   // With the card filled in, an amount alone can be either rent.
-  if (question && !asked && !open.length && !right.length && onlyAnAmount(written)) return number;
+  if (full && !open.length && !right.length && onlyAnAmount(written)) return number;
   if (asked.startsWith("want_") && sameAsNow(written)) facts = [{ field: asked, value: "same", quote: written.trim() }];
   else for (const one of answersIn(story, right.length ? right : asked ? [asked] : open, right.length > 0)) if (!facts.some(({ field }) => field === one.field)) facts.push(one);
   // An area alone is a wish, in any language, unless there is a "not" in the text or a word about the home now: "Millrace ginge auch".
@@ -218,6 +228,7 @@ export function readPlainly(written, question = "", last = []) {
   if (facts.length === 1 && !asked && !right.length && /_areas?$/.test(only.field) && story.isBare(only.field)) {
     const home = nowOrNext(written) === "home";
     if (!home && only.field === "home_area" && (written.length > 60 || WITHOUT.test(written) || /\b(?:never|\w+n't)\b/i.test(story.text))) return number;
+    if (!home && REMARK.test(story.text.slice(story.facts.get(only.field)?.end))) return number;
     facts = [{ ...only, field: home ? "home_area" : "want_areas" }];
   }
   return [...number, ...facts];

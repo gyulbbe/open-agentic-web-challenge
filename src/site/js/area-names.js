@@ -5,6 +5,8 @@ import { homeNumbersIn } from "../lib/swap-card.js";
 
 export const areaNames = ["harbour", "ropewalks", "canalside", "millrace", "northgate", "hill"];
 const prefixes = ["HR", "MC", "SB", "CQ"];
+/** The tenants of the story, for a pattern. Everybody else in Saltmere has no name before they answer. */
+export const PEOPLE = "(?:maya|walter|tomasz|noor|duartes?)";
 
 /** Longer names go first: "Hill Street" is not the Hill. */
 export function learnDesk({ prefix, areas }) {

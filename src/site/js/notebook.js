@@ -161,7 +161,7 @@ export class Notebook extends EventTarget {
    */
   saveCard(facts = [], homeNumber = "", notAreas = undefined) {
     const written = String(homeNumber).trim().toUpperCase();
-    const number = isHomeNumber(written) && this.said.some((text) => namesOwnHome(text, written)) ? written : "";
+    const number = isHomeNumber(written) && this.said.some((text) => namesOwnHome(text, written, !this.foreign && this.card.id !== NO_NUMBER)) ? written : "";
     // A small model now and then writes "Northgate" where the number belongs.
     const place = written && !number && !facts.some((one) => one.field === "home_area") ? [{ field: "home_area", value: written, quote: written }] : [];
     // A reader may need two calls for one message. What the first one has told is sorted once more with the rest.

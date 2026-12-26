@@ -17,6 +17,7 @@ import { around, beforeTheWish, halfAround, halvesOf, sentencesOf } from "../lib
 import { FIELDS, parseValue, readField } from "../lib/swap-card.js";
 import { flightsTo, holdsNumber, isAbout, isAboutAnother, namesStairs, onlyNoLift, theirWords } from "../lib/their-words.js";
 import { bareAnswer } from "../lib/yes-no.js";
+import { withoutOthers } from "./others.js";
 import { anywhere, readPlainly, sameAsNow, speaksOfNext } from "./plain-reader.js";
 import { areasNamed, liftBeside, onlyPlaces, readValue } from "./second-opinion.js";
 
@@ -109,7 +110,7 @@ export class Filing {
     const checked = checkFacts([...this.placed(filed, place).map((one) => this.inTheirCount(one)), ...before], this.source, { ...this.reading, reread: (field, words) => this.reread(field, words), correct: (field, words, value) => this.noWithoutNot(field, words, value) ?? this.reading.correct?.(field, words, value), isAbout: fits, about: this.about, sure: Boolean(this.says), half: (fact) => this.halfOfWords(fact), both: (...facts) => this.tellsBoth(facts) });
     checked.kept.push(...this.agreed(checked.dropped));
     this.rightEnd(checked.kept);
-    const theirs = checked.kept.filter((fact) => !this.isOld(fact) && !this.isBare(fact) && !this.isEverywhere(fact, filed) && !this.isWish(fact, checked.kept) && !this.isGuess(fact) && !this.isPetOfTheirs(fact, checked.kept));
+    const theirs = this.ofTheWriter(checked.kept).filter((fact) => !this.isOld(fact) && !this.isBare(fact) && !this.isEverywhere(fact, filed) && !this.isWish(fact, checked.kept) && !this.isGuess(fact) && !this.isPetOfTheirs(fact, checked.kept));
     theirs.push(...this.inOtherWords([...checked.doubled, ...checked.kept.filter((fact) => this.isBare(fact))], theirs));
     const kept = withLift(this.asWish(this.ownPets(this.inPlace(theirs.map((one) => this.counted(one)), [...checked.dropped, ...checked.doubled]))), this.source, this.card.home.lift);
     kept.push(...this.noLift(kept, filed));
@@ -401,6 +402,13 @@ export class Filing {
     return readField(this.card, fact.field) !== null || Boolean(halfOf(fact) && this.known.some(other));
   }
 
+  /** "Walter pays £520" is no news of the writer's rent, once their card says what it is. */
+  ofTheWriter(facts) {
+    if (this.foreign || this.asked) return facts;
+    const left = withoutOthers(this.latest, facts);
+    return facts.filter((one) => left.includes(one) || readField(this.card, one.field) === null);
+  }
+
   /** A yes or a no alone answers what the page has asked. It tells nothing else. */
   isBare({ field, quote }) {
     return field !== this.asked && (bareAnswer(quote) || isOnlyNot(quote));
@@ -426,6 +434,8 @@ export class Filing {
     const [one] = facts;
     if (this.foreign && this.says === "want" && facts.length > 1 && isOneClause(this.latest)) return this.allWishes(facts);
     if (facts.length !== 1 || !AS_WISH[one.field]) return facts;
+    // "4, but we don't need them all" answers what the page has asked of the home now.
+    if (!this.foreign && one.field === this.asked && this.heard.some(({ field }) => field === one.field)) return facts;
     if (!isOneClause(this.latest) && !(readField(this.card, one.field) !== null && this.says === "want" && this.halfOfWords(one) === "want_")) return facts;
     // "Wir haben keine Haustiere" is about those who move. What a landlord allows has other words.
     if (this.says !== "want" && !(one.field === "home_pets" && this.foreign && !aboutPermission(this.latest))) return facts;
