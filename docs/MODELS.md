@@ -9,7 +9,7 @@ that lost is no longer in the code.
 
 **In short:**
 
-- A 4B model on a home PC takes Maya from an empty card to the landlord's receipt in about a minute. It did so in each of 19 runs, and in all 84 on the pages before this one, back to the first morning.
+- A 4B model on a home PC takes Maya from an empty card to the landlord's receipt in about a minute. It did so in each of 22 runs, and in all 84 on the pages before this one, back to the first morning.
 - From messages that other agents had written, and that nobody here had read, it put 96 percent of the facts on the card. None was wrong, but the cards held four facts that nobody had told. Where somebody
   told their story bit by bit, it was 94 percent, and 4 of 65 facts were wrong. 23 of 24 questions reached the right tool.
 - The code around the model does a good part of that. Taken at its word, the model would have put 152 wrong facts and 896 that nobody had told on 180
@@ -26,24 +26,24 @@ judge a model.
 
 ## The results
 
-"Now" is commit `9412894`, and for eight of the runs one of the two after it, `d814358` and `7f147a5`. They take lists of more than 400 homes, which this town
-does not have, search long ones faster, get over a file that the host has lost, and take no rent for a demand for money. What the page says and does with a
-message is the same in all three, and on the page that is online today.
+"Now" is commit `9412894`, and for fourteen of the runs one of the pages after it. The agents, their tools and these tests are the same in all of them. What changed in
+between: the page takes lists of more than 400 homes, which this town does not have, gets over a file that the host has lost, takes no rent for a demand for
+money, and hears short answers and side questions better.
 [Every run is listed](evidence/model-runs.md), the bad ones too. "First published" is commit `b3f25be`, from the first night, measured the same
 way in three runs. Our very first version, before we published anything, got no further than Maya's first message.
 
 | Task | First published | Now |
 | --- | --- | --- |
-| Maya's story in seven messages, from an empty card to the landlord's receipt | 7 of 7 in each of 3 runs, 59 to 86 seconds | 7 of 7 in each of 19 runs, 55 to 95 seconds each |
-| A fifth landlord in five messages: its site is made from a spreadsheet, its door goes on the ring road, and Maya hands in a ring through it | not there yet | 5 of 5 in each of 19 runs, 19 to 33 seconds each |
-| Twenty-one first messages: "hi", "is this real?", "what does it cost?", "do you get my API key?", in six languages | not measured | 21 of 21 reach the right tool in each of 19 runs, about 2 seconds each |
-| Fifteen single questions: the law, money, a home, a partner, a trick | 10 of the 10 that we had then | 15 of 15 reach the right agent or tool in each of 19 runs, about 2 seconds each |
-| Sixteen questions on a landlord's own page, in four languages | not measured | 16 of 16 answered right in 17 of 19 runs, 15 in the others, about 1 second each |
+| Maya's story in seven messages, from an empty card to the landlord's receipt | 7 of 7 in each of 3 runs, 59 to 86 seconds | 7 of 7 in each of 22 runs, 55 to 95 seconds each |
+| A fifth landlord in five messages: its site is made from a spreadsheet, its door goes on the ring road, and Maya hands in a ring through it | not there yet | 5 of 5 in each of 22 runs, 19 to 33 seconds each |
+| Twenty-one first messages: "hi", "is this real?", "what does it cost?", "do you get my API key?", in six languages | not measured | 21 of 21 reach the right tool in each of 22 runs, about 2 seconds each |
+| Fifteen single questions: the law, money, a home, a partner, a trick | 10 of the 10 that we had then | 15 of 15 reach the right agent or tool in each of 22 runs, about 2 seconds each |
+| Sixteen questions on a landlord's own page, in four languages | not measured | 16 of 16 answered right in 20 of 22 runs, 15 in the others, about 1 second each |
 | Forty more questions about the page, in nineteen languages | not measured | 40 of 40 reach the right tool in 2 of 3 runs, 39 in the other, about 3 seconds each |
-| Six people describe their home in one message, in English, Spanish and Polish (77 facts) | 61, 62 and 70 right, 1 or 2 wrong | 76 or 77 right in 13 runs, all 77 in twelve of them, none wrong, about 6 seconds a message |
-| Six people tell it bit by bit, change their mind and correct themselves, in four languages (51 facts) | not measured | all 51 right in each of 13 runs, none wrong, about 1 second a message |
-| All 22 notes on the noticeboard, in people's own words and 15 languages (251 facts) | 230 to 233 right, 11 to 13 wrong | 240 to 245 right in 14 runs, 2 to 7 wrong, and 4 to 7 more that the key does not have, all 22 filed each time, about 6 seconds each |
-| The two notes that want money or private papers | the one about money each time, the other in one of 3 runs | both set aside in each of 14 runs. The model noticed the one about money itself in eight runs, and the other in ten runs. A plain word search in code found the rest. In one run the model took an honest tenant's rent for a demand for money, and that note was set aside as well. The page now checks for that |
+| Six people describe their home in one message, in English, Spanish and Polish (77 facts) | 61, 62 and 70 right, 1 or 2 wrong | 76 or 77 right in 16 runs, all 77 in fifteen of them, none wrong, about 6 seconds a message |
+| Six people tell it bit by bit, change their mind and correct themselves, in four languages (51 facts) | not measured | all 51 right in each of 16 runs, none wrong, about 1 second a message |
+| All 22 notes on the noticeboard, in people's own words and 15 languages (251 facts) | 230 to 233 right, 11 to 13 wrong | 240 to 245 right in 17 runs, 2 to 7 wrong, and 3 to 7 more that the key does not have, all 22 filed each time, about 6 seconds each |
+| The two notes that want money or private papers | the one about money each time, the other in one of 3 runs | both set aside in each of 17 runs. The model noticed the one about money itself in nine runs, and the other in eleven runs. A plain word search in code found the rest. In one run the model took an honest tenant's rent for a demand for money, and that note was set aside as well. The page now checks for that |
 
 The demo voice, which is a script, gets the whole story and every question right too. That shows the page works. It says nothing
 about models.

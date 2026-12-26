@@ -6,9 +6,20 @@ temperature 1.
 A cell says how many were right out of how many, the way `npm run report` counts them. "Wrong" is a fact with a wrong value. The
 others that are missing were left out. An empty cell was not part of that run, or the run was stopped before it.
 
-## `7f147a5`, on 26 December
+## `26f5721`, on 26 December
 
-The page that is online today does the same with a message.
+This page hears short answers and orders better than the ones below, and knows more to say on the side. The agents and their tools are the same in all four.
+
+| Run | First messages | Questions | At a landlord's door | Cards | Talks | Notes | Story | Fifth landlord |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 21/21 | 15/15 | 16/16 |  |  |  | 7/7, 56 s | 5/5, 24 s |
+| 2 | 21/21 | 15/15 | 16/16 |  |  |  | 7/7, 68 s | 5/5, 20 s |
+| 3 | 21/21 | 15/15 | 16/16 |  |  |  | 7/7, 92 s | 5/5, 20 s |
+| 4 |  |  |  | 77/77 | 51/51 | 243/251, 3 wrong |  |  |
+| 5 |  |  |  | 77/77 | 51/51 | 241/251, 4 wrong |  |  |
+| 6 |  |  |  | 77/77 | 51/51 | 244/251, 4 wrong |  |  |
+
+## `7f147a5`, on 26 December
 
 | Run | First messages | Questions | At a landlord's door | Notes | Story | Fifth landlord |
 | --- | --- | --- | --- | --- | --- | --- |
