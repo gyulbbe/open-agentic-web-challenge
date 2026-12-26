@@ -101,13 +101,15 @@ function rulesWords({ landlord, rules, answer_within_days: days, contact, handin
 const CHEAPEST = /\bcheap(?:est|er)?\b|\b(?:lowest|least|smallest) (?:monthly )?rent\b|\bleast expensive\b/i;
 
 /** The homes that a search found, and the cards that leave it open. */
-function foundWords({ found, homes, not_stated: open = "", note = "" }, wishes, request) {
+function foundWords({ found, homes, order, not_stated: open = "", note = "" }, wishes, request) {
   if (wishes.home) return `${homes.map((one) => `**${one.home}**: ${one.is}. Looking for: ${one.wants}.`).join("\n")}${note && ` ${note}`}`;
   if (!found) return open || "Nothing on our list fits that. Try fewer wishes.";
-  if (CHEAPEST.test(request) && /£/.test(homes[0].is)) return `The cheapest is **${homes[0].home}**: ${homes[0].is}.${found > 1 ? `\n\nAfter that come ${homes.slice(1, 4).map((one) => `**${one.home}** (${/£\d+/.exec(one.is)?.[0] ?? "rent not stated"})`).join(", ")}.` : ""}${open && `\n\n${open}`}`;
+  const rent = ({ is }) => Number(/£(\d+)/.exec(is)?.[1] ?? Infinity);
+  const [first, ...rest] = [...homes].sort((a, b) => (rent(a) < rent(b) ? -1 : rent(a) > rent(b) ? 1 : 0));
+  if (CHEAPEST.test(request) && Number.isFinite(rent(first))) return `The cheapest is **${first.home}**: ${first.is}.${rest.length ? `\n\nAfter that come ${rest.slice(0, 3).map((one) => `**${one.home}** (${/£\d+/.exec(one.is)?.[0] ?? "rent not stated"})`).join(", ")}.` : ""}${open && `\n\n${open}`}`;
   const lines = homes.slice(0, 5).map((one) => `- **${one.home}**: ${one.is}`).join("\n");
   const all = Object.keys(wishes).length ? `${found === 1 ? "One home fits" : `${found} homes fit`}` : `We have ${count(found, "home")} on our list`;
-  return `${all}${found > 5 && /£/.test(homes[0].is) ? ", the cheapest first" : ""}:\n${lines}${found > 5 ? "\n\nThe page shows them all." : ""}${open && `\n\n${open}`}`;
+  return `${all}${found > 5 && /£/.test(homes[0].is) ? `, ${order}` : ""}:\n${lines}${found > 5 ? "\n\nThe page shows them all." : ""}${open && `\n\n${open}`}`;
 }
 
 /** Put one tool's answer into a sentence or two. */

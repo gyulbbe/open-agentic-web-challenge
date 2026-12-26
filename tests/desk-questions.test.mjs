@@ -13,6 +13,7 @@ import { ABOUT, SHEET } from "../src/desk-kit/example.js";
 import { FILLED, makeDesk } from "../src/desk-kit/make-desk.js";
 import { Desk } from "../src/desk-kit/template/desk-data.js";
 import { AgentNetwork, parseHocon, validateNetwork } from "../vendor/agentic-web/runtime/index.js";
+import { DOOR } from "../scripts/model-report-tasks.mjs";
 
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const json = (file) => JSON.parse(read(`src/desks/${file}.json`));
@@ -57,7 +58,8 @@ for (const [name, make] of [["Harbour Row", () => landlord("harbour-row")], ["Mi
     assert.ok(right.length > 0, `${suggested[0]} finds nothing`);
     assert.deepEqual(search.result.ids, right.map(({ id }) => id), suggested[0]);
     const named = [...search.text.matchAll(/^- \*\*([A-Z]+-\d+)/gm)].map(([, id]) => id);
-    assert.deepEqual(named, [...right].sort((a, b) => a.home.rent - b.home.rent).slice(0, 5).map(({ id }) => id), "the cheapest first");
+    const cheapest = [...right].sort((a, b) => a.home.rent - b.home.rent).slice(0, 8);
+    assert.deepEqual(named, (flat ? cheapest.sort((a, b) => Boolean(a.home.lift) - Boolean(b.home.lift)) : cheapest).slice(0, 5).map(({ id }) => id), "the cheapest first, or those at street level");
 
     for (const rule of desk.about.ruleWords) assert.ok(rules.text.includes(rule), rule);
     // Somebody who asks about money wants to hear about money.
@@ -132,6 +134,22 @@ test("what a card does not say is no no, and no yes either", async () => {
   const asked = await ask("Would CQ-01 take a home up 2 flights of stairs?");
   assert.equal(asked.result.answer, "no_answer");
   assert.doesNotMatch(asked.text, /CQ-01 says/, "nobody in CQ-01 has said anything");
+});
+
+test("the questions that the report asks at a landlord's door", async () => {
+  const { ask } = landlord("harbour-row");
+  for (const [question, wanted, never, only] of DOOR) {
+    if (only) continue;
+    const { text } = await ask(question);
+    for (const one of wanted) assert.match(text, one, question);
+    if (never) assert.doesNotMatch(text, never, question);
+  }
+});
+
+test("the cheapest home is the cheapest, also among those without steps", async () => {
+  const { desk, ask } = landlord("harbour-row");
+  const [cheapest] = desk.homes.filter(({ home }) => home.stairs === 0 && home.beds === 2).sort((a, b) => a.home.rent - b.home.rent);
+  assert.match((await ask("What is the cheapest two-bedroom home with no steps?")).text, new RegExp(`^The cheapest is \\*\\*${cheapest.id}\\*\\*`));
 });
 
 test("a question that says nothing about the other home gets no yes", async () => {
