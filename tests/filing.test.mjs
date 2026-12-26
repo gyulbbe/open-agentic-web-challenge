@@ -189,3 +189,53 @@ test("the month in which somebody can move, in the forms that a sentence gives i
     assert.deepEqual(await filed(text, [["home_rent", "480", "480"], ["move_from", "2027-06-01", words]]), { home_rent: 480, move_from: "2027-06-01" }, text);
   }
 });
+
+test("a no that the words do not hold becomes what they say", async () => {
+  assert.deepEqual(await filed("Two bedrooms in Millrace, and the garden's a jungle I can't keep up with.", [["home_outdoor", "none", "the garden's a jungle"]]), { home_outdoor: "garden" });
+  // "Shan't" is a no, though the word itself stands outside of the quote.
+  const read = await filed("I have a garden here, but I shan't need one in the next place.", [["home_outdoor", "garden", "garden"], ["want_outdoor", "no", "need one"]]);
+  assert.deepEqual(read, { home_outdoor: "garden", want_outdoor: false });
+});
+
+test("no stairs unless there is a lift, and no home that relies on one", async () => {
+  assert.deepEqual(await filed("NO STAIRS UNLESS THERE'S A LIFT.", [["want_stairs_max", "0", "no stairs"], ["want_lift_ok", "no", "unless there's a lift"]]), { want_stairs_max: 0, want_lift_ok: true });
+  // "I don't want to rely on a lift", and "I can't climb stairs, I rely on the lift".
+  assert.deepEqual(await filed("Nie chcę polegać na windzie.", [["want_lift_ok", "yes", "nie chcę polegać na windzie"]]), { want_lift_ok: false });
+  assert.deepEqual(await filed("Ich kann keine Treppen steigen und bin auf den Aufzug angewiesen.", [["want_lift_ok", "yes", "auf den Aufzug angewiesen"]]), { want_lift_ok: true });
+});
+
+test("a lift that would do is a wish, and tells nothing of the stairs now", async () => {
+  // "A home with a lift would do too."
+  for (const [says, lift] of [["लिफ्ट असलेलं घर पण चालेल", "लिफ्ट असलेलं घर"], ["Дом с лифтом тоже подойдёт.", "с лифтом"], ["Me ashensor na bën, s'ka problem.", "Me ashensor"]]) {
+    assert.deepEqual(await filed(says, [["home_lift", "yes", lift], ["want_lift_ok", "yes", lift]]), { want_lift_ok: true }, says);
+  }
+});
+
+test("whoever cannot climb stairs says so of the next home, wherever it stands", async () => {
+  // "We live on the Hill now, in two bedrooms. I can't climb stairs, but a lift is fine. My friends are in Northgate, and we want to go there."
+  const says = "अहिले Hill मा दुई बेडरुमको घरमा बस्छौं। सिँढी चढ्न सक्दिनँ, तर लिफ्ट भए हुन्छ। साथीहरू Northgate मा छन्, त्यहीँ जान चाहन्छौं।";
+  const read = await filed(says, [["home_beds", "2", "दुई बेडरुम"], ["home_stairs", "1", "सिँढी चढ्न सक्दिनँ"], ["want_stairs_max", "1", "सिँढी चढ्न सक्दिनँ"], ["home_area", "hill", "Hill"], ["want_areas", "northgate", "Northgate"]]);
+  assert.deepEqual(read, { home_beds: 2, home_area: "hill", want_stairs_max: 0, want_areas: ["northgate"] });
+});
+
+test("the number beside the words that were filed counts", async () => {
+  // "Two floors with stairs, no lift", after a first message that spoke of stairs too.
+  const notebook = open();
+  await filed("Mirëdita, nëna ime nuk i ngjit dot më shkallët.", [["want_stairs_max", "0", "nuk i ngjit dot më shkallët"]], notebook);
+  assert.deepEqual(await filed("dy kate me shkallë, pa ashensor", [["home_stairs", "1", "shkallë"], ["home_lift", "no", "pa ashensor"]], notebook), { home_stairs: 2, home_lift: false });
+});
+
+test("the most that somebody could pay is no rent now, whatever word it begins with", async () => {
+  // "We could pay a rent of up to 650."
+  assert.deepEqual(await filed("भाडा ६५० सम्म तिर्न सक्छौं", [["home_rent", "650", "भाडा ६५०"]]), { want_rent_max: 650 });
+  assert.deepEqual(await filed("Pago 480 al mes y puedo pagar hasta 620.", [["home_rent", "480", "480"]]), { home_rent: 480 });
+});
+
+test("one more area joins the others in any language, and another one takes their place", async () => {
+  for (const [says, areas] of [["Harbour ka sobib", ["millrace", "harbour"]], ["Dodajte Harbour, molim", ["millrace", "harbour"]], ["Harbour을 추가해 주세요", ["millrace", "harbour"]], ["Samo Harbour", ["harbour"]], ["ainult Harbour", ["harbour"]]]) {
+    const notebook = open();
+    await filed("We live in Northgate and would move to Millrace.", [["home_area", "northgate", "Northgate"], ["want_areas", "millrace", "Millrace"]], notebook);
+    await filed(says, [["want_areas", "harbour", "Harbour"]], notebook);
+    assert.deepEqual(notebook.card.wants.areas, areas, says);
+  }
+});

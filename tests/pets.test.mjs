@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aboutPermission, forbids, petsIn } from "../src/lib/pets.js";
+import { aboutPermission, forbids, petsIn, reasonsIn } from "../src/lib/pets.js";
 
 test("whether somebody has a pet", () => {
   for (const text of [
@@ -26,4 +26,10 @@ test("what a landlord allows is another matter than what somebody has", () => {
   for (const text of ["We have a dog", "Mamy starego kota", "Nous avons deux chats"]) assert.equal(aboutPermission(text), false, text);
   for (const text of ["Les animaux y sont interdits", "Husdyr er forbudt", "禁止养宠物", "Zwierzęta są zakazane"]) assert.equal(forbids(text), true, text);
   for (const text of ["Haustiere sind erlaubt", "Wir haben keine Haustiere", "Pets are allowed"]) assert.equal(forbids(text), false, text);
+});
+
+test("what follows a because is told of something else", () => {
+  // "Our dog lives with my parents because we may not have animals here": a dog, and a rule.
+  assert.deepEqual(reasonsIn("Vår hund bor hos mina föräldrar eftersom vi inte får ha djur här").map(({ said }) => said.trim()), ["Vår hund bor hos mina föräldrar", "eftersom vi inte får ha djur här"]);
+  assert.equal(reasonsIn("Wir haben einen Hund").length, 1);
 });

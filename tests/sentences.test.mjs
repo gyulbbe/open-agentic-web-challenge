@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { beforeTheWish, halfAround, halvesOf, partsOf, sentencesOf } from "../src/lib/sentences.js";
+import { around, beforeTheWish, halfAround, halvesOf, partsOf, sentencesOf } from "../src/lib/sentences.js";
 import { evenly } from "../src/lib/spelling.js";
 
 const parts = (text) => partsOf(text).map(({ part, sentence }) => [part.trim(), sentence]);
@@ -15,6 +15,12 @@ test("a text falls into its sentences and their parts", () => {
   assert.deepEqual(parts("我们住在Harbour，两间卧室。想要花园"), [["我们住在Harbour", 0], ["两间卧室", 0], ["想要花园", 1]]);
   assert.deepEqual(parts("हम दो हैं। किराया £450"), [["हम दो हैं", 0], ["किराया £450", 1]]);
   assert.deepEqual(parts(""), []);
+});
+
+test("an amount can end a sentence, and words are found whatever their capitals", () => {
+  assert.deepEqual(parts("A renda é 480. Temos um gato"), [["A renda é 480", 0], ["Temos um gato", 1]]);
+  assert.deepEqual(parts("Asumme 3. kerroksessa"), [["Asumme 3. kerroksessa", 0]]);
+  assert.deepEqual(around("no stairs", "GROUND FLOOR, NO STAIRS PLEASE. Thanks").flat().map(({ part }) => part.trim()), ["NO STAIRS PLEASE"]);
 });
 
 test("the sentences of a text, as they stand there", () => {

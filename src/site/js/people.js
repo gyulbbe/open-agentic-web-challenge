@@ -48,10 +48,13 @@ const joining = (text) => at(text, JOINS).filter(({ hit }) => !/\b(?:not|never|n
 /** "Three adults" are all of them, unless some children follow. */
 const NOT_ALL = "(?!(?:,| and| plus| with|) (?:(?:an?|my|our|his|her|the|\\d+) )?(?!pet\\b)(?:\\w+ )?(?:baby|babies|toddler|child|kid|son|daughter|boy|girl|teen|mum|mother|dad|father|nan|gran))";
 const TOTAL = new RegExp([
-  `\\b(\\d+) of us\\b${NOT_ALL}`, "\\b(\\d+) of them\\b(?= (?:mov|need|com|want|will|are(?! (?:empty|free|spare|unused|not|never|hardly|always|just)\\b)|in)|[.,;:!?]|$)", "\\b(\\d+) (?:people|humans?)\\b", "\\bpeople(?: \\w+)? ?: (\\d+)\\b", "\\b(?:family|household|party) of (\\d+)\\b", "\\b(\\d+) altogether\\b", `\\b(\\d+) (?:adults|men|women|students|pensioners|grown-ups)\\b${NOT_ALL}`, `(?:\\b(?:we're|we are|help|as|from) |^\\W*)(\\d) (?:\\w+ )?(?:sisters|brothers|siblings|friends|cousins|mates)\\b${NOT_ALL}`, "\\b(?:so )?that(?:'s| is| makes)(?: just| only)? (\\d+)(?= ?(?:[.,;!)\\n]|$|in (?:all|total)\\b))", "= ?(\\d+)\\b(?! ?(?:bed|£))",
+  `\\b(\\d+) of us\\b${NOT_ALL}`, "\\b(\\d+) of them\\b(?= (?:mov|need|com|want|will|are(?! (?:empty|free|spare|unused|not|never|hardly|always|just)\\b)|in)|[.,;:!?]|$)", "\\b(\\d+) (?:people|humans?)\\b", "\\bpeople(?: \\w+)? ?: (\\d+)\\b", "(?<=\\b(?:just|only|it's|for|be) )us (\\d)\\b(?! ?(?:bed|flight|or|to|£|-))", "\\b(?:family|household|party) of (\\d+)\\b", "\\b(\\d+) altogether\\b", `\\b(\\d+) (?:adults|men|women|students|pensioners|grown-ups)\\b${NOT_ALL}`, `(?:\\b(?:we're|we are|help|as|from) |^\\W*)(\\d) (?:\\w+ )?(?:sisters|brothers|siblings|friends|cousins|mates)\\b${NOT_ALL}`, "\\b(?:so )?that(?:'s| is| makes)(?: just| only)? (\\d+)(?= ?(?:[.,;!)\\n]|$|in (?:all|total)\\b))", "= ?(\\d+)\\b(?! ?(?:bed|£))",
   "\\b(?:we're|we are|makes(?: it)?|there(?:'ll| will) be|we(?:'ll| will| shall) be) (\\d+)(?! (?:\\w+ )?(?:bed|flight|minutes|miles|adults?|parents?|women|men|sisters?|brothers?)\\b)",
 ].join("|"), "gi");
 const at = (text, pattern) => [...text.matchAll(pattern)].map((hit) => ({ hit, start: hit.index, end: hit.index + hit[0].length }));
+
+/** "Me, Jay and the twins", "Jay, me and the twins": people whom somebody calls by their name. */
+const BY_NAME = new RegExp(`\\b(?:(?:[Mm]e|[Mm]yself|I)((?:, \\p{Lu}\\p{Ll}+)+)|(\\p{Lu}\\p{Ll}+)(?:,| and) (?:me|myself|I)),? (?:and|plus|with) (${MEMBER})`, "gu");
 
 /** "I'm a foster carer, and I can take siblings" tells of one person. */
 const OF_THE_WRITER = (before, list) => /\b(?:i'm|i am)(?: \w+){0,3} $/i.test(before) && /^(?:an? )?(?:\w+ )?\w+,? (?:and|plus) i$/i.test(list);
@@ -61,18 +64,24 @@ const OWN_CHILDREN = new RegExp(`\\b(?:i|we)(?:'ve| now| just| have| had)*(?: go
 
 /** The household that a text tells of, as {people, start, end}, or undefined. */
 export function householdIn(text) {
-  const alone = at(text, /\b(?:just|only) (?:me|myself)\b(?! (?:and|plus|with|n) (?!(?:(?:my|the|our|an?|\d+) )?(?:\w+ )?pet\b|(?:my|too many|an? (?:lot|load|pile|heap|bunch|mountain|wall|room|van|shed) ?(?:full )?of) (?:(?:old|big|many) )?(?:records|books?|plants|tools|paintings|guitars?|piano|bikes?|sewing machine|clothes|boxes|furniture)\b)|, (?:my|our|his|her) (?!pet\b))|\b(?:by|for) (?:my|him|her)self\b|\b(?:me|him|her) alone\b|\b(?:on|flat of) (?:my|his|her) own\b|\bonly (?:i|he|she) (?:will|am|is|would)(?: be)? (?:mov|com|go)\w*|\bone of (?:him|her)\b|\bonly (?:one|person)(?: \w+)? (?:mov|com)\w*|\b(?:nobody|no ?one)(?: else)?(?:'s| is)?(?: moving| coming)? (?:but (?:me|myself)|(?:is |will be )?(?:com(?:es|ing)|mov(?:es|ing)) with me)\b|\b(?:live|living|moving|move|mov\w+|come|coming) alone\b|\b(?:i|me|my)\b[^.;]{0,40}\balone\b|\b1 (?:person|people|widower|widow)\b|\bsingle(?:,| and|\.) (?:with )?no (?:kids|children)\b|\bpeople ?: one\b/gi);
+  const alone = at(text, /\b(?:just|only) (?:me|myself)\b(?! (?:and|plus|with|n) (?!(?:(?:my|the|our|an?|\d+) )?(?:\w+ )?pet\b|(?:my|too many|an? (?:lot|load|pile|heap|bunch|mountain|wall|room|van|shed) ?(?:full )?of) (?:(?:old|big|many) )?(?:records|books?|plants|tools|paintings|guitars?|piano|bikes?|sewing machine|clothes|boxes|furniture)\b)|, (?:my|our|his|her) (?!pet\b))|\b(?:by|for) (?:my|him|her)self\b|\b(?:me|him|her) alone\b|\b(?:just|only) (?:one)?self\b|\bself only\b|\b(?:on|flat of) (?:my|his|her) own\b|\bonly (?:i|he|she) (?:will|am|is|would)(?: be)? (?:mov|com|go)\w*|\bone of (?:him|her)\b|\bonly (?:one|person)(?: \w+)? (?:mov|com)\w*|\b(?:nobody|no ?one)(?: else)?(?:'s| is)?(?: moving| coming)? (?:but (?:me|myself)|(?:is |will be )?(?:com(?:es|ing)|mov(?:es|ing)) with me)\b|\b(?:live|living|moving|move|mov\w+|come|coming) alone\b|\b(?:i|me|my)\b[^.;]{0,40}\balone\b|\b1 (?:person|people|widower|widow)\b|\bsingle(?:,| and|\.) (?:with )?no (?:kids|children)\b|\bpeople ?: one\b/gi);
   const movesAlone = alone.find(({ hit }) => /mov|just me going/i.test(text.slice(Math.max(0, hit.index - 20), hit.index + hit[0].length + 10)) || (/self\b|own\b/i.test(hit[0]) && /\b(?:looking for|need|want|seeking|searching for)\b[^.;!?]{0,40}$/i.test(text.slice(0, hit.index))));
   // "My boyfriend and I broke up."
   const parted = /\b(?:broke|broken|split|splitting|breaking) up\b|\b(?:separated|separating|divorc\w+)\b|\bmoved out\b/i;
   const lists = at(text, HOUSEHOLD).map((one) => ({ ...one, people: headcount(one.hit[0]) })).filter(({ people, start, end }) => people && !/\b(?:late|ex) $/i.test(text.slice(0, start)) && !OF_THE_WRITER(text.slice(0, start), text.slice(start, end)) && !/\blate (?:husband|wife|partner)\b/i.test(text.slice(start, start + 24)) && !(parted.test(text) && SPOUSE.test(text.slice(start, start + 60))));
+  // "Pet rats. Four of them."
+  const ofPets = ({ hit, start }) => /of them$/i.test(hit[0]) && /\bpet\b[^;!?\n]{0,24}$/i.test(text.slice(0, start));
   // "4 kids, 2 adults" are six, and so are "2 adults and 4 boys".
-  const totals = at(text, TOTAL).map((one) => ({ ...one, people: Number(one.hit.slice(1).find(Boolean)) })).filter((one) => !lists.some(({ start, end, people }) => start <= one.start && end >= one.end && people > one.people));
-  const count = totals.at(-1);
+  const totals = at(text, TOTAL).map((one) => ({ ...one, people: Number(one.hit.slice(1).find(Boolean)) })).filter((one) => !ofPets(one) && !lists.some(({ start, end, people }) => start <= one.start && end >= one.end && people > one.people));
+  // "There's 5 of us, mum, dad, me and my 2 brothers" says who the five are.
+  const [spelled] = at(text, /\b(\d) of us\b ?[,:(-]? ?(?=([^.;!?\n]{3,120}))/gi).map((one) => ({ ...one, end: one.start + 7, people: Number(one.hit[1]) })).filter(({ hit, people }) => sum(membersOf(hit[2])) === people);
+  const count = totals.at(-1) ?? spelled;
   const others = at(text, WITH).map((one) => ({ ...one, people: withThem(text, one) })).filter(({ people }) => people);
   // "We're Pat and Lee", "there's only Gwyn and me to move". "It's just Biscuit and me now" may be about the cat.
   const names = at(text, /\b(?:we're|we are) (?!in\b)\p{Lu}\p{Ll}+ and \p{Lu}\p{Ll}+|(?<=\b(?:only|just) )(\p{Lu}\p{Ll}+) and (?:me|I|myself)\b(?! (?:and|plus)\b)/gu)
     .filter(({ hit }) => !hit[1] || !new RegExp(`\\bpet\\b[^.;!?\\n]{0,30}\\b${hit[1]}\\b|\\b${hit[1]}\\b[^.;!?\\n]{0,30}\\bpet\\b`).test(text.replace(hit[0], ""))).map((one) => ({ ...one, people: 2 }));
+  const called = at(text, BY_NAME).map((one) => ({ ...one, people: 1 + (one.hit[1]?.match(/,/g)?.length ?? 1) + sum(membersOf(one.hit[3])) }))
+    .filter(({ hit, people }) => people && !(hit[1] ?? hit[2]).match(/\p{Lu}\p{Ll}+/gu).some((name) => new RegExp(`\\bpet\\b[^.;!?\\n]{0,30}\\b${name}\\b|\\b${name}\\b[^.;!?\\n]{0,30}\\bpet\\b`).test(text.replace(hit[0], ""))));
   const parent = at(text, /\b(?:mum|mom|mother|dad|father|parent) (?:of|to) (\d)\b(?! (?:and|bed)\b)/gi).map((one) => ({ ...one, people: 1 + Number(one.hit[1]) }));
   const couple = at(text, /\b(?:retired|young|old(?:er)?|elderly|married|(?:we're|we are|as) an?) couple\b/gi).map((one) => ({ ...one, people: 2 }));
   // "It's only the pair of us." With a dog in the story, that may be the other one.
@@ -87,5 +96,5 @@ export function householdIn(text) {
     // How many are "us"? Nobody has said so.
     if (!known) return most || !joins.us ? { ...joins, people: (most?.people ?? 1) + joins.more } : undefined;
   }
-  return (movesAlone && { ...movesAlone, people: 1 }) || count || most || parent[0] || couple[0] || pair[0] || names[0] || (alone[0] && { ...alone[0], people: 1 });
+  return (movesAlone && { ...movesAlone, people: 1 }) || count || called[0] || most || parent[0] || couple[0] || pair[0] || names[0] || (alone[0] && { ...alone[0], people: 1 });
 }

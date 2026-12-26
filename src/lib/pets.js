@@ -7,12 +7,15 @@ import { evenly } from "./spelling.js";
 import { oneOf } from "./word-list.js";
 
 /** A Dutch or Danish cat. In Turkish, Croatian and Albanian "kat" is a floor. */
-const CAT = "(?<=(?<![\\p{L}\\p{M}])(?:een|de|mijn|m'n|onze|geen|met|hond(?:en)?|oude|lieve|en|min|vores|ingen|med|og|gammel|gamle|lille|hund|hunden) )kat";
+const CAT = "(?<=(?<![\\p{L}\\p{M}])(?:een|'n|my|ons|de|mijn|m'n|onze|geen|met|hond(?:en)?|oude|lieve|en|min|vores|ingen|med|og|gammel|gamle|lille|hund|hunden) )kat";
 /** A Polish dog, and not the feet of somebody who writes Spanish. */
 const DOG = "(?<!(?<![\\p{L}\\p{M}])(?:los|mis|de|a|sus|dos) )pies";
 
 /** A Welsh dog, "ci". In Italian that is "us", and in many other languages something else. */
 const WELSH_DOG = "(?<=(?<![\\p{L}\\p{M}])(?:y|fy|a'r|a'n|i'r|o'r|ma'r|mae'r|gyda'r|un|dau|hen|eich|(?:gen(?:nym)?|gynn[oy][nm]|ganddo[nm]|gan) (?:i|ni)) )[cg]i";
+
+/** Animals in Sweden, Denmark and Norway, for those who have them or bring them. Alone, "dyr" is Danish for "dear". */
+const NORDIC_ANIMALS = "(?<=(?<![\\p{L}\\p{M}])(?:ha|har|have|hatt|haft|holde|hålla|med|uden|uten|utan|inga|ingen|noen|nogen|några|våra|våre|vores|mina|mine) )(?:djur|dyr)";
 
 /** Their names in scripts of which every word is easy to tell, or that put no space between two. */
 const ELSEWHERE = [
@@ -30,7 +33,7 @@ const PETS = new RegExp(`(?<![\\p{L}\\p{M}])(?:${oneOf(`
   pets?, animals?, dogs?, cats?, puppy, puppies, kittens?, rabbits?, bunny, bunnies, budgies?, parrots?, tortoises?, guinea[- ]pigs?, greyhounds?, lurchers?, whippets?, terriers?, spaniels?, labradors?, collies?, hamster\\p{L}*, hámster(?:es)?
   haustiere?n?, tiere?n?, hunde?n?, hündin, dackel, katzen?, kater, papagei(?:en)?, kaninchen, wellensittich\\p{L}*, meerschwein\\p{L}*, schildkröten?, animaux, chiens?, chienne, chiots?, chats?, chatte, chatons?, perroquets?, lapins?, perruches?, tortues?, cochons? d'inde
   mascotas?, perr[oa]s?, perrit[oa]s?, gat[oa]s?, gatit[oa]s?, animal(?:es|i|e(?:le|lor)?), (?<=(?:mi|nuestro|el) )loro, conej[oa]s?, periquitos?, tortugas?, cobayas?, animais, cão, cães, cachorr(?:inh)?[oa]s?, cadela, bichos?, papagaios?, coelh[oa]s?, tartarug(?:as?|he), can[ei], gatt[oaie], cagnolin[oa], pappagall[oi], conigli[oi]?, cricet[oi]
-  huisdier(?:en)?, honden?, hond(?:je)?, ${CAT}, katten, poes, papegaai\\p{L}*, konijn\\p{L}*, parkiet\\p{L}*, schildpad\\p{L}*, cavia(?:'s)?, zwierz\\p{L}+, ${DOG}, psa, psem, psy, psów, pies(?:ek|k\\p{L}+), kot, kot(?:em|ek|k[aęiąu])\\p{L}*, kot[ayó]\\p{L}*, papug\\p{L}*, królik\\p{L}*, chomik\\p{L}*, śwink\\p{L}+ morsk\\p{L}+, żół[wf]\\p{L}*
+  ${NORDIC_ANIMALS}, troeteldier\\p{L}*, hondjie, konyn\\p{L}*, skilpad, skilpaaie, budjies?, huisdier(?:en)?, honden?, hond(?:je)?, ${CAT}, katten, poes, papegaai\\p{L}*, konijn\\p{L}*, parkiet\\p{L}*, schildpad\\p{L}*, cavia(?:'s)?, zwierz\\p{L}+, ${DOG}, psa, psem, psy, psów, pies(?:ek|k\\p{L}+), kot, kot(?:em|ek|k[aęiąu])\\p{L}*, kot[ayó]\\p{L}*, papug\\p{L}*, królik\\p{L}*, chomik\\p{L}*, śwink\\p{L}+ morsk\\p{L}+, żół[wf]\\p{L}*
   c[âa]in[ei]\\p{L}*, cățel\\p{L}*, pisic\\p{L}+, papagal\\p{L}*, iepur\\p{L}*, [țt]estoas\\p{L}*
   hayvan\\p{L}*, köpe[kğ]\\p{L}*, kedi\\p{L}*, papağan\\p{L}*, tavşan\\p{L}*, muhabbet kuş\\p{L}*, kaplumbağa\\p{L}*, husdjur, hundar?, hunder, katter?, katte?, kjæledyr, kæledyr, husdyr, papegoj\\p{L}*, papeg[øo]y?j?e\\p{L}*, kanin\\p{L}*, undulat\\p{L}*, sk(?:öld|ild|il)padd\\p{L}*, marsvin\\p{L}*
   lemmik\\p{L}+, eläi\\p{L}+, koir[aio]\\p{L}*, kiss[ao]\\p{L}*, papukaija\\p{L}*, kani(?:n|a|t|ni|mme)?, undulaat\\p{L}*, kilp(?:ikonn|konn)\\p{L}*, marsu\\p{L}*, papagoi\\p{L}*, küülik\\p{L}*, merisiga\\p{L}*
@@ -50,13 +53,27 @@ const PERMITS = new RegExp(`(?<!\\p{L})(?:${`
   allow, permit, welcome, ok, problem, erlaub, gestatt, dürf, darf, verbot, permis, admit, acept, accept, prohib, autoris, interdi, ammess, ammett, consent, vietat, proib, aceit
   dozwol, wolno, zakaz, toegest, mogen, verbod, izin, yasak, sallit, kiellet, tillåt, tillat, förbj, forbud, leidžia, draudž, atļau, aizlieg, lubat, keela, engedély, megenged, tilos
   voie, povolen, dovolen, dovoľ, zakáz, dozvoljen, dopušt, zabran, dovoljen, prepoved, interzis, lejo, lejuar, ndaloh, caniat, gwahardd, oggol, ruhus, marufuku, được phép, cho phép, cấm
-  дозвол, заборон, разреш, запрещ, позволен, забран, дават, επιτρ, απαγορ, מותר, אסור, مسموح, ممنوع, مجاز, اجازه, اجازت, अनुमति, इजाज़?त, मनाही, অনুমতি, নিষেধ, নিষিদ্ধ, ਇਜਾਜ਼?ਤ, ਮਨਾਹੀ, મંજૂરી, પરવાનગી
+  toelaat, toegelaat, får (?:man |vi |jag |jeg |du )?(?:inte |ikke |ej )?ha, må (?:man |vi |jeg |du )?(?:ikke |ej )?(?:ha|holde), får ikke, saa (?:ei )?pitää, ei saa, nem lehet, nem tarthat, nem szabad, nie można, nie wolno, nesmí, nesmie, nesmím, nesmiem, ne smij, ne sme, no deixen, (?:nos |me |ens |em )?deixen tenir, (?:nos |me )?dejan tener, não deixam, nao deixam, ei tohi, nedrīkst, negalima, nesmo, nu e voie, nuk lejo, boleh, dilarang, hairuhusiwi, bawal, puwede, pwede, não podemos ter, no podemos tener, non possiamo tenere, on ne peut pas avoir
+  дозвол, заборон, нельзя, не можна, не може да, не смее, не сме да, разреш, запрещ, позволен, забран, дават, επιτρ, απαγορ, מותר, אסור, مسموح, ممنوع, مجاز, اجازه, اجازت, अनुमति, इजाज़?त, मनाही, অনুমতি, নিষেধ, নিষিদ্ধ, ਇਜਾਜ਼?ਤ, ਮਨਾਹੀ, મંજૂરી, પરવાનગી
+  परवानगी, परवाना, ಅನುಮತಿ, അനുവദ, അനുമതി, අවසර, නෑ ගන්න, ნებადართ, აკრძალ, თ?არ შეიძლება, թույլատր, արգել, icazə, qadağan, نەهێشت, ڕێگە, اجازه نشته, اجازت
   அனுமதி, అనుమతి, ይፈቀዳ, አይፈቀድ, ተፈቅ
-`.trim().split(/\s*[,\n]\s*/).join("|")})|허용|금지|允许|允許|禁止|不准|不让|อนุญาต|ห้าม`, "iu");
-const FORBIDS = /(?<!\p{L})(?:forbid|forbidden|banned|verbot|prohib|interdi|vietat|proib|zakaz|zakáz|verbod|yasak|kiellet|förbj|forbud|заборон|запрещ|забран|ممنوع|tilos|απαγορ|אסור|interzis|draudž|aizlieg|keelatud|prepoved|ndaloh|gwahardd|marufuku|cấm|নিষেধ|নিষিদ্ধ|मनाही|ਮਨਾਹੀ)|금지|禁止|不准|不让|ห้าม/iu;
+`.trim().split(/\s*[,\n]\s*/).join("|")})|허용|금지|안 ?돼|안 ?된|(?:키울|기를) 수|允许|允許|禁止|不准|不许|不許|不让|不能养|不能養|不可以养|ペット ?(?:可|不可|OK|NG)|飼え|飼っては|飼うの(?:は|が)|อนุญาต|ห้าม|เลี้ยง(?:สัตว์)?ไม่ได้`, "iu");
+const FORBIDS = /(?<!\p{L})(?:forbid|forbidden|banned|verbot|prohib|interdi|vietat|proib|zakaz|zakáz|verbod|yasak|kiellet|förbj|forbud|заборон|запрещ|забран|ممنوع|tilos|απαγορ|אסור|interzis|draudž|aizlieg|keelatud|prepoved|ndaloh|gwahardd|marufuku|cấm|নিষেধ|নিষিদ্ধ|मनाही|ਮਨਾਹੀ|dilarang|hairuhusiwi|bawal|нельзя|qadağan|აკრძალ|արգել)|금지|禁止|不准|不许|不許|不让|ペット ?(?:不可|NG)|ห้าม/iu;
 export const aboutPermission = (text) => PERMITS.test(evenly(text));
 /** True when a text forbids something without a "not": "les animaux y sont interdits". */
 export const forbids = (text) => FORBIDS.test(evenly(text));
+
+/** "Our dog lives with my parents because we aren't allowed animals here" says two things. */
+const BECAUSE = new RegExp(`(?<![\\p{L}\\p{M}])(?:${oneOf(`
+  weil, denn, parce que, puisque, car, porque, ya que, já que, pois, perché, siccome, poiché, omdat, want, bo, ponieważ, gdyż, pentru că, fiindcă, eftersom, därför att, fordi, siden, koska, sest, kuna, jo, tāpēc ka, nes, kadangi, protože, jelikož, lebo, pretože
+  jer, zato što, pošto, ker, mert, mivel, sepse, pasi, achos, oherwydd, çünkü, çünki, perquè, xa que, mar, toisc, því að, af því að, delako, vì, bởi vì, kasi, dahil, karena, soalnya, kerana, sebab, kwa sababu, sababtoo ah, waayo, ji ber ku, çimkî
+  јер, зато што, пошто, бидејќи, бо, тому що, оскільки, потому что, так как, защото, понеже, επειδή, διότι, כי, لأن, لانه?م?, چون, زیرا, کیونکہ, چونکە, لەبەر ئەوەی, ځکه, क्योंकि, कारण, किनभने, কারণ, ਕਿਉਂਕਿ, કારણ કે, ஏனெனில், ஏன்னா, ఎందుకంటే, ಏಕೆಂದರೆ, കാരണം, මොකද, ምክንያቱም, იმიტომ რომ, რადგან, քանի որ, որովհետև
+`)})(?![\\p{L}\\p{M}])|เพราะ|因为|因為`, "iu");
+/** The parts of some words before and behind their "because", each with the place where it stands. */
+export function reasonsIn(text) {
+  const hit = BECAUSE.exec(evenly(text));
+  return hit?.index ? [{ said: text.slice(0, hit.index), at: 0 }, { said: text.slice(hit.index), at: hit.index }] : [{ said: text, at: 0 }];
+}
 
 /** "yes" or "no" when a text names an animal that people move with, otherwise undefined. */
 export function petsIn(text) {

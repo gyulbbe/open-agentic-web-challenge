@@ -14,7 +14,7 @@ import { PlainEnglish } from "../lib/plain-english.js";
 import { bedroomsIn, namesStudio } from "../lib/rooms.js";
 import { sentencesOf } from "../lib/sentences.js";
 import { parseValue } from "../lib/swap-card.js";
-import { bedroomsTold, flightsTo, theirWords } from "../lib/their-words.js";
+import { bedroomsTold, flightsTo, reliesOnNone, theirWords } from "../lib/their-words.js";
 import { areaNames } from "./area-names.js";
 import { endsAsking } from "./asking.js";
 import { householdIn } from "./people.js";
@@ -43,6 +43,8 @@ const ANY_FLOOR = /\bany (?:floor|number of (?:stairs|flights))\b|\bstairs (?:(?
 const ANY_LIFT = /(?<!\p{L})(?:lift|elevator|aufzug|fahrstuhl|ascens\p{L}+|elevador|wind[aąy])(?!\p{L})/iu;
 /** Words that tell of a lift and of nothing else, such as "there's a lift". */
 const ONLY_A_LIFT = /^\W*(?:(?:yes|but|and|aber|und|pero|ma|mais|mas|ale),? )?(?:(?:there(?:['’]s| is)|it has|we have|with|mit|es gibt|con|hay|avec|com|tem|jest|z) )?(?:(?:an?|the|einen?|einem|une?|una?|um) )?(?:lift|elevator|aufzug|fahrstuhl|ascens\p{L}+|elevador|wind[aąy])(?: to the (?:front )?door)?\W*$/iu;
+/** Where people name the one thing that would make stairs all right. */
+const UNLESS = /(?<!\p{L})(?:unless|es sei denn|außer|ausser|tenzij|behalve|tensy|à moins|sauf|salvo|a menos|a no ser|excepto|a meno|tranne|chyba|decât|medmindre|med mindre|hacsak|ellei|jollei|osim|razen|осим|освен|кроме|крім|εκτός|אלא אם|إلا إذا|مگر|除非|trừ khi|kecuali|maliban|isipokuwa)(?!\p{L})|除非/iu;
 /** Words that count the stairs themselves, whatever floor it is. */
 const FLIGHTS = /\bflights?\b|trepp|tramos?\b|lances?\b/i;
 /** So far away from the month that somebody has written, a day is no other way to say it. */
@@ -58,6 +60,9 @@ const ALONE = /^(?:it'?s )?just me(?: now)?(?:(?: and|,| with) (?:the|my|our|a) 
  */
 export function readBetter(field, said, value) {
   const words = plainDigits(said);
+  // "No stairs unless there's a lift": whoever says so is glad of one.
+  if (field === "want_lift_ok" && UNLESS.test(words) && LIFT.test(bare(words)) && !saysNot(words.replace(UNLESS, ""))) return true;
+  if (field === "want_lift_ok" && languageOf(words) !== "en" && reliesOnNone(words)) return false;
   if (/_beds/.test(field)) {
     const counts = bedroomsIn(words);
     // "Tek yatak odalı" has one bedroom. Nought is for a studio, and for "none". Small models also write it when they cannot read a number.

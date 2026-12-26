@@ -292,7 +292,7 @@ export class Notebook extends EventTarget {
   gaps() {
     const { wants, from, to } = this.card;
     // Only the areas of the lists can be matched, so the question names them.
-    const open = openQuestions(this.card).map(({ field, ask }) => ({ field, ask: /_areas?$/.test(field) ? `${ask} There are ${list.format(Object.values(this.areas))}.` : ask }));
+    const open = openQuestions(this.card).map(({ field, ask }) => ({ field, ask: /_areas?$/.test(field) ? `${ask} The areas are ${list.format(Object.values(this.areas))}.` : ask }));
     if (wants.bedsMin !== null && wants.bedsMax !== null && wants.bedsMin > wants.bedsMax) open.push({ field: "want_beds_max", ask: "The fewest bedrooms is more than the most bedrooms. How many would you take at most?" });
     if (from && to && from > to) open.push({ field: "move_to", ask: "The first moving day is after the last one. Until when could you move?" });
     return open;
@@ -819,7 +819,7 @@ export class Notebook extends EventTarget {
     this.english = languageOf(translation, "en") === "en" ? translation : "";
     const next = await this.next();
     this.heard = this.foreign && !this.english ? [] : readPlainly(this.english || message, next.say, this.lastNoted);
-    return pageLine(message, next, { foreign: this.foreign, english: this.english, last: this.lastNoted, turnedDown: Boolean(this.justDown) });
+    return pageLine(message, next, { foreign: this.foreign, language: this.language, english: this.english, last: this.lastNoted, turnedDown: Boolean(this.justDown) });
   }
 
   /** What to say when the last message was a plain "what now?" or turned the offer down, or "". */

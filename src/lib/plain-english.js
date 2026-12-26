@@ -64,13 +64,13 @@ const RULES = [
   [/[\u2018\u2019\u201a\u02bc`´]/g, "'"], [/[\u2010-\u2015]/g, "-"], [/(?<=\d)[,.](?=\d{3}(?!\d))/g, ""], [/([a-z])(?=(?:Rent|Beds?|Stairs|Lift|Area)\b)/g, (one) => `${one} `],
   [/(?<!\b(?:says?|said|pets?|answer(?:ed)?|is|was|,|a) )\bno\.(?= ?\d(?! ?-?(?:bed|b\/?r|double|flight))| is\b)/gi, "number"],
   // How people type.
-  word("im", "I'm"), word("ive", "I've"), word("(?:id)(?= (?:like|love|need|want|prefer|take|be|pay|go))", "I'd"), word("weve", "we've"), word("theres|thers", "there's"), word("(that|what|he|she|who|where)s", (_, who) => `${who}'s`), word("its(?! own)", "it's"), word("(do|does|did|ca|wo|is|are|have|has|could|would|should|ai)nt", (_, verb) => `${verb}n't`), word("dnt", "don't"), word("jst", "just"), word("cannot|can not", "can't"), word("dinnae", "don't"), word("willnae", "won't"), word("nae", "no"), word("(can|did|is|was|have|has|could|would|does)nae", (_, verb) => `${verb.replace(/can/i, "ca")}n't`),
+  word("im", "I'm"), word("ive", "I've"), word("(?:id)(?= (?:like|love|need|want|prefer|take|be|pay|go))", "I'd"), word("weve", "we've"), word("theres|thers", "there's"), word("(that|what|he|she|who|where)s", (_, who) => `${who}'s`), word("its(?! own)", "it's"), word("(do|does|did|ca|wo|sha|need|is|are|have|has|could|would|should|ai)nt", (_, verb) => `${verb}n't`), word("shan't|shall not", "won't"), word("needn't(?: (?:have|be))?", "don't need"), word("dnt", "don't"), word("dugs", "dogs"), word("jst|jus", "just"), word("meself", "myself"), word("cannot|can not", "can't"), word("dinnae", "don't"), word("dae", "do"), word("willnae", "won't"), word("nae", "no"), word("(can|did|is|was|have|has|could|would|does|are)n(?:ae|y)", (_, verb) => `${verb.replace(/can/i, "ca")}n't`),
   [/(?<!\b(?:we|you|they|there|who|which|that) )\bwere (?=(?:\w+ing|in an?|on the|after)\b)|(?<=(?:^|[.,;!?\n]) ?(?:(?:and|but|so|as|cos|because|since) )?)\bwere (?=(?:now |all |just )?(?:[2-9]|two|three|four|five|six|seven|eight|nine)\b)/gi, "we're "],
   [/ ?& ?| \+ ?|(?<=\w)\+(?=\w)| 'n'? | n /gi, " and "], [/\bw\/o\b ?/gi, "without "], [/\bw\/ ?/gi, "with "], [/>= ?/g, "at least "], [/<= ?/g, "up to "],
   // How people talk, and how they fill in a form.
   [/\b(?:um+|er+m?|uh+|let me (?:see|think)|let's see)\b,? ?/gi, ""], [/\b(?:(?:the )?top )?floor \((\d+(?:st|nd|rd|th))(?: floor)?\)/gi, (_, which) => `${which} floor`], [/\b(max|min|approx)\.(?= ?[£\d])/gi, (_, short) => short], [/(?<=[a-z]) ?= ?(?=[a-z£])/gi, ": "], [/\n\s*[*•·–-]\s+/g, ", "],
   [new RegExp(`(?<=^|\\n)[^\\p{L}\\n]*(${LABELS})\\]? ?(?:→|->|=>|:|\\])\\s*`, "giu"), (_, label) => `${label}: `],
-  word("r", "are"), word("u", "you"), word("wiv", "with"), word("frm", "from"), word("wnt", "want"), word("ha?v", "have"), word("bf", "boyfriend"), [/(?<=^|[,;:/(|\n] ?)(?:gf|ground)(?= ?(?:[,;/)|\n]|$))/gi, "ground floor"], word("gf", "girlfriend"), word("sum(?:1|one)", "someone"), word("wanna", "want to"), word("gotta", "have to"), word("pls|plz", "please"), word("co[sz]|cuz", "because"), word("(look|liv|pay|mov|com|bring|rent|shar|leav|tak|hav|stay|hop|gett)in'?", (_, verb) => `${verb}ing`), word("getin[g']?", "getting"), [/(?<=\b(?:looking|swap|exchange|trade) )4(?= )/gi, "for"],
+  word("r", "are"), word("u", "you"), word("wiv|wi", "with"), word("frm", "from"), word("wnt", "want"), word("ha?v", "have"), word("bf", "boyfriend"), [/(?<=^|[,;:/(|\n] ?)(?:gf|ground)(?= ?(?:[,;/)|\n]|$))/gi, "ground floor"], word("gf", "girlfriend"), word("sum(?:1|one)", "someone"), word("wanna", "want to"), word("gotta", "have to"), word("pls|plz", "please"), word("co[sz]|cuz", "because"), word("(look|liv|pay|mov|com|bring|rent|shar|leav|tak|hav|stay|hop|gett)in'?", (_, verb) => `${verb}ing`), word("getin[g']?", "getting"), [/(?<=\b(?:looking|swap|exchange|trade) )4(?= )/gi, "for"],
   [/\p{L}{6,}/gu, (one) => { const said = one.toLowerCase(); return LONG.includes(said) ? undefined : LONG.find((meant) => mistyped(said, meant)); }],
   [/\bg\w{3,6}(?= ?(?:fl(?:oo?)?rs?|level)\b)/gi, (one) => (mistyped(one.toLowerCase(), "ground") ? "ground" : undefined)],
   // Days. "The end of April" is the 30th, and "31st May 2027" is a day too.
@@ -84,9 +84,11 @@ const RULES = [
   // "May" and "march" are also verbs. As months they have a capital, or a word of time before them.
   [new RegExp(`\\b(?:the )?(?:(?:start|beginning) of )?(?:(?!may|mar)${MONTH}|(?:May|March|Mar)\\b|(?<=\\b(?:in|from|until|till|by|before|after|to|since|and|next) )(?:may|march|mar)\\b)(?: (20[23]\\d))?`, "g"), (all, year) => { const [month] = new RegExp(MONTH, "i").exec(all.replace(/^.*\bof /i, "")); return dateOf(/\bof /i.test(all) ? "1" : "", month, year); }],
   [new RegExp(`\\b(?:the )?((?:start|beginning) of )?(?!may|mar)(${MONTH})(?: (20[23]\\d))?`, "gi"), (_, first, month, year) => dateOf(first ? "1" : "", month, year)],
+  // "From 4 January, and by the end of that month."
+  [/(?<=\b(\d{4}-\d\d)(?:-\d\d)?\b[^;?!]{0,80}?)\b(?:the )?end of (?:that|the same) month\b/gi, (_, month) => `${month}-${new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).getUTCDate()}`],
   // Numbers. "One" is often no number: "rely on one", "one of them", "no one". And "a one- or two-bedroom flat" leaves half a word out.
   [/\b(\w+)- (?=(?:or|to) \w+[- ]?bed)/gi, (_, first) => `${first} `],
-  [new RegExp(`\\b(?!one\\b)${NUMBER}\\b`, "gi"), (all) => String(countOf(all))],
+  [new RegExp(`\\b(?!one\\b(?! (?:hundred|thousand)\\b))${NUMBER}\\b`, "gi"), (all) => String(countOf(all))],
   [/\b(\d+)[- ]year[- ]olds?\b/gi, "child"], [/\baged? \d+(?:(?:,| and) \d+)*|\b\d+ (?:years?|months?|weeks?)(?: old\b|(?= and\b))/gi, "old"],
   // One word for each thing.
   word("(?:studio|bed-?sit(?:ter)?)(?:[- ](?:flat|apartment|room))?", "0 bed"), [/(?<=\d) ?-? ?(?:b\/?rs?|bdr?ms?|bhks?|bedders?|bed(?:room(?:ed|s)?|s|ded)?|doubles?|double bedrooms?)\b/gi, " bed"], word("bedrooms?|beds|bdrms?|(?:sleeping|sleep) rooms?|rooms? (?:to sleep in|for sleeping)", "bed"),
@@ -95,6 +97,8 @@ const RULES = [
   [/\bfloor (\d) (?:or|to|-) (\d)\b/gi, (_, one, other) => `${one} flight or ${other}`], [/\bwith or without(?: an?| the)? lift\b/gi, "lift ok"],
   // "Any floor up to 2nd".
   [/\b((?:up to|max(?:imum)?|above|below|beyond|higher than|at most|only)(?: the)?) (\d(?:st|nd|rd|th))\b(?! (?:floor|bed|of|month|day|week|child|baby|time))/gi, (_, how, which) => `${how} ${which} floor`],
+  // "We'd be content with a single bedroom" counts it, and "a double and a single bedroom" tells its size.
+  [/\b((?:content|happy|fine|ok|okay|do|manage|cope|get by|only|just|need|want|have|had|got|share|shared|sharing) (?:with )?(?:just |only )?)a single bed\b(?! (?:and|or)\b)/gi, (_, how) => `${how}1 bed`],
   // "One more bedroom" is not one bedroom.
   [/\b(?:one|1|an?) (?:more|extra|additional|further|other|spare) bed\b|\banother bed\b/gi, "more bed"],
   [new RegExp(`\\b(?:one(?=[ -](?:${KIND_OF}[ -])*${COUNTED}\\b| (?:or|to) (?:maybe |even )?2\\b)|(\\d+)(?=[ -](?:${KIND_OF}[ -])+${COUNTED}\\b))(?:[ -]${KIND_OF}\\b)*[ -]?`, "gi"), (_, n = "1") => `${n} `],
@@ -103,12 +107,12 @@ const RULES = [
   [/\b(\d+) floor (?:up|above)(?: (?:the )?(?:ground floor|ground|street(?: entrance)?|entrance|shop))?\b/gi, (_, n) => `${n} flight up`], [/\b(\d|one) staircases?\b/gi, (_, n) => `${n.replace(/one/i, "1")} flight`], word("staircases?|stair|steps?|stairs", "stairs"), word("(?:not (?:a|one) single|not (?:a|one)|zero|0|without (?:any|a)?|free of) ?stairs|stairs[- ]free", "no stairs"),
   word("(?:kitt(?:en|ie)|cat|dog|pupp(?:y|ie)|pup|rabbit|bunny|bunnie|hamster|guinea pig|parrot|budgie|tortoise|greyhound|spaniel|labrador|terrier|whippet|poodle|collie|retriever|pug|husky|corgi|beagle|dachshund|ferret|gerbil|snake|lizard|gecko|canary|bird|hen|pet|animal)s?", "pet"),
   [/\bpet[- ]friendly\b/gi, "pet allowed"],
-  word("zero(?= (?:pet|yard|patio|garden|balcony|lift)\\b)", "no"), word("yard|patio|grdn|gdn|gardens|(?:patch|bit|piece) of (?:earth|ground|land|lawn|grass|green|garden)", "garden"), word("(?<=\\bbed |\\bend |\\bmid[ -])terraced?(?: flat)?|terraced flat", "flat"), word("terrace|balconies|veranda", "balcony"), word("out(?:side|door) (?:space|area)|places? outside|flat outside|somewhere (?:to sit )?outside|out(?:side|doors) of (?:my|our) own", "outside space"),
+  word("zero(?= (?:pet|yard|patio|garden|balcony|lift)\\b)", "no"), word("yard|patio|grdn|gdn|gardens|(?:patch|bit|piece) of (?:earth|ground|land|lawn|grass|green|garden)", "garden"), word("(?<=\\bbed |\\bend |\\bmid[ -])terraced?(?: flat)?|terraced flat", "flat"), word("terrace|balconies|veranda", "balcony"), word("out(?:side|door) (?:space|area)|places? outside|flat outside|somewhere (?:to sit )?outside|out(?:side|doors) of (?:my|our) own", "outside space"), [/\bnothing (?:outside|outdoors)(?= ?(?:$|[.,;:!?)\n]|(?:and|but|at all|either|whatsoever)\b))/gi, "no outside space"],
   word("neighbou?rhoods?|districts?|locations?", "area"),
   word("ppl|persons|occupants?|tenants moving|movers", "people"), word("hubby", "husband"), word("missus|missis", "wife"), word("lad", "son"), word("lass", "daughter"), word("bairns|nippers|little ones|kiddies", "kids"),
   // Money.
   word("m(?:n?th|o)(?:ly)?", "month"), word("wks?", "week"), [/(?<=\d) ?(?:pounds?|quid|bucks|gbp|squid|sterling)\b/gi, "#"], [/£ ?(\d+)(?:\.\d\d?)?#?/g, (_, amount) => `£${amount}`], [/\b(\d+)(?:\.\d\d)?#/g, (_, amount) => `£${amount}`],
-  [/(?<=\d) ?(?:p\.c\.m\.|p\.m\.|p\.?\/?c?\.?m\b|(?:in |for )?(?:a|per|each|every|the) (?:calendar )?month\b|\/ ?month\b|monthly\b|(?:for )?month\b)/gi, " a month"], [/(?<=\d) ?(?:p\.w\.|p\.?\/?w\b|(?:in |for )?(?:a|per|each|every|the) week\b|for week\b|\/ ?week\b|weekly\b|week\b)/gi, " a week"],
+  [/(?<=\d) ?(?:p\.c\.m\.|p\.m\.|p\.?\/?c?\.?m\b|(?:in |for )?(?:a|per|each|every|the) (?:calendar )?month\b|\/ ?month\b|monthly\b|(?:for )?month\b)/gi, " a month"], [/(?<=\d) ?(?:p\.w\.|p\.?\/?w\b|(?:in |for )?(?:a|per|each|every|the) week\b|(?:for|in) week\b|\/ ?week\b|weekly\b|week\b)/gi, " a week"],
   [/(?<![\d£-])(\d{2,4})(?= a (?:month|week)\b)/g, (_, amount) => `£${amount}`],
   // "I told you two flights up to my flat but it's three": the second number is the right one.
   [/£\d+([^.;?!\d£]{0,30}?),? but (?:it's|it is) (?:actually |really |now |only )?£?(\d{2,4})\b(?! \w+ floor)/gi, (_, thing, right) => `£${right}${thing}`],

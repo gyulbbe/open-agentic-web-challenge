@@ -62,13 +62,6 @@ export function putsRight(text, last, isAsked) {
 const ONLY_AN_AMOUNT = /^\W*(?:(?:actually|ok|okay|maybe|about|around|yes|and|say|like|make it)\W+)*£?\d{2,4}(?: a (?:month|week))?\W*$/i;
 export const onlyAnAmount = (text) => ONLY_AN_AMOUNT.test(new PlainEnglish(text).text);
 
-const ALSO = [
-  "too(?!\\s+\\p{L})|also|as well|auch|ebenfalls|también|tambien|aussi|également|też|także|również|anche|pure|também|også|också|ook|de asemenea|dahi|ayrıca|myös|také|taky|tiež|aj|također|takođe|szintén|taip pat",
-  "тоже|также|також|теж|също|επίσης|גם|أيضا|أيضًا|كذلك|هم|نیز|همچنین|بھی|भी|ਵੀ|cũng",
-].join("|");
-/** True when a text adds to what was said before: "We'd take Millrace too", "Millrace도 좋아요". */
-export const saysAlso = (text) => new RegExp(`(?<![\\p{L}\\p{M}])(?:${ALSO})(?![\\p{L}\\p{M}])|(?<=\\p{Script=Latin})(?:도|も|ও)|也|ด้วย|ก็ได้`, "iu").test(text);
-
 /** A limit is a wish, also when nothing there says "want": "up to £590". */
 const LIMIT = /\b(?:up to (?=£|\d|about|around|maybe|roughly|a )|at most|(?:no|not) more than|no higher than|max(?:imum)?|tops|budget)\b|\bunder £/i;
 /** True when an English text speaks of the next home. */
@@ -140,6 +133,9 @@ function answersIn(story, fields, putsRight) {
   return fields.filter((field) => !story.facts.has(field)).flatMap((field) => shortAnswer(field, text)).map(({ field, value, start, end }) => ({ field, value, quote: story.plain.quote(start, end) }));
 }
 
+/** "Two bedrooms instead, please." At the end of a longer story, an "instead" tells nothing of its beginning. */
+const BEGINS_INSTEAD = /^[^.!?;\n]*\binstead\b/i;
+
 /** "Kein Balkon", "балкона немає". */
 export const WITHOUT = /(?<!\p{L})(?:no|not|none|without|nicht|keine?n?|ohne|sin|sans|pas|senza|sem|bez|nie|geen|zonder|fără|yok|немає|нет|без|بدون|لا|नहीं|নেই|없)(?!\p{L})/iu;
 
@@ -155,7 +151,7 @@ export function readPlainly(written, question = "", last = []) {
   // What the page has just said that nobody told it: these are all about the next home.
   const open = openIn(question);
   const right = putsRight(written, last, Boolean(asked));
-  const wish = right.length ? right[0].startsWith("want_") : asked.startsWith("want_") || open.length > 0 || /\binstead\b/i.test(written);
+  const wish = right.length ? right[0].startsWith("want_") : asked.startsWith("want_") || open.length > 0 || BEGINS_INSTEAD.test(written);
   const story = new Story(written, { asked, wish, full: Boolean(question) && !asked && !right.length });
   let facts = story.read();
   // Whoever only asks something means a home of somebody else, unless they say that they live there.

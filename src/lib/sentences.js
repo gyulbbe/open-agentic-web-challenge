@@ -3,9 +3,10 @@
 
 import { languageOf, spoken } from "./language.js";
 import { nowOrNext } from "./now-or-next.js";
+import { evenly } from "./spelling.js";
 
-/** Many people put a 😩, a "((" or a "ㅠㅠ" where others have a full stop. */
-const PART = /(?:[^.,;:!?()。，；：、！？۔،؛؟।።፣፤\nㅠㅜㅋㅎ\p{Extended_Pictographic}]|(?<=\d)[.,:](?=\d)|(?<=\d)\.(?= \p{L}))+/gu;
+/** Many people put a 😩, a "((" or a "ㅠㅠ" where others have a full stop. In Thai a space is a comma, unless a number stands beside it. The dot of "3. Stock" ends nothing, and that of "at most 480." does. */
+const PART = /(?:[^.,;:!?()。，；：、！？۔،؛؟।።፣፤\nㅠㅜㅋㅎ\p{Extended_Pictographic} ]|(?!(?<=\p{Script=Thai}\p{M}*)(?<!หนึ่ง|สอง|สาม|สี่|ห้า|หก|เดือนละ|ประมาณ|ไม่เกิน|ที่|กับ|และ|หรือ) (?=\p{Script=Thai})) |(?<=\d)[.,:](?=\d)|(?<=(?<!\d\d)\d)\.(?= \p{L}))+/gu;
 const ENDS = /[.!?。！？۔؟।።\nㅠㅜㅋㅎ\p{Extended_Pictographic}]|\(\(|\)\)/u;
 
 /** The parts of a text, up to the next comma or full stop. Each has its place, and `sentence` counts the sentences. */
@@ -45,10 +46,14 @@ export function halvesOf(text) {
   return parts;
 }
 
-/** The parts of a text in which some words of it stand, one list for every place where they do. */
+/** Small letters for all, with every sign in its place. */
+const small = (text) => { const said = evenly(text).toLowerCase(); return said.length === text.length ? said : text; };
+
+/** The parts of a text in which some words of it stand, one list for every place where they do. "Een slaapkamer" may well open the next sentence. */
 export function around(words, text, parts = partsOf(text)) {
   const places = [];
-  for (let at = words ? text.indexOf(words) : -1; at >= 0; at = text.indexOf(words, at + 1)) places.push(parts.filter((one) => one.at < at + words.length && one.at + one.part.length > at));
+  const [said, wanted] = [text, words ?? ""].map(small);
+  for (let at = wanted ? said.indexOf(wanted) : -1; at >= 0; at = said.indexOf(wanted, at + 1)) places.push(parts.filter((one) => one.at < at + words.length && one.at + one.part.length > at));
   return places;
 }
 

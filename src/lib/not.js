@@ -11,8 +11,8 @@ const words = (list) => `(?<![\\p{L}\\p{M}])(?:${oneOf(list)})(?![\\p{L}\\p{M}])
 /** In Romanian "ne" is "us": "să ne mutăm", "ne trebuie". */
 const NE = "(?<!(?<!\\p{L})să )ne(?![- ](?:am|ar|mut~|trebui~|dorim|place|ajunge|convine)(?!\\p{L}))";
 
-/** In Welsh "ni" is "we" behind a verb or a "with": "mae gennym ni gi". */
-const NI = "(?<!(?<!\\p{L})(?:gen(?:nym)?|gynn[oy][nm]|ganddo[nm]|gan|gyda|r?ydy[mn]|dyn|r?oedden|byddwn|hoff[ae][mn]|allwn|gallwn) )ni";
+/** In Welsh "ni" is "we" behind a verb or a "with", "mae gennym ni gi", and in Swahili it is "is": "ni sawa". */
+const NI = "(?<!(?<!\\p{L})(?:gen(?:nym)?|gynn[oy][nm]|ganddo[nm]|gan|gyda|r?ydy[mn]|dyn|r?oedden|byddwn|hoff[ae][mn]|allwn|gallwn) )ni(?! (?:sawa|nzuri|vizuri|ya|wa|vya|cha|kubwa|ndogo)(?!\\p{L}))";
 
 /** "Not" and "never", a line for a few languages each, and the scripts that write it inside a word. */
 const NOT = new RegExp(`${words(`
@@ -29,7 +29,7 @@ const NOT = new RegExp(`${words(`
 
 /** "Without" is a not about something else: "Harbour ohne Aufzug". */
 const WITHOUT = `
-  ohne, without, sans, sin, senza, sem, bez, brez, zonder, fără, fara, ilman, ilma, utan, uten, uden, nélküli?, be, pa (?:asnjë|shkall~|ashensor~|kafsh~|ballkon~|kopsht~|lift~), heb (?:lifft|r?g?risiau|g?ardd|[bf]alconi|c?gi|c?gath|anifail|anifeiliaid|unrhyw|ddim), la'aan, bê, bêyî, tanpa, olmadan, (?:asansör|bahçe|balkon|merdiven|lift|bağ|hayvan)s[ıiuü]z
+  ohne, without, sans, sin, senza, sem, bez, brez, zonder, sonder, fără, fara, ilman, ilma, utan, uten, uden, nélküli?, be, pa (?:asnjë|shkall~|ashensor~|kafsh~|ballkon~|kopsht~|lift~), heb (?:lifft|r?g?risiau|g?ardd|[bf]alconi|c?gi|c?gath|anifail|anifeiliaid|unrhyw|ddim), la'aan, bê, bêyî, tanpa, olmadan, (?:asansör|bahçe|balkon|merdiven|lift|bağ|hayvan)s[ıiuü]z
   bila (?:lifti|ngazi|bustani|roshani|balkoni|wanyama|mbwa|paka), sense (?:ascensor|escales|jardí|balcó|terrassa|animals|mascotes), gan (?:ardaitheoir|staighre|gairdín|balcóin|pheataí), sen (?:ascensor|escaleiras|xardín|balcón|mascotas)
   без, χωρίς, χωρις, δίχως, בלי, ללא, بدون, بلا, من دون, من غير, بغير, بغیر, بێ, بەبێ, پرته, बिना, विना, बग़ैर, बगैर, [\\p{L}\\p{M}]*शिवाय, ছাড়া, ছাড়া, বিনা, ਬਿਨਾਂ?, ਬਗੈਰ, વગર~, વિના, இல்லாத, இல்லாமல், లేని, లేకుండా, [\\p{L}\\p{M}]*[ಇಿ]ಲ್ಲದೆ?, [\\p{L}\\p{M}]*[ഇി]ല്ലാ(?:തെ|ത്ത), නැතිව, නැතුව, නැති, ያለ (?:ሊፍት|አሳንሰር|ደረጃ|በረንዳ|እንስሳ), የሌለ~, გარეშე, առանց`;
 

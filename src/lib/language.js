@@ -56,6 +56,11 @@ const WORDS = Object.fromEntries(Object.entries({
     en of maar als dan omdat het de een geen niet niets iets alles van in op te aan bij met zonder voor naar uit om over tot er hier nu later nog ook al meer minder heel erg goed graag ja nee alstublieft alsjeblieft dank bedankt dankje hallo hoi goedendag
     twee drie vier woning huis kamer kamers slaapkamer slaapkamers huur maand verdieping trap trappen lift hond kat gratis echt bed help
     begrijp liever liefst zouden verhuizen duur druk beter interesseert`,
+  af: `ek jy hy sy ons julle hulle my jou haar hom hulle wie wat hoe hoeveel waarom waar wanneer watter hierdie daardie dit dié dis die
+    is was het kan sal wil moet mag sou gaan kom werk kos wys help sê soek woon bly betaal huur trek
+    en of maar as dan omdat 'n een geen nie niks iets alles van in op te aan by met sonder vir na uit om oor tot hier nou later nog ook al meer minder baie goed graag ja nee asseblief dankie hallo
+    twee drie vier woonstel huis kamer kamers slaapkamer slaapkamers maand verdieping vloer trap trappe hysbak hond kat gratis eg
+    verstaan liewer verhuis duur raserig beter`,
   pl: `ty on ona my wy oni mnie mi mam mój moja moje nasz nam nas ci cię się kto co jak ile dlaczego czemu gdzie kiedy który która które jaki jaka to ten ta te tego
     jest są jestem jesteśmy masz ma mamy mieć mogę może możesz można możemy chcę chce chcemy chciałbym chciałabym muszę trzeba potrzebuję potrzebujemy szukam szukamy mieszkam mieszkamy jesteś kim działa kosztuje kosztują robi zrób pokaż powiedz proszę
     i a albo lub czy ale bo więc że w we z ze na do od po za o u dla bez przez nie tak nic coś wszystko więcej mniej bardzo dobrze też teraz potem już tu tutaj dzięki dziękuję dzień dobry cześć by
@@ -187,8 +192,8 @@ export function languageOf(text, before = "en") {
   // Nobody goes over from French to Portuguese with "à partir de mars", though it has a word more of that.
   const same = scores.find(([code]) => code === before)?.[1] ?? 0;
   if (before !== "en" && !best.includes("en") && same && said.length < 6 && most - same <= 1) return before;
-  // One small word proves little in a longer text, and neither do a few in a much longer one.
-  if (most && (best.includes("en") || said.length < 4 || most > Math.max(1, 0.3 * said.length))) return best.includes(before) ? before : best[0];
+  // One small word proves little in a longer text, and neither do a few in a much longer one. "Ada lift juga tidak apa-apa" is no English.
+  if (most && ((best.includes("en") && (most > 1 || said.length < 5)) || said.length < 4 || most > Math.max(1, 0.3 * said.length))) return best.includes(before) ? before : best[0];
   return (said.length > 3 && before === "en") || /(?!\p{Script=Latin})\p{L}/u.test(text) ? "und" : before;
 }
 

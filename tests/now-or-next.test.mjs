@@ -30,6 +30,6 @@ test("the same without accents, in Latin letters, and with a word for here", () 
 });
 
 test("a text with both, or with neither, leaves it open", () => {
-  all("", ["Wir wollen nicht in Harbour wohnen.", "Wir würden auch in Millrace wohnen.", "نمی‌خواهیم در Harbour زندگی کنیم.", "Harbour에는 살고 싶지 않아요.", "I live in Harbour and need two bedrooms.", "Vivo en Millrace y busco algo en Harbour.", "Wir möchten in Harbour wohnen.", "Two.", "zwei", "£428", "Millrace ginge auch.", "Zimmer 2, bitte", "hello"]);
+  all("", ["Wir wollen nicht in Harbour wohnen.", "Wir würden auch in Millrace wohnen.", "نمی‌خواهیم در Harbour زندگی کنیم.", "Harbour에는 살고 싶지 않아요.", "I live in Harbour and need two bedrooms.", "Vivo en Millrace y busco algo en Harbour.", "Wir möchten in Harbour wohnen.", "Two.", "zwei", "£428", "Zimmer 2, bitte", "der Garten ist auch schön", "hello"]);
   for (const { says } of Object.values(VISITORS)) if (says) assert.notEqual(nowOrNext(says), "home", says);
 });

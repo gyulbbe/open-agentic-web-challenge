@@ -1,7 +1,7 @@
-// 783 messages in English for practice, 627 of them whole stories and the others short answers
+// 823 messages in English for practice, 667 of them whole stories and the others short answers
 // and remarks. Other agents wrote the first 386, each with its key, and the reader for English
 // was improved with them. We wrote the next 277 ourselves, and their keys are what the reader
-// found, checked by eye. The last 120 were blind tests once, before we read them. So this test
+// found, checked by eye. The last 160 were blind tests once, before we read them. So this test
 // shows that nothing gets lost, and not how well it reads what it has never seen: that stands in
 // docs/MODELS.md.
 
@@ -13,7 +13,7 @@ import { readPlainly } from "../src/site/js/plain-reader.js";
 import { areas, open } from "./support/town.mjs";
 
 const read = (file) => JSON.parse(readFileSync(new URL(file, import.meta.url), "utf8"));
-const PRACTICE = [...read("support/practice.json"), ...[2, 3, 4].flatMap((round) => read(`../docs/evidence/unseen/round-${round}-english.json`).people)];
+const PRACTICE = [...read("support/practice.json"), ...[2, 3, 4, 5].flatMap((round) => read(`../docs/evidence/unseen/round-${round}-english.json`).people)];
 /** What the card says before an answer, up to the line that the page asks for. */
 const EARLIER = { home_beds: 2, home_stairs: 1, home_area: "northgate", home_rent: 500, want_beds_min: 2, want_stairs_max: 2, want_areas: "harbour", want_rent_max: 600 };
 const READY = "Your card is ready. Shall I knock on the four doors and ask for their lists?";

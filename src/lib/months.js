@@ -1,92 +1,117 @@
-// "Dopiero od marca" and "bis Ende Mai": the month that a text names, in the languages that this
-// site knows. The browser has the names in most of them, and this file has the others.
+// "Dopiero od marca" and "bis Ende Mai": the day that a text with a month in it means, and whether
+// it is the first day or the last one, in the languages that this site knows.
 
+import { monthsIn } from "./month-names.js";
 import { saysNot } from "./not.js";
 import { evenly } from "./spelling.js";
+import { oneOf } from "./word-list.js";
 
-const LANGUAGES = "en de fr es pt ca it nl pl ro tr az sv da nb fi et cs sk hr sl sr hu lt lv uk ru bg el he ar fa ur hi mr bn pa gu ta te kn ml ko ja zh vi th am id sw fil".split(" ");
 const LETTER = "[\\p{L}\\p{M}]";
-/**
- * What the browser does not list: "w czerwcu", "в июне", "u junu", the months of Beirut, Rabat and
- * Diyarbakır, and those of 13 languages from Welsh to Sinhala, whose names Chrome has not got. One
- * line for each month. A "~" stands for any ending, and "$" for the end of a word.
- */
-const OTHER_FORMS = `
-  ledn(?:u|em), stycz~, siječ~, січн~, sausį, sausyje, janvār~, jaanuar~, januar~, јануар~, oca[kğ][ıa]~, ιανουάρ~, γενάρ~, كانون ال?ثاني, جانفي, (?:çileya|kanûna) paşîn~, rêbendan~, کانوونی دووەم, იანვ~, urtarril~, tháng (?:giêng|một)$, xaneiro, janúar~, janar~, ionawr, eanáir~, جنوري, ජනවාරි~, հունվար~, jannaayo, janaayo
-  veljač~, лютому, vasarį, vasaryje, februār~, veebruar~, februar~, фебруар~, φεβρουάρ~, φλεβάρ~, şuba[td]~, شباط, فيفري, sibat~, reşemî~, شوبات, თებერვ~, otsail~, tháng hai$, febreiro, febrúar~, shkurt~, chwefror, fh?eabhra~, فې?بروري, फेब्रुअरी~, පෙබරවාරි~, փետրվար~, febraayo
-  marc(?:i|u|om|em)$, ožuj~, берез(?:н|ень)~, kovą, martā, μάρτ~, اذار, adar[êa]?$, مانگی ئازار, მარტ(?:ი|ს|ის|იდან|ამდე|ში)$, martxo~, mh?árta~, (?:bulan|mulai|hingga|dari|pada) mac$, tháng ba$, [mf]awrth, මාර්තු~, մարտ~, maarso
-  dubn~, kwietni~, travnj~, квітн[іяюе]~, balandį, balandyje, aprīl~, άπρίλ~, απρίλ~, نيسان, افريل, nîsan~, avrêl~, نیسان, აპრილ~, apiril~, aibreá[in]~, ഏപ്രി[ൽല]~, ஏப்ரல~, tháng tư$, prill~, ebrill, अप्रिल~, අප්‍?රේල්~, ապրիլ~, abriil
-  květnu, máj[aiu]$, májom$, мај(?:а|у|ем)?$, svibn~, sviban~, травн[іяюе]~, мае$, geguž~, maij~, mai(?:ks|s|st|ni)$, μα[ΐϊίι]ο~, μάη~, ايار, ماي$, gulan[êa]?$, ئایار, მაის~, മെയ്, मे(?= ?(?:महि|पासून|पर्यंत|देखि|सम्म|मा|को|मध्ये|च्या)), મે(?=ના|માં|થી|ની), maiatz~, bh?ealtaine, may(?:ın|da|dan)$, tháng năm$, maí$, مۍ$, මැයි~, մայիս~, maayo
-  červn(?:u|em)$, czerwcu, czerwcem, jún(?:a|i|om|u)$, lipnj~, червн~, июн[яею]~, јун(?:а|у|и|ом)?$, biržel~, jūnij~, juuni~, ιούν~, حزيران, جوان, hezîran~, pûşper~, حوزەیران, حزیران, jun[au]$, ივნის~, ജൂണ~, ஜூன(?!ிய)~, ಜೂನ(?!ಿಯ)~, జూన(?!ియ)~, जून(?!\\p{M}), जुन(?=मा|देखि|सम्म|को| महि), জুন(?!ি)~, જૂન(?!\\p{M}), ekain~, mh?eitheamh~, fehefin, iyun~, (?:bulan|mulai|hingga|dari|pada) jun$, tháng sáu$, xuño, júní~, qershor~, [mf]ehefin, जुन$, ජූනි~, հունիս~, juun$
-  červenc~, lipcu, lipcem, júl(?:a|i|om|u)$, srpnj~, липн~, июл[яею]~, јул(?:а|у|и|ом)?$, liep(?:ą|os|oje)$, jūlij~, juuli~, ιούλ~, تموز, جويلية, يوليوز, tîrmeh~, temûz~, تەممو?وز, julu$, (?<=(?:od|do|pre|posle|kraja|krajem|početkom|sredinom) )jula$, ივლის~, ജൂലൈ~, uztail~, iúil, orffennaf, gorffenaf, iyul~, julai, tháng b[ảẩ]y$, xullo, júlí~, korrik~, g?orffennaf, جولای, ජූලි~, հուլիս~, luulyo
-  srpnu, sierpn~, kolovoz~, серпн~, август~, rugpj~, august~, αύγουστ~, αυγούστ~, شهر اب, غشت, اوت, tebax~, gelawêj~, مانگی ئاب, აგვისტ~, ഓഗസ്റ്റ~, ആഗസ്റ്റ~, ஆகஸ்ட~, abuztu~, lúnasa, avqust~, ogos, tháng tám$, ágúst~, gusht~, awst$, اګست, अगस्ट~, අගෝස්තු~, օգոստոս~
-  zářím, wrześni~, septembr~, септембр~, rujn~, вересн~, rugsėj~, σεπτέμβρ~, σεπτεμβρ~, ايلول, شتنبر, îlon~, rezber~, ئەیلوو?ل, სექტემბ~, സെപ്റ്റംബ~, செப்டம்ப~, செப்டெம்ப~, irail~, mh?eán fómhair, fedi$, sentyabr~, سېپتمبر, tháng chín$, shtator~, medi$, سې?پتمبر, सेप्टेम्बर~, සැප්තැම්බර්~, սեպտեմբեր~, sebte?embar
-  říjn~, październ~, okt[oó]br~, октобр~, жовтн~, spalį, spalyje, oktoobr~, οκτώβρ~, οκτωβρ~, تشرين ال?اول, cotmeh~, kewçêr~, تشرینی یەکەم, ოქტომბ~, ഒക്ടോബ~, அக்டோப~, urri(?:a|an|aren|ko|tik)$, dh?eireadh fómhair, oktyabr~, tháng mười(?! (?:một|hai))$, tetor~, hydref$, अक्टोबर~, ඔක්තෝබර්~, հոկտեմբեր~, oktoobar
-  novembr~, новембр~, studeno(?:g|ga|m)$, lapkri~, νοέμβρ~, νοεμβρ~, تشرين ال?ثاني, نونبر, mijdar~, sermawez~, تشرینی دووەم, ნოემბ~, നവംബ~, நவம்ப~, azaro~, samh(?:ain|na)~, dachwedd, noyabr~, tháng mười một$, nóvember~, nëntor~, tachwedd, नोभेम्बर~, නොවැම්බර්~, նոյեմբեր~, noofeembar
-  prosinc~, aralı[kğ]~, grudniu, grudniem, decembr~, децембр~, груд(?:ень|ня|ні|нем|ню)$, gruod~, detsembr~, δεκέμβρ~, δεκεμβρ~, كانون ال?اول, دجنبر, (?:çileya|kanûna) pêşîn~, berfanbar~, کانوونی یەکەم, დეკემბ~, ഡിസംബ~, டிசம்ப~, abendu~, nolla?i?g~, ragfyr, dekabr~, disember, tháng (?:mười hai|chạp)$, dhjetor~, rh?agfyr, डिसेम्बर~, දෙසැම්බර්~, դեկտեմբեր~, diseembar
-`.trim().split("\n").map((forms) => forms.trim().normalize("NFC").replaceAll(", ", "|").replaceAll("~", "").replaceAll("$", `(?!${LETTER})`));
-/** Arabs often leave out the small signs on an alif. */
-const plainAlif = (text) => text.replace(/[أإآ]/g, "ا");
+/** Kannada and Persian now and then have an invisible sign inside a word. */
+const IN_WORD = "[\\p{L}\\p{M}\\u200c\\u200d]";
+const DAY = "\\d{1,2}(?:\\.?(?:er|º|ª|st|nd|rd|th|-?го|-?ro))?";
 
-/** "Vor Oktober" ends in September, and "nicht vor Oktober" begins in October. */
-const EARLIER = /(?<!\p{L})(?:before|vor|avant|antes|prima|przed|voor|önce|före|før|ennen|před|pred|prije|pre|înainte|перед|преди|πριν|לפני|قبل|पहले|trước)(?!\p{L})|월 ?전|月[以之]?前/iu;
+/** "The end of", in front of a month or behind it. "Before the end of May" is until its last day, and "before May" is not. A "~" stands for any ending. */
+const END = `
+  end, ende, fin, fim, fins, finales, finals, finais, final, finalul, fine, eind, einde, koniec, koń~, konc~, kraj~, slutt~, slut, slutet, slutn~, udgangen, utgangen, enden, lopp~, lopu~, lõp~, beig~, pabaig~, sfâr~, sfar~, fund~, d?diwedd, deireadh, lok, loka, vég~, son~
+  коне~, конц~, кіне~, кінц~, край~, края, краја, крајот, τέλ~, τελ~, סוף, نهاية, [أا]?واخر, [آا]خر~, پایان, انتهای, پای~, کۆتایی~, अंत~, अन्त~, आख़?िर~, अखेर~, शेवट~, শেষ~, ਅੰਤ~, ਅਖੀਰ~, અંત~, આખર~, இறுதி~, கடைசி~, முடிவ~, చివర~, ఆఖర~, నెలాఖర~
+  ಕೊನೆ~, ಅಂತ್ಯ~, അവസാന~, අවසාන~, අග~, መጨረሻ~, ბოლო~, վերջ~, amaiera~, bukaera~, cuối, hết, katapusan, dulo, hulihan, akhir~, penghujung, mwisho, mwishoni, dhammaad~, daw[iî]~`;
+/** What may stand between a month and such words as "from" and "until": "do samego początku maja", "till den 31 maj". */
+const AROUND = `${END}
+  the, beginning, start, middle, first, of, month, dem, den, der, des, zum, zur, in, în, einschließlich, anfang, mitte, erste[nrs]?, la, le, l, el, els, il, los, o, os, a, ao, al, au, à, de, del, dels, della, di, do, dos, d, du, début, mi, milieu, mois, mes, mês, mese, inicios?, início, inizio, principios?, mediados, meados, metà, premier, primer[oa]?, primeiro, primo
+  het, van, begin, half, medio, maand, eerste, początk~, połow~, samego, miesiąca, pierwszego, začát~, začiat~, začet~, polovic~, poloviny, měsíce, mesiaca, mj?eseca, početk~, sredin~, prvog, prvního, prvého, början, starten, begyndelsen, begynnelsen, mitten, midten, månaden, måneden, av, af, og, och, med, første, första, byrjun, miðjan, mánaðar, lunii?, luna, lui, începutul, mijlocul, pe
+  mēneša, vidum~, sākum~, mėnesio, vidur~, pradži~, fillim~, muajit, muajin, të, te, në, ne, e, fis, mis, ddechrau, ganol, mhí, mí, an, na, thús, lár, y, yr, kuu, kuun, alg~, alu~, kesk~, puoli~, hónap~, elej~, közep~, ay~, baş~, orta~, ilk, meha, meh, serê, destpêk~, nîvê, مانگی, سەرەتای, ناوەڕاستی, د, میاشت~
+  месяца, місяця, месеца, самого, начал~, початк~, почетк~, почеток~, середин~, средин~, средат~, первого, першого, на, първи, το, τον, του, την, τις, τα, μήνα, αρχές, μέσα, אמצע, תחילת, חודש, ה, شهر, بداية, منتصف, [أا]وائل, [أا]ول, ماه, اوایل, اواسط, از, ابتدای, کے, کی, مہینے, شروع
+  के, की, को, से, سے, ਤੋਂ, महीने, शुरू, शुरुआत, बीच, महिन्याच~, महिना~, सुरुवात~, सुरु, মাসের, শুরু~, মাঝামাঝি, ਦੇ, ਮਹੀਨੇ, ਸ਼ੁਰੂ, ના, મહિના~, શરૂઆત~, மாத~, தொடக்க~, నెల~, ప్రారంభ~, ತಿಂಗಳ~, ಆರಂಭ~, മാസ~, ആദ്യ~, මාස~, මුල~, වලට, ወር, დასაწყის~, თვ~, ամս~, սկզբ~, hasiera~, erdi~, hilabete~, hil~
+  đầu, giữa, tháng, ngày, tanggal, awal, pertengahan, bulan, tengah, mwanzo, mwanzoni, katikati, mwezi, wa, ya, tarehe, bilowga, bartamaha, bisha, ang, ng, mag, sa, simula, kalagitnaan, buwan`;
 
-/** Words before or behind a day that make it the first one, and those that make it the last one. */
-const FROM = /(?<!\p{L})(?:from|after|since|earliest|frühestens|au plus tôt|op zijn vroegst|najwcześniej|nejdříve|najskôr|en erken|tidigast|tidligst|aikaisintaan|legkorábban|най-рано|найраніше|ab|nach|à partir|dès|après|desde|a partir|después|depois|dal|dall|dopo|vanaf|na|od|po|din|de la|după|från|efter|fra|etter|alates|pärast|no|pēc|nuo|po|nga|pas|o|ji|с|со|з|із|від|після|от|после|след|από|μετά|من|بعد|از|سے|کے بعد|से|के बाद|থেকে|পর|ਤੋਂ|ਬਾਅਦ|થી|પછી|laga bilaabo|từ|sau|mula)(?!\p{L})|(?:dan|den|tan|ten)(?:\s|$)(?!önce)|sonra|(?<!\bha)(?:sta|stä|lta|ltä)(?:\s|$)|jälkeen|tól|től|után|부터|이후|から|以降|从|從|起|以后|以後|之后|ตั้งแต่|หลัง|இலிருந்து|முதல்|నుండి|తర్వాత|(?:^|\s)[מב](?=\p{L})|(?:^|\s)ከ/iu;
-const UNTIL = /(?<!\p{L})(?:until|till|by|before|latest|spätestens|au plus tard|a más tardar|al più tardi|uiterlijk|nejpozději|najneskôr|najkasnije|najpozneje|en geç|viimeistään|legkésőbb|най-късно|найпізніше|bis|vor|jusqu|avant|d'ici|hasta|antes|até|entro|fino|prima|tot|voor|do|przed|najpóźniej|până|înainte|till|före|senast|til|før|senest|innen|kuni|enne|līdz|pirms|iki|deri|para|tan|heta|до|перед|преди|μέχρι|έως|πριν|עד|לפני|حتى|قبل|تا|پیش|تک|پہلے|तक|पहले|পর্যন্ত|মধ্যে|আগে|ਤੱਕ|ਪਹਿਲਾਂ|સુધી|પહેલાં|trước|đến|muộn nhất|ilaa|hanggang|bago)(?!\p{L})|kadar|önce|mennessä|asti|saakka|ennen|(?:ig|előtt)(?:\s|$)|까지|전에|이전|まで|前|到|之前|以前|ก่อน|ถึง|வரை|முன்|వరకు|ముందు|እስከ|በፊት/iu;
+/** A pattern for some words in front of a month, with nothing but such words between the two. Elsewhere "do" and "till" are a "to", and "da" is a "when". What is `joined` stands right before the month, without a space. */
+const inFront = (list, joined) => new RegExp(`(?<!${LETTER})(?:${oneOf(list)})[\\s'-]+(?:(?:${oneOf(AROUND)}|${DAY})[\\s.,'-]+){0,5}[בל]?$|(?:${joined})$`, "iu");
+/** And one for some words behind it. Many languages write them, or an ending, at the end of the month itself or of its "end". */
+const behind = (list, endings) => new RegExp(`^${IN_WORD}*(?:'${IN_WORD}+)?(?:[\\s'-]+(?:${oneOf(AROUND)}|${DAY}${LETTER}*)){0,4}(?:(?:[\\s'-]+|(?<=${IN_WORD}))(?:${oneOf(list)})|(?<=${IN_WORD})'?(?:${endings}))(?!${LETTER})`, "iu");
+/** Chinese, Japanese and Korean put the day, or the part of the month, between the month and the words that count. */
+const signs = (list) => new RegExp(`^ ?の?(?:初め|始め|はじめ|頭|头|初|上旬|中旬|下旬|半ば|末|底|초|중순|말|\\d{1,2} ?[日号號일])?(?:頃|ごろ|左右|쯤|경)? ?の?(?:${list})`, "u");
+/** Thai puts no spaces there. */
+const THAI = "(?:ต้น|กลาง|ปลาย|สิ้น|เดือน|วันที่|\\s|\\d)*";
+const NOTHING = "(?!)";
+
+const FROM = [inFront(`
+  from, after, since, starting, ab, nach, seit, vom, von, à partir, à compter, dès, après, depuis, desde, a partir, después, tras, depois, da, dal, dall, dai, dopo, vanaf, sinds, od, po, począwszy od, din, de la, după, începând cu, från, efter, sedan, fra, etter, siden, alates, pärast, pēc, sākot ar, nuo, nga, pas, prej, ar ôl, wedi
+  nakon, poslije, posle, des de, des d, després, dende, despois, ó, tar éis, frá, eftir, с, со, з, із, зі, від, після, от, после, след, од, από, απ, μετά, החל מ, אחרי, מאז, من, بعد, منذ, از, ji, piştî, لە, دوای, له, từ, sau, mula, simula, pagkatapos, mulai, dari, sejak, setelah, selepas, bermula, kuanzia, tangu, baada, laga bilaabo, laga soo bilaabo, ka dib, kadib`,
+`(?<!\\p{L}|mhí )(?:no|na|n[ao] \\d{1,2}\\.?|o(?: fis| ddechrau| ganol| ddiwedd| \\d{1,2})+) |[从從自由]\\s*|(?<!\\p{L})[מከ]|(?<!\\p{L})מ(?:תחילת|אמצע|סוף|חודש|ה-?\\d{1,2}) ב?|(?:ตั้งแต่|หลัง(?:จาก)?|เริ่ม(?:จาก)?)${THAI}`),
+behind(`
+  onwards?, itibaren, beri, sonra, etibarən, başlayaraq, alkaen, lähtien, jälkeen, alates, peale, kezdve, után, aurrera, ondoren, geroztik, ymlaen, से, बाद, पासून, नंतर, देखि, पछि, থেকে, থেকেই, পর, পরে, ਤੋਂ, ਬਾਅਦ, થી, પછી, முதல், பிறகு, నుండి, నుంచి, తర్వాత, ನಂತರ, ಬಳಿಕ, മുതൽ, ശേഷം, සිට, පසු, පසුව, ඉඳන්
+  سے, بعد, څخه, وروسته, راهیسې, შემდეგ, հետո, սկսած, ጀምሮ, በኋላ`,
+"[dt][ae]n|dən|sta|stä|lta|ltä|ist|t[óőö]l|tik|லிருந்து|ಿಂದ|დან|ից|ەوە"), signs("から|以降|以後|以后|之后|之後|后|後|起|开始|開始|부터|이후")];
+
+const UNTIL = [inFront(`
+  until, till, by, to, bis, jusqu, jusque, d'ici, hasta, até, ata, fins, para, entro, fino, sino, tot, tegen, až, până, pana, till, til, indtil, fram till, fram til, fram, innen, kuni, līdz, iki, deri, brenda, tan, teen, hyd, erbyn, go dtí, faoi, heta, hetanî, до, к, μέχρι, έως, ως, עד, حتى, لغاية, لحد, [إا]لى, تا, هەتا, تر, մինչև, մինչ
+  đến, tới, hanggang, sampai, hingga, sehingga, hadi, mpaka, kufikia, ifikapo, ilaa, illaa, እስከ`,
+`(?<!\\p{L})do (?:(?:samego|koń\\p{L}+|kon[ck]\\p{L}*|kraj\\p{L}*|počát\\p{L}+|začát\\p{L}+|začiat\\p{L}+|začet\\p{L}+|počet\\p{L}+|polo\\p{L}+|sredin\\p{L}+|m\\p{L}*s\\p{L}+|pierwszego|prv\\p{L}+|\\d{1,2}\\.?) )*|[到至]\\s*|(?:ถึง|ภายใน|ไม่เกิน)${THAI}`),
+behind(`
+  kadar, qədər, değin, dek, kimi, mennessä, asti, saakka, loppuun, lõpuks, arte, bitartean, तक, भीतर, पर्यंत, पर्यन्त, सम्म, भित्र, পর্যন্ত, মধ্যে, অবধি, ਤੱਕ, ਤਕ, ਤੀਕ, સુધી, સુધીમાં, வரை, வரைக்கும், వరకు, వరకూ, లోపు, లోపల, లోగా, కల్లా, ವರೆಗೆ, ವರೆಗೂ, ಒಳಗೆ, വരെ, ഉള്ളിൽ, දක්වා, වෙනකම්, වෙනතුරු, තෙක්, تک, پورې, تر`,
+"ig|ini|uni|iks|க்குள்|ೊಳಗೆ|ുള്ളിൽ|നകം|მდე"), signs("まで|以内|内に|为止|為止|까지")];
+
+/** "Vor Oktober" ends in September. "Nicht vor Oktober" begins in October. */
+const EARLIER = [inFront(`
+  before, vor, avant, antes, abans, prima, przed, voor, vóór, före, innan, før, inden, ennen, enne, pirms, prieš, před, pred, prije, pre, înainte, înaintea, inainte, cyn, roimh, fyrir, sebelum, kabla, ka hor, kahor, bago, berî, beriya, перед, преди, пред, пре, πριν, לפני, قبل, پیش, پێش, بەر لە, trước`,
+`ก่อน${THAI}`),
+behind(`
+  önce, öncesi, evvel, əvvəl, előtt, पहले, पूर्व, आधी, अगोदर, पूर्वी, अघि, अगाडि, আগে, ਪਹਿਲਾਂ, ਪਹਿਲੇ, પહેલાં, પહેલા, முன், முன்பு, முன்னர், ముందు, ముందే, ಮೊದಲು, ಮುನ್ನ, ಮುಂಚೆ, മുമ്പ്, മുൻപ്, කලින්, පෙර, پہلے, قبل, مخکې, baino lehen, aurretik, առաջ, በፊት`,
+NOTHING), signs("前(?!面)|以前|之前|이전|전(?!\\p{L})|전에|전까지")];
+const AT_ITS_END = [inFront(END, "(?:สิ้น|ปลาย)(?:เดือน|\\s)*"), behind(END, NOTHING), /^ ?の?(?:末|底|말|下旬)/u];
+
+/** Words that say it wherever they stand. */
+const anywhere = (list) => new RegExp(`(?<!${LETTER})(?:${oneOf(list)})(?!${LETTER})`, "iu");
+const AT_THE_EARLIEST = anywhere("earliest, frühestens, au plus tôt, op zijn vroegst, najwcześniej, nejdříve, najskôr, en erken, tidigast, tidligst, aikaisintaan, legkorábban, най-рано, найраніше, не раньше, не ранее, не раніше, cel mai devreme");
+const AT_THE_LATEST = anywhere("latest, spätestens, au plus tard, a más tardar, al más tardar, al più tardi, o mais tardar, uiterlijk, nejpozději, najneskôr, najkasnije, najpozneje, najpóźniej, en geç, ən gec, viimeistään, hiljemalt, legkésőbb, senast, senest, най-късно, найпізніше, не позднее, не позже, не пізніше, το αργότερο, cel târziu, vėliausiai, vēlākais, muộn nhất, paling lambat");
+
+/** Whether one of three patterns finds its words beside a month, and whether a "not" stands next to them: {not}, or undefined. */
+function beside([front, back, sign], said, { index, 0: name }) {
+  const [before, rest, end] = [said.slice(0, index), said.slice(index), index + name.length];
+  const ahead = front.exec(before);
+  if (ahead) return { not: saysNot(before.slice(0, ahead.index).trim().split(/\s+/).at(-1)) };
+  const [after, signed] = [back.exec(rest), sign.exec(said.slice(end))];
+  const next = after ? index + after[0].length : signed ? end + signed[0].length : -1;
+  return next < 0 ? undefined : { not: saysNot(said.slice(next).trim().split(/\s+/)[0]) };
+}
+
+/** Whether a text means the time before a month: "vor Mai", and not "noch vor Ende Mai". */
+const isEarlier = (said, hit) => (Boolean(beside(EARLIER, said, hit)) || isAlbanian(said, hit)) && !beside(AT_ITS_END, said, hit);
+/** "Para majit" is before May in Tirana, and "para mayo" is until then in Madrid. */
+const isAlbanian = (said, { index }) => /(?<!\p{L})para (?:\d{1,2} )?$/iu.test(said.slice(0, index)) && /^\p{L}+[iu]t(?!\p{L})/u.test(said.slice(index));
+
+/** "From 1 to 20 May" and "5月1日から20日まで" have both days beside one month. */
+const TWO_DAYS = [/(?<!\d)\d{1,2}(?!\d)\D{1,12}(?<!\d)\d{1,2}\D{0,5}$/u, /^\D{0,3}\d{1,2}(?!\d)\D{1,8}\d{1,2}(?!\d)/u];
+
+/** "from", "until", "both", or "" for what stands beside one month of a text. */
+function wayOf(said, hit) {
+  if (TWO_DAYS[0].test(said.slice(0, hit.index)) || TWO_DAYS[1].test(said.slice(hit.index + hit[0].length))) return "both";
+  const early = beside(EARLIER, said, hit);
+  if (AT_THE_EARLIEST.test(said) || early?.not) return "from";
+  if (AT_THE_LATEST.test(said) || early) return "until";
+  const [from, until] = [FROM, UNTIL].map((patterns) => beside(patterns, said, hit));
+  if (Boolean(from) === Boolean(until)) return from ? "both" : "";
+  return from || until.not ? "from" : "until";
+}
+
 /** "from" or "until" when a text says only one of them about a day, otherwise "". "Not before April" is from April, and any other "not" leaves it open. */
 export function fromOrUntil(text) {
   // Albanian "deri në" is "until" and holds no "not".
-  const said = evenly(text).replace(/(?<=(?<!\p{L})deri) n[eë](?!\p{L})/giu, "");
-  const [from, until] = [FROM.test(said), UNTIL.exec(said)];
-  if (from === Boolean(until)) return "";
-  if (from || saysNot(said.slice(0, until.index).trim().split(/\s+/).at(-1))) return "from";
-  return saysNot(said) ? "" : "until";
+  const said = evenly(text).replace(/(?<=(?<!\p{L})deri) n[eë](?!\p{L})/giu, "   ");
+  const ways = [...new Set(monthsIn(said).map(({ hit }) => wayOf(said, hit)).filter(Boolean))];
+  if (ways.length !== 1 || ways[0] === "both") return "";
+  return ways[0] === "until" && saysNot(said) ? "" : ways[0];
 }
 
-let known;
-/** The names of all months, as they stand alone, beside a day and beside a year ("marzec" and "marca"), each with its number, and a pattern for them. */
-function months() {
-  if (known) return known;
-  const numbers = new Map();
-  for (const language of LANGUAGES) for (const beside of [{}, { day: "numeric" }, { year: "numeric" }]) {
-    const format = new Intl.DateTimeFormat(`${language}-u-ca-gregory-nu-latn`, { ...beside, month: "long", timeZone: "UTC" });
-    for (let month = 1; month <= 12; month += 1) {
-      // Behind a word like "from", a Greek month loses its last letter.
-      const name = format.formatToParts(Date.UTC(2027, month - 1, 1)).find(({ type }) => type === "month").value.normalize("NFC").toLowerCase().replace(/(?<=[α-ω])ς$/u, "");
-      // "Listopad" is October in Zagreb and November in Prague. Such a name tells nothing.
-      const plain = plainAlif(name);
-      // "मे" is May in Pune, and "in" for many who write Hindi.
-      if (/\p{L}/u.test(plain) && plain !== "मे") numbers.set(plain, numbers.has(plain) && numbers.get(plain) !== month ? 0 : month);
-    }
-  }
-  const names = [...numbers].filter(([, month]) => month).map(([name]) => name).sort((a, b) => b.length - a.length);
-  // Many languages add an ending: "maaliskuusta". Behind a short name the word has to end, except where nobody writes spaces: "三月以后".
-  const written = names.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + (name === "march" || (name.length < 4 && !/\p{Script=Han}/u.test(name)) ? `(?:(?!${LETTER})|(?<=maj)(?=(?:u|em|it)(?!${LETTER})))` : ""));
-  // Thai puts no space in front of a month. In Hebrew, Arabic and Amharic "in" and "from" are written together with it.
-  const start = `(?:(?<!(?![\\p{Script=Han}\\p{Script=Thai}])${LETTER})|(?<=(?<!${LETTER})(?:[ובלמהשכ]{1,2}|[وبلف]|[ከበለየእ])))`;
-  known = { numbers, pattern: new RegExp(`${start}(?:(${written.join("|")})|${OTHER_FORMS.map((forms, i) => `(?<m${i + 1}>${forms})`).join("|")})|(?<figure>\\d{1,2}) ?[月월]`, "giu") };
-  return known;
-}
-
-/** "Mai" is "more" in Romanian and "never" in Italian: "mai sus", "non ho mai avuto". */
-const NO_MAY = /(?<!\p{L})(?:non [^.,;!?\n]{0,24}mai|mai(?= (?:sus|jos|mult|mulți|multe|mare|mari|mic|mică|mici|pu[țt]in|bun|bună|bine|ieftin|ieftină|scump|aproape|departe|devreme|t[âa]rziu|nou|nouă|lini[șs]tit|spațios|e|am|avem|sunt|stau|st[ăa]m|pot|putem|poate|vreau|vrem|merge|urc|[îi]nc[ăa]pem|rezist|suport|degrabă|pi[ùu])(?!\p{L})))/giu;
-
-/** The numbers of the months that a text names, one after the other, and where they stand. */
-function monthsIn(said) {
-  const { numbers, pattern } = months();
-  const plain = plainAlif(said).replace(NO_MAY, (words) => "-".repeat(words.length));
-  return [...plain.matchAll(pattern)].map((hit) => {
-    const { figure, ...forms } = hit.groups;
-    return { hit, month: hit[1] ? numbers.get(hit[1].toLowerCase()) : Number(figure ?? Object.keys(forms).find((one) => forms[one])?.slice(1)) };
-  }).filter(({ month }) => month >= 1 && month <= 12);
-}
 /** True for "until the end of May" and "from 1 to 20 May": all days that such a text names lie in one month. */
 export const namesOneMonth = (text) => new Set(monthsIn(evenly(text)).map(({ month }) => month)).size === 1;
 
 /** "Vor Oktober": the last day before the month or the day that a text names, or undefined. */
 export function dayBefore(text) {
-  const day = EARLIER.test(evenly(text)) ? monthDay(text) : undefined;
+  const said = evenly(text);
+  const [first] = monthsIn(said);
+  const day = first && isEarlier(said, first.hit) ? monthDay(text) : undefined;
   return day && new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 }
 
@@ -97,9 +122,8 @@ export function dayBefore(text) {
  */
 export function monthDay(text, until = false, year = 2027) {
   const said = evenly(text);
-  if (until && EARLIER.test(said)) return undefined;
   const found = monthsIn(said);
-  if (!found.length) return undefined;
+  if (!found.length || (until && found.some(({ hit }) => isEarlier(said, hit)))) return undefined;
   const { hit, month } = found.at(until ? -1 : 0);
   const [before, after] = [said.slice(0, hit.index), said.slice(hit.index + hit[0].length)];
   const last = new Date(Date.UTC(year, month, 0)).getUTCDate();

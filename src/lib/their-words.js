@@ -8,7 +8,7 @@ import { languageOf } from "./language.js";
 import { dayBefore, fromOrUntil, monthDay, namesOneMonth } from "./months.js";
 import { saysNot } from "./not.js";
 import { plainDigits } from "./numbers.js";
-import { aboutPermission, forbids, petsIn } from "./pets.js";
+import { aboutPermission, forbids, petsIn, reasonsIn } from "./pets.js";
 import { remember } from "./remember.js";
 import { rentsIn } from "./rents.js";
 import { bedroomsIn, namesBedrooms } from "./rooms.js";
@@ -29,6 +29,9 @@ function thereOrNot(pattern, part, there, gone) {
   const [start, end] = near(part, hit);
   return [{ value: saysNot(part.slice(start, end)) && !NO_MATTER.test(part) ? gone : there, start, end }];
 }
+
+/** "I don't want to depend on a lift" turns one down, and "I depend on a lift because I can't climb" does not. */
+export const reliesOnNone = (words) => reasonsIn(words).some(({ said }) => [LIFT, RELIES].every((one) => one.test(bare(said))) && saysNot(said));
 
 let numbers;
 /** A pattern for each number from one to seven. They are long, so they are made when somebody first asks for them. */
@@ -68,7 +71,9 @@ function countsIn(what, part) {
       const next = things.some((one) => one.start === end || (one.start === end + 1 && plain[end] === " "));
       const before = next ? undefined : things.findLast((one) => one.start >= done && one.end <= start && BEHIND.test(plain.slice(one.end, start)));
       const behind = things.find((one) => one.start >= end && between.test(plain.slice(end, one.start)));
-      const place = before ? { start: before.start, end: end + /^[개個つ间間]?/u.exec(plain.slice(end))[0].length } : behind ? { start, end: behind.end } : itself?.test(plain.slice(start, end)) ? { start, end } : null;
+      // "Vyumba viwili vya kulala": in Swahili the number stands inside the name.
+      const within = things.find((one) => one.start < start && one.end > end);
+      const place = within ? { start: within.start, end: within.end } : before ? { start: before.start, end: end + /^[개個つ间間]?/u.exec(plain.slice(end))[0].length } : behind ? { start, end: behind.end } : itself?.test(plain.slice(start, end)) ? { start, end } : null;
       if (!place) return [];
       done = place.end;
       // "Un piso de dos dormitorios" has two bedrooms and not one.
@@ -85,7 +90,7 @@ function floorsIn(part) {
   const plain = bare(plainDigits(part));
   const storeys = placesOf(STOREYS, plain);
   return ORDINALS.flatMap((ordinal, i) => placesOf(ordinal, plain).flatMap(({ start, end }) => {
-    const [behind, before] = [storeys.find((one) => one.start > end && /^ (?:al |a )?$/.test(plain.slice(end, one.start))), storeys.find((one) => one.end < start && /^(?: al)? $/.test(plain.slice(one.end, start)))];
+    const [behind, before] = [storeys.find((one) => one.start > end && /^ (?:al |a )?$/.test(plain.slice(end, one.start))), storeys.find((one) => one.end < start && /^(?: al| ya|\u200cی)? $|^ ה-$/.test(plain.slice(one.end, start)))];
     return behind ? [{ value: i + 1, start, end: behind.end }] : before ? [{ value: i + 1, start: before.start, end }] : [];
   }));
 }
@@ -97,8 +102,11 @@ const named = (pattern, part, value) => { const hit = pattern.exec(bare(plainDig
 export function flightsTo(text) {
   const plain = bare(text);
   const names = ORDINALS.filter((one) => placesOf(one, plain).some(({ start, end }) => /\p{L}/u.test(plain.slice(start, end))));
-  if (languageOf(text) === "en" || names.length > 1) return undefined;
-  const heard = new Set(stairsIn(text).map(({ value }) => value));
+  if (names.length > 1) return undefined;
+  // Two words are often too few to tell a language, and then this takes them for English.
+  const english = languageOf(text) === "en";
+  if (english && ENGLISH_FLOOR.test(plain)) return undefined;
+  const heard = new Set((english ? [...fromTheGround(text), ...floorsIn(text), ...countsIn("flights", text)] : stairsIn(text)).map(({ value }) => value));
   return heard.size === 1 ? [...heard][0] : undefined;
 }
 
@@ -108,12 +116,15 @@ export function bedroomsTold(words, any = false) {
   return told.size === 1 && (any || numbersIn(words) < 2) ? [...told][0] : undefined;
 }
 
+/** The floors that a part names by their number, where the first one is the ground. */
+const fromTheGround = (part) => FLOORS_FROM_THE_GROUND.flatMap((floor, flights) => named(floor, part, flights));
+const ENGLISH_FLOOR = /(?<!\p{L})(?:floors?|flights?|storeys?|stor(?:y|ies)|stairs|steps|lift|first|second|third|fourth|fifth|\d(?:st|nd|rd|th))(?!\p{L})/iu;
 const FLOOR_WORD = new RegExp(`${OPEN}(?:${STOREY}|${FLIGHT})|${FLIGHT_SIGNS}`, "iu");
 function stairsIn(part) {
-  if (FLOOR_WORD.test(bare(part)) && ANYWHERE.test(bare(part))) return [whole(part, 9)];
+  if ((FLOOR_WORD.test(bare(part)) || OTHER_STOREYS.test(bare(part))) && ANYWHERE.test(bare(part))) return [whole(part, 9)];
   const counts = countsIn("flights", part);
   if (counts.length && ABOVE.test(bare(part))) return counts;
-  const from = [...FLOORS_FROM_THE_GROUND.flatMap((floor, flights) => named(floor, part, flights)), ...named(GROUND, part, 0)];
+  const from = [...fromTheGround(part), ...named(GROUND, part, 0)];
   if (from.length) return from;
   // "爬楼梯没关系": whoever does not mind the stairs takes any floor.
   if (STAIRS_AT_ALL.test(bare(part)) && NO_MATTER.test(part) && saysNot(part) && !LIFT.test(bare(part)) && !counts.length) return [whole(part, 9)];
@@ -126,10 +137,13 @@ function stairsIn(part) {
 
 /** Whether somebody has pets, or whether a landlord allows them. "Pets are banned here" does not say that there is one. */
 function petsOf(part, half) {
-  const said = petsIn(part);
-  if (!said) return [];
-  const [no, rule] = [said === "no" || forbids(part), aboutPermission(part) || forbids(part)];
-  return half === "home" ? (rule ? [whole(part, !no)] : []) : no && rule ? [] : [{ ...whole(part, !no), rule }];
+  return reasonsIn(part).flatMap(({ said, at }) => {
+    const heard = petsIn(said);
+    if (!heard) return [];
+    const [no, rule] = [heard === "no" || forbids(said), aboutPermission(said) || forbids(said)];
+    const one = { value: !no, start: at, end: at + said.length };
+    return half === "home" ? (rule ? [one] : []) : no && rule ? [] : [{ ...one, rule }];
+  });
 }
 
 /** "from" or "until" for a part with one day in it: "ab Mai" names no last day. "Ab Mai bis Juli" names both. */
@@ -141,7 +155,7 @@ const SAID = {
   beds: (part) => { const rooms = bedroomsIn(part); return [...countsIn("bedrooms", part).filter(({ value }) => !rooms.length || rooms.includes(value)), ...rooms.map((n) => whole(part, n))]; },
   people: (part) => countsIn("people", part),
   stairs: stairsIn,
-  lift: (part) => (LIFT.test(bare(part)) && RELIES.test(bare(part)) && saysNot(part) ? [whole(part, false)] : thereOrNot(LIFT, part, true, false)),
+  lift: (part) => (reliesOnNone(part) ? [whole(part, false)] : thereOrNot(LIFT, part, true, false)),
   pets: petsOf,
   outdoor: (part) => [...thereOrNot(GARDEN, part, "garden", "none"), ...thereOrNot(BALCONY, part, "balcony", "none")],
   rent: (part) => rentsIn(part).flatMap(({ rent, amount, start, end }) => [rent, Math.round(amount)].map((value) => ({ value, start, end }))),
@@ -166,8 +180,8 @@ export function theirWords(field, value, text) {
   const topic = field.replace(/^(?:home|want)_|_(?:min|max|ok)$/g, "");
   const half = /^(?:home|want)(?=_)/.exec(field)?.[0] ?? "";
   if (!Object.hasOwn(SAID, topic)) return "";
-  // "We can pay" has the verb of a home and means a wish, so for money the verbs do not count.
-  const said = halvesOf(source).filter((one) => !half || topic === "rent" || !one.half || one.half === half)
+  // "We can pay" has the verb of a home and means a wish, so for money the verbs do not count. Nor do they for "we have a dog", who comes along.
+  const said = halvesOf(source).filter((one) => !half || topic === "rent" || field === "want_pets" || !one.half || one.half === half)
     .flatMap(({ part, at }) => SAID[topic](part, half).map((one) => ({ value: one.value, rule: one.rule, words: source.slice(at + one.start, at + one.end).trim() })))
     // "We have a cat, and pets are allowed here": the cat is theirs, and the rest is a rule.
     .filter(({ rule }, _, all) => !rule || all.every((one) => one.rule));
@@ -176,7 +190,7 @@ export function theirWords(field, value, text) {
   return found.at(half === "want" ? -1 : 0)?.words ?? "";
 }
 
-const FLOOR = new RegExp(`${OPEN}(?:${FLIGHT}|${STOREY})${CLOSED}|${FLIGHT_SIGNS}|${OPEN}(?:upstairs|downstairs|basement|bungalow|climb|step-free|level access)`, "iu");
+const FLOOR = new RegExp(`${OPEN}(?:${FLIGHT}|${STOREY})${CLOSED}|${FLIGHT_SIGNS}|${OPEN}(?:upstairs|downstairs|basement|bungalow|climb(?!\\p{L}* (?:all )?(?:over|the walls))|step-free|level access)`, "iu");
 /** "Since August" is over. */
 const SINCE = /(?<!\p{L})(?:since|seit|depuis|sinds|sedan|siden) /iu;
 const says = (...patterns) => (part) => { const plain = bare(plainDigits(part)); return patterns.some((one) => stands(one, plain)); };
@@ -195,8 +209,10 @@ const NAMES = Object.fromEntries(Object.entries({
 }).map(([topic, names]) => [topic, remember(names)]));
 /** Topics with a number. */
 const HOW_MANY = ["beds", "stairs", "people"];
+/** Whether some words name stairs or a floor, whatever they say of a lift. */
+export const namesStairs = says(FLOOR, OTHER_STOREYS, GROUND, STAIRS_AT_ALL, ...FLOORS_FROM_THE_GROUND);
 /** "Bez windy" tells that there is no lift, and not how many stairs there are or may be. */
-export const onlyNoLift = (words) => NAMES.lift(words) && saysNot(words) && !says(FLOOR, OTHER_STOREYS, GROUND, STAIRS_AT_ALL, ...FLOORS_FROM_THE_GROUND)(words);
+export const onlyNoLift = (words) => NAMES.lift(words) && saysNot(words) && !namesStairs(words);
 
 /** Whether some words hold what a question about a field asks for, in any language: "Bir" tells how many bedrooms, and "£96 la semana" what the rent is. */
 export function answersIt(field, words) {
@@ -210,6 +226,13 @@ const topicOf = (field) => (field.startsWith("move_") ? "date" : field.replace(/
 export function isAboutAnother(field, words) {
   const topic = topicOf(field);
   return Object.hasOwn(NAMES, topic) && !NAMES[topic](words) && Object.keys(NAMES).some((other) => ![topic, "people"].includes(other) && NAMES[other](words));
+}
+
+/** Whether a number alone counts something else than people where it stands: the "one" of "one bedroom would suit me", or the "1" of "l'1 de març". */
+function countsAnother(number, part) {
+  if (/^\d{1,2}$/.test(number) && monthDay(part) !== undefined) return true;
+  const beside = (what) => countsIn(what, part).some(({ start, end }) => part.slice(start, end).toLowerCase().includes(number.toLowerCase()));
+  return !beside("people") && (beside("bedrooms") || beside("flights"));
 }
 
 /**
@@ -230,6 +253,7 @@ export function isAbout(field, quote, text) {
   const parts = partsOf(source);
   // How many live there stands in the words themselves. The "one" of "I have one with two bedrooms" is a home.
   const places = topic === "people" && /\s/.test(quote) ? [[{ part: quote, at: source.indexOf(quote) }]] : around(quote, source, parts);
+  if (topic === "people" && places.length && !/\s/.test(quote.trim()) && places.every((some) => some.some(({ part }) => countsAnother(quote.trim(), part)))) return false;
   if (!places.length || places.some((some) => some.some(({ part }) => NAMES[topic](part)))) return true;
   const others = Object.keys(NAMES).filter((other) => other !== topic);
   const namesAnother = (part) => others.some((other) => NAMES[other](part));

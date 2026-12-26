@@ -232,16 +232,16 @@ test("a search that opens nothing says so once", async () => {
 });
 
 test("a model that translates the words it should copy gets one more try", async () => {
-  // Swahili, which none of the page's lists of words knows.
+  // Hausa, which none of the page's lists of words knows.
   const notebook = open();
-  notebook.hear("Familia yetu ina watu wanne katika nyumba ya vyumba viwili huko Northgate, ghorofa ya pili, pauni 500 kwa mwezi. Tunatafuta vyumba vitatu.");
+  notebook.hear("Mu mutane huɗu ne a gidan ɗakuna biyu a Northgate, hawa na biyu, fam 500 a wata. Muna neman ɗakuna uku.");
   const filed = (...facts) => Object.fromEntries(facts.map(([field, value, words]) => [field, { words, value }]));
   const english = filed(["people", "4", "four people"], ["home_beds", "2", "two rooms"], ["home_stairs", "2", "second floor"], ["want_beds_min", "3", "three rooms"], ["home_area", "northgate", "Northgate"]);
   const first = await use(notebook, "save_card", english);
   assert.deepEqual([first.ok, notebook.card.home.area, notebook.card.home.beds], [false, "northgate", null]);
   assert.match(first.now, /did not write “four people”, “two rooms” and “second floor”\. Call website_save_card once more .*in the visitor's own language\. Translate nothing\.$/);
   assert.equal((await use(notebook, "save_card", english)).ok, true, "the same again is counted, not sent back a second time");
-  const own = await use(notebook, "save_card", filed(["people", "4", "watu wanne"], ["home_beds", "2", "vyumba viwili"], ["home_stairs", "2", "ghorofa ya pili"], ["home_rent", "500", "pauni 500"]));
+  const own = await use(notebook, "save_card", filed(["people", "4", "mutane huɗu"], ["home_beds", "2", "ɗakuna biyu"], ["home_stairs", "2", "hawa na biyu"], ["home_rent", "500", "fam 500"]));
   assert.deepEqual([own.ok, notebook.card.home.beds, notebook.card.home.stairs, notebook.card.home.rent], [true, 2, 2, 500]);
 });
 
@@ -529,7 +529,8 @@ test("the page's line names the tool and the language", async () => {
   assert.equal(await line("Not yet."), "The visitor says no to the last question: call website_read_table. Then repeat all its sentences.");
   assert.match(await line("Yes, and we have a cat."), /^The visitor seems to state a fact about themselves: “we have a cat”\. If so, call website_save_card with want_pets\. If they agree to the last question, call door_knocker with this request: .* Otherwise call the one tool that fits\. Then repeat all its sentences\.$/, "this is more than a yes");
   assert.match(await line("We could go up to £600 now."), /^The visitor seems to state a fact about themselves: “go up to £600”\. If so, call website_save_card with want_rent_max\. If they agree/);
-  assert.match(await line("Millrace ginge auch."), /“Millrace”\. If so, call website_save_card with want_areas\./, "an area is an area in every language");
+  for (const more of ["Millrace ginge auch.", "Put Millrace down as well, would you?"]) assert.match(await line(more), /^The visitor names one more area here: call website_save_card with want_areas “Millrace”\./, more);
+  assert.match(await line("Actually only Millrace."), /“Millrace”\. If so, call website_save_card with want_areas\./);
   assert.match(await line("Can we see the homes in Millrace?"), /^Do not answer from memory\. Call the one tool that knows\. Then/, "a question gets no hint of the next step, because a small model takes it");
   assert.match(await line("What happens next?"), /^The visitor asks what comes next: call website_read_table\./);
   assert.match(await line("Would I pay more than now?"), /^The visitor asks about a rent: call website_read_table\./);

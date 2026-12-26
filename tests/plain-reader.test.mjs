@@ -3,7 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { anywhere, livesIn, readPlainly, saysAlso } from "../src/site/js/plain-reader.js";
+import { saysAlso } from "../src/lib/also.js";
+import { anywhere, livesIn, readPlainly } from "../src/site/js/plain-reader.js";
 import { liftBeside, readBetter, readValue, wordsFor } from "../src/site/js/second-opinion.js";
 import { VISITORS } from "../src/site/js/visitors.js";
 import { STORIES } from "./support/stories.mjs";
@@ -68,6 +69,16 @@ for (const [question, answer, expected] of [
   ["What is your rent a month?", "£1,100", { home_rent: "1100" }],
   ["Shall I knock on the four doors?", "We need between 2 and 4 bedrooms", { want_beds_max: "4", want_beds_min: "2" }],
   ["Shall I knock on the four doors?", "My rent is £1,100 a month.", { home_rent: "1100" }],
+  // "We need" may stand behind the number, and "OK too" behind the area.
+  ["Shall I knock on the four doors?", "sorry its 3 bedrooms we need", { want_beds_max: "3", want_beds_min: "3" }],
+  ["Shall I knock on the four doors?", "sorry, it's 3 bedrooms we've got", { home_beds: "3" }],
+  ["", "I want to live at the Harbour. One bedroom I have, two bedrooms I want.", { home_beds: "1", want_beds_max: "2", want_beds_min: "2", want_areas: "harbour" }],
+  // An "instead" at the end tells nothing of the beginning.
+  ["", "Third floor, no lift. One bedroom, £410 a month, Northgate. And don't offer me a lift instead, they break.", { home_stairs: "3", home_lift: "no", home_beds: "1", home_rent: "410", home_area: "northgate", want_lift_ok: "no" }],
+  ["", "actually millrace is ok too, as well as canalside", { want_areas: "millrace, canalside" }],
+  ["", "Moving in June or July would suit us.", { move_from: "2027-06-01", move_to: "2027-07-31" }],
+  ["", "I have a garden here, but I shan't need one in the next place.", { home_outdoor: "garden", want_outdoor: "no" }],
+  ["", "The kids are climbing over each other in our two bedrooms.", { home_beds: "2" }],
   // "Now" is about the home of today, also when it is put right.
   ["Shall I knock on the four doors?", "Sorry, I meant 1 bedroom now not 2", { home_beds: "1" }],
   ["Shall I knock on the four doors?", "It's one bedroom now, sorry", { home_beds: "1" }],
@@ -178,7 +189,7 @@ test("words that name more people than the model counted decide", () => {
 test("a right value whose words are not in the text gets the words that say it", () => {
   for (const [text, words] of [
     ["Vivo sola en un piso de dos habitaciones", "Vivo sola"], ["Vivo da solo in centro", "Vivo da solo"], ["Je vis seule avec mon chat", "Je vis seule"], ["Ich wohne seit Jahren allein", "wohne seit Jahren allein"],
-    ["Veel te groot voor mij alleen.", "voor mij alleen"], ["Mieszkam sama na trzecim piętrze", "Mieszkam sama"], ["Живу один у квартирі", "Живу один"], ["Asun yksin kaksiossa", "Asun yksin"], ["혼자 살고 있어요", "혼자 살"], ["मैं अकेला रहता हूँ", "अकेला रहता"], ["من تنها زندگی می‌کنم", "تنها زندگی"],
+    ["Veel te groot voor mij alleen.", "voor mij alleen"], ["Mieszkam sama na trzecim piętrze", "Mieszkam sama"], ["Живу один у квартирі", "Живу один"], ["Asun yksin kaksiossa", "Asun yksin"], ["혼자 살고 있어요", "혼자 살"], ["मैं अकेला रहता हूँ", "अकेला रहता हूँ"], ["من تنها زندگی می‌کنم", "تنها زندگی"],
     ["Living here on my own", "on my own"], ["Somos cinco en casa", ""], ["Ich wohne in der Alleestraße", ""],
   ]) assert.equal(wordsFor("people", "1", text), words, text);
   assert.equal(wordsFor("people", "2", "Vivo sola"), "", "code reads another value");

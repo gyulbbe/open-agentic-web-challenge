@@ -2,12 +2,12 @@
 // in", "we need", "my sister has". This file holds those words, and how far each one reaches.
 
 /** "My flat", "our present landlord", and not "my next flat". */
-const MY = "(?:my|our)(?: (?!next|new|future|dream|budget|limit|max|top|ideal)[\\w'-]+){0,3}";
+const MY = "(?:my|our)(?: (?!next|new|future|dream|budget|limit|max|top|ideal|needs?\\b|wants?\\b|requires?\\b|would\\b|will\\b|could\\b|should\\b|deserves?\\b|for\\b)[\\w'@-]+){0,3}";
 const HOUSE = "(?:flat|rent|landlord|building|block|tenancy|landing|room|lease|front door|\\d bed)";
 export const BUSY = "(?: (?:now|currently|presently|already|still|only|all|both|just|actually|also|really|honestly|up))*";
 const FAMILY = "(?:sister|brother|mum|mother|father|dad|daughter|son|cousin|aunt|uncle|friend|neighbour|boss|parent|family|grandparent|nan|gran|ex|girlfriend|boyfriend|husband|wife|partner|kid|children|child|woman|man|lady|couple|people|worker)(?:'?s)?";
 /** Where people work or learn. "Near the depot" says something of a home, and "the depot in Northgate" does not. */
-const WORK = "(?<!\\b(?:near|by|to|from|for|opposite|beside|behind) (?:(?:the|my|our|her|his|a) )?(?:\\w+ )?)(?:job|schools?|nursery|hospital|infirmary|surgery|office|college|university|depot|site|studies|restaurant|factory|warehouse|hotel|shop)";
+const WORK = "(?<!\\b(?:near|by|to|from|for|opposite|beside|behind|because of) (?:(?:the|my|our|her|his|their|a) )?(?:\\w+ )?)(?:job|schools?|nursery|hospital|infirmary|surgery|office|college|university|depot|site|studies|restaurant|factory|warehouse|hotel|shop)";
 
 /**
  * The words that turn a text to the home somebody has, to the next one, or to somebody else's
@@ -26,7 +26,7 @@ const CUES = {
       // "Today: Millrace, two bedrooms". What such a word is about goes on for a while.
       [0, "(?<=^|\\n|[.;{,] ?)(?:from|today|now|have|(?:my |our )?current(?:ly)?(?: \\w+)?|here|(?:my |our |the )?starting (?:point|position)|as things stand|(?:his|her|their|my|our) (?:flat|place)(?: now)?) ?:"],
       [0, "\\b(?:it's|it is|that's|which is) (?:in|on|at) (?=@)"],
-      [0, "\\b(?:(?<!\\b(?:means?|mean|like|love|imagine|of|about) )living|renting|(?<!\\bwhere (?:i'm|we're|i am|we are) )staying|sharing|stuck|squeezed|crammed|squashed|giving up|give up|leaving|moving out of|(?<!\\b(?:is|are) )out of(?! the question| hours)|occupying|ended up in|hand(?:ing)? over|paying|being charged|they charge)\\b"],
+      [0, "\\b(?:(?<!\\b(?:means?|mean|like|love|imagine|of|about) )living(?! (?:alone|on my own|by myself)\\b)|renting|(?<!\\bwhere (?:i'm|we're|i am|we are) )staying|sharing|stuck|squeezed|crammed|squashed|giving up|give up|leaving|moving out of|(?<!\\b(?:is|are) )out of(?! the question| hours)|occupying|ended up in|hand(?:ing)? over|paying|being charged|they charge)\\b"],
       [0, "(?<!\\b(?:once|until|till|unless) )\\b(?:i|we)(?:'ve| have)(?: (?:got|only|just|now|currently|already|also))*\\b(?! (?:to|been|no idea|set)\\b)"],
       // "The hospital won't send me back to a second floor flat."
       [0, "\\b(?:send|sends|sent|sending|discharged?) (?:me|us|him|her|them) (?:(?:back|home) )+(?:in)?to\\b", HERE],
@@ -35,12 +35,14 @@ const CUES = {
       [0, "(?<!(?:^|[.;!?,\\n]) ?(?:(?:so|please|just) )?)\\b(?:put|placed|housed|moved|settled) (?:me|us) (?:in|into|up)\\b|\\bgave (?:me|us)\\b"],
       // "Looking for 2 bed, Harbour. Have 1 bed, Millrace."
       [0, "(?<=^|[\\n.;,!] ?)(?:have|got|offering|giving)\\b(?= (?:an? )?(?:\\w+ ){0,2}\\d bed)"],
-      [0, "\\b(?:(?<!\\bif )it has|(?<!\\bif )it costs|(?:the|this) (?:flat|building|block|rent|landlord|lift) (?:is|has|goes|comes|takes|doesn't|does|was|stops))\\b"],
+      [0, "\\b(?:(?<!\\bif )it has|(?<!\\bif )it costs|(?:the|this) (?:flat|building|block|rent|landlord|lift) (?:is|has|goes|comes|takes|doesn't|does|was|stops)|the (?:garden|balcony)(?:'s| is| has| gets| looks| faces)(?! (?:an? |the |my |our |not |really |absolutely |also )*(?:must|essential|important|needed|necessary|required|vital|optional|priority|dream|point|reason|only|one|thing|what|for|why|where|fine|ok|enough)\\b))\\b"],
       // Somebody shows round what they have: "Anyone want a three bed in Northgate?"
       [0, "\\bany(?:one|body)(?: out there)? (?:want|fancy|need|like|after|looking for|interested in)\\b"],
       [0, "\\b(?:walk|go|come|get|drive|cycle|travel) flat to\\b"],
       // "Ground floor flat wanted by a nurse in a one bed in Harbour."
       [0, "(?<=\\bwanted )by\\b"],
+      // "In return you'd get two bedrooms", "some young family should have it: three bedrooms".
+      [0, "(?<!\\b(?:can|could|do|did|will|would|if|whatever|anything) )\\byou(?:'d|'ll| would| will| can| could)? (?:be getting|get|have)\\b(?! (?:me|us|to|any|an idea|it)\\b)|\\b(?:should|could|can|may|might) have it\\b|\\bwhoever (?:takes|gets|wants|moves in)\\b"],
       // "Now Harbour, 2nd floor now, max 3rd floor, 499 now, max 640."
       [0, "(?<=[,;(\\n] ?)now (?=@|£?\\d)", HERE],
     ],
@@ -65,6 +67,8 @@ const CUES = {
       [0, "\\b(?:give|find|get|offer|put(?! \\w+ (?:in|into|up)\\b)|show|swap) (?:me|us)\\b|\\b(?:any|a) chance of\\b|\\b(?:suggest|kindly)\\b"],
       // "Once I have three bedrooms, I can take siblings."
       [0, "\\b(?:once|until|till|unless) (?:i|we)(?:'ve| have)(?: got)?\\b(?! (?:to|been)\\b)", HERE],
+      // "For myself, living alone, one bedroom."
+      [0, "(?<=^|[.;!?\\n] ?)for (?:myself|ourselves|me|us)(?=,)", HERE],
       // "It'll be me and my daughter": that is not now.
       [0, "\\b(?:it'll|it will|there'll|there will|that'll|that will) be (?=(?:just |only )?(?:me|myself|us|the \\d|\\d (?:of us|people|adults))\\b)"],
       [0, "->|→|>>>|=>|\\byours\\b|\\b(?:downsiz|upsiz|trad)(?:e|ing) (?:(?:up|down) )?to\\b"],
@@ -74,14 +78,14 @@ const CUES = {
       [0, "\\b(?:need to (?:be|have|live|find|get)\\b|happy (?:to|with)|settle for|open to|not fussed|don't (?:really )?(?:mind|care)|budget)\\b"],
       // "The Hill is out: put us in Millrace", "I want out of Canalside and into Northgate".
       [0, "(?<=(?:^|[.;!?,\\n]) ?(?:(?:so|please|just) )?)(?:put|house|place|settle) (?:me|us) (?:in|into|on|near)\\b|(?<=\\bout of [^.;!?\\n]{1,40})\\band (?:in)?to (?=@)", HERE],
-      [0, "\\b(?:mov(?:e|ing)|go|going|get|relocate|(?<!-)shift(?:ing)?(?= (?:to|with|by|before|in)\\b))\\b", HERE],
+      [0, "\\b(?:mov(?:e|ing)|go|going|(?<!\\byou(?:'d|'ll| would| will| can| could)? )get|relocate|(?<!-)shift(?:ing)?(?= (?:to|with|by|before|in)\\b))\\b", HERE],
       [0, "\\b(?:add|include|consider|count in|(?:what|how) about(?! (?:me|us)\\b))\\b|\\b(?:as long as|so long as|provided(?: that)?|only if|if) (?:there(?:'s| is| are)|(?:it|they|one|that|this|the (?:flat|building|landlord)) (?:has|had|have|is|are|was|were|comes?|gets?|got|allows?))\\b"],
     ],
     both: [
       [0, "\\bso,? (?=(?:an? |now |it's )?(?:\\d bed|ground floor|no stairs)\\b)", HERE],
       [0, "\\b(?:needed|(?<!\\b(?:swap|exchange) )wanted|required|pref(?:erred|erably)?|ideal(?:ly)?|(?<!^)please(?! help)|enough|plenty|sufficient|(?:any|wh(?:at|ich)ever) (?:floor|area|part)|anywhere|on the table)\\b", HERE],
-      [0, "\\b(?:i|we|he|she|they)(?:'d| would| should| could| can)(?: \\w+){0,2}? (?:like|love|take|go|settle|exchange|swap|live|stay|move|be (?:happy|glad|fine|content)|consider|accept|pay|have|manage|suit|get|afford|stretch)\\b"],
-      [0, "\\b(?:would|should|could|can|will|won't)(?: \\w+)? (?:like|love|do|be|suit|take|pay|manage|go|move|stay|remain|afford|get|have|stretch|find|work|downsize|upsize)\\b"],
+      [0, "\\b(?:i|we|he|she|they)(?:'d|'ll| would| should| could| can)(?: \\w+){0,2}? (?:like|love|take|go|settle|exchange|swap|live|stay|move|be (?:happy|glad|fine|content)|consider|accept|pay|have|manage|suit|get|afford|stretch)\\b"],
+      [0, "\\b(?:would|should|could|can|will|won't)(?: \\w+)? (?:like|love|do|be|suit|take|pay|manage|go|move|stay|remain|afford|get|have|stretch|find|work|downsize|upsize)\\b(?<!(?<!\\b(?:can|could|do|did|will|would) )\\byou (?:would|will|can|could) (?:get|have))(?<!\\bhave(?= it\\b))"],
       [0, "\\b(?:must(?: \\w+)? (?:have|be|take|allow|accept|live|stay)|(?:has|have|had) to(?: \\w+)? (?:be|have|accept|allow|take)|needs to)\\b"],
       [0, "\\b(?:next(?! door| to\\b)|new (?:flat|building|landlord|one))\\b"],
       // "Millrace is where I am, and Millrace is where I'm stopping."

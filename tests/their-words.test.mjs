@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { answersIt, flightsTo, holdsNumber, isAbout, isAboutAnother, onlyNoLift, theirWords } from "../src/lib/their-words.js";
+import { answersIt, flightsTo, holdsNumber, isAbout, isAboutAnother, namesStairs, onlyNoLift, theirWords } from "../src/lib/their-words.js";
 import { countPattern } from "../src/lib/counts.js";
 
 test("a value finds the words that say it", () => {
@@ -41,9 +41,10 @@ test("a number stands in some words or not, in any language", () => {
 
 test("code knows what a few words are about, and what they are not about", () => {
   for (const [field, words, text, right] of [
-    ["want_lift_ok", "da igual la zona", "Da igual la zona, pero sin escaleras.", true], ["home_stairs", "es muy pequeño para nosotros", "Es muy pequeño para nosotros, vivimos en Harbour.", true],
+    ["want_lift_ok", "da igual la zona", "Da igual la zona, pero sin escaleras.", false], ["home_stairs", "es muy pequeño para nosotros", "Es muy pequeño para nosotros, vivimos en Harbour.", false], ["want_lift_ok", "la zona me da lo mismo", "Da igual la zona, pero sin escaleras.", true],
+    ["people", "one", "It's a one-bedroom on the Hill. One bedroom would suit me fine again.", false], ["people", "1", "Puc mudar-me entre l'1 de març i el 31 de maig.", false], ["people", "4", "Somos 4 en casa, con dos dormitorios", true],
     ["want_pets", "sin escaleras", "Tenemos dos hijos, sin escaleras por favor.", false], ["home_beds", "två sovrum", "Vi har två sovrum och balkong.", true], ["home_outdoor", "balkong", "Vi har två sovrum och balkong.", true],
-    ["home_lift", "üçüncü kat", "Üçüncü kat, asansör yok.", true], ["want_pets", "keine", "Haustiere sind erlaubt, wir haben aber keine.", true], ["home_beds", "2", "2, dritter Stock", true], ["people", "4", "Mieszkamy w Harbour, 4 osoby", true],
+    ["home_lift", "üçüncü kat", "Üçüncü kat, asansör yok.", false], ["home_lift", "yok", "Üçüncü kat, asansör yok.", true], ["want_pets", "keine", "Haustiere sind erlaubt, wir haben aber keine.", true], ["home_beds", "2", "2, dritter Stock", true], ["people", "4", "Mieszkamy w Harbour, 4 osoby", true],
     ["people", "one", "I have one with two bedrooms", false], ["want_outdoor", "600 Pfund", "Höchstens 600 Pfund im Monat", false], ["move_from", "seit August", "Wir wohnen hier seit August", false], ["home_pets", "Hallo", "Hallo, wir suchen eine Wohnung", false],
   ]) assert.equal(isAbout(field, words, text), right, `${field}: “${words}” in “${text}”`);
 });
@@ -53,6 +54,7 @@ test("words may name another topic than that of a field", () => {
   // Its own topic, or none that code knows.
   for (const [field, words] of [["home_beds", "a bedsit"], ["home_beds", "um T2"], ["home_beds", "vyumba viwili"], ["want_areas", "near my mum"], ["want_areas", "n'importe quel quartier"], ["home_rent", "480"], ["home_stairs", "one flight up"]]) assert.equal(isAboutAnother(field, words), false, `${field}: ${words}`);
   for (const words of ["bez windy", "kein Aufzug", "sin ascensor"]) assert.equal(onlyNoLift(words), true, words);
+  assert.deepEqual(["The kids climb over each other", "We climb four flights", "ich kann keine Treppen steigen"].map(namesStairs), [false, true, true]);
   for (const words of ["bez windy i bez schodów", "mit Aufzug", "im Erdgeschoss, kein Aufzug", "ohne Garten"]) assert.equal(onlyNoLift(words), false, words);
 });
 

@@ -3,6 +3,7 @@
 // many choices, so code picks the line by what it can see in the message. Code only points.
 // The model reads the message and decides what to file. docs/MODELS.md has the numbers.
 
+import { saysAlso } from "../lib/also.js";
 import { anyWillDo } from "../lib/any-will-do.js";
 import { isForIt, saysNot, turnsDown } from "../lib/not.js";
 import { aboutPermission, petsIn } from "../lib/pets.js";
@@ -13,7 +14,7 @@ import { homesIn } from "./area-names.js";
 import { asksSomething, asksWhatIf, asksWhatNext, endsAsking, onlyAsked } from "./asking.js";
 import { ANY } from "./filing.js";
 import { lawTopic } from "./law.js";
-import { putsRight, readPlainly, saysAlso } from "./plain-reader.js";
+import { putsRight, readPlainly } from "./plain-reader.js";
 import { onlyPlaces, placesIn } from "./second-opinion.js";
 import { asksTheTable } from "./table-talk.js";
 
@@ -44,12 +45,12 @@ export const stepWords = (call) => (call[1] ? call.join(" with this request: ").
  * @param {string} message what the visitor wrote
  * @param {{do:string, say:string, field?:string, call?:string[]}} next the page's next step:
  *   its question, the field that it asks for, and the call that a yes agrees to
- * @param {{foreign?:string, english?:string, last?:string[], turnedDown?:boolean}} about the
- *   visitor's language when it is not English, what their model says that the message means in
- *   English, the fields that their last words filled in, and whether this message has just
- *   turned down what was on offer
+ * @param {{foreign?:string, language?:string, english?:string, last?:string[], turnedDown?:boolean}} about
+ *   the name of the visitor's language when it is not English, its code, what their model says that
+ *   the message means in English, the fields that their last words filled in, and whether this
+ *   message has just turned down what was on offer
  */
-export function pageLine(message, { do: now, say, field, call }, { foreign = "", english = "", last = [], turnedDown = false } = {}) {
+export function pageLine(message, { do: now, say, field, call }, { foreign = "", language = "en", english = "", last = [], turnedDown = false } = {}) {
   /** What our patterns for English can read. Without a translation they still know a number, or the name of an area. */
   const said = english || message;
   const isEnglish = !foreign || Boolean(english);
@@ -96,7 +97,7 @@ export function pageLine(message, { do: now, say, field, call }, { foreign = "",
   if (places && field === "want_areas" && !saysNot(message) && onlyPlaces(message)) return `The visitor names where they would live: ${SAVE} want_areas ${places}. ${then}`;
   if (places && turnsDown(message)) return `The visitor turns ${places} down here: ${SAVE} not_areas ${places}. Only if they do want to live there, fill in want_areas ${places} instead. ${then}`;
   if (places && isForIt(message)) return `The visitor would live in ${places} here: ${SAVE} want_areas ${places}. Only if they turn it down, fill in not_areas ${places} instead. ${then}`;
-  if (places && saysAlso(message) && !saysNot(message)) return `The visitor names one more area here: ${SAVE} want_areas ${places}. ${then}`;
+  if (places && saysAlso(message, language) && !saysNot(message)) return `The visitor names one more area here: ${SAVE} want_areas ${places}. ${then}`;
   if (places) return `The visitor changes their wishes here: ${SAVE} not_areas ${places} if they do not want to live there, or with want_areas ${places} if they do. ${then}`;
   // A plain yes, no or "what now?" can only be about the step on offer. In "Nie mamy psa" a fact comes with the no.
   const answer = facts.length ? "" : plainAnswer(message) || plainAnswer(said);
@@ -115,6 +116,8 @@ export function pageLine(message, { do: now, say, field, call }, { foreign = "",
   if (foreign && !facts.length && !/[.!;\n] ?\p{L}/u.test(message) && message.length < 80 && petsIn(message) && !aboutPermission(message)) return `The visitor says here whether they have a pet: ${SAVE} want_pets. ${then}`;
   if (!cardIsOpen) {
     const fits = "Otherwise call the one tool that fits.";
+    // "Put the Harbour down as well, would you?"
+    if (isEnglish && facts.length && facts.every((one) => one.field === "want_areas") && saysAlso(said) && !saysNot(said) && !NEGATIVE.test(said)) return `The visitor names one more area here: ${SAVE} want_areas ${facts.map((one) => `“${one.quote}”`).join(" or ")}. ${then}`;
     if (facts.length) return `The visitor seems to state a fact about themselves${quotes}. If so, ${SAVE} ${names}.${call ? ` If they agree to the last question, call ${step}` : ""} ${fits} ${then}`;
     if (foreign && saysNot(message)) return `The visitor says here what they do not have, do not need or cannot do: ${SAVE} it. It can be about a person, ${THINGS}. ${then}`;
     // A small model takes the reader's step for the answer to anything, when its whole request stands here.
