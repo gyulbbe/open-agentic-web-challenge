@@ -27,6 +27,7 @@ const TOPICS = {
   money: { title: "Money", find: (law) => [law.money.status, law.money] },
   // The words of the law that we quote are not about time, so only the link goes with it.
   time: { title: "Time limit", find: (law) => [law.timeLimit, { cite: law.cite, url: law.url }] },
+  grounds: { title: "Reasons to say no", find: (law) => [law.grounds, law.groundsAt ?? { cite: law.cite, url: law.url }] },
   permission: { title: "Who must agree", find: (law) => [law.whoMustAgree, law] },
   ring: { title: "More than two homes", find: (law) => [law.moreThanTwo.status, law.moreThanTwo] },
 };
@@ -58,12 +59,18 @@ const ASKS = {
     /(?:n't|\bnot|\bnever)\b.*\b(?:answered|replied)\b.*\blaw\b/i,
     /\b(?:within|in) (?:so|how) many (?:days|weeks|months)\b|\btime limit\b|\bwhen (?:will|do|would) (?:i|we) (?:hear|get (?:an answer|a reply|a decision))\b/i,
     /^(?!.*\b(?:find|search|read(?:ing)?|models?|ai|agents?|demo|story)\b).*\bhow long\b.*\btakes?\b/i,
+    // "What if mine says yes in a week, and another one dawdles till summer?"
+    /^(?=.*\b(?:landlords?|councils?|housing (?:association|office|officer))\b).*(?:\bdawdl\w*\b|\b(?:drag(?:s|ged|ging)?|slow(?:er|est|ly)?|lazy|(?:takes?|taking|took) (?:ages|forever|months|their time|its time|(?:so |too )long)|sits? on (?:it|this|that)|in no (?:hurry|rush))\b)/i,
+  ],
+  grounds: [
+    /\b(?:landlords?|councils?|owners?|housing (?:associations?|offices?|officers?))\b.*\b(?:refus(?:e[sd]?|al)|says? no|said no|object(?:s|ed)?|reject(?:s|ed)?|stops? (?:me|us|it|this|the)|den(?:y|ies|ied)|blocks?|turn(?:s|ed|ing)?\b.{0,30}\bdown)\b/i,
+    /\b(?:grounds|a ground|reasons?|excuses?)\b.*\b(?:refus\w*|sa(?:y|ys|ying|id)\b.{0,12}\bno|(?:an?|the|their|his|her) no|object\w*|reject\w*|turn\w*\b.{0,30}\bdown)\b|\b(?:on|for) what (?:grounds?|reasons?)\b/i,
   ],
   permission: [
     /^(?=.*\b(?:law|legal(?:ly)?)\b).*\bwho(?:se)?\b.*\b(?:consents?|agrees?|approves?|approval|permission|allows?|signs?)\b/i,
     /\b(?:landlords?|councils?)\b.*\b(?:allows?|permits?|lets?) (?:me|us|it|this|a swap|swaps|swapping|tenants)\b/i,
-    /\b(?:landlords?|councils?)\b.*\b(?:refus(?:e[sd]?|al)|says? (?:no|yes)|said (?:no|yes)|agree[sd]?|consents?|object(?:s|ed)?|reject(?:s|ed)?|stops?|den(?:y|ies|ied)|blocks?|approves?|turn(?:s|ed|ing)?\b.{0,30}\bdown)\b/i,
-    /\b(?:in writing|written (?:consent|permission|agreement))\b|\blegally\b.*\b(?:ok|okay|agree|approve|consent|sign (?:it )?off|refuse)\b|\b(?:on|for) what (?:grounds|reasons)\b/i,
+    /\b(?:landlords?|councils?)\b.*\b(?:says? yes|said yes|agree[sd]?|consents?|approves?)\b/i,
+    /\b(?:in writing|written (?:consent|permission|agreement))\b|\blegally\b.*\b(?:ok|okay|agree|approve|consent|sign (?:it )?off)\b/i,
     /\b(?:need|needs|get|ask for|without)\b.*\b(?:landlord|council|housing (?:association|office)|their|his|her)(?:['’]s)? (?:consent|approval|say-?so|ok|okay|permission)\b/i,
     /\b(?:ask|tell)\b.*\b(?:landlord|council) first\b/i,
     /^(?!.*\bagents?\b).*\bpermission\b|\b(?:my|our) rights\b|\bright\b.{0,20} to (?:swap|exchange)\b/i,
@@ -108,7 +115,7 @@ export function lookUpLaw(laws, country, about = "ring") {
   if (other && ![answer, "not checked"].includes(other)) parts.push(`${second.country}: ${other}`);
   const quote = words.quoteEn || words.quote;
   if (quote) parts.push(`The words: “${quote}”${words.quoteEn ? " (our translation)" : ""}`);
-  if (words.url) parts.push(`[${words.cite}](${words.url}), read on ${dayWords(law.readOn)}.`);
+  if (words.url) parts.push(`[${words.cite}](${words.url}), read on ${dayWords(words.readOn ?? law.readOn)}.`);
   else if (answer !== "not checked") parts.push(`Read on ${dayWords(law.readOn)}.`);
   // A model that picks the wrong topic must not leave somebody thinking that paying is fine.
   if (about !== "money" && law.money.banned) parts.push(`Money: ${law.money.status}`);

@@ -3,7 +3,9 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agreesTo } from "../src/site/js/agrees.js";
+import { agreesFirst, agreesTo, refusesFirst } from "../src/site/js/agrees.js";
+import { plainAnswer } from "../src/lib/yes-no.js";
+import { notPassedOn } from "../src/site/js/small-talk.js";
 
 const KNOCK = "Your card is ready. Shall I knock on the four doors and ask for their lists?";
 const RING = "Ring FNJV-K7XJ is possible. You would get CQ-05: 2 bedrooms, Canalside, lift to the door, £498. Three other households move too, each into the next home. Shall I put it to everyone?";
@@ -26,4 +28,31 @@ test("what wants to know something, or puts something in front, is no yes", () =
     [MEND, ["ask Harbour Row instead", "ask Tomasz", "worth asking, but not today", "try another one"]],
     [HAND, ["Go ahead once you've shown me what the letter says", "please do not send it", "send it back", "send it to me first", "submit it when I have read it", "give me the link", "not without my sister"]],
   ]) for (const text of texts) assert.ok(!agreesTo(text, question), text);
+});
+
+test("a yes that goes on, without taking anything back", () => {
+  for (const [question, texts] of [
+    [KNOCK, ["Sure, all four. And be polite to Harbour Row, they still owe me an intercom", "Yes, and we have a cat."]],
+    [RING, ["Go on then. But tell the old gentleman there's no hurry", "ask them, ask them now, before somebody else gets it", "Okay, send it to everyone, I hope nobody changes their mind this time"]],
+    [MEND, ["Worth a shot. And someone tell Tomasz no hard feelings, day shifts beat nights", "yes ask the trust, but be straight about the stairs"]],
+    [HAND, ["Hand it in!! I've got goosebumps and I'm not even Maya", "Yes, kindly submit it, and might I trouble you for a copy"]],
+  ]) for (const text of texts) assert.ok(agreesTo(text, question), text);
+  for (const [question, text] of [
+    [KNOCK, "Yes, but only the union"], [KNOCK, "Yes, tomorrow"], [RING, "Yes, ask them. But if they refuse, what comes next?"], [RING, "Yes, unless Walter minds"], [RING, "hand it in"], [MEND, "ask everybody but the trust"], [HAND, "OK, what does it cost?"], [HAND, "Ja, aber erst morgen"],
+  ]) assert.ok(!agreesFirst(text, question) && !agreesTo(text, question), text);
+});
+
+test("a no that only goes on with why", () => {
+  for (const text of ["Nope. I need to sit down with my partner and a calculator first", "no, that is £70 more a month", "not on a friday afternoon mate, itll sit in a tray till someone loses it. monday"]) assert.ok(refusesFirst(text) || plainAnswer(text) === "no", text);
+  for (const text of ["No, show me another one", "no, what else is there?", "Not Canalside, the Hill", "no, change my rent to £431"]) assert.ok(!refusesFirst(text), text);
+});
+
+test("a yes takes no message along, and says so", () => {
+  for (const text of ["Yes please, and could you let Noor know that the cat would like the top floor", "yes, and say hi to Walter", "Go on then. But tell the old gentleman there's no hurry"]) assert.match(notPassedOn(text), /did not go along/, text);
+  for (const text of ["yes, let them know", "tell everyone about it", "OK tell them I'm in", "put it to everyone"]) assert.equal(notPassedOn(text), "", text);
+});
+
+test("a yes of somebody else is no yes of the visitor", () => {
+  for (const text of ["My landlord agreed", "Walter agrees", "my landlord is fine with it", "they said yes", "everyone agreed", "The Duartes are happy with the swap"]) assert.ok(!agreesTo(text, RING), text);
+  for (const text of ["we both agree", "ok, they agreed, go ahead", "all agreed", "that's fine", "it's good for me", "yes, my partner agrees"]) assert.ok(agreesTo(text, RING), text);
 });

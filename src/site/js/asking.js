@@ -52,6 +52,9 @@ export function onlyAsked(text, words) {
   return inside.length > 0 && inside.every((one) => asks(one) || /^\W*(?:suppose|supposing|imagine|hypothetically|what if)\b/i.test(one));
 }
 
+/** True when only a question mark makes a question of these words: "It's a bedsit, so zero??" */
+export const onlyDoubts = (text, words) => !onlyAsked(text.replace(/\?/g, "."), words);
+
 /** True when a text ends in a question mark, and nothing else in it asks: "Two, I think?" */
 export const onlyTheMark = (text) => /\?\W*$/.test(text) && !asksSomething(text.replace(/\?/g, " "));
 

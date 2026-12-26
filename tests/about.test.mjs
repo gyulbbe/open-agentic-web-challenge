@@ -129,6 +129,23 @@ test("what a landlord gains by joining is what the kit counts, wherever we say i
   assert.ok(readme.includes(`${upTo[5]} of ${households} households could find a ring in their own list. With the lists of the two other landlords it is ${together}.`));
 });
 
+test("the answers about the notes and about all possible rings say what the town has", async () => {
+  const { AT_ONCE } = await import("../src/site/js/small-talk.js");
+  const { everyRing } = await import("../src/lib/swap-day.js");
+  const { wholeTown } = await import("../scripts/town-numbers.mjs");
+  const { RingFinder } = await import("../src/lib/ring-finder.js");
+  const answer = (question) => AT_ONCE.find(([asks]) => asks.test(question))[1];
+  const cards = JSON.parse(readFileSync(new URL("../src/desks/canal-quarter/cards.json", import.meta.url), "utf8"));
+  const languages = new Set(cards.map(({ lang }) => new Intl.DisplayNames("en", { type: "language" }).of(lang)));
+  const notes = answer("In which languages are the notes?");
+  assert.ok(notes.startsWith(`${languages.size} of them: `));
+  for (const one of languages) assert.ok(notes.includes(one.replace("Bangla", "Bengali")), one);
+  const town = await wholeTown();
+  const rings = everyRing(town.finder ?? new RingFinder(town.cards, town.rules));
+  const of = (homes) => rings.filter((ring) => ring.homes.length === homes).length;
+  assert.ok(answer("Do you try all the rings?").includes(`${rings.length.toLocaleString("en")} are possible once all the notes are read: ${of(2)} of two homes, ${of(3)} of three, ${of(4)} of four and ${of(5)} of five.`), `${rings.length}: ${[2, 3, 4, 5].map(of)}`);
+});
+
 test("what the reading is worth is the same number everywhere", () => {
   const { households, rows, others } = JSON.parse(readFileSync(new URL("../src/site/data/town-numbers.json", import.meta.url), "utf8"));
   const [read, unread] = ["ring5", "unread"].map((key) => rows.find((row) => row.key === key).count);

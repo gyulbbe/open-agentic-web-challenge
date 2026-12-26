@@ -9,8 +9,14 @@
     "refusalGrounds": [
       "A possession order, or possession proceedings on certain grounds, affects one of the tenants",
       "Certain anti-social behaviour orders are in force or being applied for",
-      "The home is much larger than the incoming tenant reasonably needs, or does not suit the family"
+      "The home is much larger than the incoming tenant reasonably needs, or does not suit the family",
+      "Special homes: made for a disabled person, let to people with special needs, tied to a job, run by a charity or by a tenants' association that the newcomer will not join"
     ],
+    "refusalGroundsAt": {
+      "cite": "Housing Act 1985 Sch.3",
+      "url": "https://www.legislation.gov.uk/ukpga/1985/68/schedule/3",
+      "readOn": "2026-12-26"
+    },
     "moreThanTwo": {
       "status": "expressly allowed",
       "quote": "The condition is that the other secure tenant has the written consent of his landlord to an assignment of his tenancy either to the first-mentioned tenant or to another secure tenant who satisfies the condition in this subsection.",

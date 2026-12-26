@@ -172,6 +172,8 @@ export function actionsFor(notebook, laws) {
           answers: answers(),
         };
         const known = await notebook.ownAnswer(facts);
+        const no = !known && await notebook.shortAnswer(true);
+        if (no) return { ok: true, say: no };
         const answer = known ? 'If "known" answers what the visitor asked, say just that. If it does not, answer from the other facts' : "Answer the visitor's question from these facts";
         // Nothing comes after the last sentence, because a small model repeats that too.
         return { ok: true, ...facts, ...(known && { known }), answer: `${notebook.foreign && `Write ${notebook.foreign} only. `}${answer}, in one to three short sentences.${offer && ` Then end with this: ${offer}`}` };
@@ -308,7 +310,7 @@ export function actionsFor(notebook, laws) {
         required: ["country", "about"],
         properties: {
           country: text("The country or city they named, such as Sweden or Berlin. England if they named none.", 40),
-          about: { type: "string", enum: LAW_TOPICS, description: "money: any money for a swap or for keys, also whether that is allowed. time: how long a landlord has. permission: who must agree, and who may say no. ring: is a swap allowed at all, or one of more than two homes." },
+          about: { type: "string", enum: LAW_TOPICS, description: "money: any money for a swap or for keys, also whether that is allowed. time: how long a landlord has. grounds: for which reasons a landlord may say no. permission: who must agree. ring: is a swap allowed at all, or one of more than two homes." },
         },
       },
       execute: async ({ country, about }) => {

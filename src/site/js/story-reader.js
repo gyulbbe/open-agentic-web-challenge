@@ -126,6 +126,12 @@ export class Story {
 
   told(one) { return this.text.slice(...this.sentence(one)); }
 
+  /** What stands beside some words up to the next comma, full stop or small word that joins two parts. */
+  beside({ start, end }) {
+    const cuts = [...this.breaks, ...this.stops];
+    return [this.text.slice(Math.max(0, ...cuts.filter((at) => at < start).map((at) => at + 1)), start), this.text.slice(end, Math.min(this.text.length, ...cuts.filter((at) => at >= end)))];
+  }
+
   file(field, value, { start, end, far }) {
     if (value !== undefined && !this.facts.has(field)) this.facts.set(field, { field, value: String(value), start, end, far });
   }
@@ -192,7 +198,9 @@ export class Story {
     const facts = [...this.facts.values()];
     const asks = (one) => this.text[this.sentence(one)[1]] === "?" && !ORDERS.test(this.told(one)) && !/\b(?:add|put|include|count) (?:it|that|them)\b/i.test(this.text);
     if (facts.length > A_FEW || facts.filter((one) => !asks(one)).length > 1) return;
-    for (const one of facts) if (asks(one) && !/\b(?:i|we)(?:'ve| have| live| rent| pay| need| want|'m|'re)\b/i.test(this.told(one))) this.facts.delete(one.field);
+    // "My rent is £451, is that a problem?" states it first.
+    const states = (one) => /\b(?:i|we)(?:'ve| have| live| rent| pay| need| want|'m|'re)\b/i.test(this.told(one)) || /^\W*(?:(?:and|but|so) )?(?:my|our) (?:\w+ ){1,3}?(?:is|are|has|have|costs?)\b/i.test(this.beside(one)[0]);
+    for (const one of facts) if (asks(one) && !states(one)) this.facts.delete(one.field);
   }
 
   beds() {

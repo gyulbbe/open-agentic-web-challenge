@@ -72,7 +72,9 @@ export const upTo = {
   },
 };
 
-const roles = demoRoles(read("desks/canal-quarter/readings.json").notes, { desks, areas });
+/** The notebook of whoever has just said something to the demo voice. */
+let theirs;
+const roles = demoRoles(read("desks/canal-quarter/readings.json").notes, { desks, areas, isKnown: (fact) => theirs.isOnCard(fact) });
 
 /**
  * Say something to the demo voice, and let it use the page's own actions.
@@ -82,6 +84,7 @@ const roles = demoRoles(read("desks/canal-quarter/readings.json").notes, { desks
  *   sends for another agent, the text is what it asks that agent for.
  */
 export async function ask(notebook, words, before) {
+  theirs = notebook;
   const { say = before } = before ? {} : await notebook.next();
   notebook.hear(words);
   const messages = [{ role: "system", content: "You are the assistant of Round the Houses." }, { role: "user", content: "…" }, { role: "assistant", content: say }, { role: "user", content: withNote(words, await notebook.stepForAgents(words)) }];

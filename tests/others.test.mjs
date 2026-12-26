@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { namesOwnHome, readPlainly } from "../src/site/js/plain-reader.js";
-import { withoutOthers } from "../src/site/js/others.js";
+import { stated, withoutOthers } from "../src/site/js/others.js";
 import { FIELDS } from "../src/lib/swap-card.js";
 import { open, tell, use } from "./support/town.mjs";
 
@@ -71,4 +71,25 @@ test("an answer about the home now stays one, also when a reader finds nothing e
   notebook.hear("Four, but we do not need them all");
   await use(notebook, "save_card", { home_beds: fact("Four", "4") });
   assert.deepEqual([notebook.card.home.beds, notebook.card.wants.bedsMin], [4, null]);
+});
+
+test("nor is what it says of somebody without a name", () => {
+  for (const text of ["He's leaving a garden behind, poor man", "There must be more than six people on that board", "What if somebody writes “no stairs, ha ha”?", "Is Walter being nudged out of his house by this? One man, three bedrooms, everybody wanting them. I'd want to know he asked.", "She will miss her balcony"]) assert.deepEqual(said(text), {}, text);
+  assert.deepEqual(said("They only allow one cat, and I have two bedrooms now"), { home_pets: "yes", home_beds: "2" }, "“they” may be the writer's landlord");
+  assert.deepEqual(said("I need a place where dogs are allowed, they are not allowed here"), { home_pets: "no", want_pets: "yes" });
+  assert.deepEqual(said("weve got a balcony here if thats any use to anyone"), { home_outdoor: "balcony" });
+  const { home_area, home_beds, home_rent, want_areas } = said("My aunt lives in Harbour and wants to move to Northgate. She has a one bedroom flat on the first floor for £420.");
+  assert.deepEqual([home_area, home_beds, home_rent, want_areas], ["harbour", "1", "420", "northgate"], "whoever tells a whole story about somebody wants a home for them");
+});
+
+test("what somebody wants passed on is no wish", () => {
+  for (const text of ["Add a line that I'm due in the spring and can't manage the stairs much longer", "tell Noor it gets hot up there, with four flights of stairs", "Could you put in a sentence saying we have a cat"]) assert.deepEqual(said(text), {}, text);
+  assert.deepEqual(said("Add that we have a dog"), { want_pets: "yes" });
+});
+
+test("a question may state something, and mostly does not", () => {
+  const states = (text) => stated(text, readPlainly(text, RING)).map(({ field }) => field);
+  assert.deepEqual(states("We have a cat, is that a problem?"), ["want_pets"]);
+  assert.deepEqual(states("My rent is £451, does that change anything?"), ["home_rent"]);
+  for (const text of ["Does my rent stay at £428 till the day I move?", "Would we have a garden there?", "If we have a baby, does that matter?"]) assert.deepEqual(states(text), [], text);
 });

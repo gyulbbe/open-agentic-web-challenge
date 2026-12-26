@@ -11,13 +11,15 @@ import { inOurWords } from "../lib/spelling.js";
 import { plainAnswer, stepsBack } from "../lib/yes-no.js";
 import { FIELDS, homeNumbersIn } from "../lib/swap-card.js";
 import { aboutTopic, nearestTopic } from "./about-asks.js";
-import { agreesTo, askedByName } from "./agrees.js";
+import { agreesFirst, agreesTo, askedByName, refusesFirst } from "./agrees.js";
 import { homesIn } from "./area-names.js";
-import { asksSomething, asksWhatIf, asksWhatNext, onlyAsked, onlyTheMark, ORDERS } from "./asking.js";
+import { asksSomething, asksWhatIf, asksWhatNext, onlyAsked, onlyDoubts, ORDERS } from "./asking.js";
 import { ANY } from "./filing.js";
 import { lawTopic } from "./law.js";
+import { stated } from "./others.js";
+import { saysItself } from "./page-line.js";
 import { asArguments, asWholeNote, livesIn, onlyAnAmount, readPlainly } from "./plain-reader.js";
-import { aboutTheStep, AT_ONCE, CHANCES, CLEARS, isAtOnce, OFFERED, SMALL_TALK } from "./small-talk.js";
+import { aboutTheStep, AT_ONCE, CHANCES, CLEARS, isAtOnce, notPassedOn, OFFERED, SMALL_TALK } from "./small-talk.js";
 import { asksWhatGoes, meantHome, tableTalk } from "./table-talk.js";
 
 const role = (opening, answer) => ({ knows: (instructions) => instructions.trimStart().startsWith(opening), answer });
@@ -86,7 +88,7 @@ const LEADS = { whether: "Please tell us whether ", if: "Please tell us whether 
 
 const SEVERAL = /^\W*(?:(?:the|just|only) )*(?:two|three|four|five|six|several|more|all|both|a few|many|\d+)\b/i;
 
-const frontDoor = role("You are the assistant of Round the Houses.", ({ request, note, results, earlier }) => {
+const frontDoor = (isKnown) => role("You are the assistant of Round the Houses.", ({ request, note, results, earlier }) => {
   const last = results.at(-1);
   const asks = asksSomething(request);
   if (last) {
@@ -96,12 +98,12 @@ const frontDoor = role("You are the assistant of Round the Houses.", ({ request,
     if (/_(?:save_card|what_if|look_up_rights|explain_page)$/.test(tool)) return { text: `${results.length > 1 ? GUESSED : ""}${data.say}` };
     if (tool === "website_read_table") {
       if (data.say) return { text: data.say };
-      const meant = results.length === 1 && !isAtOnce(request) && !CLEARS.test(request) && meantHome(request, data);
-      if (meant) return { calls: [["website_read_table", { homes: [meant] }]] };
       // Nothing is on offer after a ring was handed in, or when somebody only looks round.
       const next = data.answer.split("Then end with this: ")[1] ?? "";
       const { kind } = asksForFact(next) ?? {};
       const step = aboutTheStep(request, next, Boolean(kind));
+      const meant = results.length === 1 && !step && !isAtOnce(request) && !CLEARS.test(request) && meantHome(request, data);
+      if (meant) return { calls: [["website_read_table", { homes: [meant] }]] };
       if (step) return { text: `${step} ${next}` };
       if (next && (ON.test(request) || asksWhatNext(request) || plainAnswer(request) === "yes")) return { text: kind && plainAnswer(request) ? `${ENOUGH[kind]} ${next}` : next };
       if (next && WHAT_ELSE.test(request)) return { text: `${asksForFact(next) ? "I ask a few short questions, and then I can look. This is the next one:" : "Nothing else."} ${next}` };
@@ -111,7 +113,7 @@ const frontDoor = role("You are the assistant of Round the Houses.", ({ request,
       const known = talk || lost(request, next, String(earlier.at(-1)?.content || ""));
       return { text: next ? `${known}\n\n${next}` : known };
     }
-    return { text: said(last) };
+    return { text: `${/go_between$/.test(tool) ? notPassedOn(request) : ""}${said(last)}` };
   }
   const code = CODE.exec(request)?.[0];
   if (code && /\b(?:put|ask|send|propose|try|take|yes|ok|go)\b/i.test(request)) return { calls: [["go_between", { request: `Put ring ${code} to everyone.` }]] };
@@ -123,22 +125,27 @@ const frontDoor = role("You are the assistant of Round the Houses.", ({ request,
   const fields = (before) => new RegExp(`${before}: call website_save_card with ([\\w ]+?)\\. `).exec(note)?.[1].split(" and ");
   const theirs = fields("says something of their own");
   const read = readPlainly(request, question, fields("puts right what they said last")).filter(({ field }) => !theirs || theirs.includes(field));
-  const facts = read.length ? read : anyOfThem(request, question);
+  // "Meine Mutter wohnt in Canalside" names an area. What it says of it, this voice cannot read.
+  const reads = asked || languageOf(request) === "en" || saysItself(request);
+  const facts = !reads ? [] : read.length ? read : anyOfThem(request, question);
+  // What the card says already is no news, unless the page has just asked for it.
+  const news = asked ? facts : facts.filter((one) => !isKnown(one));
   // "Can my son and I swap?" is a question, though it says how many people they are. "Two, I think?" answers one.
-  const states = !asks || facts.some(({ field, quote }) => !onlyAsked(request, quote) || (OWN.test(request) && field !== "people") || (FIELDS[field] === asked && onlyTheMark(request)));
+  const states = !asks || (asked ? facts.some(({ field, quote }) => !onlyAsked(request, quote) || (OWN.test(request) && field !== "people") || (FIELDS[field] === asked && onlyDoubts(request, quote))) : stated(request, news).length > 0);
   // Nor does "Just show me the 2 beds in Canalside" say what somebody wants for good.
   const tells = facts.length > 0 && states && !(!asked && facts.length < 3 && SHOW_ME.test(request));
   // What people ask about the step on offer, and what one of its words would lead astray, is for the table.
   const [, taker] = /\bhand the ring in to ([^?]+)\?/.exec(question) ?? [];
-  if ((!tells && (aboutTheStep(request, question, Boolean(asked)) || isAtOnce(request) || (taker && asks && asksWhatGoes(request, taker)))) || (facts.length < 3 && (CLEARS.test(request) || (CHANCES.test(inOurWords(request)) && !asksWhatIf(request))))) return { calls: [["website_read_table", {}]] };
-  const law = lawTopic(request) || (/call website_look_up_rights with about "(\w+)"/.exec(note)?.[1] ?? "");
-  // "Not yet, let me read the card first" starts nothing.
-  if (!law && !tells && plainAnswer(request) === "no") return { calls: [["website_read_table", {}]] };
-  if (!law && /\bhand(?! over (?:£|\d))\b.*\b(in|over)\b|\b(?:submit|send|give)\b.*\bto (?:my|the) (?:landlord|council)\b/i.test(request) && !asks) return { calls: [["go_between", { request: "Hand the ring in." }]] };
   const offer = /to the last question[:,] call (\w+)\.?(?: with this request: (.+?))? (?:Then|Otherwise|If) /.exec(`${note} Then `);
   // A plain yes agrees to the step that the page has just offered. "Go ahead and ask the landlords" says more, but nothing else.
   // "OK, we have a dog" tells something first.
-  if (offer && !facts.length && !homeNumbersIn(request).length && agreesTo(request, question)) return { calls: [[offer[1], offer[1].startsWith("website_") ? {} : { request: offer[2] ?? request }]] };
+  const agrees = offer && !news.length && !homeNumbersIn(request).length && (facts.length ? agreesFirst : agreesTo)(request, question);
+  if ((!tells && (aboutTheStep(request, question, Boolean(asked)) || (!agrees && isAtOnce(request)) || (taker && asks && asksWhatGoes(request, taker)))) || (facts.length < 3 && (CLEARS.test(request) || (CHANCES.test(inOurWords(request)) && !asksWhatIf(request))))) return { calls: [["website_read_table", {}]] };
+  const law = lawTopic(request) || (/call website_look_up_rights with about "(\w+)"/.exec(note)?.[1] ?? "");
+  // "Not yet, let me read the card first" starts nothing.
+  if (!law && !(tells && news.length) && (plainAnswer(request) === "no" || (!asked && refusesFirst(request)))) return { calls: [["website_read_table", {}]] };
+  if (!law && /\bhand(?! over (?:£|\d))\b.*\b(in|over)\b|\b(?:submit|send|give)\b.*\bto (?:my|the) (?:landlord|council)\b/i.test(request) && !asks) return { calls: [["go_between", { request: "Hand the ring in." }]] };
+  if (agrees) return { calls: [[offer[1], offer[1].startsWith("website_") ? {} : { request: offer[2] ?? request }]] };
   // The visitor's own question goes to the landlord they name, in their words.
   const [, whom, word, what] = /^(?:(?:please|can you|could you),? )*ask (.+?)(: *|,? (?:whether|if|for|about|to) )(.+)$/is.exec(request) ?? [];
   // "Ask Noor if she would" is what the page has just offered. In "Ask them about the cat" the landlord is the one from there.
@@ -223,4 +230,4 @@ const goBetween = (desks) => role("You do one job per request.", ({ request, res
 });
 
 /** All scripts. `readings` is what a model once filed for each of the noticeboard's notes, because a script cannot read them. */
-export const demoRoles = (readings, { desks, areas }) => [frontDoor, doorKnocker, cardReader(readings), goBetween(desks), deskRole(areas)];
+export const demoRoles = (readings, { desks, areas, isKnown = () => false }) => [frontDoor(isKnown), doorKnocker, cardReader(readings), goBetween(desks), deskRole(areas)];

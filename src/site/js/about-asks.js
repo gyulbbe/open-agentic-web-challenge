@@ -103,12 +103,16 @@ const ASKS = [
   ["search", any(
     /\balgorithms?\b|\bgenetic\b|\bevol(?:ution|v)\w*\b|\boptimi[sz]\w*\b|\boptimal\b|\bswap day\b|\bcomplexity\b|\bnp-?(?:hard|complete)\b|\bbig-?o\b|\bexponential(?:ly)?\b|\bscal(?:ing|able|ability)\b|\b(?:it|this|that|you|does|do|can|will|would|to|at) scales?\b/,
     /^(?!.*\bnotes?\b).*\b(?:ai|llms?|models?|agents?|you)\b.*\b(?:reads?|sees?|saw|seen|(?:go|goes|went|going) through|look(?:s|ed)? (?:at|through))\b.*\b(?:all|every|entire|whole|each|\d{2,}|the lists?)\b/,
-    /\b(?:llm|ai|model|code|algorithm|machine|script)\b.*\b(?:decide[sd]?|choose|chose|pick(?:ed|s)?|find|finds|found|ma[dk]es?|come up with)\b.*\b(?:rings?|this one|that one)\b|\b(?:matching|matches|search(?:ing)?)\b.*\b(?:llm|ai|models?|code|algorithms?|script)\b/,
+    /\b(?:llm|ai|model|code|algorithm|machine|script)\b.*\b(?:decide[sd]?|choose|chose|pick(?:ed|s)?|find|finds|found|ma[dk]es?|come up with|guess(?:es|ed)?)\b.*\b(?:rings?|this one|that one)\b|\b(?:rings?|this one|that one)\b.*\b(?:decided|chosen|picked|found|made|guess(?:es|ed)?|computed|calculated|worked out|invented)\b.*\b(?:llm|ai|models?|code|algorithm|machine|script)\b|\b(?:matching|matches|search(?:ing)?)\b.*\b(?:llm|ai|models?|code|algorithms?|script)\b/,
     /\bhow\b.*\b(?:matching|search)\b.*\bworks?\b|\bmethod\b|\bcycle detection\b|\b(?:find|finding|detect\w*)\b.*\b(?:cycles?|loops?)\b|\bhow (?:on earth |the hell |exactly )?(?:do|does|did|can|could) (?:you|it|this|they|the \w+) (?:ever )?(?:work|figure) out\b/,
     /\bhow (?:you|it|this|they|the \w+) (?:works?|figures?|finds?) out\b|\bhow (?:you|it|this|they|the \w+) (?:finds?|search(?:es)?|match(?:es)?|looks? for|choos?es?|picks?)\b/,
     /\bhow (?:do|does|did|can|will) (?:you|it|this|they|the \w+)\b.*\b(?:find|search|look for|match|work out|calculate|choose|pick)\b.*\brings?\b/,
     /\bhow (?:long|big|large) (?:can|could|may|does|do|is|are)\b.*\ba ring\b|\bhow many (?:people|homes|households|flats|families)\b.*\b(?:a|one|each|per|every) ring\b/,
     /\b(?:max(?:imum)?|longest|biggest|largest) (?:ring|size|length)\b|\bring size\b|\b(?:long(?:er)?|short(?:er)?|bigger|larger|smaller) rings?\b.*\b(?:better|worse|work|safer?|risk\w*|easier|harder|likely|break\w*)\b|\bwhy (?:only |just )?(?:up to )?(?:three|four|five|[345])\b/,
+  )],
+  // "Where does it go? A server, a model provider?" is about somebody's words, and not about how this is built.
+  ["privacy", any(
+    /\bwhere\b(?: \w+){0,3} (?:do|does|will|would|did|is|are)\b.*\b(?:it|this|that|they|(?:my|the) (?:number|words?|answers?|messages?|text|data|details)|(?:what|everything|anything|a number) i\b.*?)\b(?: \w+){0,2} (?:go|goes|went|end up|land|stored|kept|sent|saved)\b/,
   )],
   // "How do the agents talk to each other?" is about the sites, not about who the agents are.
   ["tech", any(
@@ -149,6 +153,7 @@ const ASKS = [
     /\b(?:is|was|were|are|which|any|how much)\b.*\b(?:of (?:that|this|it|them|those)|part|here|there)\b.*\bai\b|\b(?:do|does|did|can|will|who|how|what)\b.*\btranslat(?:es?|ed|ing|ions?|ors?)\b/,
   )],
   ["real", any(
+    /\b(?:script\w*|program\w*|made|make|told|tell|staged?|wrote|write|rigged|planned|arranged|supposed|meant)\b.*\b(?:tomasz|noor|walter|duartes?|him|her|them)\b.*\bsay(?:s|ing)? (?:no|yes)\b/,
     /\b(?:written|made|done|typed) by (?:an? |the )?(?:ai|people|humans?|models?|machine|computer|persons?|script)\b|\bwho wrote (?:the|these|those|all)\b.*\b(?:messages|answers|texts|replies)\b|\binterview\b|\bjournalist\b|\bfor (?:my|an|our) (?:article|newspaper|blog|podcast|paper)\b/,
     /\b(?:end(?:ing|s)?|answers?|refusals?|(?:his|her|their|the) no|story|replies)\b.*\b(?:always the same|every time|beforehand|in advance|written|random|fake[ds]?|staged)\b|\b(?:fake[ds]?|stage[ds]?|write|wrote|script(?:ed)?)\b.*\b(?:answers?|refusals?|(?:his|her|their|the) no|ending|story|replies)\b/,
     /\bwho (?:plays|answers for|speaks for|writes)\b/,
@@ -180,13 +185,13 @@ const ASKS = [
     /\b(?:left|leaves?|leaving) (?:the|this|my) (?:page|browser|tab|computer)\b|\bwhat (?:was|were|is|gets?) sent\b|\bagainst (?:me|us)\b/,
   )],
   ["yes", any(
-    /\b(?:chang|alter|fak|forg|tamper)\w*\b.*\b(?:the ring|signatures?|papers|(?:a|my|the) yes)\b/,
+    /^(?!.*\b(?:code|random|hash)\b).*\b(?:chang|alter|fak|forg|tamper)\w*\b.*\b(?:the ring|signatures?|papers|(?:a|my|the) yes)\b/,
     /\bwho (?:decides|(?:has|have|needs?) to agree|must agree|agrees)\b|\blose my (?:home|flat|house|place|tenancy)\b|\b(?:am|are|be|get) (?:i |we )?stuck (?:with|in)\b|\bsign\w* (?:my|our) (?:home|flat|house|place|tenancy) away\b|\bsign\w* away (?:my|our)\b|\b(?:press|click|say|sign)\w*\b.*\bby (?:accident|mistake)\b|\b(?:have|did|do|am) i\b(?: \w+){0,3} (?:sign(?:ed|ing)?|bound)\b|\b(?:be|get|am i) (?:thrown|kicked) out\b/,
     /^(?!.*\b(?:landlord|council)\b).*(?:\b(?:binding|contract|commit(?:ted|s|ment)?|obliged|obligations?|(?:still |then )?go back(?! to)|cryptograph\w*|encrypt\w*)\b|\b(?:change|changed|changes) (?:my|their|his|her|your|its) minds?\b(?!.*\b(?:rent|bedrooms?|area|stairs|dates?)\b)|(?<!\bcheck\w* .*)\bsignatures?\b|\bhow\b.*\bsign(?:ed|ing)?\b|\b(?:back|pull|drop) out\b|\b(?:certain|for sure|guaranteed?|guarantees?)\b)/,
     /^(?!.*\b(?:landlord|council)\b).*\b(?:if|when|say|suppose|supposing|once|then|(?:one|some) of (?:them|the)|(?:some|any)(?:one|body))\b.*\b(?:says? no|drops? out|refuses|pulls? out|backs? out|changes? (?:their|his|her) mind|dies?|passes away|(?:falls?|gets?|is) (?:ill|sick)|disappears?|vanish(?:es)?|stops? answering|(?:does|do|will|would|is|are)(?:n't| not) (?:\w+ )?(?:like|want|agree|fancy|sign|accept|happy)(?: (?:to|it|this|that|the (?:flat|home|house|ring|place)))*(?=\W*$))\b/,
     /^(?!.*\b(?:landlord|council)\b).*\b(?:can|could|may|how|what if|want to|like to)\b.*\b(?:cancel|withdraw|undo|revoke|step back|take (?:it|that|(?:my|a|the) yes) back)\b/,
     /^(?!.*\b(?:landlord|council)\b).*\b(?:can|could|may|do|must|am|are)\b.*\b(?:i|we|they|people|anybody|anyone|somebody|someone)\b.*\b(?:say(?:ing)? no|refuse|decline|opt out|turn (?:it|this|that|a ring) down)\b/,
-    /\b(?:my|their|his|her|your|a|the|that) yes(?:es)?\b.*\b(?:count|stand|mean|valid|hold|good)s?\b/,
+    /^(?!.*\b(?:i|we) (?:never|didn['’]?t|did not|haven['’]?t|have not)\b).*\b(?:my|their|his|her|your|a|the|that) yes(?:es)?\b.*\b(?:count|stand|mean|valid|hold|good)s?\b/,
   )],
   ["join", any(
     /\b(?:add|join|include|bring|sign up)\b.*\b(?:my|our|a|another|new) (?:own )?(?:landlord|council|desk|door|association|building)\b|\b(?:landlord|council|association)s?\b.*\b(?:join|sign up|take part)\b/,

@@ -33,6 +33,29 @@ function repeats(quote, question) {
 const TO_A_DOOR = /\b(?:ask|asking|call|calling|contact|contacting|email|emailing|phone|ring|visit|visiting|skip|write to|(?:knock|knocking) (?:on|at)) (?:(?:only|just|the) )*$/i;
 /** "£498 is £70 more than I pay now" says what neither of the two homes costs alone. */
 const COMPARED = /£? ?\d[\d.,]*(?: (?:a month|pcm|per month))?,? (?:is|would be|means|makes)(?: (?:about|only|just|nearly|almost|some|over))* £? ?\d[\d.,]*(?: (?:a month|pcm|per month|pounds|quid))? (?:more|less|higher|lower|dearer|cheaper)\b/i;
+/** Who will move, and words that say so. "I have to talk to my partner first" tells nobody how many they are. */
+const COUNTS = /\d|\b(?:of us|family|alone|myself|ourselves|own|just|only|both|we|we're|household|people)\b/i;
+const WITH_THEM = /\b(?:mov(?:e|es|ing)|liv(?:e|es|ing)|join(?:s|ing)?|com(?:e|es|ing)|stay(?:s|ing)?|bring(?:s|ing)?|expect\w*|pregnant|born|arriv(?:e|es|ing)|add|count|there(?:'s| is| are| will be)|it's|we're)\b/i;
+const NOTHING_ELSE = /^\W*(?:(?:it's|that's|now|actually|also|sorry|no|yes|well|so|for|then|please|too|again|instead|ok|okay|really|together|as well)\W*)*$/i;
+/** "We are a couple with a baby", "it is only me and my mother", "on my own with my daughter" */
+const THAT_IS_US = /\b(?:we are|i am|i'm|it is|there are|just|only|own|alone|both)(?: an?| the)? $/i;
+/** "My son and I need two bedrooms" */
+const WE_BOTH = /\b(?:i|me|myself)\b/i;
+const NEED = /^ (?:(?:both|really|also|now|just|currently|do) )*(?:(?:need|want)(?! to (?:know|ask|see|talk|think|read|hear|understand)\b)|live|share|would (?:like|love)|(?:are|were) (?:looking|living|after|moving|hoping))\b/i;
+/** True when the words around some people say that they move with the writer. Whoever tells a whole story tells who is in it. */
+function countsThem(story) {
+  if (story.facts.size > A_FEW) return true;
+  const found = story.facts.get("people");
+  const they = story.text.slice(found.start, found.end);
+  const around = story.beside(found);
+  return COUNTS.test(they) || WITH_THEM.test(around.join(" ")) || THAT_IS_US.test(around[0]) || (WE_BOTH.test(they) && NEED.test(around[1])) || around.every((one) => NOTHING_ELSE.test(one));
+}
+/** "We had a row about Canalside" and "tell me about the Hill" wish for nothing. */
+const TALKED_ABOUT = /(?<!\b(?:how|what)) about (?:the )?$/i;
+/** "Don't put me down for a proper bedroom" */
+const NOT_PUT_DOWN = /\b(?:don['’]?t|do not|never|not to) (?:put|count|list|write|note|file|set) (?:me|us|it|that|this)(?: \w+){0,4} $/i;
+/** "One bedroom is wrong, it's two" and "the £428 isn't right": what stands before is no fact, and what follows may be the right one. */
+const IS_WRONG = /["”’' ]+(?:(?:is|are|was|were|sounds?|looks?|seems?)(?: (?:just|simply|also|plain|plainly|quite|totally|completely))? (?:wrong|incorrect|false|untrue|a mistake|an error|not (?:right|true|correct))|(?:is|are|was|were)n['’]?t (?:\w+ )?(?:right|true|correct))\b/i;
 /** "Canalside floods every winter" and "Northgate has no shops" tell what an area is like. Only what speaks well of it is a wish. */
 const REMARK = /^ (?:(?:always|often|still|also|really|just|never|only|usually) )*(?:floods?|smells?|stinks?|has|had|gets?|used to|lacks?|feels?|looks?|sounds?|seems?|is|was|isn't|wasn't|hasn't)\b(?! (?:(?:also|perfectly|quite|really|just|so|very|too|absolutely|totally|a|the|my|our|like) )*(?:fine|ok|okay|good|great|nice|lovely|perfect|ideal|best|better|brilliant|beautiful|pretty|all ?right|possible|option|choice|favourite|dream|first|where (?:i|we)|what (?:i|we)|heaven|paradise|works?)\b)/i;
 
@@ -202,6 +225,10 @@ export function readPlainly(written, question = "", last = []) {
   const asked = Object.keys(FIELDS).find((field) => FIELDS[field].ask && question.includes(FIELDS[field].ask)) || "";
   // "A studio?" is an answer too.
   if (asked && onlyTheMark(written) && A_NUMBER_FIRST.test(new PlainEnglish(written).text)) return readPlainly(written.replace(/\?/g, " "), question, last);
+  const wrong = IS_WRONG.exec(written);
+  const said = wrong ? readPlainly(written.slice(0, wrong.index), question, last) : [];
+  const denied = said.find(({ quote }) => written.slice(0, wrong.index).trimEnd().endsWith(quote));
+  if (denied) return [...said.filter((one) => one !== denied), ...readPlainly(written.slice(wrong.index + wrong[0].length), FIELDS[denied.field].ask)];
   const [before = ""] = (asked && CORRECTS.exec(written)) || [];
   const better = before ? readPlainly(written.slice(before.length), question, last) : [];
   if (better.some(({ field }) => field === asked)) return [...readPlainly(before, question, last).filter(({ field }) => !better.some((one) => one.field === field)), ...better];
@@ -211,9 +238,17 @@ export function readPlainly(written, question = "", last = []) {
   const wish = right.length ? right[0].startsWith("want_") : asked.startsWith("want_") || open.length > 0 || BEGINS_INSTEAD.test(written);
   const story = new Story(written, { asked, wish, full: Boolean(question) && !asked && !right.length });
   const [compared = ""] = COMPARED.exec(written) ?? [];
-  let facts = story.read().filter(({ field, quote }) => !(/_areas?$/.test(field) && TO_A_DOOR.test(written.slice(0, written.indexOf(quote)))) && !(field.includes("_rent") && compared.includes(quote)));
+  const leading = (quote) => written.slice(0, written.indexOf(quote));
+  let facts = story.read().filter(({ field, quote }) => !(/_areas?$/.test(field) && TO_A_DOOR.test(leading(quote))) && !(field.includes("_rent") && compared.includes(quote)) && !NOT_PUT_DOWN.test(leading(quote)));
   const full = Boolean(question) && !asked;
-  if (full) facts = withoutOthers(written, facts);
+  if (full) {
+    facts = withoutOthers(written, facts, { somebody: facts.length <= A_FEW }).flatMap((fact) => {
+      if (fact.field === "people") return countsThem(story) ? [fact] : [];
+      if (!/_areas?$/.test(fact.field) || !TALKED_ABOUT.test(leading(fact.quote))) return [fact];
+      // "Not bothered about Harbour, really want Canalside"
+      return fact.value.includes(",") ? readPlainly(written.slice(written.indexOf(fact.quote)).replace(/^(?:the )?\S+/i, ""), question).filter(({ field }) => field === fact.field) : [];
+    });
+  }
   // Whoever only asks something means a home of somebody else, unless they say that they live there.
   const named = asksSomething(written) && !facts.some(({ field }) => field.startsWith("home_")) ? undefined : clauses(written).filter((part) => !ASKS_FOR.test(part)).map(homeNumberIn).find(Boolean);
   const own = named && namesOwnHome(written, asNumber(named), full) ? named : livesIn(written);

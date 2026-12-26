@@ -109,18 +109,20 @@ const sharesAWord = (request, words) => { const its = new Set(plainWords(words))
 /** "Has Walter handed it in yet?" and "do his landlord too": the other households see to their own landlords. */
 const THEIR_LANDLORDS = /^(?!.*\b(?:say|says|said|answer(?:s|ed)?)\b).*(?:\b(?:hand(?:ed|s|ing)?|submit(?:ted|s)?|sen[dt])\b.*\b(?:theirs|the others?|the rest|every(?:one|body) else)\b|\b(?:the others?|the rest|every(?:one|body) else|walter|noor|duartes?)\b.*\bhand(?:ed|s|ing)?\b.*\bin\b|\b(?:all|each|every|both)(?: of)?(?: the| my| three| four| \d)* landlords\b|\b(?:walter|noor|duartes?|his|her|their)(?:'?s)? (?:own )?landlords?\b|\bwho else\b.*\bhand(?:s|ed|ing)?\b|\bhand(?:s|ed|ing)?\b.*\b(?:just|only) me\b)/i;
 /** "Noor changed her mind, what now?" */
-const STEPS_BACK = /\b(?:chang(?:es?|ed|ing) (?:my|his|her|their|its|our) minds?|dropp?(?:s|ed|ing)? out|back(?:s|ed|ing)? out|pull(?:s|ed|ing)? out|withdr[ae]w[ns]?|step(?:s|ped)? back|cancel\w*|undo)\b/i;
+const STEPS_BACK = /\b(?:chang(?:es?|ed|ing) (?:my|his|her|their|its|our) minds?|dropp?(?:s|ed|ing)? out|back(?:s|ed|ing)? out|pull(?:s|ed|ing)? out|withdr[ae]w[ns]?|step(?:s|ped)? back|cancel\w*|undo|(?:pull|take|call|get|fetch|ask for) (?:it|this|that|them|the (?:ring|papers|application)) (?:back|off))\b/i;
+/** "Can I correct a mistake now?", once the landlord has the ring. */
+const PUTS_RIGHT = /\b(?:mistakes?|typos?|errors?|wrong|incorrect|forgot|correct(?:ion|ed)?|amend\w*|chang(?:e|ed) (?:something|anything|it|a (?:date|fact|detail))|(?:add|attach) (?:something|anything|a (?:note|line|letter|document)))\b/i;
 /** "Is Walter still going there?" */
 const MOVES = /\b(?:gets?|moves?|moving|goes?|going|go|ends? up|lives?|living)\b/i;
 /** "What does that code mean?" */
-const ITS_CODE = /\b(?:code|[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4})\b.*\b(?:mean|stand|for|password|secret)\b|\b(?:what(?:'s| is)|why)\b.*\bcode\b|\bwhat (?:do(?:es)?|are) (?:these|those|the) letters\b/i;
+const ITS_CODE = /\b(?:code|[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4})\b.*\b(?:mean|stand|for|password|secret|random\w*|hash\w*|fingerprint|checksum|encod\w*|generated|made (?:up|of|from)|com(?:e|es|ing) from)\b|\b(?:what(?:'s| is)|why)\b.*\bcode\b|\bwhat (?:do(?:es)?|are) (?:these|those|the) letters\b/i;
 const MONTH = /\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\b.*\b(?:still|work|ok(?:ay)?|possible|realistic|fine|right|true|hold)\b/i;
 /** Why no ring closes yet. */
 const whyNone = ({ best_rings: best }) => (best && !best.length ? "In a ring every home has to fit the household that moves in: bedrooms, stairs, area, rent, pets and dates, and the landlords' house rules. With what is known so far, no ring closes." : "");
 const EVERY_HOME_SUITS = "Every home in it suits the household that moves in, on all of the facts that people gave.";
 
 /** "What does the landlord get to see?", "What exactly ends up in their inbox?" */
-const GOES_THERE = /\bwhat (?:the|my|this|that|their) (?:letter|papers?|message|form|application|e-?mail)s? (?:says?|looks? like|contains?)\b|\bwhat\b.*\bends? up (?:in|with|at|on)\b|\b(?:what|which|how much)\b.*\b(?:landlords?|council|trust|they|them|he|she)\b.*\b(?:see|get|learn|know|receive|find out)\b|\b(?:what|which)\b.*\b(?:send|sent|hand(?:ed)?|tell|give|goes?|share)\b.*\b(?:landlords?|council|them|there)\b|\b(?:does|will|can) (?:the|my) (?:landlord|council)\b.*\b(?:see|know|learn|find out)\b|\bwhat (?:you're|you are|we're|we are|i'm|i am) (?:sending|giving|telling|handing|saying)\b|\bwhat (?:you|we)(?:'ll| will)? (?:send|give|tell|hand|say|pass on)\b|\bwhat(?:'s| is) in (?:it|there|the (?:paper|letter|papers|message))\b/i;
+const GOES_THERE = /^(?!.*\b(?:grounds?|reasons?)\b).*(?:\bwhat (?:the|my|this|that|their) (?:letter|papers?|message|form|application|e-?mail)s? (?:says?|looks? like|contains?)\b|\bwhat\b.*\bends? up (?:in|with|at|on)\b|\b(?:what|which|how much)\b.*\b(?:landlords?|council|trust|they|them|he|she)\b.*\b(?:see|get|learn|know|receive|find out)\b|\b(?:what|which)\b.*\b(?:send|sent|hand(?:ed)?|tell|give|goes?|share)\b.*\b(?:landlords?|council|them|there)\b|\b(?:does|will|can) (?:the|my) (?:landlord|council)\b.*\b(?:see|know|learn|find out)\b|\bwhat (?:you're|you are|we're|we are|i'm|i am) (?:sending|giving|telling|handing|saying)\b|\bwhat (?:you|we)(?:'ll| will)? (?:send|give|tell|hand|say|pass on)\b|\bwhat(?:'s| is) in (?:it(?! for\b)|there|the (?:paper|letter|papers|message))\b)/i;
 
 /** The first two words of a landlord's name, which is what people call it. */
 export const calledBy = (landlord) => landlord.split(" ").slice(0, 2).join(" ");
@@ -137,7 +139,7 @@ const HOW_MANY = /\bhow many (?:homes|flats|houses|cards|households|people)\b(?!
 const HOW_MANY_RINGS = /\bhow many (?:[\w-]+ ){0,3}(?:rings?|circles?|groups?|chains?|loops?|match(?:es)?)\b/i;
 
 /** True when an English question can only be about the homes, the rings, the answers or the card on this table. */
-export const asksTheTable = (text) => { const said = inOurWords(text); return [MY_CARD, ANSWERS, HOW_MANY, HOW_MANY_RINGS].some((one) => one.test(said)); };
+export const asksTheTable = (text) => { const said = inOurWords(text); return [MY_CARD, ANSWERS, HOW_MANY, HOW_MANY_RINGS, ITS_CODE, ONCE_MORE].some((one) => one.test(said)); };
 
 /** What people ask once their landlord has the ring. */
 const REFERENCE = /\b(?:reference|receipt|ref (?:no|number)|case (?:no|number)|(?:the|that|my|this) number)\b/i;
@@ -156,7 +158,7 @@ const SILENCE = /\b(?:if|when|suppose|and)\b.*(?:n't|\bnot|\bnever|\bnobody|\bno
 export function asksAfterwards(text, landlord = "") {
   const said = inOurWords(text);
   if (SILENCE.test(said)) return "silence";
-  return [REFERENCE, WAITS, OTHERS, DONE].some((one) => one.test(said)) || asksWhatGoes(text, landlord) ? "ring" : "";
+  return [REFERENCE, WAITS, OTHERS, DONE, STEPS_BACK, PUTS_RIGHT].some((one) => one.test(said)) || asksWhatGoes(text, landlord) ? "ring" : "";
 }
 
 /** What there is to say about the landlords of the other households. */
@@ -181,10 +183,11 @@ const TALK = [
     return Array.isArray(facts.answers) || !came.length ? "" : `${came.length === facts.lists.length ? `All ${came.length}` : `${came.length} of ${facts.lists.length}`} answered and sent their lists: ${joined(came.map(({ landlord, homes }) => `${homes} homes from ${landlord}`))}.`;
   }],
   [STEPS_BACK, ({ handed_in: one }, request) => (!one ? "" : /\b(?:i|we|my|our|it)\b/i.test(request) ? one.to_step_back : `Then this ring cannot go ahead, because every household in it has to want it. Tell ${one.to}, with your reference ${one.reference}, and the others in the ring.`)],
+  [PUTS_RIGHT, ({ handed_in: one }) => (one ? `Not from this page. Tell ${one.to}, with your reference ${one.reference}. If a home, a move or a date changes, it is a new ring, and everybody in it has to say yes once more.` : "")],
   [THEIR_LANDLORDS, theirLandlords],
   // "Did an AI read their answer?"
   [/\b(?:answer|reply|it|they|that|sentence)\b.*\b(?:read by|misunderst\w+|misread|understood|interpret\w*)\b|\bwho (?:read|understood|checked) (?:the|that|its|their) (?:answer|reply)\b/i, ({ last_question: one }) => (one ? `${itsAnswer(one)} Beside that sentence, their website sent a plain yes or no, which code reads. So nobody has to interpret it.` : "")],
-  [ITS_CODE, () => "A ring's code stands for exactly these moves and these dates. Change one of them, and the code changes too. So everybody can tell that they mean the same ring."],
+  [ITS_CODE, () => "A ring's code stands for exactly these homes, moves and dates: it is a short fingerprint of them, a hash. Change one of them, and the code changes too. So everybody can tell that they mean the same ring."],
   [/\bsame (?:flat|home|house|place|rent|move)\b/i, ({ best_rings: [best] = [] }) => { const [mine] = /^You would get [^.]+/.exec(best?.moves ?? "") ?? []; return mine ? `${best.yes_still_counts?.some((name) => /^You/.test(name)) ? "Yes, your move stays the same. " : ""}${mine}.` : ""; }],
   [/^(?!.*\bsignatures?\b).*\b(?:did|have|do) you (?:\w+ )?check(?:ed)?\b|\b(?:works?|fits?|suits?|ok(?:ay)?|right|fine|enough) (?:for )?(?:him|her|them|noor|walter|the duartes?|every(?:one|body)|the others?)\b/i, ({ best_rings: [best] = [] }) => (best ? `${EVERY_HOME_SUITS} You can check that under “Notes and rings”.` : "")],
   // Once a ring is over, nobody of it moves.
@@ -195,9 +198,9 @@ const TALK = [
   [/\bmend(?:s|ed|ing)?\b.*\bmeans?\b|\bmean\w*\b.*\bmend/i, () => "When somebody says no, their ring is over. To mend it is to find a new one that keeps most of the moves, so that fewer people have to be asked again."],
   // After a ring was mended, the table knows whose yes still counts.
   [ONCE_MORE, (facts, request) => {
-    const { yes_still_counts: still, have_to_answer: open } = facts.best_rings?.[0] ?? {};
+    const { yes_still_counts: still, have_to_answer: open, moves } = facts.best_rings?.[0] ?? {};
     if (!still) return /\bagain\b|\byes(?:es)?\b.*\b(?:still|count|valid)/i.test(request) && theirNames(facts).some(({ said }) => said === "no") ? "Only those whose move changes. Whoever keeps the same move on the same dates has said yes already, and that still counts." : "";
-    return `This ring is new. ${joined(still).replace(/(?<=\w )The /g, "the ")} said yes to the one before. That still counts, because ${still.length > 1 ? "their moves stay" : "that move stays"} the same. ${joined(open).replace(/(?<=\w )The /g, "the ")} ${open.length > 1 ? "have" : "has"} to answer.`;
+    return `This ring is new. ${joined(still).replace(/(?<=\w )The /g, "the ")} said yes to the one before. That still counts, because ${still.length > 1 ? "their moves stay" : "that move stays"} the same. ${joined(open).replace(/(?<=\w )The /g, "the ")} ${open.length > 1 ? "have" : "has"} to answer.${/\b(?:different|changed?|changes|new)\b/i.test(request) ? ` Now it goes like this: ${moves}.` : ""}`;
   }],
   [/./, ({ to_hand_in: one, handed_in: had }, request) => (!(one ?? had) || !asksWhatGoes(request, (one ?? had).to) ? "" : one ? `${one.to} gets ${one.gets}. You read the exact words before they go. Your name and your tenancy number you type into their own window.` : `${had.to} got ${had.got}. What you typed into its own window went to nobody else.`)],
   // "What did they say?" The people of a ring that is on the table now have spoken last.

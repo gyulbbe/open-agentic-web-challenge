@@ -12,6 +12,7 @@ import { isLanguage, languageName, languageOf } from "../lib/language.js";
 import { flightsTo } from "../lib/their-words.js";
 import { plainAnswer, stepsBack, wantsAnother } from "../lib/yes-no.js";
 import { makeSigner, moveTerms, ringCode, signYes, checkPapers } from "../lib/ring-terms.js";
+import { refusesFirst } from "./agrees.js";
 import { learnDesk } from "./area-names.js";
 import { Filing, withLift } from "./filing.js";
 import { pageLine, saysItself, stepWords } from "./page-line.js";
@@ -201,10 +202,15 @@ export class Notebook extends EventTarget {
   leftOut(tried) {
     if (this.remindedOnce) return [];
     this.remindedOnce = true;
-    const isKnown = ({ field, value }) => this.filed.has(field) || this.filed.has(OTHER_END[field]) || String(readField(this.card, field)) === String(parseValue(field, String(value), this.areas));
+    const isKnown = (one) => this.filed.has(one.field) || this.filed.has(OTHER_END[one.field]) || this.isOnCard(one);
     const missing = new Set(this.heard.filter((one) => one.field !== "home_number" && !tried.has(one.field) && !isKnown(one)).map((one) => one.field));
     if (missing.has("want_beds_min")) missing.delete(OTHER_END.want_beds_min);
     return [...missing];
+  }
+
+  /** True when the card says this already. */
+  isOnCard({ field, value }) {
+    return field === "home_number" ? this.card.id === value : String(readField(this.card, field)) === String(parseValue(field, String(value), this.areas));
   }
 
   /** Give the visitor's home its number, and see whose home that is. */
@@ -866,18 +872,22 @@ export class Notebook extends EventTarget {
     this.english = languageOf(translation, "en") === "en" ? translation : "";
     const next = await this.next();
     this.heard = this.foreign && !this.english ? [] : readPlainly(this.english || message, next.say, this.lastNoted);
-    return pageLine(message, next, { foreign: this.foreign, language: this.language, english: this.english, last: this.lastNoted, turnedDown: Boolean(this.justDown) });
+    return pageLine(message, next, { foreign: this.foreign, language: this.language, english: this.english, last: this.lastNoted, turnedDown: Boolean(this.justDown), isKnown: (one) => this.isOnCard(one) });
   }
 
-  /** What to say when the last message was a plain "what now?" or turned the offer down, or "". */
-  async shortAnswer() {
+  /**
+   * What to say when the last message was a plain "what now?" or turned the offer down, or "".
+   * `atLength` also hears a no that goes on: "Nope. I have to talk to my partner first."
+   */
+  async shortAnswer(atLength = false) {
     const { do: offered, button, say, states, message } = await this.next();
     if (this.justDown) return `${this.justDown} ${say}`;
     if (this.isHandedIn && stepsBack(this.said.at(-1) ?? "")) return this.toStepBack;
     // "Don't knock at Harbour Row" is no "no" to the other doors.
     const doors = offered === "knock" && doorsToChoose(this.said.at(-1) ?? "");
     if (doors) return `${doors} ${say}`;
-    const answer = plainAnswer(this.said.at(-1) ?? "");
+    const last = this.said.at(-1) ?? "";
+    const answer = plainAnswer(last) || (atLength && offered !== "card" && this.heard.every((one) => this.isOnCard(one)) && refusesFirst(this.english || last) ? "no" : "");
     // Once the landlord has the ring, an "ok" can only be about that.
     if (answer === "next" || (answer === "yes" && offered === "done")) return say;
     // A card holds what the visitor has said, and a yes alone says too little.

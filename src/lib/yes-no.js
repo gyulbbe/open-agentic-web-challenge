@@ -59,7 +59,7 @@ const AND = /^[^\p{L}]*(?:and|also|und|et|y|e|en|i|oraz|și|ve|och|og|és|та|�
 /** "Stop, I want to think", "let me sleep on it", "not before I've asked my sister" and "give me a sec" put the step off, whatever the reason. */
 const PUTS_OFF = new RegExp(`^[^\\p{L}]*(?:(?:no|yes|yeah|sure|ok|okay|oh|u+m+|h+m+|well|sorry|please|actually|just)[^\\p{L}]+)*(?:${[
   "wait|stop|later|maybe later|hold (?:on|off|up|your horses)|hang on|slow down", "(?:don't|do not|dont) (?:\\p{L}+ )?(?:(?:ask|send|knock|read|put|hand|submit|start|do|go)(?!\\p{L})[^.!?;:]*?|tell(?: \\p{L}+){0,3}? )(?<!\\p{L})(?:yet|until|till|before|now|today|for (?:now|the moment)|first)",
-  "not (?:yet|now|today|tonight|tomorrow|so fast|just yet|right now|for now|(?:until|till|before)(?! (?:(?:the|early|mid|late|end|start|beginning|middle|of) )*(?:january|february|march|april|may|june|july|august|september|october|november|december|spring|summer|autumn|winter|\\d))|this (?:week|month|year|time))",
+  "not (?:yet|now|today|tonight|tomorrow|so fast|just yet|right now|for now|(?:on (?:an? )?|before )?(?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:at|over|before) (?:the )?(?:weekend|holidays?|christmas|new year)|(?:until|till|before)(?! (?:(?:the|early|mid|late|end|start|beginning|middle|of) )*(?:january|february|march|april|may|june|july|august|september|october|november|december|spring|summer|autumn|winter|\\d))|this (?:week|month|year|time))",
   "(?:let me|(?:i|we)(?:'ll| will| need to| have to| must| should|'d like to| want to| would like to)) (?:(?:first|just) )?(?:think|sleep on (?:it|this|that)|have a think|(?:talk|speak) (?:to|with) (?:my|our) \\p{L}+|(?:ask|check with|consult) (?:my|our) (?!landlords?(?!\\p{L})|council(?!\\p{L}))\\p{L}+)",
   "(?:i|we)(?:'m|'re| am| are) (?:having second thoughts|not ready)|(?:i|we)(?:'ve| have)?(?: got)? second thoughts",
   "(?:maybe |perhaps )?(?:tomorrow|next (?:week|month|year)|(?:some other|another) (?:time|day)|after (?:christmas|new year|easter|the (?:holidays?|weekend)))(?= please|[\\s\\p{P}]*$)",
@@ -153,6 +153,11 @@ const OK_AT_THE_END = /(?:[^\p{L}]+(?:ok|okay|alright|all right|yeah|please|righ
 
 /** "Yesss" and "nooo" are a yes and a no. */
 const calmly = (text) => evenly(text).trim().replace(/(\p{L})\1{2,}/giu, "$1");
+
+/** The first words of a text, up to a comma, a full stop or a word such as "but". */
+const OPENING = /^([^.!?;:,\n]{1,70}?)(?:\s*[.!;:,\n]+|\s+[-–—]+|(?=\s+(?:but|and|because|cos|as|since|so)\s))\s*(?=\S)(.+)$/isu;
+/** The first part of a text and all that follows, as [first, rest]. "Yes." is a first part alone. */
+export const opening = (text) => OPENING.exec(evenly(text).trim())?.slice(1) ?? [text, ""];
 
 /** How many words stand beside the yes or the no that a text begins with, or -1 when it begins with neither. */
 function beside(text) {

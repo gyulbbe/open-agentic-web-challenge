@@ -291,3 +291,24 @@ test("the words beside a fact make sense when they stand alone on the card", () 
   assert.equal(quotes.want_pets, "The cat comes too");
   assert.equal(quotes.move_from, "from February until the end of April");
 });
+
+test("a side remark is no fact, once the card is filled in", () => {
+  const RING = "Ring FNJV-K7XJ is possible. You would get CQ-05: 2 bedrooms, Canalside, lift to the door, £498. Shall I put it to everyone?";
+  const heard = (text) => Object.fromEntries(readPlainly(text, RING).map(({ field, value }) => [field, value]));
+  for (const text of ["I have to talk to my partner first", "had a row with my partner about canalside", "my sister got a letter once"]) assert.deepEqual(heard(text), {}, text);
+  for (const [text, people] of [["My mum is moving in with us, so there are four of us", "4"], ["We are a couple with a baby", "3"], ["it is only me and my elderly mother", "2"], ["on my own with my daughter", "2"], ["My son and I need two bedrooms", "2"]]) assert.equal(heard(text).people, people, text);
+  assert.equal(heard("Not bothered about Harbour, really want Canalside").want_areas, "canalside");
+  assert.equal(heard("I'd rather have Canalside").want_areas, "canalside");
+  assert.deepEqual(heard("My rent is £451, is that a problem?"), { home_rent: "451" });
+  assert.deepEqual(heard("What if my rent is £600?"), {});
+});
+
+test("what somebody calls wrong is no fact, and what they say instead is one", () => {
+  const heard = (text, question = "") => Object.fromEntries(readPlainly(text, question).map(({ field, value }) => [field, value]));
+  assert.deepEqual(heard("One bedroom is wrong, it's two"), { home_beds: "2" });
+  assert.deepEqual(heard("£428 is wrong, I pay £431"), { home_rent: "431" });
+  assert.deepEqual(heard("4 flights is wrong, there are only three"), { home_stairs: "3" });
+  for (const text of ["the £428 is wrong", "1 bedroom isn't right", "pets allowed is wrong I think, my lease says one small animal"]) assert.deepEqual(heard(text), {}, text);
+  assert.deepEqual(heard("something is wrong with my two bedrooms"), { home_beds: "2" });
+  assert.deepEqual(heard("It's a bedsit so technically zero?? put whatever makes sense but don't put me down for a proper bedroom because it isn't", FIELDS.home_beds.ask), { home_beds: "0" });
+});

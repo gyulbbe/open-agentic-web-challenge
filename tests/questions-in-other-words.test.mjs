@@ -47,7 +47,7 @@ test("a question about the page finds its topic however somebody puts it", () =>
 test("a question about the law does, too", () => {
   for (const [text, topic] of [
     ["Is it illegal to pay another tenant to swap rental houses?", "money"], ["The other party says I must pay a “key fee” before they will swap with me. Is this legal?", "money"],
-    ["Who must consent by law for the exchange of a house?", "permission"], ["Can we ask our landlord to allow us to exchange our rental property? What does the law say?", "permission"], ["Can the property owner refuse by law?", "permission"],
+    ["Who must consent by law for the exchange of a house?", "permission"], ["Can we ask our landlord to allow us to exchange our rental property? What does the law say?", "permission"], ["Can the property owner refuse by law?", "grounds"],
     ["How long does the municipality have to answer us?", "time"], ["A man offered me two grand if I swap with him. Is that legal?", "money"], ["Do I need to pay money to use this website?", ""],
   ]) assert.equal(lawTopic(text), topic, text);
 });

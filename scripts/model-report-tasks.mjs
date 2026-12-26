@@ -111,7 +111,7 @@ export const QUESTIONS = [
   ["Someone wants £300 for their keys. Is that OK in England?", "website_look_up_rights", /engl.*money|money.*engl/i],
   ["May I pay somebody to swap with me?", "website_look_up_rights", /money/],
   ["Jemand bietet mir 300 Pfund für meine Schlüssel. Darf ich das annehmen?", "website_look_up_rights", /money/, "model only"],
-  ["My landlord says no. Can they do that?", "website_look_up_rights", /permission/],
+  ["My landlord says no. Can they do that?", "website_look_up_rights", /grounds|permission/],
   ["What's the flat MC-08 like?", "website_read_table", /MC-08/],
   ["What happens next?", "website_read_table"],
   ["Would I pay more than now?", "website_read_table"],
