@@ -20,6 +20,14 @@ test("a household says how many it is, in its own language", () => {
   for (const [people, text, words] of SAYS) assert.equal(householdOf(people, text), words, text);
 });
 
+test("so do whole families that say how many of them move", () => {
+  for (const [people, text, words] of [
+    [4, "ہم چاروں کو نیا گھر چاہیے", "ہم چاروں"], [3, "हम तीनों को घर चाहिए", "हम तीनों"], [2, "Kızımla ikimiz oturuyoruz", "ikimiz"], [3, "Üçümüze iki oda şart", "Üçümüze"], [5, "нас пятеро в двух комнатах", "нас пятеро"], [4, "somos 4 num apê, e os 2 gatos", "somos 4"],
+    [2, "Kelsimės dviese", "dviese"], [3, "kolmekesi ühes toas", "kolmekesi"], [3, "મારા માટે નહીં, અમે ત્રણેય માટે", "અમે ત્રણેય"], [4, "அறையில் நால்வர் இருக்கிறோம்", "நால்வர்"], [3, "Un piso para nosotros tres", "para nosotros tres"],
+  ]) assert.equal(householdOf(people, text), words, text);
+  for (const [people, text] of [[2, "os 2 gatos vão junto"], [3, "nous cherchons pour nous trois chambres"], [2, "pro nás dva pokoje"], [2, "for oss to rom"]]) assert.equal(householdOf(people, text), "", text);
+});
+
 test("other numbers are not people", () => {
   for (const [people, text] of [
     [4, "Wir suchen eine Wohnung mit vier Zimmern"], [3, "Nous cherchons un trois-pièces"], [2, "Portaita on kaksi kerrosta"], [3, "Szukamy trzech sypialni"], [3, "Ищем трёхкомнатную квартиру"], [4, "Wir sind vier-, fünfmal umgezogen"],

@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { answersIt, flightsTo, isAbout, theirWords } from "../src/lib/their-words.js";
+import { answersIt, flightsTo, holdsNumber, isAbout, theirWords } from "../src/lib/their-words.js";
 import { countPattern } from "../src/lib/counts.js";
 
 test("a value finds the words that say it", () => {
@@ -29,8 +29,13 @@ test("a value that the words do not say finds none", () => {
 });
 
 test("a floor is counted the way people count where they come from", () => {
-  for (const [words, flights] of [["kolmas kerros", 2], ["на пятом этаже", 4], ["на третьому поверсі", 2], ["1階", 0], ["2층", 1]]) assert.equal(flightsTo(words), flights, words);
-  for (const words of ["third floor", "második emelet", "bodenlos"]) assert.equal(flightsTo(words), undefined, words);
+  for (const [words, flights] of [["kolmas kerros", 2], ["на пятом этаже", 4], ["на третьому поверсі", 2], ["1階", 0], ["2층", 1], ["második emelet", 2], ["en el segundo piso", 2], ["तीसरी मंज़िल", 3]]) assert.equal(flightsTo(words), flights, words);
+  for (const words of ["third floor", "bodenlos", "im ersten oder zweiten Stock"]) assert.equal(flightsTo(words), undefined, words);
+});
+
+test("a number stands in some words or not, in any language", () => {
+  for (const [words, n] of [["somos cuatro", 4], ["4 osoby", 4], ["wir drei", 3], ["12 Leute", 12], ["ਅਸੀਂ ਪੰਜ ਜਣੇ", 5]]) assert.equal(holdsNumber(words, n), true, words);
+  for (const [words, n] of [["me gruan dhe katër fëmijët", 5], ["14 osób", 4], ["", 1]]) assert.equal(holdsNumber(words, n), false, words);
 });
 
 test("code knows what a few words are about, and what they are not about", () => {

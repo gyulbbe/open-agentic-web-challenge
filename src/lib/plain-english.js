@@ -38,7 +38,7 @@ function dateOf(day, name, year = "2027") {
 }
 
 /** Long words that people mistype, and what they mean. One letter may be wrong, missing or too many, or two may have changed places. */
-const LONG = "bedroom bedrooms balcony apartment elevator flight flights anywhere allowed january february september october november december landlord".split(" ");
+const LONG = "bedroom bedrooms balcony apartment elevator flight flights anywhere allowed january february september october november december landlord boyfriend girlfriend daughter daughters husband".split(" ");
 export function mistyped(word, meant) {
   if (word[0] !== meant[0] || Math.abs(word.length - meant.length) > 1) return false;
   let at = 0;
@@ -58,7 +58,7 @@ const word = (from, to) => [new RegExp(`\\b(?:${from})\\b`, "gi"), to];
 /** In this order. What a later rule needs, an earlier one has written. */
 const RULES = [
   [/[\u2018\u2019\u201a\u02bc`´]/g, "'"], [/[\u2010-\u2015]/g, "-"], [/(?<=\d)[,.](?=\d{3}(?!\d))/g, ""], [/([a-z])(?=(?:Rent|Beds?|Stairs|Lift|Area)\b)/g, (one) => `${one} `],
-  [/\bno\.(?= ?\d| is\b)/gi, "number"],
+  [/(?<!\b(?:says?|said|pets?|answer(?:ed)?|is|was|,|a) )\bno\.(?= ?\d(?! ?-?(?:bed|b\/?r|double|flight))| is\b)/gi, "number"],
   // How people type.
   word("im", "I'm"), word("ive", "I've"), word("(?:id)(?= (?:like|love|need|want|prefer|take|be|pay|go))", "I'd"), word("weve", "we've"), word("theres|thers", "there's"), word("its(?! own)", "it's"), word("(do|does|did|ca|wo|is|are|have|has|could|would|should|ai)nt", (_, verb) => `${verb}n't`), word("dnt", "don't"), word("jst", "just"), word("cannot|can not", "can't"), word("dinnae", "don't"), word("willnae", "won't"), word("nae", "no"), word("(can|did|is|was|have|has|could|would|does)nae", (_, verb) => `${verb.replace(/can/i, "ca")}n't`),
   [/(?<!\b(?:we|you|they|there|who|which|that) )\bwere (?=(?:\w+ing|in an?|on the|after)\b)/gi, "we're "],
@@ -68,7 +68,10 @@ const RULES = [
   [new RegExp(`(?<=^|\\n)[^\\p{L}\\n]*(${LABELS})\\]? ?(?:→|->|=>|:|\\])\\s*`, "giu"), (_, label) => `${label}: `],
   word("r", "are"), word("u", "you"), word("wiv", "with"), word("frm", "from"), word("wnt", "want"), word("ha?v", "have"), word("bf", "boyfriend"), [/(?<=^|[,;:/(|\n] ?)(?:gf|ground)(?= ?(?:[,;/)|\n]|$))/gi, "ground floor"], word("gf", "girlfriend"), word("sum(?:1|one)", "someone"), word("wanna", "want to"), word("gotta", "have to"), word("pls|plz", "please"), word("co[sz]|cuz", "because"), word("(look|liv|pay|mov|com|bring|rent|shar|leav|tak|hav|stay|hop|gett)in'?", (_, verb) => `${verb}ing`), word("getin[g']?", "getting"), [/(?<=\b(?:looking|swap|exchange|trade) )4(?= )/gi, "for"],
   [/\p{L}{6,}/gu, (one) => { const said = one.toLowerCase(); return LONG.includes(said) ? undefined : LONG.find((meant) => mistyped(said, meant)); }],
+  [/\bg\w{3,6}(?= ?(?:fl(?:oo?)?rs?|level)\b)/gi, (one) => (mistyped(one.toLowerCase(), "ground") ? "ground" : undefined)],
   // Days. "The end of April" is the 30th, and "31st May 2027" is a day too.
+  [new RegExp(`\\b(?:the )?(\\d{1,2})(?:st|nd|rd|th)?(?= ?(?:and|to|until|till|-) ?(?:the )?\\d{1,2}(?:st|nd|rd|th)?(?: of)? (${MONTH})(?:,? (20[23]\\d))?)`, "gi"), (_, day, month, year) => dateOf(day, month, year)],
+  [new RegExp(`\\b(${MONTH}) (?:the )?(\\d{1,2})(?:st|nd|rd|th)?( ?(?:and|to|until|till|-) ?)(?:the )?(\\d{1,2})(?:st|nd|rd|th)?\\b(?! ?(?:${MONTH}|flight|bed|people|pound|quid))`, "gi"), (_, month, first, between, last) => `${dateOf(first, month)}${between}${dateOf(last, month)}`],
   [new RegExp(`\\b(${ORDINALS.toReversed().join("|").replaceAll("-", "[- ]")})(?=[ -](?:fl(?:oo?)?rs?\\b|storey|of ${MONTH}))`, "gi"), (one) => { const n = ORDINALS.indexOf(one.toLowerCase().replace(" ", "-")) + 1; return `${n}${["st", "nd", "rd"][n - 1] ?? "th"}`; }],
   [new RegExp(`\\b(?:the )?(?:very )?end of (?:the month of )?(${MONTH})(?: (20[23]\\d))?`, "gi"), (_, month, year) => { const date = dateOf("", month, year); return `${date}-${new Date(Date.UTC(+date.slice(0, 4), +date.slice(5), 0)).getUTCDate()}`; }],
   [new RegExp(`\\b(?:the )?(?:mid|middle of|half ?way through)[ -](?:the month of )?(${MONTH})(?: (20[23]\\d))?`, "gi"), (_, month, year) => dateOf("15", month, year)],

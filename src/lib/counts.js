@@ -26,7 +26,7 @@ const SIGNS = ["1１一壱", "2２二两兩", "3３三", "4４四", "5５五", "
 const LETTER = "[\\p{L}\\p{M}]";
 /** Korean and Thai write on behind a number, and Bengali ends it with a word for things: "তিনটে", "একটি". */
 const WRITES_ON = /[\p{Script=Hangul}\p{Script=Thai}]/u;
-const OF_THINGS = "(?:ট[িাে]?|খানা|জন)?";
+const OF_THINGS = "(?:(?:ট[িােো]?|খানা|জন)[ইও]?)?";
 
 /**
  * What stands for this number, one to seven, as a part of a pattern. Arabic sticks its "and" and

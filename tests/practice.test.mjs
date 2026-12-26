@@ -1,8 +1,9 @@
-// 604 messages in English for practice, 448 of them whole stories and the others short answers
+// 644 messages in English for practice, 488 of them whole stories and the others short answers
 // and remarks. Other agents wrote the first 386, each with its key, and the reader for English
-// was improved with them. We wrote the last 218 ourselves, and their keys are what the reader
-// found, checked by eye. So this test shows that nothing gets lost, and not how well it reads
-// what it has never seen: that stands in docs/MODELS.md.
+// was improved with them. We wrote the next 218 ourselves, and their keys are what the reader
+// found, checked by eye. The last 40 were a blind test once, before we read them. So this test
+// shows that nothing gets lost, and not how well it reads what it has never seen: that stands in
+// docs/MODELS.md.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -11,7 +12,8 @@ import { FIELDS, readField } from "../src/lib/swap-card.js";
 import { readPlainly } from "../src/site/js/plain-reader.js";
 import { areas, open } from "./support/town.mjs";
 
-const PRACTICE = JSON.parse(readFileSync(new URL("support/practice.json", import.meta.url), "utf8"));
+const read = (file) => JSON.parse(readFileSync(new URL(file, import.meta.url), "utf8"));
+const PRACTICE = [...read("support/practice.json"), ...read("../docs/evidence/unseen/round-2-english.json").people];
 /** What the card says before an answer, up to the line that the page asks for. */
 const EARLIER = { home_beds: 2, home_stairs: 1, home_area: "northgate", home_rent: 500, want_beds_min: 2, want_stairs_max: 2, want_areas: "harbour", want_rent_max: 600 };
 const READY = "Your card is ready. Shall I knock on the four doors and ask for their lists?";

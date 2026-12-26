@@ -63,7 +63,7 @@ const ONLY_AN_AMOUNT = /^\W*(?:(?:actually|ok|okay|maybe|about|around|yes|and|sa
 export const onlyAnAmount = (text) => ONLY_AN_AMOUNT.test(new PlainEnglish(text).text);
 
 const ALSO = [
-  "too(?!\\s+\\p{L})|also|as well|auch|ebenfalls|también|tambien|aussi|également|też|także|również|anche|pure|também|også|också|ook|de asemenea|dahi|ayrıca|myös|také|taky|tiež|također|takođe|szintén|taip pat",
+  "too(?!\\s+\\p{L})|also|as well|auch|ebenfalls|también|tambien|aussi|également|też|także|również|anche|pure|também|også|också|ook|de asemenea|dahi|ayrıca|myös|také|taky|tiež|aj|također|takođe|szintén|taip pat",
   "тоже|также|також|теж|също|επίσης|גם|أيضا|أيضًا|كذلك|هم|نیز|همچنین|بھی|भी|ਵੀ|cũng",
 ].join("|");
 /** True when a text adds to what was said before: "We'd take Millrace too", "Millrace도 좋아요". */

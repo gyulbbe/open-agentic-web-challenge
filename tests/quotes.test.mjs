@@ -198,3 +198,8 @@ test("digits of other scripts are digits", () => {
   assert.equal(findWords("2", "٢"), "٢");
   assert.equal(findWords("२ बेडरूम", "मुझे २ बेडरूम चाहिए"), "२ बेडरूम");
 });
+
+test("a small word inside another one is not that word", () => {
+  assert.equal(findWords("نه", "یک خانه با دو خواب"), "", "a no is not in a home");
+  assert.equal(findWords("نه", "حیوان خانگی نه"), "نه");
+});

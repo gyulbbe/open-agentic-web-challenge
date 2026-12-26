@@ -143,7 +143,7 @@ const frontDoor = role("You are the assistant of Round the Houses.", ({ request,
   const code = CODE.exec(request)?.[0];
   if (code && /\b(?:put|ask|send|propose|try|take|yes|ok|go)\b/i.test(request)) return { calls: [["go_between", { request: `Put ring ${code} to everyone.` }]] };
   const law = lawTopic(request);
-  if (!law && /\bhand\b.*\b(in|over)\b|\b(?:submit|send|give)\b.*\bto (?:my|the) (?:landlord|council)\b/i.test(request) && !asks) return { calls: [["go_between", { request: "Hand the ring in." }]] };
+  if (!law && /\bhand(?! over (?:£|\d))\b.*\b(in|over)\b|\b(?:submit|send|give)\b.*\bto (?:my|the) (?:landlord|council)\b/i.test(request) && !asks) return { calls: [["go_between", { request: "Hand the ring in." }]] };
   // A plain yes agrees to the step that the page has just offered. "Go ahead and ask the landlords" says more, but nothing else.
   const offer = /to the last question[:,] call (\w+)\.?(?: with this request: (.+?))? (?:Then|Otherwise|If) /.exec(`${note} Then `);
   if (offer && !homeNumbersIn(request).length && (plainAnswer(request) === "yes" || (!asks && agrees(request)))) return { calls: [[offer[1], offer[1].startsWith("website_") ? {} : { request: offer[2] ?? request }]] };

@@ -17,9 +17,27 @@ const LIVES_ALONE = new RegExp(`(?<!\\p{L})(?:${[
 /** What stands before the number, the words for two to six, and what stands after it. For English see people.js. */
 const TOGETHER = [
   ["(?:zu|wir sind|sind wir|familie mit) ", "zwei|zweit drei|dritt vier|viert fünf|fünft sechs|sechst"],
-  ["(?:tous les|toutes les|(?:los|las|os|as|nosotros|nosotras|nós|noi|we) ?|tutti e |alle )", "deux|dos|dois|duas|due|twee trois|tres|três|tre|drie quatre|cuatro|quatro|quattro|vier cinq|cinco|cinque|vijf six|seis|sei|zes", "(?=[\\s\\p{P}]*(?:$|[.,;!?]))"],
+  ["(?:(?:pour )?nous|(?:vit|vivre|vivons|habite|habitons|sera|serons) à) ", "deux trois quatre cinq six", "(?! (?:chambre|pi[eè]ce|étage|mois|an))"],
+  ["(?:für uns|uns|wir) ", "zwei drei vier fünf sechs", "(?! \\p{L}*(?:zimmer|räume|treppe|etage|stock|monat|woche|jahr|kinder|hunde|katzen))"],
+  ["(?:para |per |pentru |por )?(?:nosotros|nosotras|nós|noi) ", "dos|dois|duas|due|doi|două tres|três|tre|trei cuatro|quatro|quattro|patru cinco|cinque|cinci seis|sei|șase", "(?! (?:dormitor|habitaci|quarto|camer|stanz|pisos?|piani|mes|años|anni|luni|gat|perr|cani|c[ãa]e))"],
+  ["(?:pro |pre |za )?n[aá]s ", "dva|dvou|dvoch tři|tri|troch čtyři|štyri|štyroch pět|päť|piatich šest|šesť|šiestich", "(?! (?:pokoj|izb|spáln|ložnic|patr|poschod))"],
+  ["(?:(?:för |for |til |oss )?oss|for os) ", "två|to tre fyra|fire fem sex|seks", "(?! (?:rum|rom|sovrum|soverom|værelse|våning|etasje|måna|måne|år))"],
+  ["нас ", "двух|двоих|двох трёх|трех|троих|трьох четырёх|четырех|четверых|чотирьох пяти|пятерых|п['’]яти|п['’]ятьох шести|шестерых|шістьох", "(?! (?:комнат|кімнат|спал))"],
+  ["(?:ние|нас) ", "двамата тримата четиримата петимата шестимата"],
+  ["(?:για (?:εμάς )?τους|(?:εμάς )?τους|οι) ", "δύο|δυο τρεις τέσσερις πέντε έξι", " μας"],
+  ["", "kettőnk hármunk négyünk ötünk hatunk", "\\p{L}*"],
+  ["(?:meille|meidän|meitä) ", "kahdelle|kahden|kahta kolmelle|kolmen|kolmea neljälle|neljän|neljää viidelle|viiden|viittä kuudelle|kuuden|kuutta"],
+  ["(?:tous les |toutes les |(?:los|las|os|as|nosotros|nosotras|nós|noi|we) ?|tutti e |alle )", "deux|dos|dois|duas|due|twee trois|tres|três|tre|drie quatre|cuatro|quatro|quattro|vier cinq|cinco|cinque|vijf six|seis|sei|zes", "(?=[\\s\\p{P}]*(?:$|[.,;!?]))"],
   ["met (?:z['’]n|ons|zijn) ", "tweeën drieën vieren vijven zessen"],
-  ["(?:nous sommes|on est|famille de) ", "deux trois quatre cinq six"],
+  ["(?:nous sommes|on est|famille de|on sera) ", "deux trois quatre cinq six"],
+  ["nas (?:je )?", "dvoje|dva troje|trije četvero|štirje petero|pet šestero|šest"],
+  ["нас (?:је )?", "двоје троје четворо петоро шесторо"],
+  ["", "kahekesi kolmekesi neljakesi viiekesi kuuekesi"],
+  ["", "ikimiz üçümüz dördümüz beşimiz altımız", "[ei]?"],
+  ["kami ", "berdua bertiga berempat berlima berenam"],
+  ["(?:kaming|tayong) ", "dalawa tatlo apat lima anim"],
+  ["(?:sisi|tuko|tupo) ", "wawili watatu wanne watano sita"],
+  ["", "dau|dwy tri|tair pedwar|pedair pump|pum chwech|chwe", " ohonom(?: ni)?"],
   ["(?:somos|família de|familia de) (?:una familia de |uma família de )?", "dos|dois|duas tres|três cuatro|quatro cinco seis"],
   ["(?:siamo in|viviamo in|abitiamo in|famiglia di) ", "due tre quattro cinque sei"],
   ["(?:suntem|familie de) ", "doi|două trei patru cinci șase"],
@@ -40,6 +58,16 @@ const TOGETHER = [
   ["(?:είμαστε|και οι|εμείς οι) ", "δύο|δυο τρεις τέσσερις|τέσσερα πέντε έξι"],
   ["(?:نحن|عددنا|أسرة من|عائلة من) ", "اثنان|اثنين ثلاثة|الثلاثة أربعة|الأربعة خمسة|الخمسة ستة|الستة"],
   ["", "دو سه چهار پنج شش", " نفر\\p{L}*"],
+  ["هر ", "دو سه چهار پنج شش", "(?:(?:ی)? ما|تایمان|مان| نفرمان|تامون|مون)"],
+  ["", "هەردووکمان هەرسێکمان هەرچوارمان هەرپێنجمان هەرشەشمان"],
+  ["ہم ", "دونوں تینوں چاروں پانچوں چھیوں|چھ"],
+  ["हम ", "दोनों तीनों चारों पाँचों|पांचों छहों"],
+  ["आम्ही ", "दोघे|दोघं|दोघी तिघे|तिघं|तिघी चौघे|चौघं|चौघी पाचजण|पाच सहाजण|सहा"],
+  ["ਅਸੀਂ ", "ਦੋਵੇਂ|ਦੋਨੋਂ ਤਿੰਨੇ|ਤਿੰਨੋਂ ਚਾਰੇ|ਚਾਰੋਂ ਪੰਜੇ ਛੇਈ"],
+  ["(?:અમે|અમારા) ", "બંને|બન્ને ત્રણેય|ત્રણે ચારેય|ચારે પાંચેય|પાંચે છએ"],
+  ["", "இருவர் மூவர் நால்வர் ஐவர் அறுவர்", "[\\p{L}\\p{M}]*"],
+  ["", "ఇద్దరం ముగ్గురం నలుగురం ఐదుగురం ఆరుగురం"],
+  ["", "ሁለታችን(?:ም)? (?:ሦስታችን|ሶስታችን)(?:ም)? አራታችን(?:ም)? አምስታችን(?:ም)? ስድስታችን(?:ም)?"],
   ["(?:हम|परिवार में) ", "दो तीन चार पाँच|पांच छह|छः", " (?:लोग|जन|सदस्य)"],
   ["(?:আমরা|পরিবারে) ", "দুই|দু তিন চার পাঁচ ছয়|ছয়", " ?জন"],
   ["(?:ہم|خاندان میں) ", "دو تین چار پانچ چھ", " (?:لوگ|افراد)"],
@@ -49,11 +77,11 @@ const TOGETHER = [
   ["", "둘이|두 셋이|세 넷이|네 다섯 여섯", "(?:서 (?:살|삽|사는)| ?(?:명|식구|가족|사람))\\p{L}*"],
   ["(?:chúng tôi|chúng tôi có|gia đình tôi có|nhà tôi có) ", "hai ba bốn năm sáu", " người"],
   ["(?:waxaan nahay|waxaannu nahay) ", "laba saddex afar shan lix"],
-].flatMap(([before, words, after = "", apart = "(?![\\p{L}\\p{M}\\d-])"]) => words.normalize("NFC").split(" ").map((word, i) => ({
-  people: i + 2,
+].map(([before, words, after = "", apart = "(?![\\p{L}\\p{M}\\d-])"]) => {
+  const numbers = words.normalize("NFC").split(" ").map((word, i) => `(?<n${i + 2}>${word}${before ? `|${i + 2}` : ""})`);
   // Chinese and Japanese put no spaces between words, so there is nothing to look for around them.
-  pattern: new RegExp(`${apart && "(?<!\\p{L})"}${before.normalize("NFC")}(?:${word}${before ? `|${i + 2}` : ""})${after.normalize("NFC")}${apart}`, "iu"),
-})));
+  return new RegExp(`${apart && "(?<!\\p{L})"}${before.normalize("NFC")}(?:${numbers.join("|")})${after.normalize("NFC")}${apart}`, "giu");
+});
 
 /**
  * The words in which a text says how many people live together, such as "zu viert", when it says
@@ -64,6 +92,6 @@ export function householdOf(people, text) {
   const plain = plainDigits(evenly(source));
   const words = (hit) => source.slice(hit.index, hit.index + hit[0].length);
   if (Number(people) === 1) return [LIVES_ALONE.exec(plain)].filter(Boolean).map(words)[0] ?? "";
-  const found = TOGETHER.flatMap((one) => { const hit = one.pattern.exec(plain); return hit ? [{ people: one.people, words: words(hit) }] : []; });
-  return found.length && found.every((one) => one.people === Number(people)) ? found[0].words : "";
+  const found = TOGETHER.flatMap((pattern) => [...plain.matchAll(pattern)]);
+  return found.every(({ groups }) => groups[`n${people}`]) ? found.map(words).reduce((longest, one) => (one.length > longest.length ? one : longest), "") : "";
 }

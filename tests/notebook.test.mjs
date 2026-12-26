@@ -234,14 +234,14 @@ test("a search that opens nothing says so once", async () => {
 test("a model that translates the words it should copy gets one more try", async () => {
   // Swahili, which none of the page's lists of words knows.
   const notebook = open();
-  notebook.hear("Tuko wanne katika nyumba ya vyumba viwili huko Northgate, ghorofa ya pili, pauni 500 kwa mwezi. Tunatafuta vyumba vitatu.");
+  notebook.hear("Familia yetu ina watu wanne katika nyumba ya vyumba viwili huko Northgate, ghorofa ya pili, pauni 500 kwa mwezi. Tunatafuta vyumba vitatu.");
   const filed = (...facts) => Object.fromEntries(facts.map(([field, value, words]) => [field, { words, value }]));
   const english = filed(["people", "4", "four people"], ["home_beds", "2", "two rooms"], ["home_stairs", "2", "second floor"], ["want_beds_min", "3", "three rooms"], ["home_area", "northgate", "Northgate"]);
   const first = await use(notebook, "save_card", english);
   assert.deepEqual([first.ok, notebook.card.home.area, notebook.card.home.beds], [false, "northgate", null]);
   assert.match(first.now, /did not write “four people”, “two rooms” and “second floor”\. Call website_save_card once more .*in the visitor's own language\. Translate nothing\.$/);
   assert.equal((await use(notebook, "save_card", english)).ok, true, "the same again is counted, not sent back a second time");
-  const own = await use(notebook, "save_card", filed(["people", "4", "Tuko wanne"], ["home_beds", "2", "vyumba viwili"], ["home_stairs", "2", "ghorofa ya pili"], ["home_rent", "500", "pauni 500"]));
+  const own = await use(notebook, "save_card", filed(["people", "4", "watu wanne"], ["home_beds", "2", "vyumba viwili"], ["home_stairs", "2", "ghorofa ya pili"], ["home_rent", "500", "pauni 500"]));
   assert.deepEqual([own.ok, notebook.card.home.beds, notebook.card.home.stairs, notebook.card.home.rent], [true, 2, 2, 500]);
 });
 

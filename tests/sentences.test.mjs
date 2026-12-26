@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { halfAround, halvesOf, partsOf, sentencesOf } from "../src/lib/sentences.js";
+import { beforeTheWish, halfAround, halvesOf, partsOf, sentencesOf } from "../src/lib/sentences.js";
 import { evenly } from "../src/lib/spelling.js";
 
 const parts = (text) => partsOf(text).map(({ part, sentence }) => [part.trim(), sentence]);
@@ -29,6 +29,17 @@ test("a part without a verb goes on with the one before it, or waits for the one
   assert.deepEqual(halves("İki oda, üçüncü kat, Harbour'da oturuyoruz. Üç oda, bahçeli bir ev arıyoruz."), ["home", "home", "home", "want", "want"]);
   // A new sentence without a verb says nothing about its home.
   assert.deepEqual(halves("Mieszkamy w Harbour. Dwa pokoje."), ["home", ""]);
+});
+
+test("a face or two brackets end a sentence like a full stop", () => {
+  for (const text of ["Zwei Zimmer 😩 wir brauchen drei", "тварин тут не дозволяють(( треба дві кімнати", "Hill에서 살아요 ㅠㅠ 침실 2개 필요"]) assert.deepEqual(halvesOf(text).filter(({ part }) => /\p{L}/u.test(part)).map(({ sentence }) => sentence > 0), [false, true], text);
+});
+
+test("what stands before the first wish is about the home now", () => {
+  const text = "kawalerka na parterze w Harbour, 95 funtow. potrzebuje 1 sypialni, bez schodow";
+  assert.equal(beforeTheWish("Harbour", text), true);
+  for (const words of ["1 sypialni", "bez schodow", "nowhere"]) assert.equal(beforeTheWish(words, text), false, words);
+  assert.equal(beforeTheWish("Harbour", "Potrzebuje 1 sypialni w Harbour. Mieszkam na Hill."), false);
 });
 
 test("words that stand in both halves tell of neither", () => {

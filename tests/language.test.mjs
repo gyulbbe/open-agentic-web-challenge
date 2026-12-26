@@ -54,3 +54,12 @@ test("a short answer keeps the language that was spoken before", () => {
   for (const says of ["Yes, please do it.", "I don't mind", "Anywhere", "From March"]) assert.equal(languageOf(says, "de"), "en", says);
   assert.equal(languageName("de"), "German");
 });
+
+test("languages of other scripts in Latin letters are no English", () => {
+  for (const [lang, ...texts] of [
+    ["hi-Latn", "bhai mera ghar Millrace me hai, 2 kamre chahiye", "main Harbour mein reh raha hun"], ["pa-Latn", "mere kol Hill te flat haiga, mainu 2 kamre chahide"], ["gu-Latn", "kem cho, maru ghar Canalside ma che"], ["mr-Latn", "majha ghar Harbour madhe aahe, mala don kholya pahije"],
+    ["bn-Latn", "ami Ropewalks e thaki, amar duto ghor lagbe"], ["ta-Latn", "naan Hill la irukken, enakku rendu bedroom venum"], ["el-Latn", "meno sto Harbour, thelo diamerisma"], ["ru-Latn", "privet, zhivu v Harbour, ishu kvartiru"],
+  ]) for (const says of texts) assert.equal(languageOf(says), lang, says);
+  for (const says of ["I need a two bed near my mum", "2 bed Harbour, 4th floor, no lift, need 3", "main thing is the garden", "I came here in March"]) assert.equal(languageOf(says), "en", says);
+  assert.deepEqual([languageName("hi-Latn"), languageName("ru-Latn")], ["Hindi in Latin letters", "Russian in Latin letters"]);
+});

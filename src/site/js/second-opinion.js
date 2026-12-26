@@ -5,13 +5,15 @@
 import { areaPattern } from "../lib/areas.js";
 import { householdOf } from "../lib/household.js";
 import { languageOf } from "../lib/language.js";
-import { monthDay } from "../lib/months.js";
+import { dayBefore, monthDay, namesOneMonth } from "../lib/months.js";
+import { saysNot } from "../lib/not.js";
 import { nowOrNext } from "../lib/now-or-next.js";
 import { plainDigits } from "../lib/numbers.js";
 import { PlainEnglish } from "../lib/plain-english.js";
 import { bedroomsIn, namesStudio } from "../lib/rooms.js";
+import { sentencesOf } from "../lib/sentences.js";
 import { parseValue } from "../lib/swap-card.js";
-import { flightsTo, theirWords } from "../lib/their-words.js";
+import { bedroomsTold, flightsTo, theirWords } from "../lib/their-words.js";
 import { areaNames } from "./area-names.js";
 import { endsAsking } from "./asking.js";
 import { householdIn } from "./people.js";
@@ -42,6 +44,8 @@ const ANY_LIFT = /(?<!\p{L})(?:lift|elevator|aufzug|fahrstuhl|ascens\p{L}+|eleva
 const ONLY_A_LIFT = /^\W*(?:(?:yes|but|and|aber|und|pero|ma|mais|mas|ale),? )?(?:(?:there(?:['’]s| is)|it has|we have|with|mit|es gibt|con|hay|avec|com|tem|jest|z) )?(?:(?:an?|the|einen?|einem|une?|una?|um) )?(?:lift|elevator|aufzug|fahrstuhl|ascens\p{L}+|elevador|wind[aąy])(?: to the (?:front )?door)?\W*$/iu;
 /** Words that count the stairs themselves, whatever floor it is. */
 const FLIGHTS = /\bflights?\b|trepp|tramos?\b|lances?\b/i;
+/** So far away from the month that somebody has written, a day is no other way to say it. */
+const SIX_WEEKS = 6 * 7 * 86_400_000;
 /** Nobody but the writer, and perhaps a pet. */
 const ALONE = /^(?:it'?s )?just me(?: now)?(?:(?: and|,| with) (?:the|my|our|a) (?:cat|dog|pet)s?)?$/i;
 
@@ -55,8 +59,9 @@ export function readBetter(field, said, value) {
   const words = plainDigits(said);
   if (/_beds/.test(field)) {
     const counts = bedroomsIn(words);
-    // Nought is for a studio, and for "none". Small models also write it when they cannot read a number.
-    if (value === 0 && !counts.length && !namesStudio(words) && !/^\W*(?:0|no(?:ne)?|zero)\b/i.test(words)) return null;
+    // "Tek yatak odalı" has one bedroom. Nought is for a studio, and for "none". Small models also write it when they cannot read a number.
+    const none = namesStudio(words) || /^\W*(?:0|no(?:ne)?|zero)\b/i.test(words);
+    if (!counts.length && !none) return bedroomsTold(words, value === 0) ?? (value === 0 ? null : undefined);
     return field === "want_beds_min" || counts.length < 2 ? counts[0] : field === "want_beds_max" ? counts.at(-1) : undefined;
   }
   if (field === "people") {
@@ -65,7 +70,14 @@ export function readBetter(field, said, value) {
     const named = householdIn(new PlainEnglish(words).text)?.people;
     return named > (Number(value) || 0) ? named : undefined;
   }
-  if (field === "move_to") return /\bbefore\b/i.test(words) ? valueIn(field, words) : undefined;
+  if (field.startsWith("move_")) {
+    const [last, before] = [field === "move_to", /\bbefore\b/i.test(words)];
+    if (last && before) return valueIn(field, words);
+    const day = (last && !saysNot(words) && dayBefore(words)) || undefined;
+    // "Deri në fund të shkurtit" is the end of February. A small model that writes May has misread the name.
+    const named = !before && namesOneMonth(words) ? monthDay(words, last) : undefined;
+    return day ?? (named && Math.abs(Date.parse(named) - Date.parse(value)) > SIX_WEEKS ? named : undefined);
+  }
   if (!/_stairs/.test(field)) return undefined;
   const only = (names) => { const found = names.flatMap((name, at) => (name.test(words) ? [at + 1] : [])); return found.length === 1 ? found[0] : undefined; };
   const named = flightsTo(words) ?? only(FLOOR_NAMES);
@@ -101,11 +113,21 @@ export function wordsFor(field, value, text) {
   // "Hill" for "Hillille": many languages add an ending to a name.
   const [area, ...more] = /_areas?$/.test(field) ? areasNamed(String(value)) : [];
   if (area && !more.length) return new RegExp(`(?<!\\p{Script=Latin})${areaPattern(area)}\\p{L}*`, "iu").exec(text)?.[0] ?? "";
+  if (area && languageOf(text) !== "en") return together([area, ...more], text);
   const plain = String(value).trim().toLowerCase();
   if (people) { const said = householdOf(people, text); if (said) return said; }
   // The reader for English takes "elevador" for a lift, but it does not hear the "não" beside it.
   if (languageOf(text) !== "en") return theirWords(field, plain === "any" ? plain : parseValue(field, plain), text);
   return readPlainly(text).find((one) => one.field === field && one.value === plain)?.quote ?? "";
+}
+
+/** The words from the first to the last of some areas in the last sentence that names them all: "Hill ou em Millrace" for "Hill ou Millrace". Otherwise "". */
+function together(names, text) {
+  for (const sentence of sentencesOf(text).reverse()) {
+    const places = names.map((name) => new RegExp(`(?<!\\p{Script=Latin})${areaPattern(name)}\\p{L}*`, "iu").exec(sentence));
+    if (places.every(Boolean)) return sentence.slice(Math.min(...places.map(({ index }) => index)), Math.max(...places.map(({ index, 0: name }) => index + name.length)));
+  }
+  return "";
 }
 
 /** The areas that a text in any language names, in its own words: the "Harbour" of "Harbourissa". */

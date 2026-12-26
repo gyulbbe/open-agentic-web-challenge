@@ -26,9 +26,15 @@ const PETS = new RegExp(`(?<![\\p{L}\\p{M}])(?:${`
   ζώ\\p{L}+, κατοικ[ιί]δι\\p{L}+, σκύλ\\p{L}+, σκυλ\\p{L}+, γάτ\\p{L}+, γατ\\p{L}+, xayawaan\\p{L}*, eey\\p{L}*, bisad\\p{L}*, thú cưng, vật nuôi, chó, mèo
 `.trim().split(/\s*[,\n]\s*/).join("|")})(?![\\p{L}\\p{M}])|חי(?:ית|ות) |כלב|חתול|حيوان|كلب|كلاب|قطة|قطط|حیوان|سگ|گربه|پالتو|جانور|کتا|کتے|بلی|पालतू|जानवर|कुत्त|बिल्ल|পোষা|কুকুর|বিড়াল|ਪਾਲਤੂ|ਕੁੱਤ|ਬਿੱਲ|પાલતુ|કૂતર|બિલાડ|செல்லப்பிராணி|நாய்|பூனை|పెంపుడు|కుక్క|పిల్లి|እንስሳ|ውሻ|ድመት|반려|애완|고양이|강아지|ペット|犬|猫|貓|宠物|寵物|狗|สัตว์|สุนัข|หมา|แมว`, "iu");
 
-/** Words about what a landlord allows, in the larger languages. "No pets" without one of them is about the household. */
-const PERMITS = /(?<!\p{L})(?:allow|permit|welcome|ok|problem|erlaub|gestatt|dürf|darf|verbot|permis|admit|acept|accept|prohib|autoris|interdi|ammess|ammett|consent|vietat|proib|aceit|dozwol|wolno|zakaz|toegest|mogen|verbod|izin|yasak|sallit|kiellet|tillåt|tillat|förbj|forbud|дозвол|заборон|разреш|запрещ|дават|مسموح|ممنوع|مجاز|اجازه|अनुमति)|허용|금지|允许|禁止/iu;
-const FORBIDS = /(?<!\p{L})(?:forbid|forbidden|banned|verbot|prohib|interdi|vietat|proib|zakaz|zakáz|verbod|yasak|kiellet|förbj|forbud|заборон|запрещ|забран|ممنوع|tilos|απαγορ|אסור|interzis)|금지|禁止/iu;
+/** Words about what a landlord allows. "No pets" without one of them is about the household. */
+const PERMITS = new RegExp(`(?<!\\p{L})(?:${`
+  allow, permit, welcome, ok, problem, erlaub, gestatt, dürf, darf, verbot, permis, admit, acept, accept, prohib, autoris, interdi, ammess, ammett, consent, vietat, proib, aceit
+  dozwol, wolno, zakaz, toegest, mogen, verbod, izin, yasak, sallit, kiellet, tillåt, tillat, förbj, forbud, leidžia, draudž, atļau, aizlieg, lubat, keela, engedély, megenged, tilos
+  voie, povolen, dovolen, dovoľ, zakáz, dozvoljen, dopušt, zabran, dovoljen, prepoved, interzis, lejo, lejuar, ndaloh, caniat, gwahardd, oggol, ruhus, marufuku, được phép, cho phép, cấm
+  дозвол, заборон, разреш, запрещ, позволен, забран, дават, επιτρ, απαγορ, מותר, אסור, مسموح, ممنوع, مجاز, اجازه, اجازت, अनुमति, इजाज़?त, मनाही, অনুমতি, নিষেধ, নিষিদ্ধ, ਇਜਾਜ਼?ਤ, ਮਨਾਹੀ, મંજૂરી, પરવાનગી
+  அனுமதி, అనుమతి, ይፈቀዳ, አይፈቀድ, ተፈቅ
+`.trim().split(/\s*[,\n]\s*/).join("|")})|허용|금지|允许|允許|禁止|不准|不让|อนุญาต|ห้าม`, "iu");
+const FORBIDS = /(?<!\p{L})(?:forbid|forbidden|banned|verbot|prohib|interdi|vietat|proib|zakaz|zakáz|verbod|yasak|kiellet|förbj|forbud|заборон|запрещ|забран|ممنوع|tilos|απαγορ|אסור|interzis|draudž|aizlieg|keelatud|prepoved|ndaloh|gwahardd|marufuku|cấm|নিষেধ|নিষিদ্ধ|मनाही|ਮਨਾਹੀ)|금지|禁止|不准|不让|ห้าม/iu;
 export const aboutPermission = (text) => PERMITS.test(evenly(text));
 /** True when a text forbids something without a "not": "les animaux y sont interdits". */
 export const forbids = (text) => FORBIDS.test(evenly(text));

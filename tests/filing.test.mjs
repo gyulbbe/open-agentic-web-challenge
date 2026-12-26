@@ -8,8 +8,9 @@ import { onlyPlaces, placesIn } from "../src/site/js/second-opinion.js";
 import { open, upTo, use } from "./support/town.mjs";
 
 /** The facts that stay when a reader files these for a message: {field: value}. */
-async function filed(message, facts, notebook = open()) {
+async function filed(message, facts, notebook = open(), english = "") {
   notebook.hear(message);
+  if (english) await notebook.stepForAgents(message, async () => english);
   const { kept } = notebook.saveCard(facts.map(([field, value, quote]) => ({ field, value, quote })));
   return Object.fromEntries(kept.map(({ field, value }) => [field, value]));
 }
@@ -62,4 +63,47 @@ test("code hears a message that names areas and nothing else", async () => {
   const notebook = await upTo.card();
   notebook.hear("Hill ou Harbour");
   assert.match(await notebook.stepForAgents("Hill ou Harbour"), /want_areas/);
+});
+
+test("a reader that has looked in the wrong place gets the visitor's own words", async () => {
+  // A flat is no studio, and the words of the wish are not about the home now.
+  assert.deepEqual(await filed("Fflat 1 stafell wely sy gen i yn Canalside. Dw i eisiau 2 stafell wely.", [["home_beds", "studio", "fflat"], ["want_beds_min", "2", "2 stafell wely"]]), { home_beds: 1, want_beds_min: 2 });
+  assert.deepEqual(await filed("Mam kawalerke na parterze w Harbour. Potrzebuje 1 sypialni, bez schodow.", [["home_stairs", "0", "bez schodow"], ["want_stairs_max", "0", "bez schodow"]]), { home_stairs: 0, want_stairs_max: 0 });
+  // A "no" by itself, and words that tell of the lift they have now.
+  assert.equal((await filed("گراؤنڈ فلور کا گھر چاہیے۔ لفٹ کے بھروسے ہم نہیں رہنا چاہتے۔", [["want_lift_ok", "no", "نہیں"]])).want_lift_ok, false);
+  assert.deepEqual(await filed("Живу на пятом этаже, лифт довозит до квартиры. Нужна квартира на первом этаже, чтобы ни от какого лифта не зависеть.", [["home_lift", "yes", "лифт довозит до квартиры"], ["want_lift_ok", "no", "лифт довозит до квартиры"]]), { home_lift: true, want_lift_ok: false });
+});
+
+test("code counts a household that a small model has counted wrongly", async () => {
+  assert.deepEqual(await filed("هەرسێکمان دەگوازینەوە.", [["people", "2", "هەرسێکمان دەگوازینەوە"]]), { people: 3 });
+  const six = ["Jetoj me gruan dhe katër fëmijët në Canalside.", [["people", "5", "me gruan dhe katër fëmijët"]]];
+  assert.deepEqual(await filed(...six, open(), "I live with my wife and our four children in Canalside."), { people: 6 });
+  assert.deepEqual(await filed("Somos cinco en casa.", [["people", "5", "Somos cinco"]], open(), "There are four of us at home."), { people: 5 }, "a number that stands there is right");
+});
+
+test("a card that says how many stairs says no lift too, when they want none", async () => {
+  assert.deepEqual(await filed("Asansöre bağlı kalmak istemiyorum, en fazla iki kat merdiven çıkabiliriz.", [["want_stairs_max", "2", "en fazla iki kat merdiven"]]), { want_stairs_max: 2, want_lift_ok: false });
+  assert.deepEqual(await filed("I need the ground floor, and no lift please, I don't trust them.", [["want_stairs_max", "0", "the ground floor"]]), { want_stairs_max: 0, want_lift_ok: false });
+  // "Or else there has to be a lift" has the word for "not" in it.
+  assert.deepEqual(await filed("শাশুড়ি সিঁড়ি ভাঙতে পারেন না, তাই নিচতলা, না হয় লিফট থাকতে হবে।", [["want_stairs_max", "0", "নিচতলা"], ["want_lift_ok", "yes", "yes"]]), { want_stairs_max: 0, want_lift_ok: true });
+});
+
+test("no lift now, and later the floor: then there are stairs", async () => {
+  const notebook = open();
+  await filed("Μένω στο Hill, χωρίς ασανσέρ.", [["home_lift", "no", "χωρίς ασανσέρ"]], notebook);
+  assert.deepEqual(await filed("Πρώτος όροφος.", [["home_stairs", "0", "Πρώτος όροφος"]], notebook), { home_stairs: 1 });
+});
+
+test("what a small model guesses or puts in the wrong place", async () => {
+  assert.deepEqual(await filed("The stairs here are doing my back in. I'm in a one bed in Harbour.", [["home_stairs", "2", "The stairs here"], ["home_beds", "1", "one bed"]]), { home_beds: 1 });
+  assert.deepEqual(await filed("I have no pets, and I'm looking for one bedroom.", [["home_pets", "no", "I have no pets"], ["want_beds_min", "1", "one bedroom"]]), { want_pets: false, want_beds_min: 1 });
+  assert.deepEqual((await filed("Живу в Harbour, шукаю дві спальні. Район не має значення.", [["home_area", "harbour", "Harbour"], ["want_areas", "harbour", "Harbour"]])).want_areas, []);
+  // "Can't take it any longer" is no day.
+  assert.equal((await filed("On vit dans une seule chambre et on n'en peut plus.", [["home_beds", "1", "une seule chambre"], ["move_from", "2027-03-01", "on n'en peut plus"]])).move_from, undefined);
+});
+
+test("two areas in one short answer are both a wish", async () => {
+  const notebook = open();
+  for (const [field, value] of Object.entries({ home_beds: "2", home_stairs: "1", home_area: "hill", home_rent: "500", want_beds_min: "2", want_stairs_max: "2" })) notebook.setField(field, value);
+  assert.deepEqual((await filed("Northgate या Millrace", [["want_areas", "northgate", "Northgate"]], notebook)).want_areas, ["northgate", "millrace"]);
 });

@@ -3,7 +3,7 @@
 // in the languages that this site knows. What it cannot find there is still dropped.
 
 import { countPattern } from "./counts.js";
-import { ABOVE, ANYWHERE, AREA, BALCONY, bare, BEDROOM, BEDROOM_SIGNS, CLOSED, FAMILY, FLIGHT, FLIGHT_SIGNS, FLOORS, FLOORS_FROM_THE_GROUND, GARDEN, GROUND, LIFT, NO_MATTER, OPEN, OUTSIDE, PERSON, PERSON_SIGNS, ROOM, STAIRS_AT_ALL, STOREY, TIME } from "./home-words.js";
+import { ABOVE, ANYWHERE, AREA, BALCONY, bare, BEDROOM, BEDROOM_SIGNS, CLOSED, FAMILY, FLIGHT, FLIGHT_SIGNS, FLOORS_FROM_THE_GROUND, GARDEN, GROUND, LIFT, NO_MATTER, OPEN, ORDINALS, OUTSIDE, PERSON, PERSON_SIGNS, ROOM, STAIRS_AT_ALL, STOREY, STOREYS, TIME } from "./home-words.js";
 import { languageOf } from "./language.js";
 import { dayBefore, monthDay } from "./months.js";
 import { saysNot } from "./not.js";
@@ -29,37 +29,82 @@ function thereOrNot(pattern, part, there, gone) {
   return [{ value: saysNot(part.slice(start, end)) && !NO_MATTER.test(part) ? gone : there, start, end }];
 }
 
-/** "Dwóch osobnych sypialni", "침실은 두 개" and "спальня одна": a number beside what it counts. Up to `gap` words may stand between them. In "পাঁচজন" the number says `itself` that it counts people. */
-const beside = (counted, signs, gap, itself = "(?!)") => [1, 2, 3, 4, 5, 6, 7].map((n) => {
-  const [number, thing] = [bare(countPattern(n)), `(?:${OPEN}(?:${counted})${CLOSED}|${signs})`];
-  return new RegExp(`(${number})(?:(?:[- ][\\p{L}\\p{M}]+){0,${gap}}?[- ]?${thing}|[间間个個]?(?:独立)?(?:${signs}))|${thing}[은는이가がは]? ?(${number})(?! ?${thing})[개個つ间間]?|(${number})${itself}`, "giu");
-});
-/** Arabic has a form for two of a thing, and it needs no number. */
-const TWO = { bedrooms: /(?:غرفت|[أا]وضت)(?:ا|ي|ان|ين) نوم/u, flights: /(?:طابق|دور)(?:ان|ين)/u };
-
 let numbers;
 /** A pattern for each number from one to seven. They are long, so they are made when somebody first asks for them. */
-const numberPatterns = () => (numbers ??= [1, 2, 3, 4, 5, 6, 7].map((n) => new RegExp(bare(countPattern(n)), "iu")));
-let known;
-/** The numbers of bedrooms, people or flights in a part, each with the place of its words. */
+const numberPatterns = () => (numbers ??= [1, 2, 3, 4, 5, 6, 7].map((n) => new RegExp(bare(countPattern(n)), "giu")));
+/** These patterns look for all places, so `test` would go on behind the last one. */
+const stands = (pattern, plain) => plain.search(pattern) >= 0;
+/** Whether a number stands in some words, in any language: 4 in "somos cuatro" and in "4 osoby". */
+export const holdsNumber = (words, n) => stands(numberPatterns()[n - 1] ?? new RegExp(`(?<!\\d)${n}(?!\\d)`), bare(plainDigits(words)));
+/** How many of the numbers from one to seven stand in some words. */
+const numbersIn = (words) => { const plain = bare(plainDigits(words)); return numberPatterns().filter((number) => stands(number, plain)).length; };
+
+const placesOf = (pattern, plain) => [...plain.matchAll(pattern)].map(({ index, 0: hit }) => ({ start: index, end: index + hit.length }));
+const counted = (names, signs) => new RegExp(`${OPEN}(?:${names})${CLOSED}|${signs}`, "giu");
+/** What stands between a number and the thing behind it: up to `gap` words, or a Chinese word for the things that somebody counts. */
+const upTo = (gap) => new RegExp(`^(?:(?:[- ][\\p{L}\\p{M}]+){0,${gap}}[- ]?|[间間个個]?(?:独立)?)$`, "u");
+/** What is counted, and what may stand between it and its number: "dwóch osobnych sypialni". In "পাঁচজন" the number says `itself` that it counts people. Arabic has a form for `two` of a thing, which needs no number. */
+const COUNTED = {
+  bedrooms: { things: counted(BEDROOM, BEDROOM_SIGNS), between: upTo(2), two: /(?:غرفت|[أا]وضت)(?:ا|ي|ان|ين) نوم/u },
+  people: { things: counted(PERSON, PERSON_SIGNS), between: upTo(1), itself: /জন$/u },
+  flights: { things: counted(FLIGHT, FLIGHT_SIGNS), between: upTo(0), two: /(?:طابق|دور)(?:ان|ين)/u },
+};
+/** What stands between a thing and the number behind it: "спальня одна", "침실은 두 개". */
+const BEHIND = /^[은는이가がは]? ?$/u;
+
+/**
+ * The numbers of bedrooms, people or flights in a part, each with the place of its words. One
+ * pattern for all numbers beside all things, in so many languages, keeps a browser busy for
+ * seconds. So this finds the numbers and the things first, and then looks at what lies between.
+ */
 function countsIn(what, part) {
-  known ??= { bedrooms: beside(BEDROOM, BEDROOM_SIGNS, 2), people: beside(PERSON, PERSON_SIGNS, 1, "(?<=জন)"), flights: beside(FLIGHT, FLIGHT_SIGNS, 0) };
+  const { things: pattern, between, two: pair, itself } = COUNTED[what];
   const plain = bare(plainDigits(part));
-  // "Un piso de dos dormitorios" has two bedrooms and not one.
-  const another = (hit, i) => { const rest = hit[0].replace(hit.slice(1).find(Boolean), " "); return numberPatterns().some((number, k) => k !== i && number.test(rest)); };
-  const found = known[what].flatMap((pattern, i) => [...plain.matchAll(pattern)].filter((hit) => !another(hit, i)).map((hit) => ({ value: i + 1, start: hit.index, end: hit.index + hit[0].length })));
-  const two = TWO[what]?.exec(part);
+  const things = placesOf(pattern, plain);
+  const found = numberPatterns().flatMap((number, i) => {
+    let done = 0;
+    return placesOf(number, plain).flatMap(({ start, end }) => {
+      const next = things.some((one) => one.start === end || (one.start === end + 1 && plain[end] === " "));
+      const before = next ? undefined : things.findLast((one) => one.start >= done && one.end <= start && BEHIND.test(plain.slice(one.end, start)));
+      const behind = things.find((one) => one.start >= end && between.test(plain.slice(end, one.start)));
+      const place = before ? { start: before.start, end: end + /^[개個つ间間]?/u.exec(plain.slice(end))[0].length } : behind ? { start, end: behind.end } : itself?.test(plain.slice(start, end)) ? { start, end } : null;
+      if (!place) return [];
+      done = place.end;
+      // "Un piso de dos dormitorios" has two bedrooms and not one.
+      const others = `${plain.slice(place.start, start)} ${plain.slice(end, place.end)}`;
+      return numberPatterns().some((other, k) => k !== i && stands(other, others)) ? [] : [{ value: i + 1, ...place }];
+    });
+  });
+  const two = pair?.exec(part);
   return two ? [...found, { value: 2, start: two.index, end: two.index + two[0].length }] : found;
+}
+
+/** The floors that a part names by their number, counted as Britain does: "trzecie piętro", "piano terzo". */
+function floorsIn(part) {
+  const plain = bare(plainDigits(part));
+  const storeys = placesOf(STOREYS, plain);
+  return ORDINALS.flatMap((ordinal, i) => placesOf(ordinal, plain).flatMap(({ start, end }) => {
+    const [behind, before] = [storeys.find((one) => one.start > end && /^ (?:al |a )?$/.test(plain.slice(end, one.start))), storeys.find((one) => one.end < start && /^(?: al)? $/.test(plain.slice(one.end, start)))];
+    return behind ? [{ value: i + 1, start, end: behind.end }] : before ? [{ value: i + 1, start: before.start, end }] : [];
+  }));
 }
 
 const whole = (part, value) => ({ value, start: 0, end: part.length });
 const named = (pattern, part, value) => { const hit = pattern.exec(bare(plainDigits(part))); return hit ? [{ value, start: hit.index, end: hit.index + hit[0].length }] : []; };
 
-/** How many flights of stairs lead to the floor that some words name, in the languages where the first floor is the ground. */
+/** How many flights of stairs lead to the floor that some words name in another language than English, and undefined when they name none, or more than one: "im ersten oder zweiten Stock". "Первый этаж" is the ground, and "πρώτος όροφος" is not. */
 export function flightsTo(text) {
-  const plain = bare(plainDigits(text));
-  const found = FLOORS_FROM_THE_GROUND.flatMap((floor, flights) => (floor.test(plain) ? [flights] : []));
-  return found.length === 1 ? found[0] : undefined;
+  const plain = bare(text);
+  const names = ORDINALS.filter((one) => placesOf(one, plain).some(({ start, end }) => /\p{L}/u.test(plain.slice(start, end))));
+  if (languageOf(text) === "en" || names.length > 1) return undefined;
+  const heard = new Set(stairsIn(text).map(({ value }) => value));
+  return heard.size === 1 ? [...heard][0] : undefined;
+}
+
+/** The number of bedrooms in some words of another language than English, and undefined when they hold another number too: "2 spálne, hľadám 3". With `any`, the other number does not matter. */
+export function bedroomsTold(words, any = false) {
+  const told = languageOf(words) === "en" ? new Set() : new Set(countsIn("bedrooms", words).map(({ value }) => value));
+  return told.size === 1 && (any || numbersIn(words) < 2) ? [...told][0] : undefined;
 }
 
 const FLOOR_WORD = new RegExp(`${OPEN}(?:${STOREY}|${FLIGHT})|${FLIGHT_SIGNS}`, "iu");
@@ -69,18 +114,20 @@ function stairsIn(part) {
   if (counts.length && ABOVE.test(bare(part))) return counts;
   const from = [...FLOORS_FROM_THE_GROUND.flatMap((floor, flights) => named(floor, part, flights)), ...named(GROUND, part, 0)];
   if (from.length) return from;
+  // "爬楼梯没关系": whoever does not mind the stairs takes any floor.
+  if (STAIRS_AT_ALL.test(bare(part)) && NO_MATTER.test(part) && saysNot(part) && !LIFT.test(bare(part)) && !counts.length) return [whole(part, 9)];
   // In "nie dam rady chodzić po schodach" the "not" stands far away. It can be about nothing else, unless there is a lift too.
   const never = STAIRS_AT_ALL.test(bare(part)) && !LIFT.test(bare(part)) && saysNot(part) && !NO_MATTER.test(part);
   const none = never ? [whole(part, 0)] : thereOrNot(STAIRS_AT_ALL, part, null, 0).filter(({ value }) => value === 0);
-  return [...FLOORS.flatMap((floor, i) => named(floor, part, i + 1)), ...counts, ...none];
+  return [...floorsIn(part), ...counts, ...none];
 }
 
 /** Whether somebody has pets, or whether a landlord allows them. "Pets are banned here" does not say that there is one. */
 function petsOf(part, half) {
   const said = petsIn(part);
   if (!said) return [];
-  const no = said === "no" || forbids(part);
-  return half === "home" ? (aboutPermission(part) || forbids(part) ? [whole(part, !no)] : []) : no && (aboutPermission(part) || forbids(part)) ? [] : [whole(part, !no)];
+  const [no, rule] = [said === "no" || forbids(part), aboutPermission(part) || forbids(part)];
+  return half === "home" ? (rule ? [whole(part, !no)] : []) : no && rule ? [] : [{ ...whole(part, !no), rule }];
 }
 
 /** What a part of a sentence says about each topic. */
@@ -115,37 +162,38 @@ export function theirWords(field, value, text) {
   if (!Object.hasOwn(SAID, topic)) return "";
   // "We can pay" has the verb of a home and means a wish, so for money the verbs do not count.
   const said = halvesOf(source).filter((one) => !half || topic === "rent" || !one.half || one.half === half)
-    .flatMap(({ part, at }) => SAID[topic](part, half).map((one) => ({ value: one.value, words: source.slice(at + one.start, at + one.end).trim() })));
+    .flatMap(({ part, at }) => SAID[topic](part, half).map((one) => ({ value: one.value, rule: one.rule, words: source.slice(at + one.start, at + one.end).trim() })))
+    // "We have a cat, and pets are allowed here": the cat is theirs, and the rest is a rule.
+    .filter(({ rule }, _, all) => !rule || all.every((one) => one.rule));
   const isSo = (one) => (field === "want_outdoor" ? (one.value !== "none") === value : one.value === value);
   const found = YES_OR_NO.includes(topic) ? [said.at(half === "want" ? -1 : 0)].filter((one) => one && isSo(one)) : said.filter(isSo);
   return found.at(half === "want" ? -1 : 0)?.words ?? "";
 }
 
-const BEDS = new RegExp(`${OPEN}(?:${BEDROOM})${CLOSED}|${BEDROOM_SIGNS}`, "iu");
 const FLOOR = new RegExp(`${OPEN}(?:${FLIGHT}|${STOREY})${CLOSED}|${FLIGHT_SIGNS}|${OPEN}(?:upstairs|downstairs|basement|bungalow|climb|step-free|level access)`, "iu");
-const PEOPLE = new RegExp(`${OPEN}(?:${PERSON})${CLOSED}|${PERSON_SIGNS}`, "iu");
 /** "Since August" is over. */
 const SINCE = /(?<!\p{L})(?:since|seit|depuis|sinds|sedan|siden) /iu;
-const says = (...patterns) => (part) => { const plain = bare(plainDigits(part)); return patterns.some((one) => one.test(plain)); };
+const says = (...patterns) => (part) => { const plain = bare(plainDigits(part)); return patterns.some((one) => stands(one, plain)); };
 /** Whether the words of a part of a sentence name a topic at all. */
 const NAMES = {
-  beds: (part) => says(BEDS, ROOM)(part) || bedroomsIn(part).length > 0,
-  people: says(PEOPLE, FAMILY),
+  beds: (part) => says(COUNTED.bedrooms.things, ROOM)(part) || bedroomsIn(part).length > 0,
+  people: says(COUNTED.people.things, FAMILY),
   stairs: says(FLOOR, GROUND, STAIRS_AT_ALL, LIFT, ...FLOORS_FROM_THE_GROUND),
   lift: says(LIFT),
   outdoor: says(GARDEN, BALCONY, OUTSIDE),
   pets: (part) => petsIn(part) !== undefined,
   rent: (part) => rentsIn(part).length > 0,
   areas: says(AREA),
-  date: (part) => (monthDay(part) !== undefined || says(TIME, /(?<!\d)\d{1,2}[./]\d{1,2}(?!\d)/)(part)) && !SINCE.test(part),
+  // "Haftada 120" is a rent by the week.
+  date: (part) => (monthDay(part) !== undefined || (says(TIME, /(?<!\d)\d{1,2}[./]\d{1,2}(?!\d)|\d{4}-\d\d/)(part) && !rentsIn(part).length)) && !SINCE.test(part),
 };
-const COUNTED = ["beds", "stairs", "people"];
-const countsSomething = (words) => { const plain = bare(plainDigits(words)); return numberPatterns().some((number) => number.test(plain)); };
+/** Topics with a number. */
+const HOW_MANY = ["beds", "stairs", "people"];
 
 /** Whether some words hold what a question about a field asks for, in any language: "Bir" tells how many bedrooms, and "£96 la semana" what the rent is. */
 export function answersIt(field, words) {
   const topic = field.replace(/^(?:home|want)_|_(?:min|max|ok)$/g, "");
-  return COUNTED.includes(topic) ? countsSomething(words) || NAMES[topic](words) : topic === "rent" && rentsIn(words).length > 0;
+  return HOW_MANY.includes(topic) ? numbersIn(words) > 0 || NAMES[topic](words) : topic === "rent" && rentsIn(words).length > 0;
 }
 
 /**
@@ -169,7 +217,7 @@ export function isAbout(field, quote, text) {
   const namesAnother = (part) => others.some((other) => NAMES[other](part));
   if (places.every((some) => some.some(({ part }) => namesAnother(part)))) return false;
   // "Two will do" may well be about the bedrooms of the sentence before.
-  if (COUNTED.includes(topic) && countsSomething(quote)) return true;
+  if (HOW_MANY.includes(topic) && numbersIn(quote)) return true;
   // "Pets are allowed, but we have none": what stands before tells what there is none of.
   const before = places.map(([first]) => parts.filter(({ at }) => at < first.at).findLast(({ part }) => NAMES[topic](part) || namesAnother(part)));
   return (YES_OR_NO.includes(topic) && before.some((one) => one && NAMES[topic](one.part))) || languageOf(text) === "und";

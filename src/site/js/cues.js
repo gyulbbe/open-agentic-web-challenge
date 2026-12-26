@@ -21,7 +21,7 @@ const CUES = {
     on: [
       [0, `\\b(?:i|we)${BUSY} (?:live|rent|pay|occupy|share|stay|came to|moved (?:in)?to|took|hand over)\\b`],
       [0, `\\b(?:and|but|yet)${BUSY} (?:live|rent|pay)\\b`],
-      [0, "\\b(?:me|myself|i),? (?:and )?my\\b[^.;]{0,60} (?:live|share|rent)\\b|\\b(?:presently|currently|now) (?:occupy|live|rent|share|pay)\\b"],
+      [0, "\\b(?:me|myself|i),? (?:and )?my\\b[^.;]{0,60} (?:live|share|rent)\\b|\\bmy (?:[\\w']+ ){1,4}and (?:me|i|myself) (?:live|share|rent|are (?=(?:in|on|at)\\b))|\\b(?:presently|currently|now) (?:occupy|live|rent|share|pay)\\b"],
       [0, `\\b(?:i'm|we're|i am|we are)${BUSY} (?:in|on|at|up|down|living|renting|paying|staying|stuck|sharing|moving out|leaving|giving up|being charged|squeezed|crammed|squashed|based|\\d+ flight)\\b`],
       // "Today: Millrace, two bedrooms". What such a word is about goes on for a while.
       [0, "(?<=^|\\n|[.;{,] ?)(?:from|today|now|have|(?:my |our )?current(?:ly)?(?: \\w+)?|here|(?:my |our |the )?starting (?:point|position)|as things stand|(?:his|her|their|my|our) (?:flat|place)(?: now)?) ?:"],
@@ -46,7 +46,8 @@ const CUES = {
       [0, `\\b${MY} ${HOUSE}\\b`],
       [0, `\\b(?:this|present|current|existing|(?<!\\b(?:take|want|need|like|love|for|have|get|find|to) )the same)(?: [\\w-]+){0,2} ${HOUSE}\\b`],
       [0, "\\b(?:my|our) (?:present|current|existing|old) one\\b"],
-      [0.5, "(?<=[,;(\\n][^,;.(\\n]{0,30}(?:\\b(?:floor|\\d bed|£?\\d{3})|@\\w+)) now\\b(?= ?(?:[,;)\\n]|$))"],
+      [0, "\\bwhere (?:i am|i'm|we are|we're|(?:i|we) live)(?= ?(?:[,.;!?)\\n]|$)| (?:now|at|today|and|but)\\b)"],
+      [0, "(?<=[,;(\\n][^,;.(\\n]{0,30}(?:\\b(?:floor|\\d bed|£?\\d{3})|@\\w+)) now\\b(?= ?(?:[,;)\\n]|$))"],
       [0, "\\b(?:(?<!\\b(?:anyone|anybody|someone|somebody|you|they|council|landlord)(?: can| could| to| might)? )offer(?:ed|ing|s)?|mine|current(?:ly)?|at the moment|at present)\\b"],
       [1, "\\b(?:it's|it is|there's|there is|there isn't|now|here|these days|nowadays|today)\\b"],
     ],
@@ -56,10 +57,12 @@ const CUES = {
       [0, "(?<=^|\\n|[.;{,] ?)(?:to|tomorrow|next(?: \\w+)?|want(?:ed)?|goal|(?:his|her|their|my|our) (?:wish(?:es)?|goal)|requirements?|criteria|constraints?|conditions?) ?:"],
       [0, "(?<=\\b(?:any|some)(?:one|body) (?:who|that)\\b[^.;?!]{0,60}) (?:has|have|with|offers?|rents|lives)\\b"],
       [0, "\\b(?:any|some)(?:one|body)(?: \\w+){0,3} (?:swap|exchange|trade|give|offer)\\b(?! (?:with|places|flat|for|w)\\b| ?(?:[?!.,;:]|$))"],
-      [0, "\\b(?:(?<!\\bno longer |n't |\\bnot )needs?(?! (?:to|out|an? (?:swap|exchange))\\b)|(?<=\\bno longer |n't |\\bnot )needs?(?! (?:to|it|them|that|any ?more)\\b| ?(?:[:.,;]|$))|ask(?:ing)? for(?! (?:an? )?(?:swap|exchange|help)\\b)|wants?(?! (?:to (?:swap|exchange|trade|leave|get out|move out|ask|know)|an? (?:swap|exchange))\\b)|wanting|requires?|requiring|seeking|seeks?|search(?:ing)?(?! ?:)|in search of|iso|look(?:ing)? for(?! (?:an? )?(?:swap|exchange|ring)\\b)|on the lookout for|wish(?:es|ing)?|hop(?:e|ing) (?:for|to)|dream(?:ing)?|prefer\\w*|fancy|(?:'m|'re) after|target)\\b"],
+      [0, "\\b(?:(?<!\\bno longer |n't |\\bnot |\\bno )needs?(?! (?:to|out|an? (?:swap|exchange))\\b)|(?<=\\bno longer |n't |\\bnot )needs?(?! (?:to|it|them|that|any ?more)\\b| ?(?:[:.,;]|$))|ask(?:ing)? for(?! (?:an? )?(?:swap|exchange|help)\\b)|wants?(?! (?:to (?:get an? pet|swap|exchange|trade|leave|get out|move out|ask|know)|an? (?:swap|exchange))\\b)|wanting|requires?|requiring|seeking|seeks?|search(?:ing)?(?! ?:)|in search of|iso|look(?:ing)? for(?! (?:an? )?(?:swap|exchange|ring)\\b)|on the lookout for|wish(?:es|ing)?|hop(?:e|ing) (?:for|to)|dream(?:ing)?|prefer\\w*|fancy|(?:'m|'re) after|target)\\b"],
       [0, "(?:^|[.;!?:,\\n] ?)after\\b(?= ?:| (?:an? |the )?(?:\\d(?:-\\d)? bed|@))"],
       [0, "\\b(?:any(?:one|body)|some(?:one|body))(?: \\w+){0,2} (?:in|on|at|from|near)\\b"],
       [0, "\\b(?:give|find|get|offer|put(?! \\w+ (?:in|into|up)\\b)|show|swap) (?:me|us)\\b|\\b(?:any|a) chance of\\b|\\b(?:suggest|kindly)\\b"],
+      // "It'll be me and my daughter": that is not now.
+      [0, "\\b(?:it'll|it will|there'll|there will|that'll|that will) be (?=(?:just |only )?(?:me|myself|us|the \\d|\\d (?:of us|people|adults))\\b)"],
       [0, "->|→|>>>|=>|\\byours\\b|\\b(?:downsiz|upsiz|trad)(?:e|ing) (?:(?:up|down) )?to\\b"],
       [0, "(?<=\\b(?:swap|exchange|trade|giving up|give up)\\b[^.;\\n]{0,70}?) for\\b(?! your\\b)|\\bin (?:exchange|return)(?= for\\b)"],
       [0, "\\bfor (?=your\\b)|\\bmeans? (?=living\\b)", HERE],
@@ -70,7 +73,7 @@ const CUES = {
     ],
     both: [
       [0, "\\bso (?=(?:an? |now |it's )?\\d bed)", HERE],
-      [0, "\\b(?:needed|(?<!\\b(?:swap|exchange) )wanted|required|pref(?:erred|erably)?|ideal(?:ly)?|(?<!^)please(?! help)|enough|plenty|sufficient|any (?:floor|area|part)|anywhere|on the table)\\b", HERE],
+      [0, "\\b(?:needed|(?<!\\b(?:swap|exchange) )wanted|required|pref(?:erred|erably)?|ideal(?:ly)?|(?<!^)please(?! help)|enough|plenty|sufficient|(?:any|wh(?:at|ich)ever) (?:floor|area|part)|anywhere|on the table)\\b", HERE],
       [0, "\\b(?:i|we|he|she|they)(?:'d| would| should| could| can)(?: \\w+){0,2}? (?:like|love|take|go|settle|exchange|swap|live|stay|move|be (?:happy|glad|fine|content)|consider|accept|pay|have|manage|suit|get|afford|stretch)\\b"],
       [0, "\\b(?:would|should|could|can|will|won't)(?: \\w+)? (?:like|love|do|be|suit|take|pay|manage|go|move|afford|get|have|stretch|find|work|downsize|upsize)\\b"],
       [0, "\\b(?:must(?: \\w+)? (?:have|be|take|allow|accept)|(?:has|have|had) to(?: \\w+)? (?:be|have|accept|allow|take)|needs to)\\b"],
@@ -83,10 +86,10 @@ const CUES = {
       [0, "\\b(?:years ago|(?<!\\bif )(?:i|we|it) had\\b(?! to)|used to|in (?:my|his|her) (?:mother|father)'s day|(?<!\\bsince )last (?:year|move)|born|grew up|why(?= @)|you(?:'ve)? (?:put|wrote|said|got)|it says)\\b"],
     ],
     both: [
-      [0, `\\b(?:my|his|her|their|our|the|a)(?: \\w+)? ${FAMILY}(?: next door)?(?: [\\w@']+){0,3}? (?:lives?|pays?|has|had|keeps?|owns?|works?|got|rents?|is in|goes?|went|starts?)\\b`],
+      [0, `\\b(?:my|his|her|their|our|the|a)(?: \\w+)? ${FAMILY}(?! and (?:me|i|myself)\\b)(?: next door)?(?: [\\w@']+){0,3}? (?:lives?|pays?|has|had|keeps?|owns?|works?|got|rents?|is in|goes?|went|starts?)\\b`],
       [0, `\\bmy ${FAMILY.replace("(?:'?s)?", "'s")} (?:in|on|at)\\b`],
       [0, "\\b(?:she|he|they)(?:(?:'s|'ve) got\\b|(?: (?:now|currently|only))* (?:has|have|lives?|pays?|rents?|occup(?:y|ies)|is (?=(?:in|on|at)\\b))\\b|'s (?=(?:in|on|at)\\b))"],
-      [0, `\\b(?:(?<!lift |\\b(?:to|near|by) (?:my |our )?)works?|working(?! lift)|cook|clean|her at|route|${WORK})\\b`],
+      [0, `\\b(?:(?<!\\blift (?:that |which )?(?:\\w+ )?|\\b(?:to|near|by) (?:my |our )?)works?|working(?! lift)|cook|clean|her at|route|${WORK})\\b`],
     ],
   },
 };
@@ -111,6 +114,9 @@ const TELLS_MORE = /[\d@£]|\b(?:lift|garden|balcony|outside|pet|floor|stairs|be
 /** "I need somewhere cheaper. One bed in Ropewalks at £447, second floor." */
 const COMPARES = /\b(?:cheaper|bigger|larger|smaller|better|quieter|different|more (?:space|room)|(?:some(?:thing|where)) else|(?:a|another|new) (?:change|flat))\b/i;
 const FACT = /[\d@£]|\b(?:lift|garden|balcony|outside|pet|floor|stairs|bed|studio)\b/i;
+/** "We could move between 3 and 20 April. Two bed in Harbour. Want three bed on the Hill." The first sentence tells only when. */
+const DATES = /\d{4}-\d\d(?:-\d\d)?/g;
+const ASKS_FOR_ONE = /\b(?:want|need|looking for|after|would like|'d like|seeking|swap for|wanted)\b/i;
 const THE_HOME_NOW = /^(?=.*\d bed\b)(?=.*(?:£\d|\d(?:st|nd|rd|th) floor|\bno lift\b))(?!.*\b(?:or|and) @)/is;
 
 /** The cues of a text in plain English, as {about, back, weight, here, start, end}. */
@@ -120,6 +126,8 @@ export function cuesIn(text) {
   const sentences = [0, ...stops.map((at) => at + 1)].map((from, i) => ({ from, says: text.slice(from, stops[i] ?? text.length) }));
   const hollow = sentences.map(({ says }, i) => {
     const { says: next = "" } = sentences[i + 1] ?? {};
+    const undated = says.replace(DATES, "");
+    if (undated !== says && !FACT.test(undated) && !ASKS_FOR_ONE.test(next) && sentences.slice(i + 2).some((one) => ASKS_FOR_ONE.test(one.says) && FACT.test(one.says))) return true;
     return (WANTS_A_SWAP.test(says) && !TELLS_MORE.test(says)) || (COMPARES.test(says) && !FACT.test(says) && THE_HOME_NOW.test(next) && !A_LIMIT.test(next));
   });
   const empty = (cue) => cue.about === "want" && hollow[sentences.findLastIndex(({ from }) => from <= cue.start)];

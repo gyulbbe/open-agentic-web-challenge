@@ -1,8 +1,8 @@
 // Quote or drop: a fact an agent files must carry the words it came from, and code looks
 // those words up in the text. This is what keeps a made-up fact off a card.
 
-import { fromOrUntil, monthDay } from "./months.js";
-import { saysNot } from "./not.js";
+import { fromOrUntil, namesOneMonth } from "./months.js";
+import { isOnlyNot, saysNot } from "./not.js";
 import { plainDigits } from "./numbers.js";
 import { aboutPermission, forbids } from "./pets.js";
 import { rentAMonth } from "./rents.js";
@@ -81,10 +81,14 @@ const LETTER = /[\p{L}\p{N}]/u;
 const ONE_SIGN = /^[\p{N}\p{Script=Han}\p{Script=Hangul}]$/u;
 /** Small words that say nothing by themselves. They count where they open an answer: "None, please." */
 const BARE = /^(?:yes|no|none|not|any)$/;
+/** So short a "not" stands inside many other words: "نه" is a no, and "خانه" is a home. */
+const TINY = /^[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Gurmukhi}\p{Script=Gujarati}\p{M}]{1,3}$/u;
+/** Several signs of a script that writes without spaces. */
+const UNSPACED = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\d]{2,}$/u;
 /** Signs of scripts that put a space between two words. */
 const SPACED = /[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{N}]/u;
 
-/** One to six in languages where numbers change with the grammar. "Dwa", "dwie" and "dwóch" are all two, and their first letters tell. */
+/** One to six in languages where numbers change with the grammar, and then the first, the second and the third. "Dwa", "dwie" and "dwóch" are all two, and their first letters tell. */
 const BENT = [
   "jed(?:en$|n)|один$|одн|yksi|yhde|yhta$",
   "dwa$|dwaj|dwie|dwoch|dwom|dwoj|dwu|dva$|dve$|dvema|dvou|dvoch|dvoma|dvoj|dvij|два$|две$|дви$|дву|дво[емхє]|kaks|kahd|kaht",
@@ -92,6 +96,7 @@ const BENT = [
   "czter|czwo|ctyr|ctv|styr|stir|cetir|cetv|четыр|четв|чотир|nelj",
   "piec|pet$|peti|pat$|piat|п'?ят|viisi|viide|viitt",
   "szes|sest|шест|шист|kuusi|kuude|kuutt",
+  "pierwsz|prvn|prv[iey]|перв|перш|първ", "drug|druh|друг|втор", "tret|трет",
 ].map((starts) => new RegExp(`^(?:${starts})`));
 const countOf = (plain) => BENT.findIndex((starts) => starts.test(plain));
 const wordsIn = (text) => [...text.matchAll(/[\p{L}\p{N}\p{M}'’]+/gu)].map(({ index, 0: word }) => ({
@@ -111,7 +116,8 @@ function sameStem(one, two) {
 /** Where the words stand in the text, or -1. "No" does not stand in "Northgate", and £28 not in £428. */
 function placeOf(wanted, text, from = 0) {
   const short = wanted.length < 5;
-  const cuts = (at) => at > 0 && at < text.length && [text[at - 1], text[at]].every((one) => (short ? SPACED : /\d/).test(one));
+  const inside = TINY.test(wanted) && isOnlyNot(wanted) ? /[\p{L}\p{M}]/u : short ? SPACED : /\d/;
+  const cuts = (at) => at > 0 && at < text.length && [text[at - 1], text[at]].every((one) => inside.test(one));
   let at = text.indexOf(wanted, from);
   while (at >= 0 && (cuts(at) || cuts(at + wanted.length))) at = text.indexOf(wanted, at + 1);
   return at;
@@ -232,12 +238,14 @@ export function checkFacts(facts, source, { areas = {}, fields = Object.keys(FIE
     const lone = field === "people" && !/\s/.test(own);
     // A small model may write the value in words too: "no garden or balcony".
     const meant = reread(field, String(fact.value ?? ""));
-    const elsewhere = () => witness(field, fact.value, source) || witness(field, meant ?? "", source);
+    /** The writer's words for the value that the agent wrote, or else for what code hears in it. */
+    const elsewhere = () => witness(field, fact.value, source) || (instead = witness(field, meant ?? "", source));
+    let instead = "";
     let words = (lone && elsewhere()) || own || elsewhere();
     if (!words && DENIAL.test(quote)) continue;
     if (!words) { drop(found ? OFF_TOPIC : NOT_THERE); continue; }
     // An area that the words name is the area, whatever the agent wrote beside them.
-    const readings = [field === "home_area" ? words : undefined, fact.value, !own || saysNot(String(fact.value ?? "")) ? meant : undefined, reread(field, words), meant];
+    const readings = [field === "home_area" ? words : undefined, instead ? meant : undefined, fact.value, !own || saysNot(String(fact.value ?? "")) ? meant : undefined, reread(field, words), meant];
     let value = readings.map((one) => parseValue(field, one, areas)).find((one) => one !== undefined);
     const rent = /rent/.test(field) ? rentAMonth(value, words, String(source ?? "").normalize("NFC")) : undefined;
     if (rent !== undefined) value = parseValue(field, rent?.value, areas);
@@ -269,7 +277,8 @@ function borrowedNumber(facts, source) {
   const { text } = comparable(String(source ?? "").normalize("NFC"));
   return facts.filter((one) => {
     const words = wordsOf(one);
-    if (one.field !== "people" || /\s/.test(words) || !facts.some((other) => other !== one && COUNTED.test(other.field) && placeOf(words, wordsOf(other)) >= 0)) return false;
+    // "四口" has a word for people beside its number, though there is no space between them.
+    if (one.field !== "people" || /\s/.test(words) || UNSPACED.test(words) || !facts.some((other) => other !== one && COUNTED.test(other.field) && placeOf(words, wordsOf(other)) >= 0)) return false;
     return placeOf(words, text, placeOf(words, text) + 1) < 0;
   });
 }
@@ -280,10 +289,11 @@ function borrowedNumber(facts, source) {
  * never told, so its facts go. When neither half has any, `about` says which one stays. When
  * the text itself is `sure`, most of the other half being a copy is enough.
  */
-function neverTold(facts, source, about, sure) {
+function neverTold(facts, source, about, sure, half) {
   // What a landlord allows is told of the home now, whatever the rest of the text is about.
   const [home, want] = ["home_", "want_"].map((half) => facts.filter((one) => one.field.startsWith(half) && !(one.field === "home_pets" && aboutPermission(one.quote))));
-  const borrowed = (half, other) => half.filter((one) => other.some((two) => sameWords(one, two) && !saidTwice(one, two, source))).length / half.length;
+  // Words that speak of their own half are not borrowed: "with a lift it is no problem" is a wish, also when it is filed twice.
+  const borrowed = (some, other) => some.filter((one) => !one.field.startsWith(half(one) || "-") && other.some((two) => sameWords(one, two) && !saidTwice(one, two, source))).length / some.length;
   const [now, next] = [borrowed(home, want), borrowed(want, home)];
   if (sure || (now === 1 && next === 1)) {
     const [other, copied] = about === "want" ? [home, now] : [want, next];
@@ -332,8 +342,7 @@ function mixedUpDays(facts, source) {
   const [first, last] = ["move_from", "move_to"].map((field) => facts.find((one) => one.field === field));
   if (!first || !last) return [];
   const said = sameWords(first, last) ? around(first.quote, source).flat().map(({ part }) => part).join(" ") : "";
-  const oneMonth = said && monthDay(said)?.slice(0, 7) === monthDay(said, true)?.slice(0, 7);
-  const way = oneMonth && fromOrUntil(said);
+  const way = namesOneMonth(said) && fromOrUntil(said);
   if (way) return [way === "from" ? last : first];
   if (first.value < last.value) return [];
   if (first.value === last.value) return [endsMonth(first.value) ? first : last];

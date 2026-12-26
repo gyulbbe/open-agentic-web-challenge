@@ -4,18 +4,19 @@
 
 import { anyWillDo } from "../lib/any-will-do.js";
 import { AREA } from "../lib/home-words.js";
+import { householdOf } from "../lib/household.js";
 import { isOnlyNot, saysNot, turnsDown } from "../lib/not.js";
 import { nowOrNext } from "../lib/now-or-next.js";
 import { aboutPermission, petsIn } from "../lib/pets.js";
 import { PlainEnglish } from "../lib/plain-english.js";
 import { checkFacts, findWords, NOT_THERE, saidTwice, sameWords } from "../lib/quotes.js";
 import { isLimit } from "../lib/rents.js";
-import { around, halfAround, sentencesOf } from "../lib/sentences.js";
+import { around, beforeTheWish, halfAround, sentencesOf } from "../lib/sentences.js";
 import { FIELDS, parseValue, readField } from "../lib/swap-card.js";
-import { isAbout } from "../lib/their-words.js";
+import { flightsTo, holdsNumber, isAbout, theirWords } from "../lib/their-words.js";
 import { bareAnswer } from "../lib/yes-no.js";
 import { anywhere, readPlainly, sameAsNow, saysAlso, speaksOfNext } from "./plain-reader.js";
-import { areasNamed, liftBeside, readValue } from "./second-opinion.js";
+import { areasNamed, liftBeside, onlyPlaces, readValue } from "./second-opinion.js";
 
 /** More facts than this without the visitor's words, and more than with them, are no slip. */
 const A_FEW = 3;
@@ -36,20 +37,25 @@ const plainly = (words) => new PlainEnglish(words).text;
 
 /** Fields that take a yes or a no, or a "none". */
 const YES_OR_NO = /_(?:pets|lift|lift_ok|outdoor)$/;
+/** Fields that count something, which code finds in the words of many languages. */
+const COUNTS = /^(?:home_beds|home_stairs|want_beds_min|people)$/;
+/** So many flights stand for "any floor". */
+const NO_LIMIT = 9;
 /** What a card says of somebody who does not mind. */
-export const ANY = { want_areas: "any", want_stairs_max: "9" };
+export const ANY = { want_areas: "any", want_stairs_max: String(NO_LIMIT) };
 
 /** What a field is about, whichever home and end of a range it stands for. */
 const topicOf = ({ field }) => field.replace(/^(?:home|want)_|_(?:min|max|ok)$/g, "").replace("areas", "area");
 const halfOf = ({ field }) => /^(?:home|want)_/.exec(field)?.[0];
 
 /** With a lift to the door there are no stairs to climb, whatever floor it is. Some readers file the floor only. */
-export function withLift(facts, text) {
-  const stairs = facts.find((one) => one.field === "home_stairs");
-  const quote = stairs && !facts.some((one) => one.field === "home_lift") ? liftBeside(stairs.quote, text) : "";
-  const all = quote ? [...facts, { field: "home_lift", value: true, quote }] : facts;
-  if (stairs && all.some((one) => one.field === "home_lift" && one.value)) stairs.value = 0;
-  return all;
+export function withLift(facts, text, known = null) {
+  const [stairs, told = known === null ? undefined : { value: known }] = ["home_stairs", "home_lift"].map((field) => facts.find((one) => one.field === field));
+  const quote = stairs && !told ? liftBeside(stairs.quote, text) : "";
+  if (stairs && (told?.value || quote)) stairs.value = 0;
+  // And without one there are, on any floor but the ground.
+  if (stairs?.value === 0 && told?.value === false) stairs.value = flightsTo(stairs.quote) ?? 0;
+  return quote ? [...facts, { field: "home_lift", value: true, quote }] : facts;
 }
 
 /** What the visitor has just written, beside what the page knows of them. */
@@ -88,11 +94,14 @@ export class Filing {
     const { latest, asked } = this;
     const place = anywhere(latest, asked) ?? this.unwanted(notAreas, filed);
     const careless = madeUp || this.isCareless(filed);
-    // A number that nobody can place may still be right. A yes or a no about something else never is.
-    const fits = (field, words) => field === asked || !(careless || YES_OR_NO.test(field)) || isAbout(field, words, this.source);
-    const checked = checkFacts(this.placed(filed, place), this.source, { ...this.reading, reread: (field, words) => this.reread(field, words), isAbout: fits, about: this.about, sure: Boolean(this.says), half: (fact) => this.halfOfWords(fact) });
+    // A number that nobody can place may still be right. A yes or a no about something else never is, nor a day without a word of time.
+    const fits = (field, words) => field === asked || !(careless || YES_OR_NO.test(field) || field.startsWith("move_")) || isAbout(field, words, this.source);
+    const checked = checkFacts(this.placed(filed, place).map((one) => this.inTheirCount(one)), this.source, { ...this.reading, reread: (field, words) => this.reread(field, words), isAbout: fits, about: this.about, sure: Boolean(this.says), half: (fact) => this.halfOfWords(fact) });
     checked.kept.push(...this.agreed(checked.dropped));
-    const kept = withLift(this.asWish(checked.kept.filter((fact) => !this.isOld(fact) && !this.isBare(fact) && !this.isEverywhere(fact, filed) && !this.isWish(fact, checked.kept))), this.source);
+    const theirs = checked.kept.filter((fact) => !this.isOld(fact) && !this.isBare(fact) && !this.isEverywhere(fact, filed) && !this.isWish(fact, checked.kept) && !this.isGuess(fact));
+    theirs.push(...this.inOtherWords([...checked.doubled, ...checked.kept.filter((fact) => this.isBare(fact))], theirs));
+    const kept = withLift(this.asWish(this.ownPets(this.inPlace(theirs.map((one) => this.counted(one)), checked.dropped))), this.source, this.card.home.lift);
+    kept.push(...this.noLift(kept, filed));
     const instead = (field, value, quote) => { const at = kept.findIndex((one) => one.field === field); kept.splice(at < 0 ? kept.length : at, 1, { field, value, quote }); };
     // "Anywhere but the Hill" is not a wish for the Hill, whatever the model made of it.
     const wish = kept.find((one) => one.field === "want_areas");
@@ -101,6 +110,12 @@ export class Filing {
       instead("want_areas", left, wish && String(left) === String(wish.value) ? wish.quote : place.quote);
     }
     if (!place) this.notHere(kept);
+    // "Northgate या Millrace" names two, and a small model now and then files the first one only.
+    const listed = asked === "want_areas" && !place && onlyPlaces(latest) && !saysNot(latest) ? this.areasFrom(areasNamed(latest).sort((a, b) => latest.indexOf(a) - latest.indexOf(b))) : [];
+    if (listed.some((slug) => !kept.find((one) => one.field === asked)?.value?.includes(slug))) instead(asked, listed, latest.trim());
+    // "Район не має значення": a small model hears that there is no area, and files none, or the one where they live.
+    const everywhere = this.foreign && !place && filed.some((one) => one.field === "want_areas") && (!wish || this.halfOfWords(wish) === "home_") ? theirWords("want_areas", "any", latest) : "";
+    if (everywhere) instead("want_areas", parseValue("want_areas", "any", this.areas), everywhere);
     // "The same as now" is what the card says of the home.
     const now = AS_NOW[asked] && sameAsNow(latest) ? readField(this.card, AS_NOW[asked]) : null;
     if (now !== null) instead(asked, asked === "want_areas" ? [now] : now, latest.trim());
@@ -110,7 +125,7 @@ export class Filing {
     // A small model now and then translates the words that it should copy.
     const translated = dropped.filter((one) => one.why === NOT_THERE);
     const many = (asked || !this.short) && translated.length + checked.reworded > Math.max(A_FEW, kept.length - checked.reworded);
-    return { kept, dropped, adds: !place?.out && saysAlso(latest), translated: many ? translated : [] };
+    return { kept, dropped, adds: !place?.out && (saysAlso(latest) || saysAlso(this.english)), translated: many ? translated : [] };
   }
 
   /**
@@ -154,7 +169,7 @@ export class Filing {
   halfOfWords(fact) {
     if (this.foreign) {
       const half = fact.field.includes("rent") && isLimit(around(fact.quote, this.source).flat().map(({ part }) => part).join(" ")) ? "want" : halfAround(fact.quote, this.source);
-      return half && `${half}_`;
+      return half ? `${half}_` : beforeTheWish(fact.quote, this.latest) ? "home_" : "";
     }
     const halvesIn = (facts) => [...new Set(facts.filter((one) => topicOf(one) === topicOf(fact)).map(halfOf))];
     const halves = halvesIn(this.heard.filter((one) => sameWords(one, fact)));
@@ -168,6 +183,76 @@ export class Filing {
   isWish(fact, facts) {
     const wished = (one) => halfOf(one) === "want_" && topicOf(one) === topicOf(fact);
     return !this.foreign && halfOf(fact) === "home_" && facts.some(wished) && this.halfOfWords(fact) === "want_";
+  }
+
+  /** "The stairs here are doing my back in" says nothing of how many there are. In English every number of flights has a word that code knows. */
+  isGuess({ field, value, quote }) {
+    return !this.foreign && field.includes("_stairs") && value > 0 && value < NO_LIMIT && !around(quote, this.source).flat().some(({ part }) => /\d|\bone\b|\ban? flight/i.test(plainly(part)));
+  }
+
+  /** A small model may name a floor in words of its own and take the number out of them: "最高到二楼" is up one flight, not two. */
+  inTheirCount(fact) {
+    const floor = this.foreign && fact.field.includes("_stairs") && !findWords(fact.quote, this.source) ? flightsTo(fact.quote) : undefined;
+    return floor === undefined ? fact : { ...fact, value: floor };
+  }
+
+  /** What the visitor's own words say of a field that counts something, when they say one thing and no other fact has taken them. Otherwise null. */
+  told(field, facts) {
+    const said = [0, 1, 2, 3, 4, 5, 6, 7].map((value) => ({ field, value, quote: theirWords(field, value, this.latest) || (field === "people" ? householdOf(value, this.latest) : "") }))
+      // "No stairs any more" is a wish, also where no word says so.
+      .filter(({ value, quote }) => quote && !(field === "home_stairs" && value === 0 && saysNot(quote)));
+    return said.length === 1 && this.isFree(said[0], facts) ? said[0] : null;
+  }
+
+  /** Whether no other fact has taken the words of this one. For a wish in another language they have to stand in a part that speaks of the next home. */
+  isFree(fact, facts) {
+    const taken = facts.some((one) => topicOf(one) === topicOf(fact) && sameWords(one, fact));
+    return !taken && (halfOf(fact) !== "want_" || !this.foreign || halfAround(fact.quote, this.latest) === "want");
+  }
+
+  /** Facts that are `lost` because of their words, with others that say the same: "لفٹ کے بھروسے ہم نہیں رہنا چاہتے" for a "نہیں" alone. */
+  inOtherWords(lost, facts) {
+    if (!this.foreign) return [];
+    return lost.map((fact) => ({ ...fact, quote: theirWords(fact.field, fact.value, this.latest) })).filter((fact) => fact.quote && !facts.some((one) => one.field === fact.field) && this.isFree(fact, facts));
+  }
+
+  /** The words that turn down a lift. A card that says how many stairs somebody can climb says that a lift is all right too, unless they tell otherwise, so nobody may miss that. */
+  noLift(facts, filed) {
+    const [stairs, lift] = ["want_stairs_max", "want_lift_ok"].map((field) => facts.some((one) => one.field === field));
+    const fine = filed.some((one) => one.field === "want_lift_ok" && parseValue(one.field, one.value) === true);
+    if (!stairs || lift || fine || this.card.wants.liftOk !== null) return [];
+    const heard = this.heard.find((one) => one.field === "want_lift_ok" && one.value === "no")?.quote;
+    return [{ field: "want_lift_ok", value: false, quote: this.foreign ? theirWords("want_lift_ok", false, this.latest) : heard }].filter((fact) => fact.quote && this.isFree(fact, facts));
+  }
+
+  /**
+   * In the languages where code finds a number and what it counts, it helps a reader that has
+   * looked in the wrong place: the bedrooms and the floor that somebody looks for are not the
+   * ones that they have. When the text tells of theirs in other words, those count.
+   */
+  inPlace(facts, dropped) {
+    if (!this.foreign) return facts;
+    const other = { home_: "want_", want_: "home_" };
+    const moved = facts.flatMap((fact) => {
+      if (!COUNTS.test(fact.field) || fact.field === "people" || this.halfOfWords(fact) !== other[halfOf(fact)]) return [fact];
+      const copied = halfOf(fact) === "home_" && facts.some((one) => topicOf(one) === topicOf(fact) && halfOf(one) === "want_" && sameWords(one, fact));
+      return [this.told(fact.field, facts) ?? (copied ? null : fact)].filter(Boolean);
+    });
+    const lost = dropped.filter(({ field }) => COUNTS.test(field) && !moved.some((one) => one.field === field));
+    return [...moved, ...lost.map(({ field }) => this.told(field, moved)).filter(Boolean)];
+  }
+
+  /** "My wife and our four children" are six, and a small model may add up to five. When its number does not stand in the words, the one that they name themselves is right, or the one that code counts in the English version. */
+  counted(fact) {
+    if (!this.foreign || fact.field !== "people" || holdsNumber(fact.quote, fact.value) || householdOf(fact.value, fact.quote)) return fact;
+    const named = [2, 3, 4, 5, 6].find((n) => householdOf(n, fact.quote)) ?? this.translated.find((one) => one.field === "people")?.value;
+    return named === undefined ? fact : { ...fact, value: Number(named) };
+  }
+
+  /** "I have no pets" tells who moves, and not what a landlord allows. */
+  ownPets(facts) {
+    const mixedUp = (one) => one.field === "home_pets" && !this.foreign && !aboutPermission(one.quote) && this.halfOfWords(one) === "want_";
+    return facts.some((one) => one.field === "want_pets") ? facts : facts.map((one) => (mixedUp(one) ? { ...one, field: "want_pets" } : one));
   }
 
   /** A reader that fills the whole form with "none" and "any", or that quotes what nobody wrote, has not read closely. */

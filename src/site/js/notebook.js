@@ -167,6 +167,7 @@ export class Notebook extends EventTarget {
       writeField(this.card, field, more ? [...new Set([...areas, ...value])] : value);
       this.facts = [...this.facts.filter((one) => one.field !== field), ...(value === null ? [] : [{ field, value, quote }])];
     }
+    this.giveWay(kept.map((one) => one.field));
     this.fillGaps();
     if (kept.length) this.lastNoted = kept.map((one) => one.field);
     if (kept.length || number) this.cardChanged();
@@ -228,6 +229,16 @@ export class Notebook extends EventTarget {
     const move = moves.find((one) => one.from === id);
     if (!move || !this.finder || (from && from > window.from) || (to && to < window.to)) return false;
     return this.finder.movesOf(this.finder.index.get(id)).some((one) => one.kind === "ready" && this.finder.cards[one.to].id === move.to);
+  }
+
+  /** "On second thoughts, at least two bedrooms", from somebody who wanted one: the other end of the wish goes, and does not stand against the new one. */
+  giveWay(told) {
+    const { wants } = this.card;
+    if (wants.bedsMin === null || wants.bedsMax === null || wants.bedsMin <= wants.bedsMax) return;
+    const [field, ...more] = told.filter((one) => OTHER_END[one]);
+    if (!field || more.length) return;
+    writeField(this.card, OTHER_END[field], null);
+    this.facts = this.facts.filter((one) => one.field !== OTHER_END[field]);
   }
 
   /** What follows from the card, when the visitor left it out. */

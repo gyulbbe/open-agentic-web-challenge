@@ -43,6 +43,14 @@ function months() {
   return known;
 }
 
+/** The numbers of the months that a text names, one after the other, and where they stand. */
+function monthsIn(said) {
+  const { numbers, pattern } = months();
+  return [...said.matchAll(pattern)].map((hit) => ({ hit, month: hit[1] ? numbers.get(hit[1].toLowerCase()) : Number(hit[2]) })).filter(({ month }) => month >= 1 && month <= 12);
+}
+/** True for "until the end of May" and "from 1 to 20 May": all days that such a text names lie in one month. */
+export const namesOneMonth = (text) => new Set(monthsIn(evenly(text)).map(({ month }) => month)).size === 1;
+
 /** "Vor Oktober": the last day before the month or the day that a text names, or undefined. */
 export function dayBefore(text) {
   const day = EARLIER.test(evenly(text)) ? monthDay(text) : undefined;
@@ -57,8 +65,7 @@ export function dayBefore(text) {
 export function monthDay(text, until = false, year = 2027) {
   const said = evenly(text);
   if (until && EARLIER.test(said)) return undefined;
-  const { numbers, pattern } = months();
-  const found = [...said.matchAll(pattern)].map((hit) => ({ hit, month: hit[1] ? numbers.get(hit[1].toLowerCase()) : Number(hit[2]) })).filter(({ month }) => month >= 1 && month <= 12);
+  const found = monthsIn(said);
   if (!found.length) return undefined;
   const { hit, month } = found.at(until ? -1 : 0);
   const [before, after] = [said.slice(0, hit.index), said.slice(hit.index + hit[0].length)];

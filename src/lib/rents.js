@@ -59,7 +59,7 @@ const around = ({ start, end }, text) => `${text.slice(0, start).split(PART).at(
 
 /** "At most", "up to" and "we can pay" make an amount the limit for the next home. */
 const LIMIT = new RegExp(`(?<![\\p{L}\\p{M}])(?:${`
-  up to, at most, no more than, max, maximum, maximal, maximaal, höchstens, bis zu, nicht mehr als, nicht über, niet meer dan, inte mer än, ikke mere? end, ikke mer enn, maximum, jusqu'à, au plus, au maximum, pas plus, hasta, como mucho, como máximo, no más, até, no máximo, fino a, al massimo, non più, tot, hoogstens
+  up to, at most, no more than, max, maximum, maximal, maximaal, höchstens, bis zu, bis(?= ?(?:£|€|\\d|ca|etwa|rund|maximal)), nicht mehr als, nicht über, niet meer dan, inte mer än, ikke mere? end, ikke mer enn, maximum, jusqu'à, au plus, au maximum, pas plus, hasta, como mucho, como máximo, no más, até, no máximo, fino a, al massimo, non più, tot, hoogstens
   do, najwyżej, maksymalnie, nie więcej, cel mult, până la, maxim, en fazla, en çok, azami, högst, upp till, højst, op til, maks, høyst, opptil, enintään, korkeintaan, legfeljebb, maximálně, maximálne, nejvýše, najviac, najviše, največ, maksimalno
   ne daugiau, daugiausia, iki, ne vairāk, līdz, kuni, mitte rohkem, kõige rohkem, maksimum, maksimumi, shumta, щонайбільше, не більше, до, максимум, не больше, най-много, максимално, μέχρι, το πολύ, עד, לכל היותר, على الأكثر, حتى, كحد أقصى, كحد اقصى, بحد أقصى
   ar y mwyaf?, mwy na, hyd at, deri n[ëe], ilaa, ka badan ma, herî zêde, geçmesin, geçmemeli, geçmeyen, sudhi, varaikkum, varai, не надхвърля, не дороже, не дорожче, не выше, не вище, pas dépasser

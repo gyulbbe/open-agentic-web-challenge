@@ -30,7 +30,7 @@ export const FLIGHT = words(`
   flights?, floors?, storeys?, stor(?:y|ies), trepp${END}, stock${END}, etage${END}, étages?, (?<!un )pisos?, un piso(?= de escaler), plantas?, tramos?, lanços?, lances?, andar(?:es)?, pian[io], ramp[ae], pi[eę]tr${END}, etaj${END}, verdieping(?:en)?, trap(?:pen)?, trapp(?:or|er)
   patr${END}, poschod${END}, kat${END}, emelet${END}, kerros${END}, kerro${END}, korrus${END}, aukšt${END}, stāv${END}, qat, dabaq${END}
   поверх${END}, этаж${END}, етаж${END}, ορόφ${END}, קומות, طابق${END}, طوابق, أدوار, طبقه${END}, منزل${END}, मंज़?िल${END}, তলা${END}, ਮੰਜ਼?ਿਲ${END}, માળ${END}, மாடி${END}`);
-export const FLIGHT_SIGNS = "층|階段?|层楼梯|楼梯";
+export const FLIGHT_SIGNS = "층|階段?|层楼梯|楼梯|[几哪][楼樓层]";
 
 /** The first to the fifth, for the languages in which the first floor is the ground. */
 const FROM_THE_GROUND = [
@@ -41,6 +41,8 @@ const FROM_THE_GROUND = [
   ["1일", "2이", "3삼", "4사", "5오"].map((signs) => `(?<!\\d)[${signs}]층`),
   ["1１一", "2２二", "3３三", "4４四", "5５五"].map((signs) => `(?<!\\d)[${signs}](?:階(?!段)|楼(?!梯))`),
   ["1|một", "2|hai", "3|ba", "4|tư|bốn", "5|năm"].map((signs) => `${OPEN}tầng (?:${signs})(?![\\p{L}\\d])`),
+  // Bengali has one word for "on the second storey".
+  ["একতল", "দোতল|দোতাল|দুতল|দ্বিতীয় তল", "তিনতল|তেতল|তৃতীয় তল", "চারতল|চতুর্থ তল", "পাঁচতল|পঞ্চম তল"].map((starts) => `${OPEN}(?:${starts})${END}`),
 ];
 export const FLOORS_FROM_THE_GROUND = [0, 1, 2, 3, 4].map((flights) => new RegExp(bare(FROM_THE_GROUND.map((names) => names[flights]).join("|")), "iu"));
 
@@ -52,10 +54,11 @@ const ORDINAL = [
   "fourth, 4th, vierte${END}, quatrième, 4e, cuart[oa], quart[oa], vierde, czwart${END}, čtvrt${END}, štvrt${END}, četvrt${END}, negyedik${END}, dördüncü, patru(?:lea)?, четвърт${END}, τέταρτο${END}, τεταρτο${END}, الرابع, چهارم, चौथी, چوتھی, pedwerydd, i katërt",
   "fifth, 5th, fünfte${END}, cinquième, 5e, quint[oa], vijfde, piąt${END}, pát${END}, piat${END}, pet[ioa]${END}, ötödik${END}, beşinci, cinci(?:lea)?, пет${END}, πέμπτο${END}, πεμπτο${END}, الخامس, پنجم, पाँचवीं, پانچویں, pumed, i pestë",
 ].map((names) => words(names.replaceAll("${END}", END)));
+export const ORDINALS = ORDINAL.map((name, i) => new RegExp(`${OPEN}(?:${name}|(?<!\\d)${i + 1}[.ºª°]?)(?![\\p{L}\\p{M}\\d])`, "giu"));
 export const STOREY = words(`
   floor, stock${END}, obergeschoss, (?<=\\. ?)og(?! ?\\d), etage, étage, (?<!un )piso, planta, andar, piano, verdieping, pi[eę]tr${END}, etaj${END}, patr${END}, poschod${END}, kat${END}, emelet${END}, етаж${END}, όροφο${END}, οροφο${END}, sal, llawr
   الطابق, الدور, طبقه, मंज़?िल${END}, منزل${END}`);
-export const FLOORS = ORDINAL.map((name, i) => new RegExp(`${OPEN}(?:(?:${name}|${i + 1}[.ºª°]?) (?:al |a )?(?:${STOREY})|(?:${STOREY})(?: al)? (?:${name}|${i + 1}))(?![\\p{L}\\p{M}\\d])`, "iu"));
+export const STOREYS = new RegExp(`${OPEN}(?:${STOREY})(?![\\p{L}\\p{M}\\d])`, "giu");
 
 export const GROUND = new RegExp(`${OPEN}(?:${words(`
   ground floor, erdgeschoss, eg, parterre, hochparterre, rez[- ]de[- ]chaussée, rdc, planta baja, un bajo, piso bajo, r[eé]s[- ]do[- ]ch[aã]o, t[eé]rreo, pian ?terreno, piano terra, begane grond, parter${END}, zemin kat${END}, giriş kat${END}
@@ -81,7 +84,7 @@ export const BALCONY = new RegExp(`${OPEN}(?:${words(`
 export const ANYWHERE = new RegExp(`(?:${words(`
   any (?:area|part|where), n['’]importe (?:quel|où), peu importe, indifferent[ei]?, da igual, cualquier${END}, tanto faz, qualquer${END}, qualunque, qualsiasi, egal, wszystko jedno, orice, oriunde, fark etmez, farketmez, olursa olsun, koi bhi, bet kur${END}, bárhol, mindegy
   не має значення, значення не має, неважно, не важно, вс[её] равно, все одно, все едно, οπουδήποτε, οπουδηποτε, אין העדפה, לא משנה, لا يهم, أي منطقة, فرقی نمی, کوئی بھی, कोई भी, যেকোনো, যে কোনো, ਕੋਈ ਵੀ, કોઈ પણ, எந்த${END}
-  상관 ?없, 아무 ?데나, 어디든, どこでも, 都可以, 都行, 无所谓, 無所謂, đâu cũng được`)})`, "iu");
+  مهما كان${END}, [أا]ي طابق, 상관 ?없, 아무 ?데나, 아무 ?층, 어디든, どこでも, 都可以, 都行, 无所谓, 無所謂, đâu cũng được`)})`, "iu");
 export const AREA = /area|part of|quartier|zon[ae]|barrio|bairro|viertel|gegend|stadtteil|dzielnic|okolic|cartier|mahalle|semt|rajon|kerület|alue|område|район|квартал|περιοχ|πόλη|πολη|אזור|منطقة|منطقه|محله|علاق|इलाक|এলাকা|ਇਲਾਕ|વિસ્તાર|பகுதி|지역|동네|地区|地區|区域|エリア|khu/iu;
 
 /** Something is above the ground floor: "dos plantas por encima de la planta baja". */
@@ -89,7 +92,7 @@ export const ABOVE = new RegExp(words(`
   above, über, au-dessus, par encima, encima, acima, sopra, powyżej, deasupra, nad, boven, över, over, yläpuolel, felett, üstünde, li ser, mbi, uwch
   над, выше, вище, πάνω, מעל, فوق, بالاتر, اوپر, سەرووی, ऊपर, উপরে, ਉੱਪਰ, ਉਪਰ, ઉપર, மேல, పైన`), "iu");
 /** "With a lift it is no problem": this "not" is a yes. */
-export const NO_MATTER = /problem|проблем|objec|inconv|gêne|dérang|stör|macht nichts|import|matter|mind|заважа|мешает|בעיה|مشكل|مانع|مشکل|مسئل|हर्ज|दिक्कत|সমস্যা|ਦਿੱਕਤ|વાંધો|பிரச்ச|문제|상관|问题|問題|构い|構い/iu;
+export const NO_MATTER = /problem|проблем|objec|inconv|gêne|dérang|stör|macht nichts|import|matter|mind|заважа|мешает|בעיה|مشكل|مانع|مشکل|مسئل|हर्ज|दिक्कत|সমস্যা|ਦਿੱਕਤ|વાંધો|பிரச்ச|문제|상관|问题|問題|关系|關係|要紧|要緊|介意|构い|構い/iu;
 /** Rooms of any kind. Many people count these and not the bedrooms: "dwa pokoje", "3 pièces". */
 export const ROOM = new RegExp(`${OPEN}(?:${words(`
   rooms?, bed, zimmer${END}, r[aä]um${END}, pièces?, cuartos?, ambientes?, c[oô]modos?, vani, kamers?, pok[oó]j${END}, poko${END}, camer${END}, oda${END}, rum${END}, rom, vaerelse${END}, huone${END}, szob${END}, izb${END}, sob${END}, kambar${END}, istab${END}, tub${END}
@@ -103,6 +106,10 @@ export const FAMILY = new RegExp(`${OPEN}(?:${words(`
   us, me, alone, famil${END}, child${END}, kids?, bab(?:y|ies), toddlers?, sons?, daughters?, wife, husband, partner${END}, mum, mom, mother, dad, father, parents?, brothers?, sisters?, flatmates?, couple, gran, nan, single
   kind(?:er|ern)?, frau, mann, sohn, tochter, mutter, vater, eltern, allein${END}, enfants?, fils, fille, mari, femme, mère, père, seule?, hij[oa]s?, niñ[oa]s?, marido, mujer, esposa, madre, padre, sol[oa], filh[oa]s?, esposo, mãe, pai, sozinh[oa], figli[oa]?, moglie, marito
   kinderen, man, vrouw, zoon, dochter, dziec${END}, mąż${END}, męż${END}, żon${END}, syn${END}, córk${END}, copi${END}, soți${END}, băiat${END}, fiic${END}, çocuk${END}, eşim, oğl${END}, kız${END}, barn${END}, fru, make, laps${END}, vaimo${END}, mies${END}
+  manžel${END}, dět${END}, deti, dcer${END}, dcér${END}, syn${END}, rodin${END}, muž${END}, žen${END}, supru[gž]${END}, djec${END}, sin(?:a|ov${END})?, kćer${END}, otrok${END}, hčer${END}, férj${END}, feleség${END}, gyerek${END}, gyermek${END}, fia${END}, lány${END}, család${END}
+  vyr(?:as|o|u|ui)?, žmon${END}, vaik${END}, sūn${END}, dukr${END}, šeim${END}, vīr${END}, siev${END}, bērn${END}, dēl(?:s|u|a|am|iem)?, meit${END}, ģimen${END}, mees${END}, naise${END}, abikaasa${END}, poja${END}, poeg${END}, tütr${END}, pere${END}
+  burr${END}, grua, gruan, gruaja, fëmij${END}, femij${END}, djal${END}, vajz${END}, nën[aë]${END}, gŵr, gwr, gwraig, plant, mab, merch, teulu, xaas${END}, wiil${END}, gabadh${END}, jin${END}, zarok${END}, kur${END}, keç${END}, mêr${END}, asawa, anak${END}, isteri, suami, mke, mume, watoto, mtoto
+  biwi, bachch?[ae]${END}, bet[aei]${END}, pati, patni, maa, baap, dighi, chele, meye, bou, shami, mulgi, mulga, mule, bayko, navra, magan, magal, kuzhandhai${END}, manaivi, kanavar
   дет${END}, діт${END}, дит${END}, муж${END}, чолов${END}, жен${END}, дружин${END}, син${END}, сын${END}, доч${END}, доньк${END}, деца, παιδ${END}, γυναίκ${END}, άντρ${END}, ילד${END}, أولاد${END}, أطفال${END}, زوج${END}, ابن${END}, بچ${END}, همسر${END}, بیٹ${END}, बच्च${END}, पत्नी, पति, बेट${END}, ছেলে${END}, মেয়ে${END}, বাচ্চ${END}, carruur${END}`)})${CLOSED}|아이|남편|아내|아들|딸|혼자|子供|子ども|夫|妻|孩子|老公|老婆|先生|太太`, "iu");
 /** Words about time that name no month: "after Christmas", "next month", "in zwei Wochen". */
 export const TIME = new RegExp(`${OPEN}(?:${words(`

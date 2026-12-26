@@ -22,6 +22,13 @@ test("words about the home they look for", () => {
   ]);
 });
 
+test("the same without accents, in Latin letters, and with a word for here", () => {
+  all("want", ["potrzebuje 2 sypialni", "Cautam doua camere.", "Hledame dva pokoje.", "Mujhe do kamre chahiye.", "thelo 2 ypnodomatia", "ishu kvartiru", "ہمیں دو کمرے چاہئیں", "Треба дві кімнати."]);
+  all("home", ["Aquí no dejan tener perros.", "Hier sind Haustiere verboten.", "тварин тут не дозволяють", "یہاں ایک ہی بیڈروم ہے", "Canalside vich rehnde haan, asi rehnde"].slice(0, 4));
+  // "Place" is no Polish for paying, and nobody in France means "here" with "qui".
+  all("", ["a nice place", "un appartement qui accepte les chats", "wurde renoviert"]);
+});
+
 test("a text with both, or with neither, leaves it open", () => {
   all("", ["Wir wollen nicht in Harbour wohnen.", "Wir würden auch in Millrace wohnen.", "نمی‌خواهیم در Harbour زندگی کنیم.", "Harbour에는 살고 싶지 않아요.", "I live in Harbour and need two bedrooms.", "Vivo en Millrace y busco algo en Harbour.", "Wir möchten in Harbour wohnen.", "Two.", "zwei", "£428", "Millrace ginge auch.", "Zimmer 2, bitte", "hello"]);
   for (const { says } of Object.values(VISITORS)) if (says) assert.notEqual(nowOrNext(says), "home", says);

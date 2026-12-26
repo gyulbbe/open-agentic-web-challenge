@@ -1,11 +1,12 @@
 // Cuts a text into its sentences and their parts, in any script, and tells for each part whether
 // it speaks of the home that somebody has or of the next one.
 
-import { languageOf } from "./language.js";
+import { languageOf, spoken } from "./language.js";
 import { nowOrNext } from "./now-or-next.js";
 
-const PART = /(?:[^.,;:!?()。，；：、！？۔،؛؟।።፣፤\n]|(?<=\d)[.,:](?=\d)|(?<=\d)\.(?= \p{L}))+/gu;
-const ENDS = /[.!?。！？۔؟।።\n]/u;
+/** Many people put a 😩, a "((" or a "ㅠㅠ" where others have a full stop. */
+const PART = /(?:[^.,;:!?()。，；：、！？۔،؛؟।።፣፤\nㅠㅜㅋㅎ\p{Extended_Pictographic}]|(?<=\d)[.,:](?=\d)|(?<=\d)\.(?= \p{L}))+/gu;
+const ENDS = /[.!?。！？۔؟।።\nㅠㅜㅋㅎ\p{Extended_Pictographic}]|\(\(|\)\)/u;
 
 /** The parts of a text, up to the next comma or full stop. Each has its place, and `sentence` counts the sentences. */
 export function partsOf(text) {
@@ -27,7 +28,7 @@ export function sentencesOf(text) {
 }
 
 /** Languages in which the verb comes last. There a part belongs to the next verb, and elsewhere to the one before it. */
-const VERB_LAST = new Set("tr ko ja hi ur bn pa gu ta te am fa ku ckb so".split(" "));
+const VERB_LAST = new Set("tr ko ja hi ur mr bn pa gu ta te am fa ku ckb so".split(" "));
 
 /**
  * The parts of a text, each with the `half` that it speaks of: "home", "want", or "" when nothing
@@ -36,7 +37,7 @@ const VERB_LAST = new Set("tr ko ja hi ur bn pa gu ta te am fa ku ckb so".split(
  */
 export function halvesOf(text) {
   const parts = partsOf(text).map((one) => ({ ...one, own: nowOrNext(one.part), half: "" }));
-  const last = VERB_LAST.has(languageOf(text));
+  const last = VERB_LAST.has(spoken(languageOf(text)));
   for (const [i, one] of parts.entries()) {
     const others = (last ? parts.slice(i + 1) : parts.slice(0, i).reverse()).filter(({ sentence }) => sentence === one.sentence);
     one.half = one.own || others.find(({ own }) => own)?.own || "";
@@ -49,6 +50,14 @@ export function around(words, text, parts = partsOf(text)) {
   const places = [];
   for (let at = words ? text.indexOf(words) : -1; at >= 0; at = text.indexOf(words, at + 1)) places.push(parts.filter((one) => one.at < at + words.length && one.at + one.part.length > at));
   return places;
+}
+
+/** Whether some words stand before the first sentence that speaks of the next home. People tell what they have, and then what they look for. */
+export function beforeTheWish(words, text) {
+  const parts = halvesOf(text);
+  const wish = parts.find(({ half }) => half)?.half === "want" ? parts.find(({ half }) => half).sentence : 0;
+  const places = around(words, text, parts).flat();
+  return places.length > 0 && places.every(({ sentence }) => sentence < wish);
 }
 
 /** "home" or "want" when all places where some words stand speak of the same home, otherwise "". */

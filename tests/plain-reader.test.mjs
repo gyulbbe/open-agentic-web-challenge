@@ -133,7 +133,8 @@ test("code counts the floors that a small model miscounts", () => {
   // In these languages the first floor is the ground.
   for (const [words, floor] of [["toinen kerros", 1], ["на третьому поверсі", 2], ["этаж пятый", 4], ["3-й этаж", 2], ["三楼", 2], ["2층에 살고", 1], ["4階", 3], ["trečiame aukšte", 2], ["tầng 3", 2], ["tredje etasje", 2]]) assert.equal(readBetter("home_stairs", words, 5), floor, words);
   // Not sure: two floors, flights that are counted, and a lift.
-  for (const [words, value] of [["second or third floor", 2], ["third floor, two flights", 2], ["zweiter Stock, drei Treppen", 3], ["segundo con ascensor", 0], ["5층 건물의 2층", 1], ["najwyżej jedno piętro", 1], ["dos cuartos", 1]]) assert.equal(readBetter("home_stairs", words, value), undefined, words);
+  for (const [words, value] of [["second or third floor", 2], ["third floor, two flights", 2], ["zweiter Stock, drei Treppen", 3], ["segundo con ascensor", 0], ["5층 건물의 2층", 1], ["dos cuartos", 1]]) assert.equal(readBetter("home_stairs", words, value), undefined, words);
+  assert.equal(readBetter("home_stairs", "najwyżej jedno piętro", 1), 1);
   assert.equal(readBetter("home_beds", "second bedroom", 1), undefined);
   // A studio has no bedroom, so the nought is right. In "two bedrooms" it is not.
   for (const words of ["a studio or a one bed", "1 bed or bedsit"]) assert.equal(readBetter("want_beds_min", words, 0), undefined, words);
@@ -148,7 +149,8 @@ test("code counts the floors that a small model miscounts", () => {
 test("code counts the flights that somebody could climb, also when a small model says none", () => {
   for (const [words, most] of [["najwyżej jedno piętro", 1], ["un piso de escaleras como mucho", 1], ["höchstens ein Stockwerk Treppen", 1], ["one flight at most", 1], ["até dois lances de escadas", 2], ["zwei Treppen gehen noch", 2], ["al massimo tre piani di scale", 3], ["sin escaleras o con ascensor", 0], ["bez schodów", 0], ["no stairs please", 0], ["one or two flights", 2], ["enintään yksi kerros", 1], ["legfeljebb egy emelet lépcső", 1], ["nejvýš jedno patro", 1], ["en fazla iki kat", 2]]) assert.equal(readBetter("want_stairs_max", words, 0), most, words);
   for (const words of ["any floor", "any floor is fine", "don't mind the stairs", "stairs are no problem"]) assert.equal(readBetter("want_stairs_max", words, 0), 9, words);
-  for (const words of ["any floor if there's a lift", "one floor or a lift", "pot urca oricâte etaje", "계단은 세 층까지"]) assert.equal(readBetter("want_stairs_max", words, 9), undefined, words);
+  for (const words of ["any floor if there's a lift", "one floor or a lift", "pot urca oricâte etaje"]) assert.equal(readBetter("want_stairs_max", words, 9), undefined, words);
+  assert.equal(readBetter("want_stairs_max", "계단은 세 층까지", 9), 3);
 });
 
 test("code knows a studio, and that a living room is no bedroom", () => {
@@ -157,7 +159,7 @@ test("code knows a studio, and that a living room is no bedroom", () => {
   assert.deepEqual([values("a studio would do", "How many bedrooms do you need next?").want_beds_max, values("no", beds).home_beds], ["0", undefined]);
   for (const [field, words, value, right] of [
     ["home_beds", "studio flat", 1, 0], ["home_beds", "2-Zimmer-Wohnung", 2, 1], ["home_beds", "2-3-Zimmer-Wohnung", 2, undefined], ["want_beds_min", "2-3-Zimmer-Wohnung", 2, 1], ["want_beds_max", "2-3-Zimmer-Wohnung", 3, 2],
-    ["want_beds_min", "drei Schlafzimmer", 3, undefined], ["want_beds_max", "a studio or one bed", 1, undefined],
+    ["want_beds_min", "drei Schlafzimmer", 3, 3], ["home_beds", "tek yatak odalı", 2, 1], ["home_beds", "2 spálne, hľadám 3", 3, undefined], ["want_beds_max", "a studio or one bed", 1, undefined],
     ["home_beds", "غرفة نوم", 0, null], ["home_beds", "no bedroom of our own", 0, undefined], ["home_beds", "0", 0, undefined],
   ]) assert.equal(readBetter(field, words, value), right, words);
 });
@@ -228,7 +230,7 @@ test("a lift beside the floor is read too, and a missing one is not", () => {
     ["segundo piso", "segundo piso sin ascensor", ""], ["etajul doi", "etajul doi, fără lift", ""], ["drugie piętro", "drugie piętro bez windy", ""], ["second floor", "second floor and the lift is always broken", ""],
   ]) assert.equal(liftBeside(words, text), quote, text);
   assert.equal(readBetter("home_stairs", "There's a lift", 1), 0);
-  assert.equal(readBetter("home_stairs", "etajul doi, fără lift", 2), undefined);
+  assert.equal(readBetter("home_stairs", "etajul doi, fără lift", 0), undefined);
 });
 
 const read = (file) => JSON.parse(readFileSync(new URL(`../src/desks/${file}`, import.meta.url), "utf8"));

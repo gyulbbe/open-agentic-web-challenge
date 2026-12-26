@@ -2,7 +2,7 @@
 
 /** People whom somebody lives with. */
 const KIN = "(?:newborns?|infants?|partner|wife|husband|girlfriend|boyfriend|fianc[ée]e?|spouse|sons?|daughters?|kids?|child(?:ren)?|bab(?:y|ies)|toddlers?|teen(?:ager)?s?|twins|mum|mom|mother|dad|father|parents?|sisters?|brothers?|grand(?:son|daughter|mother|father|child|children|parents|ma|pa|dad|mum)s?|nan|gran|nieces?|nephews?|aunt|uncle|cousins?|friends?|flatmates?|lodger|carer|boys?|girls?|adults?)\\b(?!\\W+(?:is |are )?(?:on the way|due))(?!'s)";
-const MEMBER = `(?:(?:me|myself|i|him|her(?! (?:\\w+ )?${KIN})|he|she)(?!')|(?:the |all )?\\d of us(?= (?:and|plus|with)\\b)|(?:an? )?couple(?! of)|(?:an? )?single (?:mum|mom|mother|dad|father|parent)|(?:(?:my|our|his|her|an?|the|other|grown-up|adult|teenage|little|lil|wee|young|older|elderly|live-in|\\d+) ){0,4}${KIN})\\b`;
+const MEMBER = `(?:(?:me|myself|i|him|her(?! (?:\\w+ )?${KIN})|he|she)(?!')|(?:the |all )?\\d of us(?= (?:and|plus|with)\\b)|(?:an? )?couple(?! of)|(?:an? )?single (?:mum|mom|mother|dad|father|parent)|(?:(?:my|our|his|her|an?|the|other|grown-up|adult|teenage|little|lil|wee|young|older|elderly|live-in|twin|\\d+) ){0,4}${KIN})\\b`;
 /** "Me my partner and the twins" is a list too. "She left me her cat" is none. */
 const TOGETHER = `(?:,? (?:and|with|plus|have|have got|(?:live|living)(?: here| alone| together)? with) |, ?| (?=(?:(?:my|our|his|her|an?|the|other|\\d+) ){1,3}(?:\\w+ )?${KIN}))`;
 const HOUSEHOLD = new RegExp(`\\b${MEMBER}(?:${TOGETHER}${MEMBER})+`, "gi");
@@ -15,7 +15,7 @@ const SAME_PERSON = [WRITER, /^(?:he|him)$/i, /^(?:she|her)$/i];
 /** The members that such a list names. "Just me, and I" is one person, and so is "of him, and he". */
 const membersOf = (list) => SAME_PERSON.reduce((all, who) => { const first = all.findIndex((one) => who.test(one)); return all.filter((one, i) => i === first || !who.test(one)); }, list.match(new RegExp(MEMBER, "gi")) ?? []);
 /** How many they are together, or NaN. */
-const sum = (members) => members.reduce((all, one) => { const [n] = /\b\d+\b/.exec(one) ?? []; return all + (n ? Number(n) : /couple|twins|parents$/i.test(one) ? 2 : SEVERAL.test(one) ? NaN : 1); }, 0);
+const sum = (members) => members.reduce((all, one) => { const [n] = /\b\d+\b/.exec(one) ?? []; return all + (n ? Number(n) : /couple|twins|twin \w+s$|parents$/i.test(one) ? 2 : SEVERAL.test(one) ? NaN : 1); }, 0);
 
 /** How many people such a list names, or undefined. "My kids and me" can be any number, and "I have two kids" leaves a partner open. */
 export function headcount(list) {
@@ -46,9 +46,9 @@ const joining = (text) => at(text, JOINS).filter(({ hit }) => !/\b(?:not|never|n
   .map((one) => ({ ...one, more: sum(membersOf(one.hit[1])), us: /us/i.test(one.hit[3]) })).filter(({ more }) => more);
 
 /** "Three adults" are all of them, unless some children follow. */
-const NOT_ALL = "(?!(?:,| and| plus| with|) (?:(?:an?|my|our|his|her|the|\\d+) )?(?!pet\\b)(?:\\w+ )?(?:baby|babies|toddler|child|kid|son|daughter|teen|mum|mother|dad|father|nan|gran))";
+const NOT_ALL = "(?!(?:,| and| plus| with|) (?:(?:an?|my|our|his|her|the|\\d+) )?(?!pet\\b)(?:\\w+ )?(?:baby|babies|toddler|child|kid|son|daughter|boy|girl|teen|mum|mother|dad|father|nan|gran))";
 const TOTAL = new RegExp([
-  `\\b(\\d+) of us\\b${NOT_ALL}`, "\\b(\\d+) of them\\b(?= (?:mov|need|com|want|will|are(?! (?:empty|free|spare|unused|not|never|hardly|always|just)\\b)|in)|[.,;:!?]|$)", "\\b(\\d+) people\\b", "\\bpeople(?: \\w+)? ?: (\\d+)\\b", "\\b(?:family|household|party) of (\\d+)\\b", "\\b(\\d+) altogether\\b", `\\b(\\d+) (?:adults|men|women|students|pensioners|grown-ups)\\b${NOT_ALL}`, "= ?(\\d+)\\b(?! ?(?:bed|£))",
+  `\\b(\\d+) of us\\b${NOT_ALL}`, "\\b(\\d+) of them\\b(?= (?:mov|need|com|want|will|are(?! (?:empty|free|spare|unused|not|never|hardly|always|just)\\b)|in)|[.,;:!?]|$)", "\\b(\\d+) people\\b", "\\bpeople(?: \\w+)? ?: (\\d+)\\b", "\\b(?:family|household|party) of (\\d+)\\b", "\\b(\\d+) altogether\\b", `\\b(\\d+) (?:adults|men|women|students|pensioners|grown-ups)\\b${NOT_ALL}`, `\\b(?:we're|we are|help|as|from) (\\d) (?:\\w+ )?(?:sisters|brothers|siblings|friends|cousins|mates)\\b${NOT_ALL}`, "= ?(\\d+)\\b(?! ?(?:bed|£))",
   "\\b(?:we're|we are|makes(?: it)?|there(?:'ll| will) be|we(?:'ll| will| shall) be) (\\d+)(?! (?:\\w+ )?(?:bed|flight|minutes|miles|adults?|parents?|women|men|sisters?|brothers?)\\b)",
 ].join("|"), "gi");
 const at = (text, pattern) => [...text.matchAll(pattern)].map((hit) => ({ hit, start: hit.index, end: hit.index + hit[0].length }));
@@ -64,8 +64,8 @@ export function householdIn(text) {
   // "My boyfriend and I broke up."
   const parted = /\b(?:broke|broken|split|splitting|breaking) up\b|\b(?:separated|separating|divorc\w+)\b|\bmoved out\b/i;
   const lists = at(text, HOUSEHOLD).map((one) => ({ ...one, people: headcount(one.hit[0]) })).filter(({ people, start }) => people && !/\b(?:late|ex) $/i.test(text.slice(0, start)) && !/\blate (?:husband|wife|partner)\b/i.test(text.slice(start, start + 24)) && !(parted.test(text) && SPOUSE.test(text.slice(start, start + 60))));
-  // "4 kids, 2 adults" are six.
-  const totals = at(text, TOTAL).map((one) => ({ ...one, people: Number(one.hit.slice(1).find(Boolean)) })).filter((one) => !lists.some(({ start, end, people }) => start < one.start && end >= one.end && people > one.people));
+  // "4 kids, 2 adults" are six, and so are "2 adults and 4 boys".
+  const totals = at(text, TOTAL).map((one) => ({ ...one, people: Number(one.hit.slice(1).find(Boolean)) })).filter((one) => !lists.some(({ start, end, people }) => start <= one.start && end >= one.end && people > one.people));
   const count = totals.at(-1);
   const others = at(text, WITH).map((one) => ({ ...one, people: withThem(text, one) })).filter(({ people }) => people);
   const names = at(text, /\b(?:we're|we are) (?!in\b)\p{Lu}\p{Ll}+ and \p{Lu}\p{Ll}+/gu).map((one) => ({ ...one, people: 2 }));

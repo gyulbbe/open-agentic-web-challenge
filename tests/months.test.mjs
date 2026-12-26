@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dayBefore, fromOrUntil, monthDay } from "../src/lib/months.js";
+import { dayBefore, fromOrUntil, monthDay, namesOneMonth } from "../src/lib/months.js";
 
 test("the month from which somebody can move", () => {
   for (const [text, day] of [
@@ -31,4 +31,9 @@ test("a day is the first or the last one when the words say one of them", () => 
   for (const text of ["ab März", "dopiero od marca", "à partir de mars", "from April", "nicht vor April", "not before April"]) assert.equal(fromOrUntil(text), "from", text);
   for (const text of ["bis Ende Mai", "do końca maja", "hasta mayo", "until May", "avant septembre"]) assert.equal(fromOrUntil(text), "until", text);
   for (const text of ["März", "from April until May", "od marca do maja", ""]) assert.equal(fromOrUntil(text), "", text);
+});
+
+test("whether a text names one month only", () => {
+  for (const text of ["Deri në fund të shkurtit", "ab März", "from 1 April", "в марте"]) assert.equal(namesOneMonth(text), true, text);
+  for (const text of ["from April until May", "od marca do maja", "some day", ""]) assert.equal(namesOneMonth(text), false, text);
 });

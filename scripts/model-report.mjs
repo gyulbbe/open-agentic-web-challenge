@@ -5,7 +5,7 @@
 //   npm run report -- --part world …                forty questions in nineteen languages
 //   npm run report -- --share 1/3 …                 the first third of every part
 //   npm run report -- --tasks messages.json …       messages of somebody else's, in place of ours. The
-//                                                   format is that of docs/evidence/fresh-messages.json
+//                                                   format is that of docs/evidence/unseen/round-1.json
 //   npm run report -- --stand-in 12                 a script with the habits of a large model,
 //                                                   which thinks for 12 seconds before each answer
 //   npm run report -- --browser firefox             or webkit, the engine of Safari. Playwright brings
