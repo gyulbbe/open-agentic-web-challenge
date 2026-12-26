@@ -8,7 +8,7 @@ const SUBJECT = "(?:i|we|you|he|she|it|they|this|that|these|those|there|the|a|an
 /** "Does Priya know about the stairs": what somebody else does is nothing that people tell without a name in front. */
 const OF_SOMEBODY = "(?:does|did) [a-z]+ (?:know|have|want|need|get|pay|like|mind|agree|live|see|say|still|really|ever)";
 /** Small words with which people begin. */
-const LEAD = "(?:(?:so|and|but|or|ok|okay|right|well|now|then|sorry|hi|hiya|hello|hey|please|also|anyway|actually|just|oh|honestly|love|mate|dear|excuse me|quick question|one question|dev here|go on)\\W+){0,4}";
+const LEAD = "(?:(?:so|and|but|or|ok|okay|right|well|now|then|sorry|hi|hiya|hello|hey|please|also|anyway|actually|just|oh|honestly|love|mate|dear|excuse me|(?:quick|one|silly|serious) question|out of interest|by law|in law|legally|dev here|go on)\\W+){0,4}";
 const ASKS = "(?:how(?! (?:lovely|nice|kind|sweet|annoying|wonderful|exciting|great|good|cool|clever|sad|funny|awful|thoughtful|weird)\\b(?! " + AUXILIARY + "\\b))|what(?! (?:i|we|matters|a|an)\\b)|whats|hows|why|whos?(?!\\]| ?:)|whose|which|(?:when|where)(?! (?:i|we|he|she|they|it|you)\\b)(?=(?:'s| [a-z]*? ?" + AUXILIARY + ")\\b)|wheres)";
 /** How a sentence begins that asks something, and how a part behind a comma does. There "who" and "which" may tell more about somebody. */
 const [SENTENCE, PART] = [
@@ -68,7 +68,7 @@ const GIVES = /\b(?:i|we|me and [^,.?]{1,30})\b.{0,50}\b(?:tak(?:e|en)|took|acce
 /** What they hope for. */
 const GAINS = /\b(?:help|open|opens|opened|change|difference|more|better|odds|chances?|anywhere|luck|improve|increase|candidates?|possibilit(?:y|ies)|suit|(?:come|turn|show) up|get (?:me|us)|easier|sooner|quicker|faster|match(?:es)?|options|choice|any good|worth (?:it|my while)|rings?)\b/i;
 /** "What if I say no?" is about a yes, and not about a wish. Knees can say no too. */
-const A_YES = /\b(?:i|we|you|he|she|they|people|(?:some|any|every)(?:one|body)|landlords?|councils?|households?|famil(?:y|ies)|tenants?|person|one|to) (?:\w+ )?(?:say|says|said|saying) (?:yes|no)\b|\b(?:press|sign|refuse|decline|pull out|back out|change my mind|cancel)/i;
+const A_YES = /\b(?:i|we|you|he|she|they|people|(?:some|any|every)(?:one|body)|landlords?|councils?|households?|famil(?:y|ies)|tenants?|person|one|to) (?:\w+ )?(?:say|says|said|saying) (?:yes|no)\b(?! to (?:one|two|three|another|more|fewer|less|an? (?:extra|higher|smaller|bigger|later|earlier))\b)|\b(?:press|sign|refuse|decline|pull out|back out|change my mind|cancel)/i;
 /** "What could I give up?", "Am I too fussy?" */
 const WHAT_TO_GIVE = new RegExp([
   "\\bwhat (?:would|could|can|might|should|do) (?:i|we) (?:(?:have|need) to )?(?:give up|give way on|bend on|budge on|drop|compromise on|do without|let go|offer|relax|change to)\\b",

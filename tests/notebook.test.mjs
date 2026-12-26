@@ -636,6 +636,33 @@ test("the page's line hears a question without a question mark, and a fact in on
   for (const [text, fields] of [["Can you change my rent to £500?", "home_rent"], ["could you put us down for three bedrooms", "want_beds"], ["What about the Hill? Put it in as well.", "want_areas"]]) assert.match(await line(text), new RegExp(`call website_save_card with ${fields}`), text);
 });
 
+test("the page's line sends a question that the page can answer to the table, before the law and the topics", async () => {
+  const known = /^The page has an answer to this: call website_read_table\. Then repeat all its sentences\.$/;
+  for (const [moment, message] of [
+    ["card", "how long does that take, my bus is coming"], ["card", "Am I committing to anything if I say yes here?"], ["card", "Why does it say Maya? I'm called Dennis"],
+    ["ring", "Do we all have to move on the same day?"], ["lists", "Do these lists include people's names and phone numbers?"], ["no", "why ask the landlord and not the person living there"],
+  ]) assert.match(await (await upTo[moment]()).stepForAgents(message), known, message);
+  const notebook = await upTo.card();
+  assert.match(await notebook.stepForAgents("How long can my landlord take to say no?"), /call website_look_up_rights with about "time"/, "the law has a time limit of its own");
+  assert.match(await notebook.stepForAgents("Yes, go ahead."), /^The visitor says yes to the last question: call door_knocker/);
+});
+
+test("the table hands a model the page's own answer beside the facts", async () => {
+  /** What website_read_table returns for a message, with its English when a model has translated it. */
+  const read = async (notebook, message, english = "") => { notebook.hear(message); await notebook.stepForAgents(message, async () => english); return use(notebook, "read_table"); };
+  const notebook = await upTo.card();
+  const { known, visitor, answer } = await read(notebook, "how long does that take, my bus is coming");
+  assert.match(known, /^A few seconds/);
+  assert.equal(visitor.home, "HR-12", "the facts are there as before");
+  assert.match(answer, /^If "known" answers what the visitor asked, say just that\. If it does not, answer from the other facts, in one to three short sentences\. Then end with this: .*Shall I knock on the four doors and ask for their lists\?$/);
+  const german = await read(await upTo.card(), "Wie lange dauert das denn? Mein Bus kommt gleich.", "How long does that take? My bus is coming.");
+  assert.equal(german.known, known, "code reads the English of it");
+  assert.match(german.answer, /^Write German only\. If "known" answers/);
+  const other = await read(await upTo.card(), "Is there a dentist in Saltmere?");
+  assert.equal("known" in other, false, "nothing is known about that");
+  assert.match(other.answer, /^Answer the visitor's question from these facts, in one to three short sentences\. Then end with this: /);
+});
+
 test("a question in another language goes through English, where code can point", async () => {
   /** The page's line for a message, when the visitor's model says that this is what it means in English. */
   const line = async (message, english, notebook) => {

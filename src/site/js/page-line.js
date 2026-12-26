@@ -17,6 +17,7 @@ import { ANY } from "./filing.js";
 import { lawTopic } from "./law.js";
 import { putsRight, readPlainly } from "./plain-reader.js";
 import { onlyPlaces, placesIn } from "./second-opinion.js";
+import { aboutTheStep, CLEARS, isAtOnce, isSmallTalk } from "./small-talk.js";
 import { asksAfterwards, asksTheTable, asksWhatGoes } from "./table-talk.js";
 
 const SAVE = "call website_save_card with";
@@ -93,6 +94,10 @@ export function pageLine(message, { do: now, say, field, call, papers, to = "" }
   const after = to && !papers && isEnglish && !told.length && !homesIn(message).length ? asksAfterwards(said, to) : "";
   if (after === "ring" && now === "done" && asks) return `The visitor asks about the ring that they have handed in: ${TABLE}. ${then}`;
   if (now === "hand_in" && isEnglish && asks && !told.length && asksWhatGoes(said, to)) return `The visitor asks what goes to their landlord: ${TABLE}. ${then}`;
+  // Some questions have an answer of their own, and one of their words would lead to the law or to a topic: "How long does that take?"
+  const besides = isEnglish && !told.length && facts.length < 3 && !homesIn(said).length;
+  const known = `The page has an answer to this: ${TABLE}. ${then}`;
+  if (besides && (aboutTheStep(said, say, cardIsOpen) || isAtOnce(said) || CLEARS.test(said))) return known;
   // Three facts or more: somebody describes a home, whatever they ask besides.
   const law = after === "silence" ? "time" : facts.length < 3 && (lawTopic(said) || (to && isEnglish && asks && REFUSES.test(said) ? "permission" : ""));
   if (law) return `The visitor asks about the law: call website_look_up_rights with about "${law}", and with the country they name, or else England. ${then}`;
@@ -117,6 +122,7 @@ export function pageLine(message, { do: now, say, field, call, papers, to = "" }
   const answer = facts.length ? "" : plainAnswer(message) || plainAnswer(said) || (agreed ? "yes" : "");
   if (answer === "next" || (isEnglish && !told.length && asksWhatNext(said))) return `The visitor asks what comes next: ${TABLE}. ${then}`;
   if (call && answer && !(foreign && saysMore(message))) return `The visitor says ${answer} to the last question: call ${answer === "yes" ? step : "website_read_table."} ${then}`;
+  if (besides && asks && !facts.length && isSmallTalk(said)) return known;
   if (cardIsOpen && said.length > 60 && !onlyAsks && (foreign || !asks || told.length)) return story;
   if (asks && !told.length && isEnglish && !homesIn(message).length && asksTheTable(said)) return `The visitor asks about the homes, the rings, the answers or their card here: ${TABLE}. ${then}`;
   if (asks && RENT.test(said)) return `The visitor asks about a rent: ${TABLE}. ${then}`;

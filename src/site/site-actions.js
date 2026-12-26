@@ -162,8 +162,7 @@ export function actionsFor(notebook, laws) {
         const short = await notebook.shortAnswer();
         if (short) return { ok: true, say: short };
         const offer = await notebook.offer();
-        return {
-          ok: true,
+        const facts = {
           visitor: { home: notebook.card.id, ...notebook.cardWords() },
           homes: homes.map((id) => String(id).trim().toUpperCase()).filter(isHomeNumber).map((id) => notebook.describeHome(id) || { home: id, is: "not on any list that came in" }),
           lists: doors(),
@@ -171,9 +170,11 @@ export function actionsFor(notebook, laws) {
           ...(notebook.answers.length ? lastQuestion() : {}),
           ...(notebook.receipt ? await handedIn() : notebook.papers?.sealed && notebook.landlord ? toHandIn() : {}),
           answers: answers(),
-          // Nothing comes after the last sentence, because a small model repeats that too.
-          answer: `${notebook.foreign && `Write ${notebook.foreign} only. `}Answer the visitor's question from these facts, in one to three short sentences.${offer && ` Then end with this: ${offer}`}`,
         };
+        const known = await notebook.ownAnswer(facts);
+        const answer = known ? 'If "known" answers what the visitor asked, say just that. If it does not, answer from the other facts' : "Answer the visitor's question from these facts";
+        // Nothing comes after the last sentence, because a small model repeats that too.
+        return { ok: true, ...facts, ...(known && { known }), answer: `${notebook.foreign && `Write ${notebook.foreign} only. `}${answer}, in one to three short sentences.${offer && ` Then end with this: ${offer}`}` };
       },
     },
     {

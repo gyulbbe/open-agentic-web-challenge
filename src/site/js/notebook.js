@@ -18,6 +18,7 @@ import { pageLine, saysItself, stepWords } from "./page-line.js";
 import { livesIn, namesOwnHome, readPlainly } from "./plain-reader.js";
 import { readBetter, readValue, wordsFor } from "./second-opinion.js";
 import { doorsToChoose } from "./small-talk.js";
+import { ownAnswer } from "./table-talk.js";
 
 /** The runtime lets one message reach this many other sites. */
 const DOORS_AT_ONCE = 4;
@@ -830,6 +831,13 @@ export class Notebook extends EventTarget {
     const again = this.invited && ASKS.test(this.said.at(-1) ?? "");
     this.invited = true;
     return again ? "" : short;
+  }
+
+  /** What the page itself would say to the last message, or "". A model may use it, or word its own answer from the `facts`. */
+  async ownAnswer(facts) {
+    const { do: offered, say } = await this.next();
+    const message = this.foreign ? this.english : this.said.at(-1) ?? "";
+    return message && ownAnswer(message, facts, say, offered === "card");
   }
 
   /** The offer to ask landlords for their lists. */

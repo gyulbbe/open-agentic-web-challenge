@@ -17,7 +17,7 @@ import { asksSomething, asksWhatIf, asksWhatNext, onlyAsked, onlyTheMark, ORDERS
 import { ANY } from "./filing.js";
 import { lawTopic } from "./law.js";
 import { asArguments, asWholeNote, livesIn, onlyAnAmount, readPlainly } from "./plain-reader.js";
-import { aboutTheStep, AT_ONCE, CHANCES, CLEARS, OFFERED, SMALL_TALK } from "./small-talk.js";
+import { aboutTheStep, AT_ONCE, CHANCES, CLEARS, isAtOnce, OFFERED, SMALL_TALK } from "./small-talk.js";
 import { asksWhatGoes, meantHome, tableTalk } from "./table-talk.js";
 
 const role = (opening, answer) => ({ knows: (instructions) => instructions.trimStart().startsWith(opening), answer });
@@ -26,7 +26,6 @@ const CODE = /\b[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}\b/;
 const OWN = /\b(?:my|our|(?:i|we)(?:'m|'re|'ve| am| are| have| live| rent| pay| need| want| (?:go|pay) up to))\b/i;
 /** With one of these a country is about its law, and not about its weather. */
 const LAWFUL = /\b(?:laws?|legal|illegal|allowed|rights?|rules?|swap\w*|exchang\w*|tenan\w+|landlords?|rings?|can (?:i|we)|may (?:i|we)|possible|work)\b|^\W*(?:and|what about|how about)\b/i;
-const isAtOnce = (request) => AT_ONCE.some(([one]) => one.test(inOurWords(request)));
 const SHOW_ME = /^\W*(?:(?:ok|okay|just|please|can you|could you|then|now|and)\W+)*(?:show|list|give|find) (?:me |us )?(?:all |only |just )?(?:the|any|some|every|all|which|what|homes|flats)\b/i;
 /** "Don't read the notes" and "nobody should knock" start nothing. */
 const NEGATIVE = /\b(?:\w+n['’]t|(?:do|ca|wo|did|should|must)nt|not|never|no|nobody|without)\b/i;

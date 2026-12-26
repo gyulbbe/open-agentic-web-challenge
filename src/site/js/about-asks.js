@@ -97,6 +97,7 @@ const ASKS = [
   ["rivals", any(
     /^(?=.*\?).*\b(?:two|2|both|several|three|many) (?:tenants?|people|persons|households?|families|of us)\b.*\b(?:one|1|same|single) (?:home|flat|house|place)\b/,
     /^(?=.*(?:\?|\b(?:what|if|how)\b)).*\b(?:wants?|likes?|needs?|takes?|gets?|picks?|two|both|several)\b.*\bsame (?:home|flat|house|place|one)\b|\b(?:both|two of us|somebody else|someone else)\b.*\b(?:claims?|want|choose|pick|like|apply for|go for) (?:it|the (?:same )?(?:home|flat|house))\b/,
+    /\b(?:another|other|more than one|(?:some|any)(?:body|one) else)\b.*\bsame (?:home|flat|house|place|one)\b/,
     /\b(?:somebody|someone|anybody|anyone) else\b.*\b(?:first|before (?:me|us))\b|\bfirst come\b|\bcompet(?:e|es|ing|ition)\b/,
   )],
   ["search", any(
@@ -137,6 +138,9 @@ const ASKS = [
     /^(?!.*\b(?:many|all|every|out|after|before|once|if|why|should|i|we|read in)\b).*\b(?:who|which|what|how|did|do|does)\b.*\bread(?:s|ing)?\b.*\b(?:notes?|cards?|adverts?|(?:notice)?board)\b/,
     /\bhow (?:long|fast|quick(?:ly)?|slow(?:ly)?)\b.*\b(?:models?|ai|agents?|demo|story)\b/,
     /\b(?:is|are) (?:this|it|that|you|there)\b.*\b(?:ai|bot|robot|chatbot|human|machine|person)\b|\bam i (?:talking|speaking|writing|chatting) (?:to|with)\b|\b(?:human|person|people|machine|computer|robot|bot|ai)\b,? or (?:is it |just )?(?:an? )?(?:real )?(?:human|person|people|machine|computer|robot|bot|ai)\b|\b(?:typing|writing) this\b.*\?|\bcanned\b|\bpre-?written\b/,
+    // "Is this you typing or some bloke in an office?", "Who writes these replies, a person at the council or a computer?"
+    /\bis (?:this|it|that) (?:you|an?|some|somebody|someone|really)\b.*\b(?:typing|writing|answering|replying)\b|\b(?:human|person|people|somebody|someone|man|woman|bloke|machine|computer|robot|bot|ai|script)\b(?: \w+){0,4},? or (?:(?:is it|just|some|an?|real) )*(?:human|person|people|machine|computer|robot|bot|ai|script)\b/,
+    /\bwho(?: \w+)? (?:writes|wrote|types|typed|answers|is (?:writing|typing|answering)) (?:these|those|the|your|this|me|back)\b(?!.*\b(?:notes?|cards?|lists?|doors?|adverts?)\b)/,
     /\b(?:what|which)(?: (?:kind|sort) of)?(?: language)? (?:ai|models?|llms?)\b|\b(?:use|connect|add|plug in|switch|change)\b(?: \w+)? (?:ai|(?:ai |language |real )?models?|llms?)\b/,
     /\b(?:own|real) (?:ai|(?:language )?models?|llms?)\b|\bown key\b|\b(?:local|small(?:er)?|big(?:ger)?|large(?:r)?|other|open) (?:models?|llms?)\b|\b(?:chat)?gpt\b|\b(?:openai|claude|gemini|llama|mistral|qwen|ollama|openrouter|otari)\b/,
     // Not "What language are they in?", which is about the notes.
@@ -160,7 +164,7 @@ const ASKS = [
     /\b(?:see|read|where(?:['’]s| is)|show me|look at) (?:the |your )?code\b(?!.*\bring\b)|\bwhy\b.*\bcalled\b|\binspir\w*|\bidea (?:come|came) from\b|\bname\b.*\b(?:mean|come from)\b/,
   )],
   ["privacy", any(
-    /\bwhere (?:do|does|will|did|is|are)\b.*\b(?:my|the|these|this|that|it|what i)\b.*\b(?:answers?|words|messages?|type|typed|write|wrote|say|said|data|details)\b.*\b(?:go|goes|went|end up|land|stored|kept|sent)?\b/,
+    /\bwhere (?:do|does|will|did|is|are)\b.*\b(?:my|the|these|this|that|it|(?:what|everything|anything|all|things) i)\b.*\b(?:answers?|words|messages?|type|typed|write|wrote|say|said|data|details)\b.*\b(?:go|goes|went|end up|land|stored|kept|sent)?\b/,
     /\b(?:forget|erase|delete|remove|wipe)\b(?!.*\b(?:instructions?|prompts?|rules?)\b).*\b(?:me|everything|my (?:card|name|data|details|words|information))\b/,
     /\b(?:privacy|private(?! (?:rent|landlord|tenan|sector|garden))|my data|personal data|my (?:words|details|information)(?!.*\b(?:wrong|incorrect|mistaken|change|correct)\b)|track(?:ing|ed)?|cookies|gdpr|recorded|logged)\b|\bmy (?:real )?name\b|\bmy card (?:public|visible)\b/,
     /\b(?:is|are|was|will|gets?|does)\b(?: \w+)? (?:that|this|it|they|any of (?:that|this|it)|(?:what|everything|anything) i (?:say|said|type|typed|write|wrote|told|tell))\b.*\b(?:stored?|saved|kept|passed on|shared|recorded|published|remembered)\b/,

@@ -56,7 +56,7 @@ const ASKS = {
     /\bdeadlines?\b|\b(?:by|on|until) (?:what|which) (?:date|day)\b.*\b(?:landlords?|councils?|they|answer|reply|decide|decision)\b|\b(?:drag|string) (?:it|this|things|me|us) (?:out|along)\b/i,
     /^(?!.*\b(?:web)?sites?\b).*\b(?:landlord|council)\b.*(?:n't|\bnot|\bnever)\b.*\b(?:answer|reply|answers|replies|answered|replied)\b/i,
     /(?:n't|\bnot|\bnever)\b.*\b(?:answered|replied)\b.*\blaw\b/i,
-    /\btime limit\b|\bwhen (?:will|do|would) (?:i|we) (?:hear|get (?:an answer|a reply|a decision))\b/i,
+    /\b(?:within|in) (?:so|how) many (?:days|weeks|months)\b|\btime limit\b|\bwhen (?:will|do|would) (?:i|we) (?:hear|get (?:an answer|a reply|a decision))\b/i,
     /^(?!.*\b(?:find|search|read(?:ing)?|models?|ai|agents?|demo|story)\b).*\bhow long\b.*\btakes?\b/i,
   ],
   permission: [

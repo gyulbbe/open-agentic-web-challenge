@@ -1,11 +1,13 @@
-// What the demo voice says about the table. A model reads the facts in the result of
+// What the page itself can say about the table. A model reads the facts in the result of
 // website_read_table and words its own answer. A script cannot, so these few patterns pick
-// the fact that a plain English question is about.
+// the fact that a plain English question is about. A model gets that answer too, and uses it
+// when it fits.
 
 import { dayWords, spanWords, toDate } from "../lib/dates.js";
 import { joined } from "../lib/numbers.js";
 import { inOurWords } from "../lib/spelling.js";
 import { NO_NUMBER } from "../lib/swap-card.js";
+import { aboutTheStep, AT_ONCE, SMALL_TALK } from "./small-talk.js";
 import { VISITORS } from "./visitors.js";
 
 const homeLine = ({ home, landlord, is, wants, note_state: note }) => `- **${home}**${landlord ? ` (${landlord})` : ""}: ${is}${wants ? `. Looking for: ${wants}` : ""}${note ? `. The note was ${note}` : ""}.`;
@@ -163,6 +165,9 @@ const theirLandlords = ({ handed_in: one, best_rings: [best] = [] }, request) =>
 /** Where somebody finds one home that they ask for. */
 const singleHomes = ({ lists }) => `I look for rings, not for single homes, because a home here is only free when its household gets another one. Each website can search its own list: ${links(lists)}.`;
 
+/** Marks an answer by one word of the question, such as "note" or "landlord". It is better than none for the demo voice, and a model finds a closer one in the facts. */
+const LOOSE = true;
+
 /** Each question with the answer that the table's facts give, or "" when they give none. */
 const TALK = [
   [RENT_THEN, ({ visitor: { is }, best_rings: [best] = [] }) => {
@@ -219,7 +224,7 @@ const TALK = [
   [new RegExp(`\\bwhen\\b.*\\b(?:move|moving|start|happen|keys?|sleep\\w*|liv(?:e|ing) (?:in|there)|be (?:in|there|settled))\\b|\\b(?:what|which) (?:date|day|month)s?\\b|\\bhow soon\\b|${MONTH.source}`, "i"), ({ best_rings: [best] = [] }) => (best ? `You would move ${dates(best.dates)}, if ${best.said ? "" : "everybody says yes and "}every landlord agrees in writing. Those are the days that suit all ${best.homes} households in the ring.` : "There is no ring yet, so there is no date. The days that suit every household in a ring come from their cards.")],
   [OTHERS, theirLandlords],
   [DONE, ({ handed_in: one }) => one?.next ?? ""],
-  [/\bnotes?\b|\badverts?\b|\b(?:notice)?board\b|\bwho wrote\b|\bread(?:ing)? (?:them|these|those)\b|\bin english\b|\b(?:what|which) languages?\b/i, ({ lists }) => { const board = lists.find(({ landlord }) => /Canal Quarter/.test(landlord)); return `People pinned up notes in their own words, in 15 languages, on [the board of ${board.landlord}](${board.link}). Only those that could close a ring for you are read, if they say the right thing. Every note that has been read stands under “Notes and rings”, with the words that count marked.`; }],
+  [/\bnotes?\b|\badverts?\b|\b(?:notice)?board\b|\bwho wrote\b|\bread(?:ing)? (?:them|these|those)\b|\bin english\b|\b(?:what|which) languages?\b/i, ({ lists }) => { const board = lists.find(({ landlord }) => /Canal Quarter/.test(landlord)); return `People pinned up notes in their own words, in 15 languages, on [the board of ${board.landlord}](${board.link}). Only those that could close a ring for you are read, if they say the right thing. Every note that has been read stands under “Notes and rings”, with the words that count marked.`; }, LOOSE],
   [/\bcheck\w*\b.*\bsignatures?\b|\bsignatures?\b.*\bcheck/i, ({ handed_in: to }) => (to ? `Yes. ${to.to} checked every signature again, in its own window, before it gave you the reference ${to.reference}.` : "This page checks every signature as soon as it is there. Your landlord checks them all again when you hand the ring in.")],
   // "How many of the 154 are in Canalside?" and "What is the most expensive one?" are for the search of each website.
   [/\bhow many\b.*\b(?:homes|flats|houses|of (?:the|them|those|these))\b.*\b(?:in|near|with|without|under|below|over|have|has)\b(?!.*\b(?:rings?|lists?|town|all|total)\b)|\b(?:most|least) expensive\b|\b(?:cheapest|dearest|priciest|biggest|largest|smallest|nicest) (?:one|home|flat|house|place)\b/i, singleHomes],
@@ -232,7 +237,7 @@ const TALK = [
     if (!best.length) return noRing(facts);
     if (best[0].said) return `This is the ring to which everybody has said yes:\n${ringLines(best)}`;
     return `${count === 1 ? "One ring is" : `${count} rings are`} possible. ${best.length > 1 ? "These suit you best" : "It goes like this"}:\n${ringLines(best)}`;
-  }],
+  }, LOOSE],
   // "Why did he say no?"
   [/\bwhy\b.*\b(?:say|said|answer(?:ed)?|refused?|drop(?:ped)?|out|br[eo]a?ke?n?|fail(?:ed)?|f[ae]ll(?:en)? apart)\b|\bwhat(?:['’]s| is| has| went| happened| did| broke)?\b.*\b(?:wrong|happened|broke)\b/i, (facts, request) => theirNames(facts).filter(({ said }) => said === "no" || (/^no\b/.test(said) && /\b(?:why|wrong|broke)\b/i.test(request))).map(itsWords).join(" ")],
   [/\bwhy\b.*(?:n't|\b(?:no|not|none|nothing|nobody))\b|\b(?:not (?:a single )?one|none|nobody|nothing)\b.*\b(?:fits?|match(?:es)?|suits?|works?|good|for (?:me|us|her))\b/i, whyNone],
@@ -240,7 +245,7 @@ const TALK = [
   // The rent of "that home" is on its card. Without a ring there is no such home.
   [/\b(?:how much|what)\b.*\b(?:rent|pay)\b/i, ({ best_rings: best = [] }) => (best.length ? "" : "That depends on the ring. When one closes for you, I can tell you the rent of the home that you would get.")],
   [/\bhand(?:ing)?\b.*\bin\b|\bsubmit\b/i, () => "The ring goes to your own landlord's website once everybody has said yes. Their assistant opens their own window, and there you check the ring and type your name and your tenancy number. What you type there goes to them and never reaches me."],
-  [/\b(?:the|this|that|my|our|your|an?) (?:\w+ )?ring\b(?! road)/i, ringLine],
+  [/\b(?:the|this|that|my|our|your|an?) (?:\w+ )?ring\b(?! road)/i, ringLine, LOOSE],
   [/\bwhat (?:just |has )?happened\b/i, ({ best_rings: [best] = [] }) => (best?.said ? `Everybody has said yes to this ring:\n${ringLines([best])}` : "")],
   [/^(?!.*\b(?:my|our) (?:\w+ )?(?:homes?|flats?|houses?)\b|.*\bwhat if\b|.*\bhouse rules\b).*(?:\b(?:any|which|what|find|show|list|are there|do you have|see)\b.*\b(?:homes?|flats?|houses?|bed(?:room)?s?)\b|\b(?:is|are) there\b.*\b(?:one|any(?:thing)?|something|some)\b.*\b(?:with|without|in|near|under|below|on)\b|\b(?:do you have|have you got|got)\b.*\b(?:any(?:thing)?|something|one)\b.*\b(?:with|without|in|near|under|below|on)\b)/i, singleHomes],
   // "Day shifts?" repeats a word of an answer.
@@ -249,7 +254,7 @@ const TALK = [
     const named = landlordsIn(request, lists);
     if (!named.length && !/\b(?:landlords?|desks?|doors?|websites|council|co-?op|trust|union|noticeboard|rules|ring road|who are they|which list|the lists)\b/i.test(request)) return "";
     return `Each door on the ring road has a website of its own, with its list, its house rules and an assistant that answers:\n${doorLines(named.length ? named : lists)}`;
-  }],
+  }, LOOSE],
 ];
 
 function links(lists) {
@@ -262,8 +267,9 @@ function links(lists) {
  * @param {string} request the visitor's question
  * @param {object} facts the result of website_read_table
  * @param {[RegExp, string][]} always answers that need no facts. They go before the table's own.
+ * @param {boolean} closeOnly whether to leave out the loose ones
  */
-export function tableTalk(request, facts, always = []) {
+export function tableTalk(request, facts, always = [], closeOnly = false) {
   if (facts.homes.length) {
     const moves = MOVES.test(request) && theirMoves(facts, request);
     if (moves) return moves;
@@ -273,9 +279,21 @@ export function tableTalk(request, facts, always = []) {
   const said = inOurWords(request);
   const ready = always.find(([asks]) => asks.test(request) || asks.test(said));
   if (ready) return ready[1];
-  for (const [asks, answer] of TALK) {
-    const found = (asks.test(request) || asks.test(said)) && answer(facts, request);
+  for (const [asks, answer, isLoose] of TALK) {
+    const found = !(isLoose && closeOnly) && (asks.test(request) || asks.test(said)) && answer(facts, request);
     if (found) return found;
   }
   return "";
+}
+
+/**
+ * What the page would say to a question by itself, or "".
+ *
+ * @param {string} request the question, in English
+ * @param {object} facts the result of website_read_table
+ * @param {string} offer the page's next question
+ * @param {boolean} isCard whether that one is about the card
+ */
+export function ownAnswer(request, facts, offer, isCard) {
+  return aboutTheStep(request, offer, isCard) || (facts.homes.length ? AT_ONCE.find(([asks]) => asks.test(inOurWords(request)))?.[1] : tableTalk(request, facts, [...AT_ONCE, ...SMALL_TALK], true)) || "";
 }

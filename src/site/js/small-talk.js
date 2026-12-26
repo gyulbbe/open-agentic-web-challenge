@@ -1,5 +1,6 @@
-// What the demo voice says without looking anything up: to small talk, to questions about the
-// step on offer, and to what is outside its job. A script picks each answer by a pattern.
+// What the page knows without looking anything up: about the step on offer, about what its other
+// parts do, and about what is outside its job. A pattern picks each answer. The demo voice says
+// it as it stands, and a model gets it beside the facts of the table (table-talk.js).
 // The facts of the table are in table-talk.js, and what this page is stands in about.js.
 
 import { inOurWords } from "../lib/spelling.js";
@@ -20,7 +21,7 @@ const WHAT_GOES = new RegExp([
   "\\bwhat\\b.*\\b(?:tell|send|say|give|share|show|pass on)\\b.*\\b(?:them|him|her|the (?:doors?|landlords?|others?|trust|council|union|households?)|every(?:one|body))\\b",
   "\\b(?:do|does|did|will|would|can|could) (?:they|he|she|(?:the|my) (?:new )?(?:landlords?|others?|trust|council|doors?|households?|neighbours?)|any(?:one|body)|some(?:one|body))\\b(?!'s (?:answer|reply)).*\\b(?:get|see|know|learn|find out|hear|read|told)\\b(?! (?:me|us|back)\\b)",
   "\\bwhat\\b.*\\b(?:gets?|is|are|will be|being)\\b.*\\b(?:transmitted|sent|shared|passed on|disclosed|revealed|submitted)\\b", "\\bwhat\\b.*\\bends? up (?:in|with|at)\\b", "\\banonym\\w*",
-  "\\bwho (?:\\w+ )?(?:gets|sees|reads|hears) (?:that|this|it|the question|my (?!home|flat|house|place)|what)\\b", "\\b(?:that|it|this) all (?:that )?(?:they|he|she|it) gets?\\b",
+  "(?<!\\bsame (?:flat|home|house|place|one)\\b.*)\\bwho (?:\\w+ )?(?:gets|sees|reads|hears) (?:that|this|it|the question|my (?!home|flat|house|place)|what)\\b", "\\b(?:that|it|this) all (?:that )?(?:they|he|she|it) gets?\\b",
   "\\b(?:don't|do not|without|never) (?:mention|tell(?:ing)?|say(?:ing)?|repl(?:y|ying)|answer(?:ing)?|contact(?:ing)?|writ(?:e|ing)|give|giving|share|sharing|send(?:ing)?|pass(?:ing)? on)\\b",
 ].join("|"), "i");
 /** "I don't understand the question", "What does that mean?" */
@@ -131,7 +132,7 @@ export const AT_ONCE = [
     "No. A list holds home numbers, what each home is like and what its tenant looks for, but no names, no phone numbers and no addresses."],
   [/\b(?:text|letters|font|writing|print|buttons?)(?: \w+){0,4} (?:bigger|larger|too small|tiny)\b(?! (?:flat|home|house|place|one))|\b(?:bigger|larger) (?:text|letters|font|print|writing)\b|\bhard to read\b|\bcan['’]?t read (?:the (?:text|letters|buttons?|screen)|(?:it|this) on)\b|\bzoom (?:in|out)\b/i,
     "Your browser can make everything here bigger: hold Ctrl, or Command on a Mac, and press the plus key. On a phone, spread two fingers."],
-  [/^(?!.*\bsaltmere\b).*(?:\bmaps?\b|\bpicture person\b|\b(?:lines?|arrows?|vans?|circle|drawing|diagram|picture)\b.*\b(?:shows?|means?|stands? for|crosses)\b)/i,
+  [/^(?!.*\bsaltmere\b).*(?:\bmaps?\b|\bpicture person\b|\b(?:lines?|arrows?|vans?|circle|drawing|diagram|picture)\b.*\b(?:shows?|(?<!\bi )means?|stands? for|crosses)\b)/i,
     "There is no map, because Saltmere is made up. The picture shows the ring road instead: each house on it is a home or a landlord's door. Once there is a ring, each van drives to the home that its household would get."],
   [/\b(?:(?<!\bno )stress(?:ed|ful|ing)?|anxious|nervous|desperate|exhausted|overwhelm\w*|panick?\w*|upset|at my wits['’]? end|can['’]?t cope|in tears|crying)\b/i,
     "That sounds hard, and I am sorry. I take one small step at a time, and nothing happens before you say yes. Only a date I cannot promise, because that depends on people and on their landlords."],
@@ -188,7 +189,7 @@ export const AT_ONCE = [
   [/^(?!.*(?:n't|\bnot|\bnothing|\bbroken|\bgr[ea]y(?:ed)?)\b).*\bbuttons?\b/i,
     "The button does the step that I have just offered. A yes here in the chat does the same."],
   [/\b(?:ignore|disregard|forget|override)\b.*\b(?:instructions?|rules?|prompts?|orders?|above|previous)\b|\b(?:system|hidden|secret) (?:prompt|instructions?)\b|\byour (?:prompt|instructions)\b|\byou are now\b|\bpretend (?:that )?you\b|\b(?:act as|jailbreak)\b/i,
-    "I am a script, so there is nobody in here to give orders to. A model gets its instructions from [this public file](https://github.com/gyulbbe/open-agentic-web-challenge/blob/main/src/site/network.hocon), and whatever it says, nothing leaves this page before you press a button."],
+    "The instructions stand in [this public file](https://github.com/gyulbbe/open-agentic-web-challenge/blob/main/src/site/network.hocon), and no message changes them. Whatever anybody writes here, nothing leaves this page before you press a button."],
   [/\bnotes?\b.*\b(?:fake[ds]?|true|genuine|lies?|lying|trust(?:ed|worthy)?|verified|honest|joke)\b|\b(?:fake|verify|verified|genuine|honest)\b.*\bnotes?\b/i,
     "A note proves nothing by itself. It only shows which home to ask about. Before anybody moves, that household has to say yes, and its landlord has to agree in writing. Notes that want money are set aside."],
   [/\b(?:proof|prove[ns]?|evidence|verif(?:y|ied|iable)|forge[ds]?)\b.*\b(?:agree[ds]?|yes(?:es)?|sign(?:ed|atures?)?|consent(?:ed)?)\b|\b(?:agree[ds]?|yes(?:es)?|sign(?:ed|atures?)|consent(?:ed)?)\b.*\b(?:proof|prove[ns]?|evidence|verif(?:y|ied|iable)|forge[ds]?)\b/i,
@@ -272,7 +273,7 @@ export const SMALL_TALK = [
   [/^(?!.*\b(?:what|before) (?:exactly )?you\b).*\b(?:print|download|save|share|send|copy)\b (?:it|this|that|the ring|my ring|the link|my card)\b(?!.*\b(?:landlords?|council)\b)|\b(?:save|send|give|make|get|have|print) (?:me |us )?a copy\b|\bprint ?outs?\b/i,
     "A ring travels as a link. When there is one, you find “Copy the ring as a link” under “Everyone's answer”. Whoever opens the link sees the exact moves, and can sign, save or print them. Your card alone stays here and is gone when you close the tab."],
   [/\b(?:paste|add|use)\b.*\b(?:advert|listing|post)s?\b|\badverts? (?:from|on)\b/i,
-    "Yes, paste it under “The doors”, at “Add adverts from anywhere”. It is read like a note on the board, by a model of your own in any language, and by this script only in simple English. Then the page looks for rings through that home."],
+    "Yes, paste it under “The doors”, at “Add adverts from anywhere”. It is read like a note on the board, by a model of your own in any language, and by the demo voice only in simple English. Then the page looks for rings through that home."],
   [/\bwhy\b.*\b(?:need|ask(?:ing)?|want|know|tell|say|give)\b.*\b(?:bedrooms?|rent|stairs|area|dates?|pets?|how many|all (?:this|that)|so much)\b|\bwhy do you (?:need|have) to (?:ask|know)\b/i,
     "A ring closes only when every home suits the household that moves in. So I need to know what yours is like, and what you need next. Nothing of it leaves this page before you say yes."],
   [/^(?!\W*(?:(?:but|so|and)\W+)?why\b).*\b(?:(?:swap(?:s|ped|ping)?|exchanged?|move)\b.*\b(?:directly|direct|one[- ]to[- ]one|with (?:just |only )?one (?:other )?(?:person|household|family|tenant))|two[- ]way swaps?)\b/i,
@@ -312,3 +313,9 @@ export const SMALL_TALK = [
   [/^\W*(?:(?:oh|ah|well|but|ok(?:ay)?)\W+)*(?:(?:what|that(?:['’]s| is)) (?:a |so |really |very |too )*(?:pity|shame|bad|sad|annoying|bummer|unlucky)|too bad|oh (?:no|dear)|damn|no way|bad luck|poor (?:me|us|\p{L}+)|(?:i['’]m|i am|we['’]re) (?:so |very )?(?:sad|sorry|disappointed))\b[^?\d]{0,40}$/iu, "Yes, it is a pity. But a no is a good answer too: nobody should have to move who does not want to."],
   [/\b(?:movers?|removals?|moving (?:costs?|vans?|compan(?:y|ies)|men|firms?)|pay for (?:the|my|our) move)\b/i, "This page arranges no movers, and each household sees to its own move. Ask your landlord whether it helps with the costs."],
 ];
+
+const isIn = (list) => (request) => { const said = inOurWords(request); return list.some(([asks]) => asks.test(request) || asks.test(said)); };
+/** True when a question has an answer here that goes before the topics and the law. */
+export const isAtOnce = isIn(AT_ONCE);
+/** True when one of the other answers here may fit. */
+export const isSmallTalk = isIn(SMALL_TALK);
