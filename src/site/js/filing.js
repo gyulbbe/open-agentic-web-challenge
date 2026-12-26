@@ -18,6 +18,7 @@ import { FIELDS, openIn, parseValue, readField } from "../lib/swap-card.js";
 import { flightsTo, holdsNumber, isAbout, isAboutAnother, namesStairs, onlyNoLift, theirWords } from "../lib/their-words.js";
 import { bareAnswer } from "../lib/yes-no.js";
 import { asAsked, askedFor } from "./asking.js";
+import { sizeNext } from "./next-size.js";
 import { withoutOthers } from "./others.js";
 import { anywhere, readPlainly, sameAsNow, speaksOfNext } from "./plain-reader.js";
 import { areasNamed, liftBeside, onlyPlaces, readValue } from "./second-opinion.js";
@@ -150,6 +151,12 @@ export class Filing {
     // "The same as now" is what the card says of the home.
     const now = AS_NOW[asked] && sameAsNow(latest) ? readField(this.card, AS_NOW[asked]) : null;
     if (now !== null) instead(asked, asked === "want_areas" ? [now] : now, latest.trim());
+    // "Something smaller" counts from the bedrooms of now, also where a model has guessed a number.
+    const size = sizeNext(this.heard.find(({ field }) => field === "want_beds_min")?.quote ?? "", kept.find(({ field }) => field === "home_beds")?.value ?? this.card.home.beds);
+    if (size) {
+      for (const field of ["want_beds_min", "want_beds_max"]) { const at = kept.findIndex((one) => one.field === field); if (at >= 0) kept.splice(at, 1); }
+      kept.push(...size.map((one) => ({ ...one, value: Number(one.value) })));
+    }
     if (ANY[asked] && anyWillDo(latest)) instead(asked, parseValue(asked, ANY[asked], this.areas), latest.trim());
     if (careless) this.readAgain(kept);
     const dropped = checked.dropped.filter((one) => !kept.some(({ field }) => field === one.field));

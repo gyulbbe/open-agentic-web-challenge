@@ -21,6 +21,7 @@ import { homesLike } from "./homes-like.js";
 import { landlordNamed, SOMEBODY_ELSE } from "./landlords.js";
 import { lawTopic } from "./law.js";
 import { bare } from "./nearby.js";
+import { isLeast, OR_MORE } from "./next-size.js";
 import { itsAnswer } from "./own-words.js";
 import { LOOKS_UP, pageLine, saysItself, stepWords, toolIn } from "./page-line.js";
 import { noted } from "./noted.js";
@@ -29,7 +30,7 @@ import { readBetter, readValue, wordsFor } from "./second-opinion.js";
 import { inShort } from "./short-words.js";
 import { aboutTheStep, doorsToChoose, isAllOfIt, isAtOnce, wantsItSimpler } from "./small-talk.js";
 import { ofNextHome, outcome, supposed } from "./what-if.js";
-import { anyDay, moreDays } from "./when.js";
+import { anyDay, bothEnds, moreDays } from "./when.js";
 import { answerTo, besides, inAWord, NO_ANSWER, toEach, withYes } from "./several.js";
 import { tableFacts } from "./table-facts.js";
 import { asksForDays, asksOfSomeHome, ownAnswer, steppedBack } from "./table-talk.js";
@@ -59,6 +60,10 @@ const leadOver = (own, message) => {
   return words < 7 || isAtOnce(message) || isWorry(message) ? 0.1 : TOPICS.has(own) ? 0.03 : words < 9 ? 0.06 : STANDS_OUT;
 };
 const TOPICS = new Set(Object.values(ABOUT));
+/** A message with more letters tells something, and asks for no answer of that kind. */
+const A_STORY = 140;
+/** So many milliseconds a message waits for the known questions. */
+const A_MOMENT = 1500;
 const FOR_SURE = 0.08;
 const FAR = 0.1;
 const CLOSE = 0.25;
@@ -102,8 +107,9 @@ export class Notebook extends EventTarget {
     /** What the visitor has read about this page, and whether they have just asked about it. */
     this.explained = new Set();
     this.curious = false;
-    /** The index of the questions that the page knows, once it has come in (nearby.js), and what it finds for the last message. */
+    /** The index of the questions that the page knows, once it has come in (nearby.js), what waits for it until then, and what it finds for the last message. */
     this.known = null;
+    this.knownSoon = null;
     this.near = null;
     this.supposes = null;
     /** Whether the page has asked for the visitor's home. */
@@ -252,7 +258,8 @@ export class Notebook extends EventTarget {
     const { dropped, adds, translated } = sorted;
     const same = (one) => before.some(({ field, value, quote }) => field === one.field && quote === one.quote && String(value) === String(one.value));
     const told = [...sorted.kept.filter((one) => !same(one)), ...before.filter(({ field }) => sorted.copies.includes(field)).map((one) => ({ ...one, value: null }))];
-    const { facts: kept, leaps } = adds && !/\bonly\b/i.test(this.said.at(-1) ?? "") ? moreDays(this.card, told) : { facts: told };
+    const widens = adds && !/\bonly\b/i.test(this.said.at(-1) ?? "");
+    const { facts: kept, leaps } = widens ? moreDays(this.card, bothEnds(told, this.heard)) : { facts: told };
     if (kept.length || number) this.earlier ??= this.asItIs;
     if (number) this.nameHome(number);
     const { areas, bedsMin, bedsMax } = this.card.wants;
@@ -267,6 +274,7 @@ export class Notebook extends EventTarget {
       this.facts = [...this.facts.filter((one) => one.field !== field), ...(value === null ? [] : [{ field, value, quote }])];
     }
     this.giveWay(kept.map((one) => one.field));
+    if (!loosens) this.openEnd(kept);
     this.fillGaps();
     if (leaps) this.justDown = "A card holds one stretch of time, so that takes in the days in between.";
     if (kept.length) this.lastNoted = kept.map((one) => one.field);
@@ -275,7 +283,7 @@ export class Notebook extends EventTarget {
     const again = this.askedAgain ? [] : translated;
     this.askedAgain ||= again.length > 0;
     for (const fact of kept) { if (fact.value === null && fact.field !== "want_areas") this.filed.delete(fact.field); else this.filed.set(fact.field, fact); }
-    return { kept, dropped, number, again, missing: again.length ? [] : this.leftOut(new Set(this.foreign ? [] : facts.map((one) => one.field))) };
+    return { kept, dropped, number, again, missing: again.length ? [] : this.leftOut(new Set([...(this.foreign ? [] : facts.map((one) => one.field)), ...(widens ? ["move_from", "move_to"] : [])])) };
   }
 
   /** The card as it is now, for somebody who takes their next words back. */
@@ -404,6 +412,13 @@ export class Notebook extends EventTarget {
     writeField(this.card, other, null);
     this.facts = this.facts.filter((one) => one.field !== other);
     this.filed.delete(other);
+  }
+
+  /** Whoever has just said the fewest bedrooms and never the most gets no most from an earlier answer. "At least two" leaves it open. */
+  openEnd(kept) {
+    const least = kept.find(({ field }) => field === "want_beds_min");
+    if (!least || least.value === null || this.facts.some(({ field }) => field === "want_beds_max")) return;
+    this.card.wants.bedsMax = isLeast(least.quote, this.said.at(-1) ?? "") ? OR_MORE : null;
   }
 
   /** What follows from the card, when the visitor left it out. */
@@ -1177,6 +1192,8 @@ export class Notebook extends EventTarget {
    * another language, `inEnglish` asks the visitor's model what it says.
    */
   async stepForAgents(written = "", inEnglish = async () => "") {
+    // Whoever asks something at once gets no poorer answer, only because that index is still on its way. A story does not need it.
+    if (this.knownSoon && !this.known && written.length < A_STORY) await Promise.race([this.knownSoon, this.pause(A_MOMENT)]);
     this.messageFrom = Date.now();
     const message = asAsked(written);
     // Nobody has to hear the words of a button, but they begin something new all the same.

@@ -9,6 +9,7 @@ import { FIELDS, homeNumbersIn, openIn } from "../lib/swap-card.js";
 import { byMonth } from "../lib/rents.js";
 import { asNumber, homeNumberIn, PEOPLE } from "./area-names.js";
 import { askedFor, asksSomething, onlyAsked, onlyTheMark } from "./asking.js";
+import { sizeNext, sizeWords } from "./next-size.js";
 import { THE_WRITER, withoutOthers } from "./others.js";
 import { countsThem, isRemark } from "./remarks.js";
 import { blank, Story } from "./story-reader.js";
@@ -105,7 +106,7 @@ const SOMETHING_ELSE = "people|of us|pets?|child(?:ren)?|cats?|dogs?|(?:of )?(?:
 /** "We are a couple" counts nothing here. */
 const COUPLE = `(?<!\\b(?:we|are|we're|be|being|as|for|not|young|old|elderly|married|retired) (?:a )?)(?:a )?couple(?: of (?:them|${ROOMS}|${FLIGHTS})\\b)?${ENDS_THERE}`;
 /** A number of rooms or flights. "Another one" counts nothing, and "one more" is a number only for somebody who knows how many there are now. */
-const FEW = `(?<![\\d£@-]|\\b(?:an?|the|this|that|another|which|any|no|bigger|smaller|second|spare|extra|other) )\\b(\\d|one|${COUPLE})\\b(?!-\\D|-\\d\\d| ?(?:${SOMETHING_ELSE})\\b)`;
+const FEW = `(?<![\\d£@-]|\\b(?:an?|the|this|that|another|which|any|no|bigger|smaller|second|spare|extra|other) )\\b(\\d|one|${COUPLE})\\b(?!-\\D|-\\d\\d| ?(?:${SOMETHING_ELSE})\\b| bed (?:more|extra|less|fewer)\\b)`;
 /** A "no" that counts something, and not "no thanks" or "no idea". */
 const NONE = "\\b(?:none|zero|nil|no\\b(?! (?:thanks?|thank you|idea|clue|way|problem|limit|preference|maximum|matter|more|less|worries|need|one|question|sorry|i|we|that|this|it)\\b))";
 /** "I can't manage any" is the opposite of "any", and "I don't mind, any" is not. */
@@ -196,6 +197,18 @@ const BEGINS_INSTEAD = /^[^.!?;\n]*\binstead\b/i;
 /** "Kein Balkon", "балкона немає". */
 export const WITHOUT = /(?<!\p{L})(?:no|not|none|without|nicht|keine?n?|ohne|sin|sans|pas|senza|sem|bez|nie|geen|zonder|fără|yok|немає|нет|без|بدون|لا|नहीं|নেই|없)(?!\p{L})/iu;
 
+/** What "something bigger" and "one more" say of the next home, beside the `facts` of a message. When it does not tell how many bedrooms there are now, the card may, so the words stand for the number. */
+function nextSize(written, facts, asked) {
+  if (facts.some(({ field }) => field.startsWith("want_beds"))) return [];
+  const quote = sizeWords(written, asked === "want_beds_min");
+  if (!quote || onlyAsked(written, quote)) return [];
+  const beds = facts.find(({ field }) => field === "home_beds")?.value;
+  if (beds !== undefined) return sizeNext(quote, beds);
+  // "One more than now" may be a flight of stairs, when the page has asked about those.
+  const isMeant = asked === "want_beds_min" || (asked && asked !== "home_beds" && /bed|room|siz|bigg|larg|small/i.test(quote));
+  return isMeant ? [{ field: "want_beds_min", value: quote, quote }] : [];
+}
+
 /**
  * Read what a text states. Returns facts with the exact words each one comes from.
  *
@@ -251,6 +264,7 @@ export function readPlainly(written, question = "", last = []) {
   if (full && !open.length && !right.length && onlyAnAmount(written)) return number;
   if (asked.startsWith("want_") && sameAsNow(written)) facts = [{ field: asked, value: "same", quote: written.trim() }];
   else for (const one of answersIn(story, right.length ? right : asked ? [asked] : open, right.length > 0)) if (!facts.some(({ field }) => field === one.field)) facts.push(one);
+  if (question) facts.push(...nextSize(written, facts, asked));
   // An area alone is a wish, in any language, unless there is a "not" in the text or a word about the home now: "Millrace ginge auch".
   const [only] = facts;
   if (facts.length === 1 && !asked && !right.length && /_areas?$/.test(only.field) && story.isBare(only.field)) {

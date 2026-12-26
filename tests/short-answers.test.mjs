@@ -21,7 +21,7 @@ const ANSWERS = {
   ],
   want_beds_min: [
     ["2", beds(2, 2)], ["two please", beds(2, 2)], ["a couple", beds(2, 2)], ["2 or 3", beds(2, 3)], ["2/3", beds(2, 3)], ["min 2 max 4", beds(2, 4)], ["2, max 3", beds(2, 3)], ["at least 2", beds(2)], ["2 or more", beds(2)], ["more than one", beds(2)], ["no more than two", beds(2, 2)],
-    ["any", beds(1, 8)], ["any number of bedrooms", beds(1, 8)], ["I don't need any", {}], ["any stairs", flights(9)], ["one more", {}], ["one for each kid", {}], ["a couple of weeks", {}], ["I don't mind Northgate either", { want_areas: "northgate" }],
+    ["any", beds(1, 8)], ["any number of bedrooms", beds(1, 8)], ["I don't need any", {}], ["any stairs", flights(9)], ["one more", { want_beds_min: "one more" }], ["something bigger", { want_beds_min: "something bigger" }], ["nothing bigger", {}], ["one more question", {}], ["one for each kid", {}], ["a couple of weeks", {}], ["I don't mind Northgate either", { want_areas: "northgate" }],
     ["I don't need 2 bedrooms, I need 3", beds(3, 3)],
   ],
   want_areas: [

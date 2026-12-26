@@ -160,7 +160,8 @@ function findOnePiece(quote, source) {
   const { text, from } = comparable(original);
   const wanted = comparable(String(quote ?? "").normalize("NFC")).text.replace(/^["'.\s]+|["'.,;:\s]+$/g, "");
   if (wanted.length < 2) {
-    const place = ONE_SIGN.test(wanted) ? text.search(new RegExp(`(?<![\\p{L}\\p{N}+])${wanted}(?![\\p{L}\\p{N}+])`, "u")) : -1;
+    // "2+1" is a flat with two bedrooms in Turkish, and no "2". "2+" is.
+    const place = ONE_SIGN.test(wanted) ? text.search(new RegExp(`(?<![\\p{L}\\p{N}+])${wanted}(?![\\p{L}\\p{N}]|\\+\\p{N})`, "u")) : -1;
     return place < 0 ? "" : original[from[place]];
   }
   if (BARE.test(wanted)) return new RegExp(`^\\W*(${wanted})\\b`, "im").exec(original)?.[1] ?? "";
@@ -275,11 +276,14 @@ export function saidTwice(one, two, source) {
   return placeOf(words, text, placeOf(words, text) + 1) >= 0;
 }
 
+/** What people say around a number that stands alone: "just the one". */
+const ALONE = /^(?:(?:just|only|about|maybe|the) )+(?=(?:\d|one|two|three|four|five|six)$)/;
+
 /** The "one" of "one floor at most" is not how many people live there. Returns such a count of people. */
 function borrowedNumber(facts, source) {
   const { text } = comparable(String(source ?? "").normalize("NFC"));
   return facts.filter((one) => {
-    const words = wordsOf(one);
+    const words = wordsOf(one).replace(ALONE, "");
     // "四口" has a word for people beside its number, though there is no space between them.
     if (one.field !== "people" || /\s/.test(words) || UNSPACED.test(words) || !facts.some((other) => other !== one && COUNTED.test(other.field) && placeOf(words, wordsOf(other)) >= 0)) return false;
     return placeOf(words, text, placeOf(words, text) + 1) < 0;

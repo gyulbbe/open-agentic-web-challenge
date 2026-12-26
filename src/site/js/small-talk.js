@@ -24,6 +24,8 @@ export const OFFERED = /\b[Ss]hall I (?:(knock|read|put|hand)\b|ask (?:for|([^:�
 const AFTER = /^\W*(?:(?:ok(?:ay)?|and|so|right|well|yes|sure|fine|good|but)\W+)*(?:what )?then(?: what)?\W*$|\bwhat (?:happens|comes|do (?:you|i|we) do|will (?:you|i|we) do) (?:then|after|afterwards)\b|\b(?:and|what about) after(?:wards| that| this)\b/i;
 /** "How long will that take?" */
 const HOW_LONG = /^\W*(?:and |so )?how (?:long|much longer)\W*$|\bhow (?:long|much time)\b(?!.*\b(?:landlords?|council|laws?)\b).*\b(?:takes?|need|last)\b|\b(?:will|does|would|is) (?:that|this|it)\b.*\b(?:take (?:long|ages)|quick|fast|slow)\b/i;
+/** "Are you giving them my name?" */
+export const GIVES_MY_NAME = /\b(?:are|were|will|would|do|did|have|must|can) (?:you|we|i)\b.*\b(?:giv(?:e|ing|en)|tell(?:ing)?|told|send(?:ing)?|sent|shar(?:e|ing|ed)|show(?:ing|n|ed)?|pass(?:ing|ed)?(?: on)?|reveal(?:ing|ed)?)\b.*\bmy (?:real |full |own )?(?:names?|address|details|phone number)\b/i;
 /** "What exactly do you tell them about me?", "Is that all they get?", "Don't mention the baby to them" */
 const WHAT_GOES = new RegExp([
   "\\bwhat (?:will|would|do|are|exactly|precisely)\\b(?!.*\\b(?:did|have) you\\b).*\\b(?:you|we|i)\\b.*\\bask(?:ing)?\\b", "\\bwhat(?:'s| is| would be) the question\\b", "\\bwhich question\\b",
@@ -33,8 +35,11 @@ const WHAT_GOES = new RegExp([
   "\\bwhat\\b.*\\b(?:gets?|is|are|will be|being)\\b.*\\b(?:transmitted|sent|shared|passed on|disclosed|revealed|submitted)\\b", "\\bwhat\\b.*\\bends? up (?:in|with|at)\\b", "\\banonym\\w*",
   "\\bwhat (?:they|he|she|the (?:landlords?|others?|trust|council|doors?|households?)|every(?:one|body)) (?:(?:actually|really|all) )?(?:(?:will|would|can|could) )?(?:gets?|sees?|knows?|learns?|hears?|reads?)\\b(?! wrong\\b)",
   "(?<!\\bsame (?:flat|home|house|place|one)\\b.*)\\bwho (?:\\w+ )?(?:gets|sees|reads|hears) (?:that|this|it|the question|my (?!home|flat|house|place)|what)\\b", "\\b(?:that|it|this) all (?:that )?(?:they|he|she|it) gets?\\b",
+  GIVES_MY_NAME.source,
   "\\b(?:don't|do not|without|never) (?:mention|tell(?:ing)?|say(?:ing)?|repl(?:y|ying)|answer(?:ing)?|contact(?:ing)?|writ(?:e|ing)|give|giving|share|sharing|send(?:ing)?|pass(?:ing)? on)\\b(?![^.!?]*\\b(?:yet|for now|until|till)\\b)",
 ].join("|"), "i");
+/** "Does my landlord find out I want to move?" */
+const MY_LANDLORD_HEARS = /\b(?:do|does|did|will|would|can|could|is)\b.*\b(?:my|our) (?:own |current |present )?(?:landlords?|council|housing (?:officer|association))\b.*\b(?:know|hear|find out|learn|notice|told|informed|aware|get (?:to know|wind))\b|\b(?:tell|telling|told|inform\w*)\b.*\b(?:my|our) (?:own |current |present )?(?:landlord|council)\b.*\?/i;
 /** "I don't understand the question", "What does that mean?" */
 const SIMPLER = /^(?!.*\bwho\b.*\bwhere\b).*(?:\b(?:don['’]?t|do not|didn['’]?t|can['’]?t|cannot) (?:\w+ )?(?:understand|get|follow) (?:it|this|that|you|the question|a word|what (?:you|it|this|that))\b|^\W*(?:i )?(?:don['’]?t|do not|didn['’]?t) (?:understand|get it|follow)\W*$|\btoo (?:many (?:numbers|words|letters|codes)|much (?:text|to read|information|info)|complicated|confusing|difficult)\b|^\W*(?:(?:ok|sorry|but|no|oh)\W+)*(?:that|it|this)(?:['’]?s| is| was) (?:(?:a bit|way|far|much|all) )*too (?:long|much|hard)(?: for me)?\W*$|\b(?:tl;?dr|in short|(?:say|put|make|keep) (?:it|that|this) (?:\w+ )?short(?:er)?)\b|^\W*(?:shorter|too long)(?:,? please)?\W*$|\b(?:in|use) (?:plain|simple|simpler|easy|easier|other|normal) (?:words|english|terms|language)\b|\bmore simply\b|\bwhat (?:do(?:es)?|did) (?:that|this|it|you) mean\b(?! (?:for|to)\b)|\bconfus(?:ed|ing)\b)/i;
 /** "Tell me more", "Explain that please", "Any more details?" */
@@ -75,6 +80,7 @@ const STEPS = {
     binds: "No. I only ask for lists, and nobody hears of you.",
     out: "There is nothing to get out of. I only ask for lists, and nobody hears of you.",
     more: [
+      [MY_LANDLORD_HEARS, "No. I only ask each door for its list, and nothing about you goes along. Your landlord hears of it when you hand in a ring that everybody has agreed to, in the landlord's own window. Until then nobody there knows that you are looking."],
       [SOME_DOORS, CHOOSE_DOORS],
       [/\b(?:if|when|suppose)\b.*(?:n't|\bnot|\bnever|\bnobody|\bno one)\b.*\b(?:answers?|opens?|repl(?:y|ies)|responds?|in|home|there|works?)\b|^(?!.*\b(?:(?:my|our) (?:own )?(?:landlord|council)|laptop|computer|tab|browser|page|window|app)\b).*\b(?:if|when|suppose)\b.*\b(?:slams?|shuts?|closes?|refuses?|says? no|declines?|turns? (?:you|us|me) (?:away|down))\b/i, "Then I go on with the lists that came in, and tell you which door stayed shut."],
     ],
@@ -90,6 +96,7 @@ const STEPS = {
       [/\bwhy\b(?! (?:not|don['’]?t (?:you|we)) just\b).*\b(?:only|just|these|those|them|not (?:all|the others?|more)|six|\d)\b|^\W*only (?:two|three|four|five|six|\d)\b|\bwrong with the (?:others?|rest)\b/i, "Because only these could close a ring for you, if they say the right thing. Whatever the others say, none of them could."],
       [/^(?!.*\b(?:swap\w*|person|household|somebody|someone|databases?|lists?|sites?|websites?|tables?)\b).*(?:\b(?:only|just)\b.*\b(?:first|one)\b|\b(?:first|one)\b.*\bonly\b)/i, "I read all of them in one go, because each could close a ring for you."],
       [NOTES_READ_BY, ALL_MAY_READ],
+      [/^(?!.*\blanguages?\b)(?!.*\b(?:look|see|read|check|find out)\b.*\bwhat\b).*\bwhat(?:['’]?s| is| are| do| does)?\b.*\b(?:(?:notes?|they|those|these)\b.*\b(?:says?|tell)|(?:in|on) (?:them|those|these|the (?:\w+ ){0,2}notes?))\b/i, "I have not read them yet. Most hang on the board of the Canal Quarter Tenants' Union, in people's own words and in 15 languages. Say yes, and I read them here. Then every fact that counts stands under “Notes and rings”, beside the words that it came from."],
     ],
   },
   put: {
@@ -112,12 +119,13 @@ const STEPS = {
   },
   ask: {
     takes: "A few seconds.",
-    goes: (landlord) => `${landlord} gets this one question, word for word, and nothing else.`,
+    goes: (landlord) => `${landlord} gets this one question, word for word, and nothing else. No name goes along.`,
     then: "Then I look for rings again, with the answer.",
     simply: (landlord) => `Somebody there may want your home, but its card does not say so for sure. I would ask ${landlord} about that, and nothing else.`,
     binds: "No. It is one question about two homes, and nobody says yes to anything yet.",
     out: "There is nothing to get out of. It is one question about two homes, and nobody says yes to anything yet.",
     more: [
+      [MY_LANDLORD_HEARS, (landlord) => `${landlord} gets this one question, with the number of your home in it. No other landlord hears of it, until you hand in a ring yourself.`],
       [LEAVES_OUT, FACTS_STAY],
       [/\b(?:what|anything|any|is there|are there|have you|show me)\b.*\b(?:else|another (?:way|one|ring|option)|other (?:ways?|rings?|options?|choices?|ideas?|homes?)|alternatives?)\b(?!.*\b(?:ask|say|know|need|without)\b)/i, "No ring closes on what is known so far, and this question is the shortest way to one. If you would rather change something yourself, say “What if I gave a little?”, and I work out which small change would help most."],
       [/\b(?:why|how) (?:would|does|do|could|should|will|can|is|did) (?:this|that|it|(?:one|this|that|the) (?:\w+ )?(?:question|answer|yes))\b.*\b(?:mend|fix|repair|help|save|rescue|close|work)\w*\b/i, "Because a ring closes again with the home in this question in it. Only one thing is not known yet: whether its household would take what the question says. With a yes, that ring is complete."],
@@ -137,7 +145,7 @@ const STEPS = {
     binds: "Not yet. What binds everybody is the paper that each landlord signs. Until then you can step back.",
     out: "Yes. What binds everybody is the paper that each landlord signs. Until then you can step back: tell the others, and your landlord.",
     more: [
-      [{ test: (said) => ADDS_WORDS.test(said) || TELLS_THE_LANDLORD.test(said) }, "Nothing can be added to the ring, because everybody has signed exactly these words. Your landlord gives you a reference. Write to them with that, and tell them what matters to you."],
+      [{ test: (said) => !GIVES_MY_NAME.test(said) && (ADDS_WORDS.test(said) || TELLS_THE_LANDLORD.test(said)) }, "Nothing can be added to the ring, because everybody has signed exactly these words. Your landlord gives you a reference. Write to them with that, and tell them what matters to you."],
     ],
   },
 };

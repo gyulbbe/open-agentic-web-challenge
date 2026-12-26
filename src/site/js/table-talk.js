@@ -8,7 +8,7 @@ import { count, joined } from "../lib/numbers.js";
 import { inOurWords } from "../lib/spelling.js";
 import { NO_NUMBER } from "../lib/swap-card.js";
 import { datesOf, EVERY_HOME_SUITS, RENT_THEN, RING_TALK, ringLines, theirNames, WHAT_WAS_ASKED, WHO_WHERE } from "./ring-talk.js";
-import { aboutTheStep, AT_ONCE, SMALL_TALK } from "./small-talk.js";
+import { aboutTheStep, AT_ONCE, GIVES_MY_NAME, SMALL_TALK } from "./small-talk.js";
 import { VISITORS } from "./visitors.js";
 import { daysAsked } from "./when.js";
 import { isVague, worry, worryIn } from "./worries.js";
@@ -197,7 +197,7 @@ export const asPattern = (words) => words.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")
 /** True when somebody asks what goes to their landlord with the ring. They may call it by its name. */
 export function asksWhatGoes(text, landlord) {
   const said = inOurWords(text);
-  return GOES_THERE.test(landlord ? said.replace(new RegExp(asPattern(calledBy(landlord)), "i"), "the landlord") : said);
+  return GIVES_MY_NAME.test(said) || GOES_THERE.test(landlord ? said.replace(new RegExp(asPattern(calledBy(landlord)), "i"), "the landlord") : said);
 }
 
 /** "How many homes are there?" */

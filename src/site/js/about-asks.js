@@ -182,6 +182,7 @@ const ASKS = [
     /\bwho\b.*\b(?:sees?|reads?|gets?)\b.*\b(?:writ(?:e|ing)|typ(?:e|ing)|say(?:ing)?|enter(?:ing)?|this|it|my card)\b|\bwho(?:ever)?\b[^.?!]*\b(?:sees?|reads?|know[ns]?|gets? to (?:see|read|know)|has (?:access|seen)|have access|is told|looks? at|told)\b[^.?!]*\b(?:my|our) (?:\w+ )?(?:rent|address|wish(?:es)?|notes?|answers?|numbers?|names?|data|info(?:rmation)?|details?|dates?|home|flat|words|messages?|limit|budget|max(?:imum)?)\b|\b(?:store|share|sell|collect)\b.*\b(?:i (?:say|write|type)|my card|about me|data|information)\b/,
     /\b(?:what|which)\b.*\b(?:send|tell|share|show|give|ask)\b.*\b(?:them|landlords?|others?|everybody|websites|sites)\b/,
     /\b(?:do|does|will) (?:my|the) (?:landlord|council) know\b/,
+    /\b(?:do|does|did|will|would|are|is)\b.*\b(?:show|giv|tell|send|shar|pass|sell|publish|reveal)\w*\b.*\bmy (?:address|phone number|e-?mail)\b/,
     /\b(?:do|does|did|will|can)\b (?!you\b|i\b|we\b).*\b(?:get|have|see|read|receive|got)\b.*\bmy (?:card|details|words|messages?|address)\b/,
     /\bwhat (?:do|does|can|will|would)\b.*\b(?:landlords?|council|they|others?)\b.*\b(?:see|know|get|learn)\b/,
     /\b(?:do|does|will|can)\b (?!you\b).*\b(?:know|see|find out|learn)\b.*\b(?:that i|i'm|i am|my|about me|who i am|where i live)\b/,

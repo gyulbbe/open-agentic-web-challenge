@@ -103,9 +103,9 @@ const RULES = [
   [/\b((?:up to|max(?:imum)?|above|below|beyond|higher than|at most|only)(?: the)?) (\d(?:st|nd|rd|th))\b(?! (?:floor|bed|of|month|day|week|child|baby|time))/gi, (_, how, which) => `${how} ${which} floor`],
   // "We'd be content with a single bedroom" counts it, and "a double and a single bedroom" tells its size.
   [/\b((?:content|happy|fine|ok|okay|do|manage|cope|get by|only|just|need|want|have|had|got|share|shared|sharing) (?:with )?(?:just |only )?)a single bed\b(?! (?:and|or)\b)/gi, (_, how) => `${how}1 bed`],
-  // "One more bedroom" is not one bedroom.
+  // "One more bedroom" is not one bedroom, and "two more" are not two.
   [/\b(?:one|1|an?) (?:more|extra|additional|further|other|spare) bed\b|\banother bed\b/gi, "more bed"],
-  [new RegExp(`\\b(?:one(?=[ -](?:${KIND_OF}[ -])*${COUNTED}\\b| (?:or|to) (?:maybe |even )?2\\b)|(\\d+)(?=[ -](?:${KIND_OF}[ -])+${COUNTED}\\b))(?:[ -]${KIND_OF}\\b)*[ -]?`, "gi"), (_, n = "1") => `${n} `],
+  [new RegExp(`\\b(?:one(?=[ -](?:${KIND_OF}[ -])*${COUNTED}\\b| (?:or|to) (?:maybe |even )?2\\b)|(\\d+)(?! (?:more|extra) bed\\b)(?=[ -](?:${KIND_OF}[ -])+${COUNTED}\\b))(?:[ -]${KIND_OF}\\b)*[ -]?`, "gi"), (_, n = "1") => `${n} `],
   word("apartments?|appt?s?|houses?|maisonettes?|places?|homes?|property|properties|flats", "flat"), word("lifts?|elevators?", "lift"), word("walk-?up", "no lift flat"),
   word("fl(?:oo?)?rs?|storeys?|stories|(?<=\\d(?:st|nd|rd|th) |\\bany )fl", "floor"), [/\bfloor ?: ?ground\b(?: floor)?/gi, "ground floor"], word("(?:gr|grn?d|ground|street)[- ]?(?:floor|level)|bottom floor|grnd|groundfloor|gff|(?<=\\blift or )ground(?! floor)|ground(?= or (?:an? )?lift\\b)", "ground floor"), word("(?:flights?|lots?|sets?)(?: of (?:stairs|steps))|flights?", "flight"), word("an?(?: single)? flight", "1 flight"),
   [/\b(\d+) floor (?:up|above)(?: (?:the )?(?:ground floor|ground|street(?: entrance)?|entrance|shop))?\b/gi, (_, n) => `${n} flight up`], [/\b(\d|one) staircases?\b/gi, (_, n) => `${n.replace(/one/i, "1")} flight`], word("staircases?|stair|steps?|stairs", "stairs"), word("(?:not (?:a|one) single|not (?:a|one)|zero|0|without (?:any|a)?|free of) ?stairs|stairs[- ]free", "no stairs"),

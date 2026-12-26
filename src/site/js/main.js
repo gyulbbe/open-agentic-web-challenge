@@ -110,7 +110,7 @@ class Page {
       this.chat.add("note", `The assistant could not start: ${error.message} You can still do every step with the buttons.`);
     }
     // The questions that the page knows. Nobody has to wait for them, and without them the demo voice only offers less.
-    load("known-questions.json").then((known) => KnownQuestions.from(known, breathe)).then((known) => { notebook.known = known; }).catch(() => {});
+    notebook.knownSoon = load("known-questions.json").then((known) => KnownQuestions.from(known, breathe)).then((known) => { notebook.known = known; }).catch(() => {});
     const door = new URLSearchParams(location.search).get("desk");
     if (door) await this.offerDoor(door);
     // The visitor has let these in before, in this tab.

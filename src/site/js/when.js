@@ -111,6 +111,14 @@ export function daysIn(written, open) {
   return days.map((field) => ({ field, value: when[field] ?? (days.length === 1 ? Object.values(when)[0] : ""), quote: quote.trim() })).filter(({ value }) => value);
 }
 
+/** The same facts with both ends of the move, where a reader has filed only one of the two that code hears in the same words: "in May". */
+export function bothEnds(facts, heard) {
+  const isDay = ({ field }) => field.startsWith("move_");
+  const days = heard.filter(isDay);
+  const isHalf = days.length === 2 && days[0].quote === days[1].quote && facts.filter(isDay).length === 1;
+  return isHalf ? [...facts.filter((one) => !isDay(one)), ...days] : facts;
+}
+
 /**
  * The facts of a message such as "I could also move in May", for a card that has days already: they
  * add to those days and take none away. `leaps` says that days lie between that nobody has named.

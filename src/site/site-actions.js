@@ -66,6 +66,8 @@ export function actionsFor(notebook, laws) {
     return `${happened}${!next || !happened ? "" : happened.includes("\n") || happened.length > 200 ? "\n\n" : " "}${next}`;
   };
   const refuse = async (reason) => ({ ok: false, say: await say(reason) });
+  /** The same for an agent that still has something to do and may never do it. */
+  const inAnyCase = async (happened) => [happened, (await notebook.next()).say].filter(Boolean).join(" ");
 
   /** What the reader has set aside, and why. Code words it, because the note itself may say anything. */
   const warned = (notes) => notes.filter((one) => one.state === "aside").map((one) => `I set ${one.id} aside: ${warningWords(one.warnings)}.`).join(" ");
@@ -116,7 +118,8 @@ export function actionsFor(notebook, laws) {
       execute: async ({ home_number: number = "", not_areas: notAreas, ...facts }) => {
         const { dropped, number: known, again, missing } = notebook.saveCard(factsFrom(facts), number, notAreas);
         if (again.length) return { ok: false, now: `The visitor did not write ${joined(again.slice(0, 3).map(({ quote }) => `“${quote}”`))}. Call website_save_card once more with every fact, and copy each of the words from their message letter for letter, ${notebook.foreign ? `in ${notebook.foreign}` : "as they wrote it"}. Translate nothing.` };
-        if (missing.length) return { ok: true, saved: [...notebook.filed.keys()], now: `The visitor also says something about ${joined(missing.map((field) => `“${FIELDS[field].label}”`))}. Call website_save_card once more with ${joined(missing)}, and copy their own words for each${notebook.foreign ? ` in ${notebook.foreign}` : ""}. Leave out what they do not say.` };
+        const soFar = noted([...notebook.filed.values()], notebook.card, notebook.areas);
+        if (missing.length) return { ok: true, saved: [...notebook.filed.keys()], otherwise: await inAnyCase(soFar && `Noted. ${soFar}${notebook.effect && ` ${notebook.effect}`}`), now: `The visitor also says something about ${joined(missing.map((field) => `“${FIELDS[field].label}”`))}. Call website_save_card once more with ${joined(missing)}, and copy their own words for each${notebook.foreign ? ` in ${notebook.foreign}` : ""}. Leave out what they do not say.` };
         // Everything that this message has put on the card, in one call or two.
         const kept = [...notebook.filed.values()];
         if (!kept.length && !known) {
@@ -140,7 +143,7 @@ export function actionsFor(notebook, laws) {
         const effect = [notebook.effect, notebook.justDown].filter(Boolean).map((one) => ` ${one}`).join("");
         const happened = kept.length ? `${saved}${left}${effect}` : `Your home is ${known}.${effect}`;
         const on = open.length ? "" : await notebook.goesOnWith(beside ? `${happened}\n\n${beside}` : happened);
-        if (on) return { ok: true, now: `The visitor also said to go on: call ${on}` };
+        if (on) return { ok: true, otherwise: await inAnyCase(happened), now: `The visitor also said to go on: call ${on}` };
         return { ok: true, say: await say(beside ? `${happened}\n\n${beside}` : happened), left_out: lost.map(({ field, why }) => `${field}: ${why}`), ...(open.length && { also_asked: open }) };
       },
     },

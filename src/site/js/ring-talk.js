@@ -30,6 +30,8 @@ const COMPARES = /^(?!.*\b(?:code|besides|first|last|old|before|now|changed?|pre
 const OTHERS = /\b(?:are there|is there|any|show|see|list|give|what (?:are|about)|which)\b.*\b(?:other|different|second|next best|alternative|third|2nd|3rd|another|more)\b.*\b(?:rings?|options?|ones?|best|possibilit(?:y|ies)|combinations?|solutions?)\b|\b(?:the )?(?:second|next)[- ]best\b|\balternatives?\b/i;
 /** "Is this the best possible ring?" */
 const BEST = /\b(?:is|was|are you sure)\b.*\b(?:the best|optimal|optimum|the (?:very )?best possible)\b|\bbest possible\b|\bcould there be (?:a )?better\b/i;
+/** "What's the best one?", "Which ring is best for me?" */
+const WHICH_BEST = /^\W*(?:(?:and|so|but|then|ok(?:ay)?|right|now)\W+)*(?:what|which)(?: (?:one|ring|offer|option))?(?:['’]s| is| are| would be| do you (?:recommend|suggest)| would you (?:recommend|suggest|pick|take))? (?:(?:the|my|your|our) )?(?:very )?best(?: (?:one|ring|offer|option|deal|choice|match|swap|fit))?(?: (?:for (?:me|us)|here|then|now|overall|so far|of (?:them|these|those|all)(?: all)?))*\W*$/i;
 /** "Who would my new landlord be?" */
 const NEW_LANDLORD = /\bnew landlord\b|\blandlord (?:there|then|of (?:that|the new) (?:home|flat|one|place))\b|\bwho (?:would|will|do|must) (?:i|we)\b.*\b(?:rent from|pay (?:the )?rent to|sign with)\b|\bwho owns (?:it|that|the (?:new )?(?:home|flat|place))\b/i;
 /** "Who gets my flat then?" */
@@ -50,7 +52,7 @@ const WHAT_ASKED = /\bwhat\b.*\b(?:did|have) you\b.*\bask(?:ed)?\b|\bwhat (?:was
 /** "Show me once more who sleeps where", "Where does everybody end up?", "Can you lay it out?" */
 export const WHO_WHERE = /\b(?:the|this|that|my|our) (?:whole|full|entire|complete) (?:ring|chain|circle|loop)\b|\ball (?:of )?the moves\b|\bwho\b.*\b(?:goes?|moves?|moving|sleeps?|ends? up|lives?|lands?|gets?)\b.*\b(?:where|which (?:home|flat|house|place|one))\b|\bwhere\b.*\b(?:every(?:one|body)|we all|they all|each (?:of|household|family)|those (?:\w+ )?people|all (?:of us|four|five))\b.*\b(?:goes?|moves?|sleeps?|ends? up|lives?|lands?)\b|^(?!.*\b(?:differen\w*|chang\w*|compar\w*|new about)\b).*\b(?:lay|spell|write|set|draw) (?:it|that|this|them|(?:all )?the (?:moves?|ring|swaps?|chain))(?: all)? out\b|\bstep by step\b.*\b(?:moves?|ring|swaps?)\b|\bwhere (?:do|does|would|will|are) (?:they|the (?:others?|rest)|every(?:one|body) else)(?: all)? (?:go|going|move|moving|end up|live)\b/i;
 
-const ASKS = [WHO_WHERE, SHORTER, SO_MANY, COMPARES, OTHERS, BEST, NEW_LANDLORD, WHO_COMES, RENT_THEN, WHOSE_YES, SEARCHED, WHO_LEARNS];
+const ASKS = [WHO_WHERE, SHORTER, SO_MANY, COMPARES, OTHERS, WHICH_BEST, BEST, NEW_LANDLORD, WHO_COMES, RENT_THEN, WHOSE_YES, SEARCHED, WHO_LEARNS];
 /** True when an English question is about the rings themselves. */
 export const asksOfRings = (text) => { const said = inOurWords(text); return ASKS.some((one) => one.test(said)); };
 
@@ -87,6 +89,10 @@ export const RING_TALK = [
   [RENT_THEN, rents],
   [SHORTER, (facts) => (facts.best_rings[0].homes === 2 ? "This is the shortest that there can be: two households change places." : `${/^There is/.test(howLong(facts)) ? "" : "No. "}${howLong(facts)} ${MOVES_RIGHT}`)],
   [SO_MANY, (facts) => `${MOVES_RIGHT} The others make it fit. ${howLong(facts)}`],
+  [WHICH_BEST, (facts) => {
+    const { best_rings: [best], possible_rings: all } = facts;
+    return best.said ? "" : `By what the cards say now, **${best.ring}**. ${best.moves}. ${all > 1 ? `Of ${countWord(all)} possible rings it comes first. ${howRanked(facts)}` : "It is the only one that is possible now."} A note that nobody has read yet, or a wish less, could still open a better one.`;
+  }],
   [BEST, (facts) => (facts.best_rings[0].said ? "" : `By what the cards say now, yes. I looked at every ring of two to five homes that your card allows. ${facts.possible_rings > 1 ? `Of ${countWord(facts.possible_rings)} possible ones this comes first.` : "This is the only one."} ${howRanked(facts)} A note that nobody has read yet, or a wish less, could still open a better one.`)],
   [COMPARES, (facts) => (facts.best_rings[0].said ? "" : facts.best_rings.length < 2 ? "Only one ring is possible now, so there is nothing to compare it with. Reading more notes, or a wish less, may open another." : sideBySide(facts))],
   [OTHERS, (facts) => (facts.best_rings[0].said ? "" : facts.best_rings.length < 2 ? `One ring is possible now, and this is it:\n${ringLines(facts.best_rings)}\nReading more notes, or a wish less, may open another.` : `${sideBySide(facts)} All of them stand under “Notes and rings”.`)],

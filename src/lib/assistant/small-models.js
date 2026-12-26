@@ -154,6 +154,13 @@ async function listen(chat, call) {
 /** What one of the page's own actions answered. Another site's answer never counts, because the runtime wraps it as plain text. */
 const resultOf = (message) => (message?.role === "tool" && parsed(message.content)?.result) || {};
 
+/** A result as a model gets to see it. What the page would say `otherwise` is no hint for it. */
+function withoutHint(message) {
+  if (!resultOf(message).otherwise) return message;
+  const { result: { otherwise, ...result }, ...rest } = parsed(message.content);
+  return { ...message, content: JSON.stringify({ ...rest, result }) };
+}
+
 /** A call to one of the page's own actions that did not fit it, so it never ran. */
 const refused = ({ role, name = "", content }) => role === "tool" && name.startsWith("website_") && String(content).startsWith("Error from tool");
 
@@ -186,8 +193,8 @@ function explain(message, tools = []) {
   return message;
 }
 
-/** What an agent still has to do before it may answer, or undefined. A refused call changes nothing about that. */
-const openJob = (messages) => resultOf(messages.findLast((one) => one.role !== "assistant" && !refused(one))).now;
+/** What an agent still has to do before it may answer, in `now`, and what the page can say without it, in `otherwise`. A refused call changes nothing about that. */
+const openJob = (messages) => resultOf(messages.findLast((one) => one.role !== "assistant" && !refused(one)));
 
 /**
  * What an agent gets to see. A result marked "fresh" starts a job that has nothing to do with
@@ -218,7 +225,8 @@ const isNobody = ({ content, toolCalls, finishReason, usage, model }) => !conten
  * - a line break that a model copies out of a tool's JSON, as \n, becomes one again;
  * - an address that answers without any model behind it is an error, and no empty answer;
  * - an agent that answers while its last result still names a job, in "now", is reminded once,
- *   also after a call that did not fit;
+ *   also after a call that did not fit. When a small one still only talks, the page says what it
+ *   can say without that job, in "otherwise";
  * - a refused call comes back with the values that would have fitted, and an agent that makes
  *   the same one again and again is stopped, so that the page can speak instead;
  * - a job marked "fresh" is seen without the ones before it;
@@ -240,10 +248,14 @@ export function forgive(llm, helpers = new Set(), page = {}) {
   llm.chat = async (request) => {
     const words = await asItStands(request.messages, helpers, page);
     if (words) return done(words);
-    const job = openJob(request.messages);
-    const call = { ...request, messages: freshEyes(request.messages).map((one) => explain(one, request.tools)) };
+    const { now: job, otherwise } = openJob(request.messages);
+    const call = { ...request, messages: freshEyes(request.messages).map((one) => explain(withoutHint(one), request.tools)) };
     let answer = await ask(call);
-    if (job && !answer.toolCalls?.length) answer = await ask({ ...call, messages: [...call.messages, { role: "user", content: `You are not done yet. ${job}` }] });
+    if (job && !answer.toolCalls?.length) {
+      answer = await ask({ ...call, messages: [...call.messages, { role: "user", content: `You are not done yet. ${job}` }] });
+      // What a small model says instead of doing it is mostly made up.
+      if (!answer.toolCalls?.length && otherwise && page.speaksForItself) return done(otherwise);
+    }
     fitCalls(answer.toolCalls, call.tools);
     if (isStuck(answer.toolCalls ?? [], refusals(request.messages))) return done("");
     return { ...answer, content: (answer.content ?? "").replaceAll("\\n", "\n"), toolCalls: sideBySide(askedOnly(answer.toolCalls ?? [], helpers, page), helpers) };

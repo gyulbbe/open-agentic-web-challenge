@@ -113,3 +113,17 @@ test("the answer about laws names every country with a record, and no other", ()
   const adjectives = { "the Netherlands": /Netherlands/, Norway: /Norway|Oslo/, Italy: /Italy|Florence/ };
   for (const country of LAWS_OF.split(/, | and /)) assert.match(places, adjectives[country] ?? new RegExp(country), country);
 });
+
+test("a question that comes before the list of known questions waits for it, and not for ever", async () => {
+  const words = "do i have to give my real address?";
+  const about = async ({ known: soon, pause }) => {
+    const notebook = Object.assign(await open(), { known: null, pause });
+    notebook.knownSoon = soon.then((list) => { notebook.known = list; });
+    notebook.hear(words);
+    await notebook.stepForAgents(words);
+    return notebook.near;
+  };
+  const never = new Promise(() => {});
+  assert.ok((await about({ known: Promise.resolve(index), pause: () => never })).asks.length > 0);
+  assert.equal(await about({ known: never, pause: async () => {} }), null);
+});

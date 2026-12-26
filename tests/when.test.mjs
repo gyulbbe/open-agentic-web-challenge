@@ -81,6 +81,17 @@ test("a month that somebody adds widens the dates and takes none away", async ()
   assert.match((await ask(await upTo.card(), "we could also move in July")).text, /^Noted\. .*until 31 July 2027\. A card holds one stretch of time, so that takes in the days in between\./);
 });
 
+test("a model that files one end of a month that somebody adds has nothing left to do", async () => {
+  for (const args of [{ move_to: { words: "in May", value: "2027-05-31" } }, { move_from: { words: "in May", value: "2027-05-01" } }]) {
+    const notebook = Object.assign(await upTo.card(), { model: "a model", modelIsLocal: true });
+    notebook.hear("I could also move in May if that helps");
+    await notebook.stepForAgents("I could also move in May if that helps");
+    const { say, now } = await use(notebook, "save_card", args);
+    assert.deepEqual([notebook.card.from, notebook.card.to, now], ["2027-02-01", "2027-05-31", undefined]);
+    assert.match(say, /^Noted\. The move: .*until 31 May 2027\./);
+  }
+});
+
 test("a model that takes a month for its first day gets the whole month, in any language", async () => {
   for (const text of ["April", "en avril", "im April", "in aprile"]) {
     const notebook = await withoutDates();

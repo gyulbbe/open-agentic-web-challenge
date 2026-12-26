@@ -125,6 +125,22 @@ test("an agent that stops too early is reminded once", async () => {
   assert.equal(calm.asked.length, 1);
 });
 
+test("a small model that only talks where something is left to do leaves the word to the page", async () => {
+  const result = { ok: true, saved: ["move_to"], otherwise: "Noted. The move: until 31 May 2027. Shall I knock?", now: "Call website_save_card once more." };
+  const messages = [{ role: "tool", content: JSON.stringify({ action: "save_card", status: "succeeded", result }) }];
+  const answer = async (page) => {
+    const asked = [];
+    const llm = { async chat(call) { asked.push(call.messages); return words("Please say from when."); } };
+    forgive(llm, new Set(), page);
+    return { ...await llm.chat({ messages, tools }), asked };
+  };
+  const { content, asked } = await answer({ speaksForItself: true });
+  assert.equal(content, result.otherwise);
+  assert.equal(asked.length, 2);
+  assert.doesNotMatch(JSON.stringify(asked), /Shall I knock/, "the model never sees those words");
+  assert.equal((await answer({ speaksForItself: false })).content, "Please say from when.");
+});
+
 test("a refused call comes back with what would have fitted, and nobody makes it for ever", async () => {
   const page = [{ type: "function", function: { name: "website_explain", parameters: { type: "object", properties: { about: { type: "string", enum: ["cost", "trust"] }, other: text } } } }];
   const no = "Error from tool 'website_explain': Invalid arguments.about.";

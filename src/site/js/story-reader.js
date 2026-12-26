@@ -9,6 +9,7 @@ import { byMonth } from "../lib/rents.js";
 import { areaNames, PEOPLE } from "./area-names.js";
 import { ORDERS, tellsFirst } from "./asking.js";
 import { BREAK, BUSY, cuesIn, distances, FAR, OVER_A_STOP, STOP } from "./cues.js";
+import { sizeAt } from "./next-size.js";
 import { householdIn } from "./people.js";
 
 /** The one word that stands for an area while a text is read: "@hill". */
@@ -242,7 +243,9 @@ export class Story {
     const NO_LONGER = (one) => /(?:n't|\bnot|\bno longer) (?:\w+ )?need (?:all |our |all our |these |the )?$/i.test(one.before) && (/\bno longer\b[^.;]*$/i.test(one.before) || /^(?: \w+){0,2} (?:any ?more|any longer|now)\b/i.test(one.after));
     // "Will someone help him pack? 3 bedrooms of stuff"
     const FULL_OF = /^ (?:(?:full|worth) )?of (?:\w+ )?(?:stuff|things|furniture|junk|boxes|belongings|books|clothes|clutter|memories|rubbish)\b/i;
-    const mentions = this.find(NUMBER, moves).filter((one) => !FULL_OF.test(one.after)).filter((one) => NO_LONGER(one) || (!NOT_SO.test(one.before) && !ONLY_USE.test(one.before) && !TO_SPARE.test(one.after) && !(!THE_OTHER.test(one.after) && KIDS_SHARE.test(one.before) && !/\b(?:i|me|we|us|all)\b[^.;]*$/i.test(one.before)))).map((one) => {
+    // "One bedroom less would do" counts from the ones that they have.
+    const THAN_NOW = /^ (?:less|fewer|more|extra)\b(?! than\b)/i;
+    const mentions = this.find(NUMBER, moves).filter((one) => !FULL_OF.test(one.after) && !THAN_NOW.test(one.after)).filter((one) => NO_LONGER(one) || (!NOT_SO.test(one.before) && !ONLY_USE.test(one.before) && !TO_SPARE.test(one.after) && !(!THE_OTHER.test(one.after) && KIDS_SHARE.test(one.before) && !/\b(?:i|me|we|us|all)\b[^.;]*$/i.test(one.before)))).map((one) => {
       // "One bedroom for me and one for my son."
       const besides = /^ for [\w' ]{1,24},? (?:and|plus) (?:one|1|another) for\b/i.test(one.after) ? 1 : 0;
       const counts = one.hit.slice(1).filter(Boolean).map((said) => Number(said.replace(/one/i, "1")) + besides);
@@ -274,6 +277,8 @@ export class Story {
     // "We'd need 3 or even 4."
     if (first || alone) mentions.push(...this.find(/\b(?:need|want|require|like|love) (?:at least )?(\d) or (?:even |maybe |possibly |perhaps |better )?(\d)(?= ?(?:[.,;!\n]|$))/gi).map((one) => ({ ...one, min: Number(one.hit[1]), max: Number(one.hit[2]), key: `${one.hit[1]},${one.hit[2]}`, lean: "want" })).filter(({ min, max }) => min < max));
     wish(/\ba (?:2nd|second|3rd|third|4th|fourth) bed\b/gi, ({ words }) => 2 + ["2|sec", "3|th", "4|fo"].findIndex((one) => new RegExp(`^a (?:${one})`, "i").test(words)));
+    // "2 bed flat, we need something bigger": a number in front of such words is what they have.
+    if (mentions.length === 1 && !mentions[0].lean && mentions[0].end <= sizeAt(this.text)) mentions[0].lean = "home";
     const { home, want } = this.sort(mentions, { single: true, begins: this.full && mentions.length < 2 ? "want" : this.begins });
     if (home) this.file("home_beds", home.min, home);
     // "Five would be ideal, four the minimum."
@@ -291,8 +296,8 @@ export class Story {
     // Out of a studio, "a proper bedroom" is one.
     const [proper] = home?.min === 0 ? this.find(/\ban? (?:(?:proper|real|separate|actual|nice|quiet),? ){1,3}bed\b(?<!\ban? (?:(?:nice|quiet),? )+bed)(?! for\b)/gi).filter(({ before }) => !/(?:\b(?:no|not|without)|n't)(?: \w+){0,2} $/i.test(before)) : [];
     if (proper) for (const field of ["want_beds_max", "want_beds_min"]) this.file(field, 1, proper);
-    const [more] = home ? this.find(/\b(?:need|want|require|like|love|for|with|looking for|get)(?: \w+){0,2} more bed\b/gi) : [];
-    if (more) for (const field of ["want_beds_max", "want_beds_min"]) this.file(field, home.min + 1, more);
+    const [more] = home ? this.find(/\b(?:need|want|require|like|love|for|with|looking for|get)(?: [a-z']+){0,2} more bed\b/gi) : [];
+    if (more) for (const field of /\bat least\b/i.test(more.words) ? ["want_beds_min"] : ["want_beds_max", "want_beds_min"]) this.file(field, home.min + 1, more);
   }
 
   stairs() {

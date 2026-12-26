@@ -96,6 +96,8 @@ test("a number that belongs to the stairs does not count people", () => {
   assert.equal(people("yksi", finnish, ["want_stairs_max", "enintään yksi kerros"]), undefined);
   assert.equal(people("one", "Just one of us, and one floor at most.", ["want_stairs_max", "one floor at most"]), 1, "it stands there twice");
   assert.equal(people("yksi", finnish), 1, "nobody else has these words");
+  assert.equal(people("just the one", "just the one, its a flat on the third floor", ["home_beds", "just the one"]), undefined);
+  assert.equal(people("just me", "One bedroom for just me", ["home_beds", "One bedroom for just me"]), 1);
 });
 
 test("the area that the words name is the area", () => {
