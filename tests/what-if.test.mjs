@@ -70,7 +70,7 @@ test("trying a wish out changes nothing, and saying it changes the card", async 
 
 test("a wish that would leave no ring comes with the ones that would open more", async () => {
   const { text } = await ask(await upTo.ring(), "how about Harbour only?");
-  assert.match(text, /^With only Harbour, no ring is left\. Now there is one\. Any one of these would open more:\n- /);
+  assert.match(text, /^CQ-05, the home that you would get, is in Canalside\. With only Harbour, no ring is left\. Now there is one\. Any one of these would open more:\n- /);
   assert.match((await ask(await upTo.lists(), "and only Harbour?")).text, /^With only Harbour, no ring is possible yet either\. Any one of these would open some:\n- /);
 });
 
@@ -83,10 +83,19 @@ test("“Can we have a garden?” is filed on the card, and only tried out once 
   const early = await upTo.card();
   assert.match((await ask(early, "Can we have a garden?")).text, /^Noted\. Your next home: a balcony or a garden\./);
   assert.equal(early.card.wants.outdoor, true);
+  // One more area leaves the others as they are.
+  await ask(early, "Could we live in Northgate?");
+  assert.deepEqual(early.card.wants.areas, ["canalside", "harbour", "ropewalks", "northgate"]);
+  await ask(early, "Could we live in Millrace instead?");
+  assert.deepEqual(early.card.wants.areas, ["millrace"]);
   const later = await upTo.ring();
   const before = JSON.stringify(later.card);
   const { text, tools } = await ask(later, "Lovely, can we get a garden?");
   assert.deepEqual(tools, ["website_what_if"]);
-  assert.match(text, /^With a balcony or a garden, 1 ring is possible, the same as now\./);
+  assert.match(text, /^CQ-05, the home that you would get, has a balcony\. With a balcony or a garden, 1 ring is possible, the same as now\./);
   assert.equal(JSON.stringify(later.card), before, "nothing is filed");
+  // What opens more rings needs no word about the one on the table.
+  assert.match((await ask(later, "could we live in Northgate?")).text, /^With Northgate as well, \d+ rings are possible instead of 1\./);
+  assert.match((await ask(later, "can we get three bedrooms?")).text, /^CQ-05, the home that you would get, has 2 bedrooms\. With 3 bedrooms, no ring is left\./);
+  assert.match((await ask(later, "can we go up to £600?")).text, /^CQ-05, the home that you would get, costs £498 a month\. /);
 });

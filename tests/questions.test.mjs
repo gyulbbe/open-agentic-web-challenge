@@ -399,9 +399,9 @@ const QUESTIONS = {
     ["Don't mention my rent please", [TABLE], /^That has to stand there, because a household says yes to exactly these facts/],
     ["how did you find this ring", [TABLE], /^Code finds the rings, not a model\./],
     ["Who are the others and where do they go?", [TABLE], /^The lists carry no names\.(?!.*stays in this tab)/s],
-    ["could we get three bedrooms instead?", ["website_what_if"], /^With 3 bedrooms, no ring is left\./],
-    ["can we have a garden?", ["website_what_if"], /^With a balcony or a garden, 1 ring is possible, the same as now\./],
-    ["could we live in Northgate?", ["website_what_if"], /^With only Northgate, 5 rings are possible instead of 1\./],
+    ["could we get three bedrooms instead?", ["website_what_if"], /^CQ-05, the home that you would get, has 2 bedrooms\. With 3 bedrooms, no ring is left\./],
+    ["can we have a garden?", ["website_what_if"], /^CQ-05, the home that you would get, has a balcony\. With a balcony or a garden, 1 ring is possible, the same as now\./],
+    ["could we live in Northgate?", ["website_what_if"], /^With Northgate as well, 6 rings are possible instead of 1\./],
     ["can i get out of it later?", [TABLE], /^Yes\. A yes is no contract/],
     ["why can't it be a direct swap", [TABLE], /^For that, one and the same household has to want your home/],
   ],
@@ -685,6 +685,39 @@ const QUESTIONS = {
     ["what can go wrong?", [PAGE], /^A ring breaks if one household or one landlord says no/],
   ],
 };
+
+test("what the page answers knows at which step it is asked", async () => {
+  const says = async (step, text) => (await ask(await upTo[step](), text)).text;
+  // The link is there as soon as there is a ring.
+  assert.match(await says("lists", "Can I get a copy of this?"), /^A ring travels as a link\. When there is one, press “Copy the ring as a link”/);
+  assert.match(await says("handed", "Can I get a copy of this?"), /^A ring travels as a link\. Press “Copy the ring as a link”/);
+  // "All of this" is more than the next step, and at the end the landlords have the longest time.
+  const long = "how long is this going to take? I need to be out before the baby comes";
+  assert.match(await says("no", long), /^A few seconds\. What takes longer comes at the end: every landlord in the ring has to agree, and in England each has 42 days to say no\./);
+  assert.match(await says("signed", long), /^The ring is there at once\. Then your landlord has time to answer: in England 42 days\. Everybody has said yes\./);
+  assert.match(await says("no", "how long does that take?"), /^A few seconds\. One question could mend the ring\./);
+  // Only one ring is on the table when somebody asks for the whole of it.
+  assert.match(await says("mended", "can you show me the whole ring"), /^You would get CQ-05: .* and SB-19 gets your home\. Everybody moves once, between 1 February 2027 and 15 April 2027\./);
+  // The page's own voice is not what answered for the trust.
+  assert.match(await says("mended", "was that answer written by an AI or a person?"), /The assistant that Saint Brigid's Trust publishes on its own website\./);
+  assert.match(await says("ring", "£498 is more than my rent now"), /^You pay £428 now, and CQ-05 costs £498\. That is £70 a month more\./);
+});
+
+test("a rent beside one's own is no rent of one's own", async () => {
+  const notebook = await upTo.ring();
+  const before = JSON.stringify(notebook.card);
+  for (const text of ["£498 is a bit more than I pay now. anything cheaper?", "£498 is more than I pay", "CQ-05 costs a bit more than my place"]) {
+    const { tools } = await ask(notebook, text);
+    assert.deepEqual(tools, [TABLE], text);
+    assert.equal(JSON.stringify(notebook.card), before, text);
+  }
+});
+
+test("“Leave out Ropewalks” takes one area off the card", async () => {
+  const notebook = await upTo.card();
+  await ask(notebook, "Can you leave out Ropewalks? I don't want to live there");
+  assert.deepEqual(notebook.card.wants.areas, ["canalside", "harbour"]);
+});
 
 test("somebody who is not understood twice gets a short answer the second time", async () => {
   const before = "I am the demo voice, a script, and I did not understand that.\n\nWhich areas would you move to?";

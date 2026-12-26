@@ -100,6 +100,13 @@ test("a yes, a new fact and a question: the fact comes first, and one answer is 
   assert.equal(text.match(/Whoever moves into your home/g), null);
 });
 
+test("two questions with one answer get it once", async () => {
+  const { text } = await ask(await upTo.lists(), "Does the AI find the ring or is it normal code?");
+  assert.equal(text.match(/Code finds the rings, not a model\./g)?.length, 1);
+  assert.match((await ask(await upTo.card(), "does it cost anything? and who pays for the van")).text, /^This page costs nothing.*\n\n\*\*Who pays the movers\?\*\* This page arranges no movers/s);
+  assert.match((await ask(await upTo.lists(), "hmm 154 homes and nothing for me? is it even worth going on")).text, /^In a ring every home has to fit.*\n\nI would\. Nothing leaves this page/s);
+});
+
 test("“is it free or do I have to pay?” asks one thing", async () => {
   const { text } = await ask(await upTo.card(), "Is it free or do I have to pay?");
   assert.match(text, /^This page costs nothing/);

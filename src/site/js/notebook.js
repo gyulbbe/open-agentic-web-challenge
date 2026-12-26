@@ -28,8 +28,8 @@ import { livesIn, namesOwnHome, readPlainly } from "./plain-reader.js";
 import { readBetter, readValue, wordsFor } from "./second-opinion.js";
 import { inShort } from "./short-words.js";
 import { aboutTheStep, doorsToChoose, isAllOfIt, isAtOnce, wantsItSimpler } from "./small-talk.js";
-import { outcome, supposed } from "./what-if.js";
-import { anyDay } from "./when.js";
+import { ofNextHome, outcome, supposed } from "./what-if.js";
+import { anyDay, moreDays } from "./when.js";
 import { answerTo, besides, inAWord, NO_ANSWER, toEach, withYes } from "./several.js";
 import { tableFacts } from "./table-facts.js";
 import { asksForDays, asksOfSomeHome, ownAnswer, steppedBack } from "./table-talk.js";
@@ -251,7 +251,8 @@ export class Notebook extends EventTarget {
     const sorted = new Filing(this, this.asks).sort([...facts, ...place], notAreas, Boolean(written) && !number, before);
     const { dropped, adds, translated } = sorted;
     const same = (one) => before.some(({ field, value, quote }) => field === one.field && quote === one.quote && String(value) === String(one.value));
-    const kept = [...sorted.kept.filter((one) => !same(one)), ...before.filter(({ field }) => sorted.copies.includes(field)).map((one) => ({ ...one, value: null }))];
+    const told = [...sorted.kept.filter((one) => !same(one)), ...before.filter(({ field }) => sorted.copies.includes(field)).map((one) => ({ ...one, value: null }))];
+    const { facts: kept, leaps } = adds && !/\bonly\b/i.test(this.said.at(-1) ?? "") ? moreDays(this.card, told) : { facts: told };
     if (kept.length || number) this.earlier ??= this.asItIs;
     if (number) this.nameHome(number);
     const { areas, bedsMin, bedsMax } = this.card.wants;
@@ -267,6 +268,7 @@ export class Notebook extends EventTarget {
     }
     this.giveWay(kept.map((one) => one.field));
     this.fillGaps();
+    if (leaps) this.justDown = "A card holds one stretch of time, so that takes in the days in between.";
     if (kept.length) this.lastNoted = kept.map((one) => one.field);
     if (kept.length || number) this.cardChanged();
     // A reader that translates what it should copy gets one more try.
@@ -1072,7 +1074,7 @@ export class Notebook extends EventTarget {
     if (!this.lists.size && this.gaps().length) return "";
     const { finder, card: { id } } = this;
     const reach = this.isHandedIn ? [] : this.rings.map(({ moves }) => moves.find(({ from }) => from === id).to);
-    const says = homesLike(text, { cards: () => this.cards().slice(1), areas: this.areas, desks: Object.values(this.desks), suiting: () => (finder?.card(id) ? finder.suiting(id) : null), reach });
+    const says = homesLike(text, { cards: () => this.cards().slice(1), areas: this.areas, desks: Object.values(this.desks), suiting: () => (finder?.card(id) ? finder.suiting(id) : null), nearest: () => (finder?.card(id) ? finder.nearest(id) : this.lists.size ? null : []), reach });
     return says && !this.lists.size ? "I have no list yet, so I cannot show you any homes. Your card stays as it is." : says;
   }
 
@@ -1301,7 +1303,9 @@ export class Notebook extends EventTarget {
   tryOut() {
     if (!this.supposes) return { say: "", opens: false };
     const [then, now] = [this.finder.withCard(this.supposes.card), this.finder].map((finder) => finder.rings(this.card.id, { without: this.gone }).filter((ring) => !this.turnedDown.has(offerKey(ring))).length);
-    const say = outcome(this.supposes, then, now);
+    // "Can we have a garden?" With as many rings as before, what counts is whether the home in this one has a garden.
+    const next = then <= now && this.best?.moves.find(({ from }) => from === this.card.id)?.to;
+    const say = `${next ? ofNextHome(this.supposes.fields, this.finder.card(next), this.areas) : ""}${outcome(this.supposes, then, now)}`;
     return this.isHandedIn ? { say: `Your ring is at ${this.receipt.name}, so this only counts for a new search. ${say}`, opens: true } : { say, opens: then > now };
   }
 

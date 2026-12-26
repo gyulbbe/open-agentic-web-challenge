@@ -4,13 +4,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fitting } from "../src/lib/find-homes.js";
+import { checkMove } from "../src/lib/ring-finder.js";
 import { homesLike } from "../src/site/js/homes-like.js";
 import { ask, open, upTo } from "./support/town.mjs";
 
 const lists = async (moment = "ring") => {
   const notebook = await upTo[moment]();
   const { id } = notebook.card;
-  return { cards: () => notebook.cards().slice(1), areas: notebook.areas, desks: Object.values(notebook.desks), suiting: () => notebook.finder.suiting(id), reach: notebook.rings.map(({ moves }) => moves.find(({ from }) => from === id).to) };
+  return { cards: () => notebook.cards().slice(1), areas: notebook.areas, desks: Object.values(notebook.desks), suiting: () => notebook.finder.suiting(id), nearest: () => notebook.finder.nearest(id), reach: notebook.rings.map(({ moves }) => moves.find(({ from }) => from === id).to) };
 };
 const home = (id, facts) => ({ id, home: { beds: null, stairs: null, lift: null, area: null, rent: null, pets: null, outdoor: null, ...facts } });
 
@@ -45,6 +46,26 @@ test("a wish, a ring, or one home that both sides know is something else", async
     "I want 2 beds in Canalside", "2 bedrooms, Canalside", "find me a 2 bed with a garden", "Is there a lift in the new flat?", "does CQ-05 have a garden?", "Is there a ring with a 3 bed?", "What if I took one in Northgate?", "do we need 3 bedrooms?",
     "Actually ground floor only please, my knees are bad", "Only homes with a lift please", "what about a 3 bed in Northgate?", "How many people want a flat in Canalside?", "what homes does Walter want", "is there a school near the homes in Canalside", "which one would I get?",
   ]) assert.equal(homesLike(text, them), "", text);
+});
+
+test("whoever asks for the closest homes sees what speaks against each of them", async () => {
+  const them = await lists();
+  for (const text of ["no thanks, just show me what's closest to what I want", "what's the closest match?", "which ones nearly fit?", "is that the closest match you have"]) {
+    const says = homesLike(text, them);
+    assert.match(says, /^2 homes on the lists have all that your card asks for, and \d+ homes miss only one thing\. The closest:\n- \*\*CQ-05\*\*/, text);
+    assert.match(says, /\n- \*\*SB-26\*\*: 2 bedrooms, Northgate, .*\. Against it: the area\n/, text);
+    assert.match(says, /\n\nA ring could bring you to CQ-05 now\. A home here is only free when its household gets another one/, text);
+  }
+  for (const text of ["what is the nearest school?", "what's the closest ring?", "which is the best ring", "close to the shops", "which home is closest to the harbour?", "almost right, but I need a garden", "it's nearly perfect", "what's the best one?"]) {
+    assert.doesNotMatch(homesLike(text, them), /The closest:/, text);
+  }
+  assert.match(homesLike("what's the best one?", await lists("lists")), /^1 home on the lists has all that your card asks for/, "as long as there is no ring, the best one is a home");
+  const notebook = await upTo.lists();
+  for (const { card, against } of notebook.finder.nearest(notebook.card.id)) {
+    const wrong = checkMove(notebook.card, card, notebook.finder.rules[card.desk]).filter(({ ok }) => !ok).map(({ topic }) => topic);
+    assert.deepEqual(wrong, against && against !== "dates" ? [against] : [], card.id);
+  }
+  assert.match((await ask(await upTo.card(), "what's the closest match?")).text, /^I have no list yet, so I cannot show you any homes\./);
 });
 
 test("looking through the lists leaves the card as it is, and the offer stands", async () => {

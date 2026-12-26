@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { anyDay, daysAsked, daysOfMove, onlyWhen } from "../src/site/js/when.js";
+import { anyDay, daysAsked, daysOfMove, moreDays, onlyWhen } from "../src/site/js/when.js";
 import { ask, open, upTo, use } from "./support/town.mjs";
 
 const NOW = "2026-12-27";
@@ -61,6 +61,24 @@ test("with the dates filled in, a month alone changes nothing", async () => {
   await ask(notebook, "March to May");
   await ask(notebook, "April");
   assert.deepEqual([notebook.card.from, notebook.card.to], ["2027-03-01", "2027-05-31"]);
+});
+
+test("a month that somebody adds widens the dates and takes none away", async () => {
+  const card = { from: "2027-02-01", to: "2027-04-30" };
+  const said = (from, to) => [{ field: "move_from", value: from, quote: "in May" }, { field: "move_to", value: to, quote: "in May" }];
+  const widened = (from, to) => { const { facts, leaps } = moreDays(card, said(from, to)); return [...facts.map(({ field, value }) => `${field}=${value}`), leaps]; };
+  assert.deepEqual(widened("2027-05-01", "2027-05-31"), ["move_from=2027-02-01", "move_to=2027-05-31", false]);
+  assert.deepEqual(widened("2027-07-01", "2027-07-31"), ["move_from=2027-02-01", "move_to=2027-07-31", true]);
+  assert.deepEqual(widened("2027-01-01", "2027-01-31"), ["move_from=2027-01-01", "move_to=2027-04-30", false]);
+  for (const [text, from, to] of [
+    ["I could also move in May", "2027-02-01", "2027-05-31"], ["May would be ok as well", "2027-02-01", "2027-05-31"], ["could also do May", "2027-02-01", "2027-05-31"], ["march too", "2027-02-01", "2027-04-30"],
+    ["Also we can only move in May", "2027-05-01", "2027-05-31"], ["We can move in May", "2027-05-01", "2027-05-31"],
+  ]) {
+    const notebook = await upTo.card();
+    await ask(notebook, text);
+    assert.deepEqual([notebook.card.from, notebook.card.to], [from, to], text);
+  }
+  assert.match((await ask(await upTo.card(), "we could also move in July")).text, /^Noted\. .*until 31 July 2027\. A card holds one stretch of time, so that takes in the days in between\./);
 });
 
 test("a model that takes a month for its first day gets the whole month, in any language", async () => {

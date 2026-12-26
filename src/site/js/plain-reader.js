@@ -25,7 +25,7 @@ const SOMEBODYS_PET = /\b(?:poor|lucky|her|his|their|your|\w+'s) (?:\w+ )?pets?\
 /** "Just ask Millrace" and "don't knock at Millrace" mean the landlord, and not the area. */
 const TO_A_DOOR = /\b(?:ask|asking|call|calling|contact|contacting|email|emailing|phone|ring|visit|visiting|skip|write to|(?:knock|knocking) (?:on|at)) (?:(?:only|just|the) )*$/i;
 /** "£498 is £70 more than I pay now" says what neither of the two homes costs alone. */
-const COMPARED = /£? ?\d[\d.,]*(?: (?:a month|pcm|per month))?,? (?:is|would be|means|makes)(?: (?:about|only|just|nearly|almost|some|over))* £? ?\d[\d.,]*(?: (?:a month|pcm|per month|pounds|quid))? (?:more|less|higher|lower|dearer|cheaper)\b/i;
+const COMPARED = /£? ?\d[\d.,]*(?: (?:a month|pcm|per month))?,? (?:is|would be|means|makes)(?: (?:about|only|just|nearly|almost|some|over))* £? ?\d[\d.,]*(?: (?:a month|pcm|per month|pounds|quid))? (?:more|less|higher|lower|dearer|cheaper)\b|£? ?\d[\d.,]*(?: (?:a month|pcm|per month))?,?(?:['’]s| is| would be| sounds| seems)(?: \w+){0,4} (?:more|less|higher|lower|dearer|cheaper|(?:up|down) on)(?: than)? (?:what )?(?:(?:i|we)(?:['’](?:m|re|ve))? \w*\s?(?:pay|paid|have|had|been)|(?:my|our) \w+)/i;
 /** "We had a row about Canalside" and "tell me about the Hill" wish for nothing. */
 const TALKED_ABOUT = /(?<!\b(?:how|what)) about (?:the )?$/i;
 /** "Don't put me down for a proper bedroom" */

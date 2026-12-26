@@ -285,6 +285,23 @@ export class RingFinder {
     return { sure: homes.length, homes, open: moves.filter(({ kind }) => kind === "unread" || kind === "unclear").length, takers: this.moversInto(["ready"])[i].length };
   }
 
+  /**
+   * The homes that come closest to what a household wants, best first: those with nothing `against` them,
+   * and then those with one thing. A home whose card or note leaves something open is not among them.
+   *
+   * @returns {{card: object, against: string}[]} `against` is a topic, "dates" or ""
+   */
+  nearest(id) {
+    const i = this.index.get(id);
+    const mover = this.cards[i];
+    return this.cards.flatMap((card, j) => {
+      const points = j === i ? [] : checkMove(mover, card, this.rules[card.desk] ?? USUAL);
+      const against = points.filter(({ ok }) => ok === false).map(({ topic }) => topic);
+      if (Math.min(this.last[i], this.last[j]) - Math.max(this.first[i], this.first[j]) + 1 < MIN_SHARED_DAYS) against.push("dates");
+      return !points.length || against.length > 1 || points.some(({ ok }) => ok === null) ? [] : [{ card, against: against[0] ?? "", score: scoreMove(mover, card) }];
+    }).sort((a, b) => (a.against !== "") - (b.against !== "") || b.score - a.score || (a.card.id < b.card.id ? -1 : 1)).map(({ card, against }) => ({ card, against }));
+  }
+
   /** Who could move into each home by moves of these kinds. It is the same for every search, so it is worked out once. */
   moversInto(kinds) {
     const key = kinds.join();

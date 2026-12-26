@@ -142,6 +142,10 @@ const STEPS = {
   },
 };
 
+/** "How long will all this take? I need to be out before the baby comes" asks for more than the next step. */
+const THE_WHOLE_WAY = /\b(?:all (?:of )?(?:this|that|it)|whole|everything|altogether|all in all|in total|overall|until (?:i|we) (?:can |actually )?(?:move|get)|(?:be|get|move|moved|am|are) (?:out|in)|before (?:the|my|our|i|we)|in time)\b/i;
+const THE_LANDLORDS_TAKE = "What takes longer comes at the end: every landlord in the ring has to agree, and in England each has 42 days to say no.";
+
 /** "Walter", while the page asks for a card: somebody wants to try it as him. */
 const ONLY_A_NAME = /^\W*(?:(?:as|be|try|play|i am|i['’]m|let me be|let me try|again) )*(maya|walter|noor|(?:the )?duartes)\W*$/i;
 const THE_CARD_TAKES = "A few minutes, with one short question at a time. It goes fastest with “Maya”, above the picture.";
@@ -158,7 +162,7 @@ export function aboutTheStep(request, question, isCard = false) {
   const { takes, goes, then, simply, binds, out, more } = STEPS[step ?? (landlord ? "ask" : "knock")];
   const [, answer = (GETS_OUT.test(said) && out) || (BINDS.test(said) && binds) || (wantsItSimpler(request) && simply)] = more.find(([asks]) => asks.test(said)) ?? [];
   if (answer) return typeof answer === "string" ? answer : answer(landlord);
-  return AFTER.test(said) ? then : HOW_LONG.test(said) ? takes : WHAT_GOES.test(said) ? goes(landlord) : "";
+  return AFTER.test(said) ? then : HOW_LONG.test(said) ? (step !== "hand" && THE_WHOLE_WAY.test(said) ? `${takes} ${THE_LANDLORDS_TAKE}` : takes) : WHAT_GOES.test(said) ? goes(landlord) : "";
 }
 
 /** "Who would want four flights without a lift?" names facts, and asks something else. */
@@ -330,6 +334,9 @@ const cheaper = ({ cheapest_that_suits: one, best_rings: [ring] = [] }) => {
   return `${found} Tell me the most that you could pay, such as “Up to £${Math.floor((one.rent - 1) / 20) * 20}”, and I look again.`;
 };
 
+/** A ring can go round as a link as soon as there is one. */
+const asLink = (then) => ({ best_rings: rings }) => `A ring travels as a link. ${rings?.length ? "Press" : "When there is one, press"} “Copy the ring as a link” under “Everyone's answer”. ${then}`;
+
 /** What needs no tool, because nothing on the page has to be looked up. */
 export const SMALL_TALK = [
   // With a ring on the table this is about the next home, and its card tells.
@@ -361,7 +368,7 @@ export const SMALL_TALK = [
   [/\bcop(?:y|ies) (?:for|to) me\b|\b(?:on|to|via|over|by|in) (?:my |our |the )?(?:family )?(?:whatsapp|telegram|messenger|group chat)\b/i,
     "This page sends nothing to a phone. But a ring travels as a link: press “Copy the ring as a link” under “Everyone's answer”, and paste it wherever you like."],
   [/\b(?:email|e-mail|forward|text|show) (?:it|this|that|the ring|the link|them)\b.*\b(?:my|our|a) (?!landlord|council)\p{L}+|\bi want (?:a |my |an? own )?copy\b/iu,
-    "A ring travels as a link. When there is one, you find “Copy the ring as a link” under “Everyone's answer”. Send that to whom you like: whoever opens it sees the exact moves."],
+    asLink("Send that to whom you like: whoever opens it sees the exact moves.")],
   [/^(?!.*\b(?:picture (?:it|this|that|every\w+|me|us)|noticeboard|cork)\b).*\b(?:photos?|pictures?|images?|floor ?plans?)\b.*\b(?:flat|home|house|place|it|there|inside|rooms?|kitchen)\b|\b(?:see|any|got|have) (?:a |any |some |the )?(?:photos?|pictures?|floor ?plans?)\b(?! (?:move|turn|again))/i,
     "The lists hold no photos. What is known of a home stands on its card. Go and see it before you sign anything."],
   [/^(?!.*\b(?:mend\w*|repair\w*|us(?:e|es|ing)|visitors?)\b).*(?:\b(?:same|one|single) (?:day|time|date|weekend)\b|\bsimultaneous\w*\b|\b(?:who|does (?:any|some)(?:one|body)) (?:moves?|goes|go) first\b|\bat the same time\b)/i,
@@ -396,7 +403,7 @@ export const SMALL_TALK = [
   [/\b(?:see|read|show|where|what|which)\b.*\b(?:prompts?|instructions)\b/i,
     "The instructions of all our agents stand in [this public file](https://github.com/gyulbbe/open-agentic-web-challenge/blob/main/src/site/network.hocon)."],
   [/^(?!.*\b(?:what|before) (?:exactly )?you\b).*\b(?:print|download|save|share|send|copy)\b (?:it|this|that|the ring|my ring|the link|my card)\b(?!.*\b(?:landlords?|council)\b)|\b(?:save|send|give|make|get|have|print) (?:me |us )?a copy\b|\bprint ?outs?\b/i,
-    "A ring travels as a link. When there is one, you find “Copy the ring as a link” under “Everyone's answer”. Whoever opens the link sees the exact moves, and can sign, save or print them. Your card alone stays here and is gone when you close the tab."],
+    asLink("Whoever opens the link sees the exact moves, and can sign, save or print them. Your card alone stays here and is gone when you close the tab.")],
   [/\b(?:paste|add|use)\b.*\b(?:advert|listing|post)s?\b|\badverts? (?:from|on)\b/i,
     "Yes, paste it under “The doors”, at “Add adverts from anywhere”. It is read like a note on the board, by a model of your own in any language, and by the demo voice only in simple English. Then the page looks for rings through that home."],
   [/\bwhy\b.*\b(?:need|ask(?:ing)?|want|know|tell|say|give)\b.*\b(?:bedrooms?|rent|stairs|area|dates?|pets?|how many|all (?:this|that)|so much)\b|\bwhy do you (?:need|have) to (?:ask|know)\b(?! (?:them|him|her|every(?:one|body)|all|again|the (?:others?|duartes?|trust|landlords?)|walter|noor|tomasz)\b)/i,

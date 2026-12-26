@@ -59,7 +59,10 @@ export async function inAWord(message, table) {
 /** The answers to all of these questions, each only once, and the questions that have none. `surely` knows more ways to ask than the patterns do. */
 async function answersTo(questions, table, first = () => "") {
   const said = await Promise.all(questions.map((one) => one.replace(OR, "")).map(async (one) => first(one) || (await inAWord(one, table)) || (await table.surely?.(one)) || answerTo(one, table)));
-  return { say: [...new Set(said.filter(Boolean))].slice(0, MOST), open: questions.filter((one, i) => !said[i] && isLeftOpen(one)) };
+  // "Does the AI find the ring or is it normal code?" is one question to the known ones, and an answer needs no second heading.
+  const [plain, seen] = [(one) => one.replace(/^\*\*[^*]+\*\* /, ""), new Set()];
+  const once = said.filter((one) => one && !seen.has(plain(one)) && seen.add(plain(one)));
+  return { say: once.slice(0, MOST), open: questions.filter((one, i) => !said[i] && isLeftOpen(one)) };
 }
 
 const WORD = /^\W*(?:(?:and|so|but|also) )*(\w+)(?: (?:it|this|that|they|he|she|those|these|(?:any|every)(?:thing|one|body))\b)?/i;

@@ -226,7 +226,7 @@ by the script or by a model.
 | [`law.js`](../src/site/js/law.js) | rights, from records with quotes and links |
 | [`table-talk.js`](../src/site/js/table-talk.js), [`ring-talk.js`](../src/site/js/ring-talk.js) | what lies on the table: homes, notes, doors, rings, who said what, what comes next |
 | [`hard-questions.js`](../src/site/js/hard-questions.js), [`project-questions.js`](../src/site/js/project-questions.js) | for those who want to know exactly: ranking, signatures, scale, how it was made |
-| [`homes-like.js`](../src/site/js/homes-like.js) | the homes on the lists, for somebody who only wants to look: "Which flats in Canalside have a lift?" |
+| [`homes-like.js`](../src/site/js/homes-like.js) | the homes on the lists, for somebody who only wants to look: "Which flats in Canalside have a lift?", "What comes closest to my wishes?" |
 | [`worries.js`](../src/site/js/worries.js) | whether something stands in the way: "There are five of us, is that too many?" |
 | [`what-if.js`](../src/site/js/what-if.js) | "What if I took two flights of stairs?", tried out on the real lists, with nothing filed |
 | [`short-words.js`](../src/site/js/short-words.js) | "Really?", "Why?", "I'm stuck": a word or two, whose meaning depends on the step on offer |
@@ -259,7 +259,8 @@ wish goes on the card. With the lists on the table the page tries it out on them
 files nothing. "Nice, but is it legal?" and "So it's free?" are read as the bare question that they hold.
 
 **What a word means depends on what came before.** "April" or "as soon as possible" is a whole answer when the page has just said that the
-card has no dates, and says nothing of a move anywhere else ([`when.js`](../src/site/js/when.js)). "Yes, I have a question" is no yes
+card has no dates, and says nothing of a move anywhere else ([`when.js`](../src/site/js/when.js)). "I could also move in May" adds a month to the
+dates on the card, and "we can only move in May" replaces them. "Yes, I have a question" is no yes
 ([`agrees.js`](../src/site/js/agrees.js)). And "undo that" takes back what the message just before has changed, and nothing older.
 
 ## Swap Day

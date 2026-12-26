@@ -17,6 +17,7 @@ import { around, beforeTheWish, halfAround, halvesOf, sentencesOf } from "../lib
 import { FIELDS, openIn, parseValue, readField } from "../lib/swap-card.js";
 import { flightsTo, holdsNumber, isAbout, isAboutAnother, namesStairs, onlyNoLift, theirWords } from "../lib/their-words.js";
 import { bareAnswer } from "../lib/yes-no.js";
+import { asAsked, askedFor } from "./asking.js";
 import { withoutOthers } from "./others.js";
 import { anywhere, readPlainly, sameAsNow, speaksOfNext } from "./plain-reader.js";
 import { areasNamed, liftBeside, onlyPlaces, readValue } from "./second-opinion.js";
@@ -157,7 +158,7 @@ export class Filing {
     const many = (asked || !this.short) && translated.length + checked.reworded > Math.max(A_FEW, kept.length - checked.reworded);
     const copies = checked.doubled.map(({ field }) => field).filter((field) => !kept.some((one) => one.field === field));
     const more = kept.find((one) => one.field === "want_areas");
-    return { kept, dropped, copies, adds: !place?.out && (saysAlso(latest, this.language) || saysAlso(this.english) || Boolean(more && mindsNot(latest, more.quote))), translated: many ? translated : [] };
+    return { kept, dropped, copies, adds: !place?.out && (saysAlso(latest, this.language) || saysAlso(this.english) || saysAlso(askedFor(asAsked(latest))) || Boolean(more && mindsNot(latest, more.quote))), translated: many ? translated : [] };
   }
 
   /**

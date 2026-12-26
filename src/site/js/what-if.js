@@ -5,7 +5,7 @@ import { saysAlso } from "../lib/also.js";
 import { spanWords } from "../lib/dates.js";
 import { count } from "../lib/numbers.js";
 import { inOurWords } from "../lib/spelling.js";
-import { bedWords, copyCard, parseValue, reachWords, writeField } from "../lib/swap-card.js";
+import { accessWords, bedWords, copyCard, parseValue, reachWords, writeField } from "../lib/swap-card.js";
 import { askedFor } from "./asking.js";
 import { readPlainly } from "./plain-reader.js";
 
@@ -61,14 +61,20 @@ function wishing(card, field, value, { also, more }) {
   return writeField(card, field, value);
 }
 
+const list = new Intl.ListFormat("en-GB");
+
 /** What the wishes are, in a few words: "up to £650 a month and Northgate as well". */
-function wordsFor(before, { wants, from, to }, fields, areas) {
-  const has = (...names) => names.some((name) => fields.includes(name));
-  const added = (wants.areas ?? []).filter((one) => !before.wants.areas?.includes(one)).map((one) => areas[one]);
-  const isMore = added.length > 0 && (before.wants.areas ?? []).every((one) => wants.areas.includes(one));
+function wordsFor(before, { wants, from, to }, facts, areas) {
+  const has = (...names) => names.some((name) => facts.some(([field]) => field === name));
+  const named = (some) => list.format(some.map((one) => areas[one]));
+  const had = before.wants.areas ?? [];
+  const added = (wants.areas ?? []).filter((one) => !had.includes(one));
+  const keepsAll = had.every((one) => wants.areas?.includes(one));
+  const asked = facts.find(([field]) => field === "want_areas")?.[1] ?? [];
+  const where = () => (!wants.areas.length ? "any area" : !keepsAll || !had.length ? `only ${named(wants.areas)}` : added.length ? `${named(added)} as well` : `${named(asked)}, which your card names already,`);
   return [
     has("want_beds_min", "want_beds_max") && bedWords(wants.bedsMin, wants.bedsMax),
-    has("want_areas") && (!wants.areas.length ? "any area" : isMore ? `${added.join(" and ")} as well` : `only ${wants.areas.map((one) => areas[one]).join(" and ")}`),
+    has("want_areas") && where(),
     has("want_stairs_max", "want_lift_ok") && reachWords(wants),
     has("want_rent_max") && `up to £${wants.rentMax} a month`,
     has("want_outdoor") && (wants.outdoor ? "a balcony or a garden" : "no outside space"),
@@ -78,8 +84,9 @@ function wordsFor(before, { wants, from, to }, fields, areas) {
 }
 
 /**
- * The visitor's card as it would be with a wish that they only try out, that wish in a few words,
- * and the sentence with which they could make it theirs. Null for every other message.
+ * The visitor's card as it would be with a wish that they only try out, the `fields` that it is
+ * about, that wish in a few words, and the sentence with which they could make it theirs. Null for
+ * every other message.
  *
  * @param {string} message in English
  * @param {object} card the visitor's card
@@ -98,14 +105,32 @@ export function supposed(message, card, areas) {
   const how = { also: !isOnly && (!INSTEAD.has(found) || saysAlso(rest)), more: /\b(?:one|two|another|an extra|\d) ?(?:more|extra|further)?\b.*\bflights?\b/i.test(rest) && /\b(?:more|another|extra|further)\b/i.test(rest) };
   const trial = copyCard(card);
   for (const [field, value] of facts) wishing(trial, field, value, how);
-  const words = wordsFor(card, trial, facts.map(([field]) => field), areas);
+  const fields = facts.map(([field]) => field);
+  const words = wordsFor(card, trial, facts, areas);
   // "One more flight" says little by itself, so the wish names how many that makes.
-  if (how.more && facts.some(([field]) => field === "want_stairs_max")) return { card: trial, words, sentence: `I could manage ${count(trial.wants.stairsMax, "flight", "flights")} of stairs` };
-  return { card: trial, words, sentence: isOnly && !/\bonly\b/i.test(sentence) ? sentence.replace(/^(\w+ \w+)/, "$1 only") : sentence };
+  if (how.more && fields.includes("want_stairs_max")) return { card: trial, fields, words, sentence: `I could manage ${count(trial.wants.stairsMax, "flight", "flights")} of stairs` };
+  return { card: trial, fields, words, sentence: isOnly && !/\b(?:only|instead)\b/i.test(sentence) ? sentence.replace(/^(\w+ \w+)/, "$1 only") : sentence };
+}
+
+/** What the home in the visitor's ring is like where a wish has something to say: "CQ-05, the home that you would get, has a balcony. " */
+export function ofNextHome(fields, { id, home }, areas) {
+  const way = accessWords(home);
+  const access = /^(?:stairs not|no steps)/.test(way) ? (home.stairs === 0 ? "has no steps to the door" : "") : /^lift/.test(way) ? "has a lift to the door" : `is up ${way}`;
+  const says = {
+    want_beds_min: home.beds === null ? "" : `has ${bedWords(home.beds)}`,
+    want_areas: home.area ? `is in ${areas[home.area]}` : "",
+    want_stairs_max: access,
+    want_lift_ok: access,
+    want_rent_max: home.rent ? `costs £${home.rent} a month` : "",
+    want_outdoor: !home.outdoor ? "" : home.outdoor === "none" ? "has no balcony and no garden" : `has a ${home.outdoor}`,
+  };
+  const found = [...new Set(fields.map((field) => says[field]).filter(Boolean))];
+  return found.length ? `${id}, the home that you would get, ${found.join(" and ")}. ` : "";
 }
 
 /** What comes of it: how many rings `then`, and how many `now`. */
-export function outcome({ words, sentence }, then, now) {
+export function outcome({ words: wish, sentence }, then, now) {
+  const words = wish.replace(/,$/, "");
   const rings = (many) => count(many, "ring is", "rings are");
   if (then > now) return `With ${words}, ${rings(then)} possible${now ? ` instead of ${now}` : ". Now there is none"}. If that suits you, say it as a wish, such as “${sentence}”, and I look again.`;
   if (then < now) return `With ${words}, ${then ? `only ${rings(then)} possible instead of ${now}` : `no ring is left. Now ${now === 1 ? "there is one" : `there are ${now}`}`}.`;

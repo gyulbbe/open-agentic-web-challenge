@@ -15,7 +15,7 @@ const EASTER = { first: "2027-03-22", last: "2027-04-05" };
 const BESIDE = [
   "well", "hm+", "u[mh]+", "oh", "ok(?:ay)?", "yes", "yeah", "maybe", "perhaps", "possibly", "probably", "ideally", "preferably", "hopefully", "say", "let's say", "i'd say", "i think", "i guess", "i suppose", "about", "around", "roughly", "approximately", "some ?time", "any ?time", "in", "on", "during", "at", "this", "the", "coming", "of", "please", "thanks?(?: you)?", "if possible", "or so", "ish", "for (?:me|us)", "sharp", "more or less",
   "(?:i|we)(?:'d| would| could| can|'ll| will| want to| need to| plan to| hope to|'m hoping to|'re hoping to)?(?: like(?: to)?| love(?: to)?| prefer(?: to)?)?(?: move| go| swap| leave)?", "(?:it|that|the move|moving)(?: (?:could|can|would|should|might|will))?(?: be)?",
-  "(?:would|will|could|might)(?: be)?(?: (?:good|best|fine|ideal|great|nice|perfect|ok(?:ay)?|suit|work))?", "(?:is|be|are)(?: (?:good|best|fine|ideal|great|perfect|ok(?:ay)?|possible))?", "(?:suits?|works?)(?: best| well)?", "best", "good", "fine", "only",
+  "(?:would|will|could|can|might)(?: be)?(?: (?:good|best|fine|ideal|great|nice|perfect|ok(?:ay)?|suit|work|do|manage))?", "(?:is|be|are)(?: (?:good|best|fine|ideal|great|perfect|ok(?:ay)?|possible))?", "(?:suits?|works?)(?: best| well)?", "best", "good", "fine", "only",
 ].join("|");
 const AROUND = `(?:(?:${BESIDE})\\b[ ,.;:!'’]*)*`;
 const PART = "(?:(?:very )?(?:early|mid|middle(?: of)?|late|(?:start|beginning|end) of) (?:the )?)?";
@@ -23,6 +23,7 @@ const TIME = `${PART}(?:(\\d{4}-\\d\\d(?:-\\d\\d)?)|(${Object.keys(SEASONS).join
 const ONLY_WHEN = new RegExp(`^[^\\p{L}\\d]*${AROUND}(?:(from|between|after|starting|not before|not until|earliest|before|by|until|till|latest|no later than) (?:the )?)?${TIME}(?:,? ?${JOIN} ?(?:the )?${TIME})?(?: (onwards?|at the earliest|or later|at the latest))?[ ,.;:!'’]*${AROUND}[^\\p{L}\\d]*$`, "iu");
 const IN_SOME = new RegExp(`^[^\\p{L}\\d]*${AROUND}(\\d{1,2}|an?|a few) (day|week|month)s?['’]?(?: (?:from now|time))?[ ,.;:!'’]*${AROUND}[^\\p{L}\\d]*$`, "iu");
 
+const DAY = 86_400_000;
 const pad = (number) => String(number).padStart(2, "0");
 const lastOf = (year, month) => `${year}-${pad(month)}-${new Date(Date.UTC(year, month, 0)).getUTCDate()}`;
 
@@ -110,6 +111,23 @@ export function daysIn(written, open) {
   return days.map((field) => ({ field, value: when[field] ?? (days.length === 1 ? Object.values(when)[0] : ""), quote: quote.trim() })).filter(({ value }) => value);
 }
 
+/**
+ * The facts of a message such as "I could also move in May", for a card that has days already: they
+ * add to those days and take none away. `leaps` says that days lie between that nobody has named.
+ *
+ * @param {{from: string|null, to: string|null}} card
+ * @param {{field: string, value: string, quote: string}[]} facts
+ */
+export function moreDays({ from, to }, facts) {
+  const [first, last] = ["move_from", "move_to"].map((end) => facts.find(({ field, value }) => field === end && value));
+  if (!(from || to) || !first || first.quote !== last?.quote) return { facts, leaps: false };
+  const wider = { move_from: from && (first.value < from ? first.value : from), move_to: to && (last.value > to ? last.value : to) };
+  return {
+    facts: facts.flatMap((one) => (!(one.field in wider) ? [one] : wider[one.field] ? [{ ...one, value: wider[one.field] }] : [])),
+    leaps: Boolean((to && Date.parse(first.value) - Date.parse(to) > DAY) || (from && Date.parse(from) - Date.parse(last.value) > DAY)),
+  };
+}
+
 /** "As soon as possible", "now" and "any time": whoever answers that has no day in mind. */
 export const anyDay = (text) => /^[^\p{L}\d]*(?:(?:well|oh|ok(?:ay)?|yes|just|really|(?:i|we)(?:['’](?:m|re|d|ll))?|am|are|would|could|can|want|need|like|hope|to|move|go|swap|at|it|that|the|be|is)[ ,.!]+)*(?:asap|a\.s\.a\.p\.?|(?:as )?soon(?:est|er)?(?: as (?:i can|we can|possible|you can))?(?: the better)?|(?:as )?early as (?:possible|we can|i can)|(?:right|straight) ?away|immediately|now|any ?(?:time|day|date)|whenever|flexible|the (?:sooner|earlier) the better|yesterday|(?:i|we) (?:don['’]?t|do not) (?:mind|care)|no (?:preference|fixed dates?)|it doesn['’]?t matter)(?:[ ,.!'’]+(?:please|really|is fine|will do|works|suits (?:me|us)|for (?:me|us)|thanks?|thank you|if possible|you like|suits|that suits everyone))*[^\p{L}\d]*$/iu.test(text);
 
@@ -129,5 +147,8 @@ export function daysOfMove(written) {
     const when = /^(?:by|before)\b.*\b(?:or|to|and)\b/i.test(quote) ? null : onlyWhen(quote);
     if (when) return Object.entries(when).map(([field, value]) => ({ field, value, quote }));
   }
-  return [];
+  // "May would be ok as well" names a time and nothing else.
+  const more = written.replace(/,? ?\b(?:also|too|as well)\b/gi, "");
+  const when = more !== written && !/\?\s*$/.test(written) && onlyWhen(more);
+  return when ? Object.entries(when).map(([field, value]) => ({ field, value, quote: written.trim() })) : [];
 }

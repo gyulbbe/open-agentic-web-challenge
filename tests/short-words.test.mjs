@@ -14,7 +14,7 @@ test("a message of a few words is one of a few kinds", () => {
     ["sure", "really?", "Are you sure about that?", "seriously", "oh really??"],
     ["why", "why?", "How come?", "and why is that?"],
     ["who", "who?", "who are they?", "and who are those people?"],
-    ["should", "should I?", "Is that a good idea?", "what would you do?", "is it worth it?"],
+    ["should", "should I?", "Is that a good idea?", "what would you do?", "is it worth it?", "is it even worth going on", "worth it?", "should I bother?", "should we go on?"],
     ["wait", "can I think about it?", "not sure yet", "maybe", "I'll have to ask my wife first", "too fast for me"],
     ["scared", "I'm so scared", "we are a bit nervous about it"],
     ["help", "help", "I'm totally lost", "what?", "huh?", "???", "say that again please", "ELI5", "this is confusing", "what do I type?"],

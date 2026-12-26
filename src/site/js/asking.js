@@ -22,7 +22,7 @@ const WONDERS = /\b(?:i|we)(?:'m| am|'re| are|'d| would|'ve| have)? ?(?:(?:still
 /** Words that want to hear something: "tell me about it". */
 const TELL = new RegExp(`^\\W*${LEAD}(?:(?:can|could|would|will) you )?(?:tell (?:me|us)|show (?:me|us)|explain|describe|talk (?:me|us) through|walk (?:me|us) through|read (?:me|us|(?:my|the) card|it|that|out)|remind (?:me|us)|give (?:me|us) (?:an? (?:idea|overview|summary|rundown)|the (?:details|gist)))\\b`, "i");
 /** "Can you put me down for three?" tells something in the shape of a question, and so do "Show me two-bedroom homes" and "Put the Harbour down as well, would you?" */
-export const ORDERS = /^\W*(?:(?:and|so|ok|okay|please|then|now|also|just|right|yes|no|oh)\W+){0,3}(?:put (?!simply|bluntly|another way|differently|it (?:simply|bluntly|another way|differently))|add |include |count |(?:make|change|take|write|set) (?:it|that|them|my|our|the|me|us|@)|(?:drop|remove|delete|scrap|cross|strike) )|\b(?:show|find|get) (?:me|us) (?:(?:an?|some|all|any|the) )?(?:homes?|flats?|houses?|places?|somewhere|something|anything|\d|one|two|three|four)\b(?!-\d)|\b(?:can|could|would|will) you (?:(?:please|just|also|kindly) )*(?:change|put|make|alter|amend|note|add|take|remove|delete|drop|scrap|correct|update|set|write|save|switch|swap (?:it|that|my|the)|lower|raise|knock on|ask|read the notes?)\b|\b(?:what|how) about (?:(?:only|just) (?:the |saint |st\.? )?(?:harbour|ropewalks|canalside|millrace|northgate|hill|brigid|\d\b|one|two|three|four)|(?:the )?(?:\w+ ){1,3}(?:only|instead)\b(?! of\b))/i;
+export const ORDERS = /^\W*(?:(?:and|so|ok|okay|please|then|now|also|just|right|yes|no|oh)\W+){0,3}(?:put (?!simply|bluntly|another way|differently|it (?:simply|bluntly|another way|differently))|add |include |count |(?:make|change|take|write|set) (?:it|that|them|my|our|the|me|us|@)|(?:drop|remove|delete|scrap|cross|strike|leave out|leave (?!it\b|that\b|this\b|them\b)\w+(?: \w+)? out) )|\b(?:show|find|get) (?:me|us) (?:(?:an?|some|all|any|the) )?(?:homes?|flats?|houses?|places?|somewhere|something|anything|\d|one|two|three|four)\b(?!-\d)|\b(?:can|could|would|will) you (?:(?:please|just|also|kindly) )*(?:change|put|make|alter|amend|note|add|take|remove|delete|drop|scrap|leave (?:out|(?:the )?(?:harbour|ropewalks|canalside|millrace|northgate|hill) out)|correct|update|set|write|save|switch|swap (?:it|that|my|the)|lower|raise|knock on|ask|read the notes?)\b|\b(?:what|how) about (?:(?:only|just) (?:the |saint |st\.? )?(?:harbour|ropewalks|canalside|millrace|northgate|hill|brigid|\d\b|one|two|three|four)|(?:the )?(?:\w+ ){1,3}(?:only|instead)\b(?! of\b))/i;
 
 /** A question mark in any script. The Greek one looks like a semicolon. */
 const MARK = "(?:[?？؟፧՞\\u037e]|(?<=\\p{Script=Greek}[^\\n]*);)";
@@ -56,7 +56,10 @@ const WISHED = [
 export function askedFor(text) {
   for (const [begins, says] of WISHED) {
     const hit = begins.exec(text);
-    if (hit && sentences(text).length < 2) return `${says}${text.slice(hit[0].length).replace(/[\s?!.]+$/, "")}${/\balso\b/i.test(hit[0]) ? " as well" : ""}`.replace("£ £", "£").replace("££", "£");
+    if (!hit || sentences(text).length > 1) continue;
+    // "Could we live in Northgate?" asks for one more area. "Could we live in Northgate instead?" does not.
+    const more = /\balso\b/i.test(hit[0]) || (/live in $/.test(says) && !/\b(?:instead|only|just|as well|too)\b/i.test(text));
+    return `${says}${text.slice(hit[0].length).replace(/[\s?!.]+$/, "")}${more ? " as well" : ""}`.replace("£ £", "£").replace("££", "£");
   }
   return "";
 }

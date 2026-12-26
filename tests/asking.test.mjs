@@ -49,7 +49,7 @@ test("words that only stand in a question tell nothing", () => {
 test("a wish in the shape of a question is a wish, and asks nothing", () => {
   for (const [text, wish] of [
     ["Can we have a garden?", "I want a garden"], ["Any chance of a balcony?", "I want a balcony"], ["is it possible to get three bedrooms", "I want three bedrooms"], ["So could you find us a ground floor flat?", "I want a ground floor flat"],
-    ["can we also look in Northgate?", "I want to live in Northgate as well"], ["Could we live in the Harbour?", "I want to live in the Harbour"], ["could we go up to £600?", "I could pay up to £600"], ["can we stretch to 550?", "I could pay up to £550"],
+    ["can we also look in Northgate?", "I want to live in Northgate as well"], ["Could we live in the Harbour?", "I want to live in the Harbour as well"], ["Could we live in the Harbour instead?", "I want to live in the Harbour instead"], ["could we go up to £600?", "I could pay up to £600"], ["can we stretch to 550?", "I could pay up to £550"],
   ]) {
     assert.equal(askedFor(text), wish, text);
     assert.equal(asksSomething(text), false, text);

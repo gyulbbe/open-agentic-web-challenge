@@ -30,6 +30,15 @@ const SUITS = /\b(?:suits?|fits?|match(?:es)?|work|right|good|ok(?:ay)?|possible
 /** A wish, a dislike, a ring, one home that both sides know, or somebody else's search: none of these looks through the lists. */
 const ELSE = new RegExp(`\\b(?:rings?(?! road)|swap\\w*|notes?|wants?(?<!\\b(?:i|we) want(?= to (?:see|look|browse|view)))|needs?|wanted|looking|find me|what if|if (?:i|we)|what about|how about|near(?:by)?|empty|vacant|free|unoccupied|lists?(?= (?:is|are|has|have))|landlords?|lists? came|real|(?:different|other|another) (?:one|ones|ring)|(?:do(?:n't| not)|did(?:n't| not)) (?:really )?(?:like|want|fancy)|dont (?:like|want|fancy)|some(?:body|one)|chance|fell(?:a|ow)|writes?|wrote|mis-?read|happens?|${PEOPLE.slice(3, -1)})\\b|\\b(?:the|that|this|my|our|your|his|her|their) (?:new |next |same |old |own |other |current )?(?:home|flat|house|place|one|apartment|property)\\b(?! (?:with|in|on|under|below|that|which)\\b)`, "i");
 
+/** "What's closest to what I want?", "Which ones nearly fit?", and "What's the best one?" as long as there is no ring that could be meant. */
+const ASKS_FOR = new RegExp(`${LEAD}(?:show|give|tell|list|find|see|what|which|any|is|are|do|does|how|the|closest|nearest|best)`, "i");
+const CLOSEST = /\b(?:closest|nearest)\b|\bclose to (?:what|my (?:wish|card|needs?))|\b(?:nearly|almost|not quite) (?:fits?|match(?:es)?|suits?|what (?:i|we))\b/i;
+const BEST = /\bbest (?:match(?:es)?|fits?|options?|ones?|homes?|flats?|places?)\b/i;
+/** "Closest to the harbour" is about the way there, and a ring or somebody's words are something else again. */
+const NOT_CLOSEST = /\b(?:closest|nearest|close)\b(?: [\w-]+){0,2} to (?!what\b|my (?:wish|card|needs?)|(?:it|that|this)\b(?! \w))|\b(?:rings?|what if|if (?:i|we|they|some\w+|any\w+)|instructions?|wrote|(?:second|2nd|third|3rd|next)[- ]best|shops?|schools?|stations?|beach|sea|bus|work|hospital|doctors?|gp|park|town|city)\b/i;
+/** What speaks against a home, by the topic. */
+const AGAINST = { beds: "the bedrooms", stairs: "the stairs", area: "the area", rent: "the rent", pets: "no pets there", outdoor: "nothing outside", rules: "its landlord's house rules", dates: "the days that suit them" };
+
 const LINES = (cards, areas) => cards.map((card) => `- **${card.id}**: ${homeLine(card, areas)}`).join("\n");
 
 /** What somebody looks for, the landlord too: "homes of Harbour Row with a lift". The first two words of a landlord's name are no area. */
@@ -47,17 +56,29 @@ function wantedIn(text, areas, desks) {
 }
 
 const NOT_FREE = "A home here is only free when its household gets another one, so I look for rings. Your card stays as it is.";
+const inReach = (cards, reach) => { const near = cards.map(({ id }) => id).filter((id) => reach.includes(id)); return near.length ? `A ring could bring you to ${joined(near)} now. ` : ""; };
+
+/** The homes that come closest to the visitor's card, each with the one thing that speaks against it. */
+function theClosest(nearest, { areas, reach }) {
+  const all = nearest.filter(({ against }) => !against).length;
+  const some = nearest.slice(0, Math.max(A_FEW, all));
+  if (!some.length) return `No home on the lists comes close to your card: each misses two things or more. ${NOT_FREE}`;
+  const begins = `${all ? `${count(all, "home")} on the lists ${all === 1 ? "has" : "have"} all that your card asks for` : "No home on the lists has all that your card asks for"}${nearest.length > all ? `, and ${count(nearest.length - all, "home misses", "homes miss")} only one thing` : ""}. ${nearest.length > some.length ? "The closest:" : "Here they are:"}`;
+  return `${begins}\n${some.map(({ card, against }) => `- **${card.id}**: ${homeLine(card, areas)}${against ? `. Against it: ${AGAINST[against]}` : ""}`).join("\n")}\n\n${inReach(some.map(({ card }) => card), reach)}${NOT_FREE}`;
+}
 
 /**
  * What the page answers to somebody who looks through the lists, or "" when the message is about something else.
  *
  * @param {string} text an English message, or one of its questions
- * @param {{cards:() => object[], areas:Record<string, string>, desks:{key:string, name:string}[], suiting?:() => ({homes:object[], open:number}|null), reach?:string[]}} lists
+ * @param {{cards:() => object[], areas:Record<string, string>, desks:{key:string, name:string}[], suiting?:() => ({homes:object[], open:number}|null), nearest?:() => ({card:object, against:string}[]|null), reach?:string[]}} lists
  *   every home that has come in but the visitor's own, the names of the areas, the landlords, the homes that would do
- *   for the visitor by their card, and those into which a ring could bring them now
+ *   for the visitor by their card, those that come closest to it, and those into which a ring could bring them now
  */
-export function homesLike(text, { cards, areas, desks, suiting = () => null, reach = [] }) {
+export function homesLike(text, { cards, areas, desks, suiting = () => null, nearest = () => null, reach = [] }) {
   const said = inOurWords(text).replace(/[’‘]/g, "'");
+  const close = said.length <= 140 && !homesIn(text).length && ASKS_FOR.test(said) && (CLOSEST.test(said) || (!reach.length && BEST.test(said))) && !NOT_CLOSEST.test(said) && nearest();
+  if (close) return theClosest(close, { areas, reach });
   const top = A_TOP.test(said);
   if (said.length > 140 || homesIn(text).length || (!top && !LOOKS.test(said)) || ELSE.test(said)) return "";
   const { of, wishes } = wantedIn(said, areas, desks);
@@ -73,9 +94,8 @@ export function homesLike(text, { cards, areas, desks, suiting = () => null, rea
   const [first, ...rest] = inOrder;
   const word = DEAREST.test(said) ? "dearest" : BIGGEST.test(said) ? "biggest" : CHEAPEST.test(said) ? "cheapest" : "";
   const shown = top && word && first ? [first, ...rest.slice(0, 2)] : inOrder.slice(0, A_FEW);
-  const near = shown.map(({ id }) => id).filter((id) => reach.includes(id));
   const which = top && word && first
     ? `The ${word} home${found.length < all.length ? ` of the ${count(found.length, "one that fits", "that fit")}` : " on the lists"} is **${first.id}**: ${homeLine(first, areas)}.${rest.length ? ` After that come ${joined(rest.slice(0, 2).map((one) => `${one.id}${one.home.rent === null ? "" : ` (£${one.home.rent})`}`))}.` : ""}`
     : `${count(found.length, "home")} on the lists ${suits ? (found.length === 1 ? "suits you" : "suit you") : found.length === 1 ? "fits that" : "fit that"}${found.length > A_FEW ? `. These are the ${A_FEW} cheapest` : found.length > 1 ? ", the cheapest first" : ""}:\n${LINES(shown, areas)}`;
-  return `${which}${open && `\n${open}`}\n\n${near.length ? `A ring could bring you to ${joined(near)} now. ` : ""}${NOT_FREE}`;
+  return `${which}${open && `\n${open}`}\n\n${inReach(shown, reach)}${NOT_FREE}`;
 }
