@@ -236,7 +236,7 @@ by the script or by a model.
 with the moment of the visit from which it makes sense, and 3,383 other ways to ask them. [`nearby.js`](../src/site/js/nearby.js) compares a message
 with all of them: words, pairs of words and pieces of words, and the rarer one is, the more it counts. When one question is well ahead of the others, the demo voice says
 "I read that as ..." and answers it. When none is, it offers the three nearest ones to press. All of this runs in the tab, in a few milliseconds.
-[How often it is right](MODELS.md#messages-that-we-had-not-seen)
+[How often it is right](MODELS.md#what-visitors-type-in-the-chat)
 
 **With a model of the visitor's own.** The model decides what a message is about, and which tool it calls. A model at a provider gets the page's
 answer as `known`, beside the facts, and words it in the visitor's language. A model on the visitor's own computer is mostly a small one. Ours found
@@ -260,7 +260,8 @@ files nothing. "Nice, but is it legal?" and "So it's free?" are read as the bare
 
 **What a word means depends on what came before.** "April" or "as soon as possible" is a whole answer when the page has just said that the
 card has no dates, and says nothing of a move anywhere else ([`when.js`](../src/site/js/when.js)). "I could also move in May" adds a month to the
-dates on the card, and "we can only move in May" replaces them. "Yes, I have a question" is no yes
+dates on the card, and "we can only move in May" replaces them. "Something bigger" counts from the bedrooms that the card has already
+([`next-size.js`](../src/site/js/next-size.js)). "Yes, I have a question" is no yes
 ([`agrees.js`](../src/site/js/agrees.js)). And "undo that" takes back what the message just before has changed, and nothing older.
 
 ## Swap Day

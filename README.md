@@ -102,7 +102,7 @@ Each of these can be used without the rest. The two libraries need no packages, 
 | [The gate for visits](src/lib/assistant/visits.js) | Lets words and data out to another site only after the visitor has read them and said yes |
 | [`again.js`](src/lib/again.js) and [`start.js`](src/lib/start.js) | Get a page of many small files over the one that its host has just lost, and ask for all of them at once instead of one after another |
 | [The model report](docs/MODELS.md) | Plays a whole story in Chrome with any model, and checks what the agents did |
-| [Messages with answer keys](docs/evidence/unseen/README.md) | 524 tests in 49 languages, written by agents that had never seen our code, and what a 4B model filed for 180 of them |
+| [Messages with answer keys](docs/evidence/unseen/README.md) | 524 tests in 49 languages, written by agents that had never seen our code, what a 4B model filed for 180 of them, and 320 chat messages with judged answers |
 
 ## Swap Day
 

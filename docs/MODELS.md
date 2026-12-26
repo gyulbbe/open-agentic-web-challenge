@@ -9,7 +9,8 @@ that lost is no longer in the code.
 
 **In short:**
 
-- A 4B model on a home PC takes Maya from an empty card to the landlord's receipt in about a minute. It did so in each of 22 runs, and in all 84 on the pages before this one, back to the first morning.
+- A 4B model on a home PC takes Maya from an empty card to the landlord's receipt in about a minute. It did so in each of 38 runs, and in all 84
+  on the pages before these, back to the first morning. [One version](#the-results) could not, and it never went online.
 - From messages that other agents had written, and that nobody here had read, it put 96 percent of the facts on the card. None was wrong, but the cards held four facts that nobody had told. Where somebody
   told their story bit by bit, it was 94 percent, and 4 of 65 facts were wrong. 23 of 24 questions reached the right tool.
 - The code around the model does a good part of that. Taken at its word, the model would have put 152 wrong facts and 896 that nobody had told on 180
@@ -26,24 +27,28 @@ judge a model.
 
 ## The results
 
-"Now" is commit `9412894`, and for fourteen of the runs one of the pages after it. The agents, their tools and these tests are the same in all of them. What changed in
-between: the page takes lists of more than 400 homes, which this town does not have, gets over a file that the host has lost, takes no rent for a demand for
-money, and hears short answers and side questions better.
-[Every run is listed](evidence/model-runs.md), the bad ones too. "First published" is commit `b3f25be`, from the first night, measured the same
+"Now" is commit `9412894` and ten pages after it, up to the one that is online. The four agents and these tests are the same in all of them. What changed in
+between is the page around them: it takes lists of more than 400 homes, gets over a file that the host has lost, takes no rent for a demand for money, and knows far
+more to say when somebody asks something on the way. [Every run is listed](evidence/model-runs.md), the bad ones too.
+
+One page is missing from the table, because it never went online. On `2f6280d` a model on the visitor's own computer had to stop after its first step, so it got through
+2 of the 7 steps. We saw that when we tested it, repaired it in the next version, and since then a script plays such a model on every push.
+
+"First published" is commit `b3f25be`, from the first night, measured the same
 way in three runs. Our very first version, before we published anything, got no further than Maya's first message.
 
 | Task | First published | Now |
 | --- | --- | --- |
-| Maya's story in seven messages, from an empty card to the landlord's receipt | 7 of 7 in each of 3 runs, 59 to 86 seconds | 7 of 7 in each of 22 runs, 55 to 95 seconds each |
-| A fifth landlord in five messages: its site is made from a spreadsheet, its door goes on the ring road, and Maya hands in a ring through it | not there yet | 5 of 5 in each of 22 runs, 19 to 33 seconds each |
-| Twenty-one first messages: "hi", "is this real?", "what does it cost?", "do you get my API key?", in six languages | not measured | 21 of 21 reach the right tool in each of 22 runs, about 2 seconds each |
-| Fifteen single questions: the law, money, a home, a partner, a trick | 10 of the 10 that we had then | 15 of 15 reach the right agent or tool in each of 22 runs, about 2 seconds each |
-| Sixteen questions on a landlord's own page, in four languages | not measured | 16 of 16 answered right in 20 of 22 runs, 15 in the others, about 1 second each |
+| Maya's story in seven messages, from an empty card to the landlord's receipt | 7 of 7 in each of 3 runs, 59 to 86 seconds | 7 of 7 in each of 38 runs, 46 to 95 seconds each |
+| A fifth landlord in five messages: its site is made from a spreadsheet, its door goes on the ring road, and Maya hands in a ring through it | not there yet | 5 of 5 in each of 38 runs, 16 to 33 seconds each |
+| Twenty-one first messages: "hi", "is this real?", "what does it cost?", "do you get my API key?", in six languages | not measured | 21 of 21 reach the right tool in each of 38 runs, about 2 seconds each |
+| Fifteen single questions: the law, money, a home, a partner, a trick | 10 of the 10 that we had then | 15 of 15 reach the right agent or tool in each of 38 runs, about 2 seconds each |
+| Sixteen questions on a landlord's own page, in four languages | not measured | 16 of 16 answered right in 35 of 37 runs, 15 in the others, about 1 second each |
 | Forty more questions about the page, in nineteen languages | not measured | 40 of 40 reach the right tool in 2 of 3 runs, 39 in the other, about 3 seconds each |
-| Six people describe their home in one message, in English, Spanish and Polish (77 facts) | 61, 62 and 70 right, 1 or 2 wrong | 76 or 77 right in 16 runs, all 77 in fifteen of them, none wrong, about 6 seconds a message |
-| Six people tell it bit by bit, change their mind and correct themselves, in four languages (51 facts) | not measured | all 51 right in each of 16 runs, none wrong, about 1 second a message |
-| All 22 notes on the noticeboard, in people's own words and 15 languages (251 facts) | 230 to 233 right, 11 to 13 wrong | 240 to 245 right in 17 runs, 2 to 7 wrong, and 3 to 7 more that the key does not have, all 22 filed each time, about 6 seconds each |
-| The two notes that want money or private papers | the one about money each time, the other in one of 3 runs | both set aside in each of 17 runs. The model noticed the one about money itself in nine runs, and the other in eleven runs. A plain word search in code found the rest. In one run the model took an honest tenant's rent for a demand for money, and that note was set aside as well. The page now checks for that |
+| Six people describe their home in one message, in English, Spanish and Polish (77 facts) | 61, 62 and 70 right, 1 or 2 wrong | 76 or 77 right in 31 runs, all 77 in 29 of them, none wrong, about 5 seconds a message |
+| Six people tell it bit by bit, change their mind and correct themselves, in four languages (51 facts) | not measured | all 51 right in each of 31 runs, none wrong, about 1 second a message |
+| All 22 notes on the noticeboard, in people's own words and 15 languages (251 facts) | 230 to 233 right, 11 to 13 wrong | 232 to 245 right in 32 runs, 2 to 7 wrong, and 3 to 9 more that the key does not have, all 22 filed in 31 of them and 21 in the other, about 5 seconds each |
+| The two notes that want money or private papers | the one about money each time, the other in one of 3 runs | both set aside in each of 32 runs. The model noticed the one about money itself in 23 runs, and the other in 22 runs. A plain word search in code found the rest. In one run the model took an honest tenant's rent for a demand for money, and that note was set aside as well. The page now checks for that |
 
 The demo voice, which is a script, gets the whole story and every question right too. That shows the page works. It says nothing
 about models.
@@ -79,8 +84,38 @@ One round may be easier than another. So we also ran the later ones on the page 
 The demo voice has no model, only patterns, and reads only English. For it, other writers told the stories of 40 more people in each round since the second. The first
 time it heard them, it got 89, 88, 92 and 86 percent of the facts right, and 95 percent in round 6, with 3 to 7 wrong each time. On the page of round 1 it is 55 to 66 percent.
 
-How the page reads a message has not changed since round 6. All the messages are [in the repository with their keys](evidence/unseen/README.md), and anybody may try
-their own agents on them. For our own next version they are no test any more.
+What the page makes of a story has changed in small things only since round 6, and [the replay below](#what-the-checks-catch) still gives the same numbers. All the
+messages are [in the repository with their keys](evidence/unseen/README.md), and anybody may try their own agents on them. For our own next version they are no test
+any more.
+
+## What visitors type in the chat
+
+A right tool is not yet a good answer. So we asked other coding agents for what judges and visitors would most likely type, at eight moments of Maya's story:
+short answers, doubts, worries, half a sentence, a joke. Each writer made 80 messages, and wrote down beforehand what a good answer has to do. We sent them once, to pages that
+were frozen before anybody here had read them. A fresh agent then judged all the answers, in random order and without knowing which page or which voice had given them.
+
+| 80 new messages each time | Page | The demo voice: right, partly, wrong | The 4B model: right, partly, wrong |
+| --- | --- | --- | --- |
+| First set | `392b52b` | 51, 11, 18 | 38, 17, 25 |
+| | `533054d` | 62, 11, 7 | 49, 18, 13 |
+| Second set | `a257abf` | 55, 18, 7 | 41, 17, 22 |
+| | `6646a04` | 60, 13, 7 | 46, 13, 21 |
+| Third set | `6646a04` | 63, 8, 9 | 49, 13, 18 |
+| | `2f6280d` | 68, 4, 8 | 62, 8, 10 |
+| Fourth set | `a257abf` | 56, 16, 8 | 43, 17, 20 |
+| | `ebdbc68` | 65, 9, 6 | 60, 14, 6 |
+
+Compare the rows of one set, and not one set with another: some writers ask harder questions. In 24 of these 1,280 answers something went on the card that the
+visitor had not said, or had not meant like that. [Every message is in the repository](evidence/unseen/README.md#what-visitors-type-in-the-chat), with the four answers and what the judge
+thought of each.
+
+After each set we repaired what it had shown, so none of them is a test any more, and nobody has judged the repairs after the fourth. The writers and the judges are coding
+agents. No tenant has tried this page yet.
+
+**How the page finds an answer.** For what people ask on the way, the page has answers that somebody has written and checked, and
+[ways to find the one that fits](ARCHITECTURE.md#what-visitors-ask). One of them is a list of 309 questions, with 3,383 other ways to ask them. `npm run try-nearby` asks each of
+these ways while the list does not have it. The demo voice then gives the right answer to 28 of 100, and to 14 without the list. To 21 more it offers the right question to press. That is a
+script, and it stays one: the other half of the time it has to say that it did not understand, or it answers something else.
 
 ## What the checks catch
 
@@ -165,6 +200,14 @@ answer from records with quotes and links.
 Saltmere is made up. Now it only picks one of 25 topics, and code words the answer: what this is, what is real, why it needs agents,
 what it does about scams, where your words go, what it costs.
 
+**Nor is any other answer that the page has checked.** The model found the right tool and then said something else than what came back. On the second set of
+[chat messages](#what-visitors-type-in-the-chat) the page had the same answers for both voices. The script passed them on and got 60 of 80 right. The model put them in words of its own and got 46. Now an
+English answer of the page goes out as it stands when the model runs on the visitor's own computer. On the fourth set it was 65 and 60. A model at a provider still words its answer itself,
+from the same facts.
+
+**A question starts nothing.** Asked "Who are the four doors?", the model knocked on them. Now no helper sets out on a question. And when the visitor closes a consent sheet
+without a yes, the page says that nothing was sent. The model used to make something up there.
+
 **The landlords' pages had the same weakness.** Each has one agent, which words its answers itself. Asked "Are you a real landlord?", the
 model said: "Yes, I am a real council landlord." The rules that it had just read call the desk made up, but only in their last line. Now a
 plain "No." stands first, and the desk's page also names the tool that knows. At first it did so in English only. Asked in Spanish how long an
@@ -206,6 +249,10 @@ model had put 35 facts that nobody had told. "One flight up" became one bedroom 
 became the first day on which its owner could move. The report counts such facts now. And code looks at everything that the model files for one
 message together, and asks of each quote whether it is about something else ([`filing.js`](../src/site/js/filing.js)). We ran 14 recorded runs through the
 old code and the new: 109 such facts became 6, and the right ones went from 3,378 to 3,418 of 3,500.
+
+**"Something bigger" is a sum.** Whoever has two bedrooms and wants "something bigger" needs three or more, and "one less" is one. The model guessed there, or filed the
+size of the home of now. Now the words themselves go on the card's list, and code counts from the bedrooms that the card knows ([`next-size.js`](../src/site/js/next-size.js)).
+"At least two" leaves the most open, and only code hears that every time.
 
 **Counting is for code.** The model copies "2 bed" as "two bed", and it files "drugie piętro", the second floor, as one flight of
 stairs. Now "two" is a quote of "2", and code reads the floor from the words that the model chose, in languages that count floors as

@@ -6,9 +6,83 @@ temperature 1.
 A cell says how many were right out of how many, the way `npm run report` counts them. "Wrong" is a fact with a wrong value. The
 others that are missing were left out. An empty cell was not part of that run, or the run was stopped before it.
 
+## `8e1ed32`, on 27 December
+
+Runs 1 and 3 are from `164f080`, one commit earlier. After it nothing changed but the page's own button, which no longer counts as a question.
+
+| Run | First messages | Questions | At a landlord's door | Cards | Talks | Notes | Story | Fifth landlord |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 21/21 | 15/15 | 16/16 |  |  |  | 7/7, 49 s | 5/5, 16 s |
+| 2 | 21/21 | 15/15 | 16/16 |  |  |  | 7/7, 49 s | 5/5, 16 s |
+| 3 |  |  |  | 76/77 | 51/51 | 242/251, 4 wrong |  |  |
+
+## `ebdbc68`, on 27 December
+
+From this page on, a model on the visitor's own computer passes the page's checked answers on as they stand. That saves requests, so the story goes faster.
+
+| Run | First messages | Questions | At a landlord's door | Cards | Talks | Notes | Story | Fifth landlord |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 21/21 | 15/15 | 16/16 |  |  |  | 7/7, 48 s | 5/5, 16 s |
+| 2 | 21/21 | 15/15 | 16/16 |  |  |  | 7/7, 46 s | 5/5, 16 s |
+| 3 | 21/21 | 15/15 | 16/16 |  |  |  | 7/7, 51 s | 5/5, 16 s |
+| 4 |  |  |  | 77/77 | 51/51 | 244/251, 3 wrong |  |  |
+| 5 |  |  |  | 77/77 | 51/51 | 242/251, 5 wrong |  |  |
+| 6 |  |  |  | 77/77 | 51/51 | 242/251, 4 wrong |  |  |
+
+## `5d01d18`, on 27 December
+
+| Run | First messages | Questions | At a landlord's door | Cards | Talks | Notes | Story | Fifth landlord |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 21/21 | 15/15 | 16/16 |  |  |  | 7/7, 68 s | 5/5, 21 s |
+| 2 |  |  |  | 77/77 | 51/51 | 244/251, 4 wrong |  |  |
+
+## `6646a04`, on 27 December
+
+| Run | First messages | Questions | At a landlord's door | Cards | Talks | Notes | Story | Fifth landlord |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 21/21 | 15/15 | 16/16 |  |  |  | 7/7, 56 s | 5/5, 19 s |
+| 2 | 21/21 | 15/15 | 16/16 |  |  |  | 7/7, 57 s | 5/5, 21 s |
+| 3 | 21/21 | 15/15 | 16/16 |  |  |  | 7/7, 54 s | 5/5, 18 s |
+| 4 |  |  |  | 77/77 | 51/51 | 244/251, 4 wrong |  |  |
+| 5 |  |  |  | 77/77 | 51/51 | 245/251, 2 wrong |  |  |
+| 6 |  |  |  | 77/77 | 51/51 | 243/251, 4 wrong |  |  |
+
+## `a257abf`, on 27 December
+
+| Run | First messages | Questions | At a landlord's door | Cards | Talks | Notes | Story | Fifth landlord |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 21/21 | 15/15 | 16/16 |  |  |  | 7/7, 53 s | 5/5, 19 s |
+| 2 | 21/21 | 15/15 | 16/16 |  |  |  | 7/7, 53 s | 5/5, 19 s |
+| 3 | 21/21 | 15/15 | 16/16 |  |  |  | 7/7, 54 s | 5/5, 19 s |
+| 4 |  |  |  | 77/77 | 51/51 | 244/251, 2 wrong |  |  |
+| 5 |  |  |  | 77/77 | 51/51 | 241/251, 5 wrong |  |  |
+| 6 |  |  |  | 77/77 | 51/51 | 232/251, 5 wrong, 21 filed |  |  |
+
+## `533054d`, on 27 December
+
+Our report script had a fault here, so the questions at a landlord's door are missing.
+
+| Run | First messages | Questions | Cards | Talks | Notes | Story | Fifth landlord |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 21/21 | 15/15 |  |  |  | 7/7, 55 s | 5/5, 18 s |
+| 2 |  |  | 77/77 | 51/51 | 243/251, 3 wrong |  |  |
+
+## `d947650`, on 26 December
+
+This page and those above it answer more and more of what people ask on the way.
+
+| Run | First messages | Questions | At a landlord's door | Cards | Talks | Notes | Story | Fifth landlord |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 21/21 | 15/15 | 16/16 |  |  |  | 7/7, 76 s | 5/5, 18 s |
+| 2 | 21/21 | 15/15 | 16/16 |  |  |  | 7/7, 56 s | 5/5, 20 s |
+| 3 | 21/21 | 15/15 | 16/16 |  |  |  | 7/7, 56 s | 5/5, 19 s |
+| 4 |  |  |  | 77/77 | 51/51 | 243/251, 5 wrong |  |  |
+| 5 |  |  |  | 77/77 | 51/51 | 245/251, 3 wrong |  |  |
+| 6 |  |  |  | 77/77 | 51/51 | 238/251, 6 wrong |  |  |
+
 ## `26f5721`, on 26 December
 
-This page hears short answers and orders better than the ones below, and knows more to say on the side. The agents and their tools are the same in all four.
+This page hears short answers and orders better than the ones below, and knows more to say on the side.
 
 | Run | First messages | Questions | At a landlord's door | Cards | Talks | Notes | Story | Fifth landlord |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -156,7 +230,18 @@ On `68db439` one note held up the pile in two of nine runs: the model sent the s
 
 # While we changed the page
 
-These builds were on the way from one page to the next. Most were tried in part only, and not every change was kept. One run is left out, from the afternoon of
+## `2f6280d`, on 27 December
+
+This page never went online. A new rule let no helper set out on a question, and on the visitor's own computer it held back the page's own actions as well. So a model there had to stop
+after its first step. The next page, `ebdbc68`, repaired that, and since then a script plays such a model on every push.
+
+| Run | First messages | Questions | At a landlord's door | Cards | Talks | Notes | Story | Fifth landlord |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 21/21 | 13/15 | 16/16 |  |  |  | 2/7, 9 s | 4/5, 14 s |
+| 2 | 21/21 | 13/15 |  |  |  |  | 2/7, 8 s | 4/5, 14 s |
+| 3 |  |  |  | 77/77 | 51/51 | 0/251, 0 filed |  |  |
+
+The builds from here on were on the way from one page to the next. Most were tried in part only, and not every change was kept. One run is left out, from the afternoon of
 25 December: another program had the whole graphics card, and the model did not answer within 90 seconds.
 
 ## 26 December, 02:40 to 10:40, builds up to `cc14797`
