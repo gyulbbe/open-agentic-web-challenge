@@ -43,4 +43,4 @@ jobs:
       - run: |
           node agentic-web/skills/agentify-website/scripts/serve_site.mjs my-desk/site --port 4190 &
           sleep 2
-          node agentic-web/conformance/check_site.mjs http://localhost:4190/ --local-site
+          node agentic-web/conformance/check_site.mjs http://127.0.0.1:4190/ --local-site
