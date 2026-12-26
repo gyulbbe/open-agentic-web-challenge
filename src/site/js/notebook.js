@@ -9,6 +9,7 @@ import { count, countWord } from "../lib/numbers.js";
 import { accessWords, bedWords, blankCard, cardProblems, copyCard, fromTable, homeLine, homeWords, isHomeNumber, leftOpen, NO_NUMBER, openQuestions, parseValue, readField, SOFT_TOPICS, wantsLine, writeField } from "../lib/swap-card.js";
 import { checkFacts, checkWarnings, NO_SENSE, plainWarnings, warningWords } from "../lib/quotes.js";
 import { isLanguage, languageName, languageOf } from "../lib/language.js";
+import { flightsTo } from "../lib/their-words.js";
 import { plainAnswer, wantsAnother } from "../lib/yes-no.js";
 import { makeSigner, moveTerms, ringCode, signYes, checkPapers } from "../lib/ring-terms.js";
 import { learnDesk } from "./area-names.js";
@@ -415,6 +416,9 @@ export class Notebook extends EventTarget {
       note.again = true;
       return note;
     }
+    // "Secondo piano con ascensore", filed as the number of bedrooms, still tells of the stairs.
+    const floor = dropped.find((one) => one.why === NO_SENSE && one.field.startsWith("home_") && flightsTo(one.quote) !== undefined);
+    if (floor && !found.some((one) => one.field === "home_stairs")) found.push({ field: "home_stairs", value: flightsTo(floor.quote), quote: floor.quote });
     const warned = checkWarnings(warnings, note.note);
     for (const one of plainWarnings(note.note)) if (!warned.some((other) => other.kind === one.kind)) warned.push(one);
     // What a desk's list states wins over what somebody reads in a note.

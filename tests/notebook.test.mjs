@@ -6,6 +6,8 @@ import { keepCard } from "../src/site/js/keep-card.js";
 import { VISITORS } from "../src/site/js/visitors.js";
 import { checkDesk } from "../src/site/js/doors.js";
 import { asArguments, asWholeNote, readPlainly } from "../src/site/js/plain-reader.js";
+import { actionsFor } from "../src/site/site-actions.js";
+import { fit } from "../src/lib/assistant/small-models.js";
 import { cardsFromCsv } from "../src/lib/csv.js";
 import { today } from "../src/lib/dates.js";
 import { NO_NUMBER, parseValue } from "../src/lib/swap-card.js";
@@ -493,6 +495,18 @@ test("a slow reader puts the pile down in time, and the page offers the rest", a
   assert.equal(read, 4);
   assert.equal(result.final, true);
   assert.match(result.say, /^I read 4 notes\. .*\d more handwritten notes could open a ring for you\./);
+});
+
+test("a floor that a small model files as bedrooms still tells of the stairs", () => {
+  const notebook = open();
+  notebook.takeList("canal_quarter", landlords.canal_quarter.publicList());
+  // What it wrote in two of nine runs. It also left seven facts out, and seven tries later the rest of the pile stayed unread.
+  const form = actionsFor(notebook, {}).find(({ name }) => name === "file_note").inputSchema;
+  const wrote = { card: "CQ-15", home_beds: ["Secondo piano con ascensore", "second floor with lift"], home_rent: ["515 sterline al mese", "515 pounds per month"], home_pets: ["niente animali", "no pets"], people: ["Siamo in tre", "three people"], rooms_needed: ["due camere", "two bedrooms"], want_beds_min: ["due camere", "two bedrooms"], want_beds_max: ["due camere", "two bedrooms"], want_stairs_max: ["al massimo tre piani di scale", "at most three flights of stairs"], want_lift_ok: ["Secondo piano con ascensore", "yes"], want_areas: ["Harbour", "Harbour"], want_rent_max: ["Fino a 540 sterline", "up to 540 pounds"], move_from: ["da febbraio a fine aprile", "from February to end of April"] };
+  const { card, ...facts } = fit(form, Object.fromEntries(Object.entries(wrote).map(([name, one]) => [name, Array.isArray(one) ? { words: one[0], value: one[1] } : one])));
+  notebook.fileNote(card, Object.entries(facts).map(([field, { words, value }]) => ({ field, value, quote: words })), []);
+  const read = Object.fromEntries(notebook.notes.get("CQ-15").facts.map(({ field, value }) => [field, value]));
+  assert.deepEqual([read.home_stairs, read.home_lift, read.home_rent, read.people, read.want_stairs_max, read.want_areas, read.want_rent_max], [0, true, 515, 3, 3, ["harbour"], 540]);
 });
 
 test("a small model that files only the floor of a note loses no lift", () => {

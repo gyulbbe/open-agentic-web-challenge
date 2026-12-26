@@ -101,12 +101,15 @@ export function readBetter(field, said, value) {
   return value === 0 || FLIGHTS.test(words) ? undefined : named;
 }
 
+/** Where a lift may begin in the words for a floor: "third floor, lift", "secondo piano con ascensore". */
+const AND_A_LIFT = /,|\s(?=(?:with|mit|con|avec|com|z|and|und|et|y|e|i)\s)/giu;
+
 /**
  * "Secondo piano con ascensore" tells of a lift too, also when a small model files the floor
  * only. Returns the words that say so, or "". A new sentence or a comma ends the search.
  */
 export function liftBeside(words, text) {
-  if (ONLY_A_LIFT.test(words)) return words;
+  if (ONLY_A_LIFT.test(words) || [...words.matchAll(AND_A_LIFT)].some(({ index }) => ONLY_A_LIFT.test(words.slice(index)))) return words;
   const at = text.indexOf(words);
   const [rest] = at < 0 ? [""] : /^[^.,;!?\n]*/.exec(text.slice(at + words.length));
   return ONLY_A_LIFT.test(rest) ? words + rest : "";

@@ -218,6 +218,13 @@ test("whoever cannot climb stairs says so of the next home, wherever it stands",
   assert.deepEqual(read, { home_beds: 2, home_area: "hill", want_stairs_max: 0, want_areas: ["northgate"] });
 });
 
+test("a floor with a lift is filed as both, also when all of it stands under the stairs", async () => {
+  for (const [says, floor, value] of [["Wir wohnen im dritten Stock mit Aufzug.", "im dritten Stock mit Aufzug", "3"], ["Vivo en un segundo con ascensor.", "un segundo con ascensor", "2"], ["Third floor, lift.", "Third floor, lift", "3"]]) {
+    assert.deepEqual(await filed(says, [["home_stairs", value, floor]]), { home_stairs: 0, home_lift: true }, says);
+  }
+  assert.deepEqual(await filed("Wir wohnen im dritten Stock, kein Aufzug.", [["home_stairs", "3", "im dritten Stock, kein Aufzug"]]), { home_stairs: 3 });
+});
+
 test("the number beside the words that were filed counts", async () => {
   // "Two floors with stairs, no lift", after a first message that spoke of stairs too.
   const notebook = open();

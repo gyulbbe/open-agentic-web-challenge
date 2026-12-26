@@ -32,6 +32,16 @@ test("a value that says nothing is left out where nobody needs it", () => {
   for (const area of ["Канал", "نزدیک بندر", "Nonesuch Road"]) assert.equal(fit(offer, { home: "HR-45", area }).area, area);
 });
 
+test("a few facts left out of a whole form were not stated, and an empty form is no form", () => {
+  const fact = schema.properties.beds;
+  const form = { type: "object", required: ["card", "beds", "stairs", "lift", "area"], properties: { card: text, beds: fact, stairs: fact, lift: fact, area: fact } };
+  const said = (words, value = words) => ({ words, value });
+  const most = fit(form, { card: "CQ-15", beds: said("due camere", 2), stairs: said("secondo piano", 2), area: said("Harbour") });
+  assert.deepEqual(most, { card: "CQ-15", beds: said("due camere", "2"), stairs: said("secondo piano", "2"), area: said("Harbour"), lift: said("") });
+  validateData(form, most);
+  for (const little of [{ card: "CQ-11" }, { card: "CQ-11", beds: said("2 bed", 2), area: said("Harbour") }, { beds: said("1"), stairs: said("1"), lift: said("no"), area: said("Harbour") }]) assert.throws(() => validateData(form, fit(form, little)), /^Error: Missing/);
+});
+
 test("a plain value may come wrapped like the others", () => {
   assert.equal(fit(schema, { card: { words: "MC-08", value: "MC-08" } }).card, "MC-08");
 });

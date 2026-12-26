@@ -10,6 +10,21 @@ function parsed(text) {
 /** What a small model writes into a field that it has nothing for: "none", "", or a rent of 0. */
 const isFiller = ({ type, enum: words, minimum }, value) => (["number", "integer"].includes(type) ? value === 0 && minimum > 0 : type === "string" && !words && /^[^\p{L}\p{N}]*(?:none|null|unknown|n\/a|not (?:stated|given|specified))?[^\p{L}\p{N}]*$/iu.test(value));
 
+/** A fact with the words that say it. Where a tool asks for every fact, an empty one says that nobody has stated it. */
+const isFact = (schema) => schema?.required?.join() === "words,value";
+
+/**
+ * Facts that a reader has left out of a form that it has mostly filled in, as empty ones. The
+ * runtime names only the first one that is missing, so a small model sent a whole form again
+ * for each of them, and three other notes on the pile stayed unread. A form with next to
+ * nothing in it is no reading at all, and has to come again.
+ */
+function leftOut(schema, given) {
+  const facts = (schema.required ?? []).filter((name) => isFact(schema.properties?.[name]));
+  const open = facts.filter((name) => !Object.hasOwn(given, name));
+  return open.length < facts.length / 2 ? Object.fromEntries(open.map((name) => [name, { words: "", value: "" }])) : {};
+}
+
 /**
  * Fit a value to a tool's schema. Small models write 1 where a tool asks for "1", or fill in
  * a field that the tool does not have or that nobody asked for, and the runtime is right to
@@ -21,11 +36,12 @@ export function fit(schema, value) {
   switch (schema.type) {
     case "object": {
       // "Hill" alone is both the words and the value. A number or a yes needs its words, and the runtime asks for them.
-      if (typeof value === "string" && schema.required?.join() === "words,value" && /\p{L}{4}/u.test(value)) return { words: value, value };
+      if (typeof value === "string" && isFact(schema) && /\p{L}{4}/u.test(value)) return { words: value, value };
       if (!value || typeof value !== "object" || Array.isArray(value)) return value;
       const needs = (name) => schema.required?.includes(name);
       const known = Object.entries(schema.properties || {}).filter(([name]) => Object.hasOwn(value, name) && (value[name] !== null || needs(name)));
-      return Object.fromEntries(known.map(([name, part]) => [name, fit(part, value[name])]).filter(([name, given]) => needs(name) || !isFiller(schema.properties[name], given)));
+      const fitted = Object.fromEntries(known.map(([name, part]) => [name, fit(part, value[name])]).filter(([name, given]) => needs(name) || !isFiller(schema.properties[name], given)));
+      return { ...fitted, ...leftOut(schema, fitted) };
     }
     case "array": return Array.isArray(value) ? value.map((one) => fit(schema.items, one)) : typeof value === "string" ? [value] : value;
     case "string": return value === null ? "" : scalar(value) ? String(value) : typeof value?.value === "string" ? value.value : value;
