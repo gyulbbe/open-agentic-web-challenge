@@ -126,6 +126,7 @@ class Visit {
     // It may close before the last click has returned, so listen first.
     const closed = window.waitForEvent("close").catch(() => {});
     await window.click("text=Fill in made-up details");
+    await window.check("[name=honest]");
     await window.click("text=Hand in this ring >> nth=-1");
     await closed;
   }

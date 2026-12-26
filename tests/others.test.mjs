@@ -48,7 +48,9 @@ test("parts of a sentence belong to whoever the words before them name", () => {
 
 test("an area that somebody finds fault with is no wish", () => {
   for (const text of ["No, Canalside floods every winter, find me another one", "Northgate has no shops", "Canalside smells", "the Hill is steep", "Canalside gets very crowded"]) assert.deepEqual(said(text), {}, text);
-  for (const text of ["Canalside is fine", "Canalside", "Canalside is too nice to miss", "Canalside is lovely, I used to work there", "Canalside would be great"]) assert.equal(said(text).want_areas, "canalside", text);
+  for (const text of ["Northgate is fine", "Northgate", "Northgate is too nice to miss", "Northgate is lovely, I used to work there", "Northgate would be great"]) assert.equal(said(text).want_areas, "northgate", text);
+  // The ring on offer goes to Canalside, so a kind word about that is no new wish.
+  for (const text of ["Canalside is fine", "Canalside is lovely, I used to work there", "Canalside would be great"]) assert.deepEqual(said(text), {}, text);
   for (const text of ["Harbour isn't for me", "Harbour is not an option"]) assert.equal(said(text).want_areas, "ropewalks, canalside, millrace, northgate, hill", text);
 });
 

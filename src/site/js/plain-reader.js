@@ -10,6 +10,7 @@ import { byMonth } from "../lib/rents.js";
 import { asNumber, homeNumberIn, PEOPLE } from "./area-names.js";
 import { asksSomething, onlyTheMark } from "./asking.js";
 import { THE_WRITER, withoutOthers } from "./others.js";
+import { countsThem, isRemark } from "./remarks.js";
 import { blank, Story } from "./story-reader.js";
 
 /** Words that ask for a home. "Tell me about MC-08" does not say where the writer lives. */
@@ -20,36 +21,10 @@ const ASKS_FOR = new RegExp([
 const clauses = (text) => text.split(/[.!?,;\n]/);
 /** With the card filled in, "poor cat", "the cat lady" and "the dog will hate it" may be about anybody's pet. */
 const SOMEBODYS_PET = /\b(?:poor|lucky|her|his|their|your|\w+'s) (?:\w+ )?pets?\b|\b(?:the|that|this) (?:\w+ )?pets? (?:lady|woman|man|person|owner|lover|(?:will|would|won't|might|may) (?:\w+ )?(?:hate|love|like|mind|enjoy|miss|suffer|struggle)|says?|said|agrees?|disagrees?|thinks?|votes?|approves?|objects?)\b/i;
-/** What the page has just said of the home on offer. */
-const OFFER = /\bYou would get \S+: ([^.]+)\./;
-/** "Yes, a lift!" and "£498 is a lot" repeat words of the offer. They say nothing about the home that the writer has. */
-function repeats(quote, question) {
-  const [, offer = ""] = OFFER.exec(question) ?? [];
-  const words = (text) => text.toLowerCase().match(/\d+|\p{L}{3,}|\bno\b/gu) ?? [];
-  const its = new Set(words(offer));
-  return its.size > 0 && words(quote).every((one) => its.has(one));
-}
 /** "Just ask Millrace" and "don't knock at Millrace" mean the landlord, and not the area. */
 const TO_A_DOOR = /\b(?:ask|asking|call|calling|contact|contacting|email|emailing|phone|ring|visit|visiting|skip|write to|(?:knock|knocking) (?:on|at)) (?:(?:only|just|the) )*$/i;
 /** "£498 is £70 more than I pay now" says what neither of the two homes costs alone. */
 const COMPARED = /£? ?\d[\d.,]*(?: (?:a month|pcm|per month))?,? (?:is|would be|means|makes)(?: (?:about|only|just|nearly|almost|some|over))* £? ?\d[\d.,]*(?: (?:a month|pcm|per month|pounds|quid))? (?:more|less|higher|lower|dearer|cheaper)\b/i;
-/** Who will move, and words that say so. "I have to talk to my partner first" tells nobody how many they are. */
-const COUNTS = /\d|\b(?:of us|family|alone|myself|ourselves|own|just|only|both|we|we're|household|people)\b/i;
-const WITH_THEM = /\b(?:mov(?:e|es|ing)|liv(?:e|es|ing)|join(?:s|ing)?|com(?:e|es|ing)|stay(?:s|ing)?|bring(?:s|ing)?|expect\w*|pregnant|born|arriv(?:e|es|ing)|add|count|there(?:'s| is| are| will be)|it's|we're)\b/i;
-const NOTHING_ELSE = /^\W*(?:(?:it's|that's|now|actually|also|sorry|no|yes|well|so|for|then|please|too|again|instead|ok|okay|really|together|as well)\W*)*$/i;
-/** "We are a couple with a baby", "it is only me and my mother", "on my own with my daughter" */
-const THAT_IS_US = /\b(?:we are|i am|i'm|it is|there are|just|only|own|alone|both)(?: an?| the)? $/i;
-/** "My son and I need two bedrooms" */
-const WE_BOTH = /\b(?:i|me|myself)\b/i;
-const NEED = /^ (?:(?:both|really|also|now|just|currently|do) )*(?:(?:need|want)(?! to (?:know|ask|see|talk|think|read|hear|understand)\b)|live|share|would (?:like|love)|(?:are|were) (?:looking|living|after|moving|hoping))\b/i;
-/** True when the words around some people say that they move with the writer. Whoever tells a whole story tells who is in it. */
-function countsThem(story) {
-  if (story.facts.size > A_FEW) return true;
-  const found = story.facts.get("people");
-  const they = story.text.slice(found.start, found.end);
-  const around = story.beside(found);
-  return COUNTS.test(they) || WITH_THEM.test(around.join(" ")) || THAT_IS_US.test(around[0]) || (WE_BOTH.test(they) && NEED.test(around[1])) || around.every((one) => NOTHING_ELSE.test(one));
-}
 /** "We had a row about Canalside" and "tell me about the Hill" wish for nothing. */
 const TALKED_ABOUT = /(?<!\b(?:how|what)) about (?:the )?$/i;
 /** "Don't put me down for a proper bedroom" */
@@ -197,14 +172,20 @@ const CORRECTS = /^.{1,60}?(?<!\p{L})(?:no,? wait|wait,? no|(?:no,? )?sorry,? (?
 const IF_THERE_IS_A_LIFT = /\b(?:with|has|have|having|if|as long as|provided|only|needs?|must)\b[^.;!?]*\blift\b(?! ok\b)/i;
 /** "2?" and "studio, so none really?" are answers of somebody who is not sure. */
 const A_NUMBER_FIRST = /^[^\p{L}\d]*(?:(?:about|maybe|like|just|only|i think|it's|its|an?|erm*|um+) )*(?:£?\d+(?![\p{L}\d])|(?:one|none|zero|ground)(?!\p{L})).{0,30}$/iu;
+/** The number with what it counts at most, and not "154 homes came in from 4 desks". */
+const A_NUMBER_ALONE = /^[^\p{L}\d]*(?:(?:about|maybe|like|just|only|i think|it's|its|an?|erm*|um+) )*(?:£?\d+|one|none|zero|ground)(?: (?:bed(?:room)?s?|rooms?|flights?|floors?|stairs|steps|up|quid|pounds|(?:a|per) (?:month|week)|pcm|pw|of (?:them|us)|i think|at the moment|right now|now|please|max|at most|tops|or so))*\W*$/iu;
 /** What a message says to the page's questions about some `fields` with a number or a word alone. The words of the facts that it tells anyway do not answer them as well. */
 function answersIn(story, fields, putsRight) {
   const { written } = story.plain;
-  if (/[A-Z]-\d/.test(written) || (/\?/.test(written) && !(onlyTheMark(written) && A_NUMBER_FIRST.test(story.text)))) return [];
+  if (/[A-Z]-\d/.test(written)) return [];
   const spaces = (words) => " ".repeat(words.length);
   let rest = [...story.facts.values()].reduce(blank, putsRight ? story.text.replace(PUTS_RIGHT, spaces) : story.text).replace(NOT_THAT_MANY, spaces).replace(THE_ONE, spaces);
   if (IF_THERE_IS_A_LIFT.test(story.text)) rest = rest.replace(/\bany\b/gi, spaces);
-  const text = written.length < FEW_WORDS ? rest : BEGINNING.exec(rest)?.[0] ?? "";
+  const beginning = BEGINNING.exec(rest)?.[0] ?? "";
+  // "Three. It was four people, now it's me and the dog. Does a dog matter?" answers first, and then asks.
+  const asks = /\?/.test(written) && !(onlyTheMark(written) && A_NUMBER_FIRST.test(story.text));
+  if (asks && !A_NUMBER_ALONE.test(beginning)) return [];
+  const text = written.length < FEW_WORDS && !asks ? rest : beginning;
   return fields.filter((field) => !story.facts.has(field) && !(field.includes("_beds") && TOO_MANY.test(rest))).flatMap((field) => shortAnswer(field, text)).map(({ field, value, start, end }) => ({ field, value, quote: story.plain.quote(start, end) }));
 }
 
@@ -226,9 +207,10 @@ export function readPlainly(written, question = "", last = []) {
   // "A studio?" is an answer too.
   if (asked && onlyTheMark(written) && A_NUMBER_FIRST.test(new PlainEnglish(written).text)) return readPlainly(written.replace(/\?/g, " "), question, last);
   const wrong = IS_WRONG.exec(written);
-  const said = wrong ? readPlainly(written.slice(0, wrong.index), question, last) : [];
-  const denied = said.find(({ quote }) => written.slice(0, wrong.index).trimEnd().endsWith(quote));
-  if (denied) return [...said.filter((one) => one !== denied), ...readPlainly(written.slice(wrong.index + wrong[0].length), FIELDS[denied.field].ask)];
+  const front = wrong ? written.slice(0, wrong.index).trimEnd() : "";
+  // What it denies may well be the page's own words, so they are read here without its question.
+  const denied = front && readPlainly(front, asked ? question : "", last).find(({ quote }) => front.endsWith(quote));
+  if (denied) return [...readPlainly(front, question, last).filter(({ field }) => field !== denied.field), ...readPlainly(written.slice(wrong.index + wrong[0].length), FIELDS[denied.field].ask)];
   const [before = ""] = (asked && CORRECTS.exec(written)) || [];
   const better = before ? readPlainly(written.slice(before.length), question, last) : [];
   if (better.some(({ field }) => field === asked)) return [...readPlainly(before, question, last).filter(({ field }) => !better.some((one) => one.field === field)), ...better];
@@ -242,8 +224,11 @@ export function readPlainly(written, question = "", last = []) {
   let facts = story.read().filter(({ field, quote }) => !(/_areas?$/.test(field) && TO_A_DOOR.test(leading(quote))) && !(field.includes("_rent") && compared.includes(quote)) && !NOT_PUT_DOWN.test(leading(quote)));
   const full = Boolean(question) && !asked;
   if (full) {
+    // Whoever tells a whole story tells who is in it, and may well say once more what the page has said.
+    const isStory = story.facts.size > A_FEW;
     facts = withoutOthers(written, facts, { somebody: facts.length <= A_FEW }).flatMap((fact) => {
-      if (fact.field === "people") return countsThem(story) ? [fact] : [];
+      if (!isStory && isRemark(written, fact, question)) return [];
+      if (fact.field === "people") { const they = story.facts.get("people"); return isStory || countsThem(story.text.slice(they.start, they.end), story.beside(they)) ? [fact] : []; }
       if (!/_areas?$/.test(fact.field) || !TALKED_ABOUT.test(leading(fact.quote))) return [fact];
       // "Not bothered about Harbour, really want Canalside"
       return fact.value.includes(",") ? readPlainly(written.slice(written.indexOf(fact.quote)).replace(/^(?:the )?\S+/i, ""), question).filter(({ field }) => field === fact.field) : [];
@@ -253,7 +238,7 @@ export function readPlainly(written, question = "", last = []) {
   const named = asksSomething(written) && !facts.some(({ field }) => field.startsWith("home_")) ? undefined : clauses(written).filter((part) => !ASKS_FOR.test(part)).map(homeNumberIn).find(Boolean);
   const own = named && namesOwnHome(written, asNumber(named), full) ? named : livesIn(written);
   const number = own ? [{ field: "home_number", value: asNumber(own), quote: own }] : [];
-  if (full && !THE_WRITER.test(story.text)) facts = facts.filter(({ field, value, quote }) => !(field === "want_pets" && value === "yes" && SOMEBODYS_PET.test(story.text)) && !(field.startsWith("home_") && repeats(quote, question)));
+  if (full && !THE_WRITER.test(story.text)) facts = facts.filter(({ field, value }) => !(field === "want_pets" && value === "yes" && SOMEBODYS_PET.test(story.text)));
   // With the card filled in, an amount alone can be either rent.
   if (full && !open.length && !right.length && onlyAnAmount(written)) return number;
   if (asked.startsWith("want_") && sameAsNow(written)) facts = [{ field: asked, value: "same", quote: written.trim() }];

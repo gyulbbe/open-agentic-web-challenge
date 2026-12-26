@@ -21,8 +21,17 @@ const ANSWERED = { yes: "You said yes, so the ring went to everybody who had not
 /** The runtime's record of a call keeps this much of the answer. */
 const KEPT = 240;
 
+/** A fact goes in with the words that it stands on. */
+const inWords = (value) => (typeof value === "string" ? value : typeof value?.words === "string" && "value" in value ? `“${value.words}” → ${value.value}` : JSON.stringify(value));
 /** What a call was given, one line for each part. */
-const given = (args) => Object.entries(args ?? {}).map(([name, value]) => `${name}: ${typeof value === "string" ? value : JSON.stringify(value)}`).join("\n") || "nothing";
+const given = (args) => Object.entries(args ?? {}).map(([name, value]) => `${name}: ${inWords(value)}`).join("\n") || "nothing";
+/** The runtime wraps up the result of a deed of this page. Only what is inside is news. */
+const WRAPPING = /^\{"action":"[^"]*","requestId":"[^"]*","status":"succeeded","result":/;
+const gaveBack = (words) => {
+  const inside = words.replace(WRAPPING, "");
+  if (words.length >= KEPT) return `${inside} …`;
+  return (inside === words ? words : inside.slice(0, -1)) || "nothing";
+};
 
 export class Activity {
   constructor(root, { desks }) {
@@ -107,7 +116,7 @@ export class Activity {
     const took = h("span", { class: "text-soft" });
     this.add(h("li", {}, h("details", {}, h("summary", { class: "cursor-pointer" }, text, took), h("dl", { class: "my-1 pl-4" }, h("dt", {}, "It was given"), h("dd", {}, asked), h("dt", { class: "mt-1" }, "It gave back"), h("dd", {}, answered)))));
     return (words = "", ms = 0) => {
-      answered.textContent = words.length < KEPT ? words || "nothing" : `${words} …`;
+      answered.textContent = gaveBack(words);
       took.textContent = ` ${(ms / 1000).toFixed(1)} s`;
     };
   }

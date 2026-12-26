@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkPapers, makeSigner, moveTerms, packLink, ringCode, signYes, unpackLink, yesHolds } from "../src/lib/ring-terms.js";
+import { checkPapers, makeSigner, moveTerms, packLink, ringCode, signedWords, signYes, unpackLink, yesHolds } from "../src/lib/ring-terms.js";
 
 const ring = {
   moves: [{ from: "A-1", to: "B-2" }, { from: "B-2", to: "C-3" }, { from: "C-3", to: "A-1" }],
@@ -13,6 +13,17 @@ const signAll = (one) => Promise.all(one.moves.map(async (_, i) => signYes(await
 test("a ring that everybody signed holds", async () => {
   const papers = await checkPapers({ ring, yeses: await signAll(ring) });
   assert.deepEqual(papers, { closed: true, signed: ["A-1", "B-2", "C-3"], missing: [], problems: [] });
+});
+
+test("anybody can check a signature without our code, from the words that the papers page shows", async () => {
+  const terms = moveTerms(ring, 0);
+  const { key, sig, at } = await signYes(await makeSigner(), terms, "2026-12-27T10:00:00.000Z");
+  const bytes = (text) => Buffer.from(text, "base64url");
+  const theirs = await crypto.subtle.importKey("raw", bytes(key), { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+  const holds = (words) => crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, theirs, bytes(sig), new TextEncoder().encode(JSON.stringify(words, Object.keys(words).sort())));
+  assert.equal(await holds(signedWords(terms, at)), true);
+  assert.equal(await holds({ ...signedWords(terms, at), to: "2027-04-16" }), false, "one day later is another move");
+  assert.deepEqual(Object.keys(signedWords(terms, at)).sort(), ["answer", "at", "from", "get", "leave", "to", "v"], "no name, no address, no rent");
 });
 
 test("a yes does not carry over to another home or to other dates", async () => {

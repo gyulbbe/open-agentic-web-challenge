@@ -29,7 +29,7 @@
       <div class="max-w-3xl">
         <h1 class="font-display text-[clamp(min(2.2rem,11vw),5vw,4rem)] leading-none text-balance">From a spreadsheet to a desk that agents can ask</h1>
         <p class="mt-4 text-lg">A swap desk is a small website: your list, your house rules, and one assistant. Tenants read it. Other sites' agents can ask it for the list, put one question to a household, and hand in a signed ring.</p>
-        <p class="mt-3 text-lg">It is made here in your browser. Your spreadsheet is not uploaded. You get a folder of plain files for any web host, with no server and no account.</p>
+        <p class="mt-3 text-lg">It is made here in your browser. Your spreadsheet is not uploaded. You get a folder of plain files for any web host, with no server and no account. The form already holds a made-up landlord, so you can <a class="link" href="#take">go straight to step 4</a> and see one.</p>
         <p class="mt-3">In England the regulator expects councils and housing associations to show their tenants “all (or the greatest practicable number of) available matches” for a swap, without a fee. <a class="link" href="https://www.gov.uk/government/publications/tenancy-standard">(Tenancy Standard, 2.4.1)</a> No real landlord has tried this yet. <a class="link" href="https://github.com/gyulbbe/open-agentic-web-challenge/blob/main/docs/PILOT.md">How a first trial would go</a></p>
       </div>
       <!-- What needs the scripts stays off until they are here. -->
@@ -89,12 +89,15 @@
       </form>
       <section aria-labelledby="after" class="max-w-3xl space-y-3">
         <h2 id="after" class="font-display text-3xl">After that</h2>
-        <ol class="list-decimal space-y-2 pl-6">
-          <li>Unpack the ZIP file and put the folder on any web host that serves files: GitHub Pages, Cloudflare, Netlify or your own server. Your own server has to let other sites read the files, with the header <code class="bg-sunk px-1">Access-Control-Allow-Origin: *</code>, and to send <code class="bg-sunk px-1">.mjs</code> files as <code class="bg-sunk px-1">text/javascript</code>.</li>
-          <li>Open it. Visitors can read the list and ask the assistant. Without a key a script answers. With their own key, a real model does.</li>
-          <li>Give your tenants the link "Look for a ring with this list", under "For other sites". It opens Round the Houses with your door on the ring road. Nobody has to let you in.</li>
-          <li>Signed rings come to your email address. The link in the email opens your desk, which checks every signature again. A system of your own can take them in too: put its address into <code class="bg-sunk px-1">desk.json</code> as <code class="bg-sunk px-1">inbox</code>.</li>
-          <li>When the list changes, make the desk again here, or run <code class="bg-sunk px-1 wrap-anywhere">npx github:gyulbbe/open-agentic-web-challenge build my-desk</code> every night.</li>
+        <ol class="list-decimal space-y-4 pl-6 marker:font-bold">
+          <li><strong>Put it on the web.</strong> Unpack the ZIP file and give the folder to whoever looks after your website. A free host such as GitHub Pages, Cloudflare or Netlify will do as well.
+            <span class="mt-1 block text-sm text-soft">On a server of your own, let other sites read the files, with the header <code class="bg-sunk px-1">Access-Control-Allow-Origin: *</code>, and send <code class="bg-sunk px-1">.mjs</code> files as <code class="bg-sunk px-1">text/javascript</code>.</span></li>
+          <li><strong>Open it and look round.</strong> Everybody can read the list there and ask the assistant. A script answers, or a real model for those who bring a key.</li>
+          <li><strong>Tell your tenants.</strong> Under "For other sites" your desk has a link, "Look for a ring with this list". It opens Round the Houses with your door on the ring road. Nobody has to let you in.</li>
+          <li><strong>Watch your email.</strong> Signed rings arrive there. The link in such an email opens your desk, which checks every signature again.
+            <span class="mt-1 block text-sm text-soft">A system of your own can take them in too: put its address into <code class="bg-sunk px-1">desk.json</code> as <code class="bg-sunk px-1">inbox</code>.</span></li>
+          <li><strong>Keep the list fresh.</strong> When it changes, make the desk again here.
+            <span class="mt-1 block text-sm text-soft">A computer can do that every night: <code class="bg-sunk px-1 wrap-anywhere">npx github:gyulbbe/open-agentic-web-challenge build my-desk</code></span></li>
         </ol>
       </section>
     </main>

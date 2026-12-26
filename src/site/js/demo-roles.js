@@ -10,7 +10,7 @@ import { isWeekly } from "../lib/rents.js";
 import { inOurWords } from "../lib/spelling.js";
 import { plainAnswer, stepsBack } from "../lib/yes-no.js";
 import { FIELDS, homeNumbersIn } from "../lib/swap-card.js";
-import { aboutTopic, nearestTopic } from "./about-asks.js";
+import { aboutTopic } from "./about-asks.js";
 import { agreesFirst, agreesTo, askedByName, refusesFirst } from "./agrees.js";
 import { homesIn } from "./area-names.js";
 import { asksSomething, asksWhatIf, asksWhatNext, onlyAsked, onlyDoubts, ORDERS } from "./asking.js";
@@ -59,6 +59,11 @@ const NOT_KNOWN = "I am the demo voice, a script, and I did not understand that.
 const NO_ANSWER = "I am only a script, and have no answer to that.";
 const TRY = "Try “Why agents?”, “Is this real?” or “Is a ring legal in England?”, or ask me about a home, a landlord, a ring or who sees your words.";
 const REAL_MODEL = "A real model understands far more: open AI model settings to use one.";
+/** So many words are few enough for an answer that only shares one of them, such as "What's in the notes?" */
+const SHORT = 7;
+/** After one of these the page shows the known questions that come closest, to press. */
+export const ONE_OF_THESE = "Do you mean one of these?";
+export const OR_ONE_OF_THESE = "Or do you mean one of these?";
 /** Words of somebody who wants to know something, and does not answer the page's own question. */
 const WANTS_TO_KNOW = /\?\s*$|^\W*(?:please )?(?:how|what|why|when|who|where|which|is|are|can|could|do|does|will|would|give|tell|show|describe|explain|list)\b/i;
 /** "What else do you need from me?" */
@@ -73,13 +78,10 @@ function anyOfThem(request, question) {
 /** What is enough for an answer to one of the page's questions about the card. */
 const ENOUGH = { count: "A number is enough.", area: "One name is enough.", areas: "One name is enough, or “anywhere”." };
 
-/** Before an answer that only some of the words point to. */
-const GUESSED = "I am only a script, and I am not sure what you mean. This is the closest I know: ";
-
 /** "42 bedrooms" */
 const COUNTED = /\b\d{2,} ?-?(?:bed(?:room)?s?|rooms?|flights?|floors?|stairs|storeys?)\b/i;
 /** What to say to words that no rule here knows. The second time it is short, and while the page asks for a fact it says what would do. */
-function lost(request, question, before) {
+function lost(request, question, before, { asks: offers = [], isClose = false }) {
   const { kind, max } = asksForFact(question) ?? {};
   if (UNSURE.test(request)) return kind ? "A rough answer will do, and you can change it at any time." : "Take your time. Nothing happens before you say yes, and you can ask me about anything on the table first.";
   if (kind && stepsBack(request) && /\b(?:undo|back|mind)\b/i.test(request)) return "Just say it again the right way, such as “My rent is £451”. You can also change it by hand under “Your card”, below the picture.";
@@ -88,8 +90,8 @@ function lost(request, question, before) {
   if (kind === "count" && (onlyAnAmount(request) || (figure > max && COUNTED.test(request)))) return `${figure} is more than I can write down there. I can count up to ${max}.`;
   if (onlyAnAmount(request)) { const amount = figure + (isWeekly(request) ? " a week" : ""); return `Is that your rent now, or the most you could pay? Say “My rent is £${amount}” or “Up to £${amount}”.`; }
   if (languageOf(request) !== "en") return NOT_ENGLISH;
-  const hint = kind && !WANTS_TO_KNOW.test(request) ? ENOUGH[kind] : TRY;
-  return /did not understand|did not get that/.test(before) ? `Sorry, I am only a script, and I did not get that either. ${hint}` : `${NOT_KNOWN} ${hint} ${REAL_MODEL}`;
+  const hint = kind && !isClose && !WANTS_TO_KNOW.test(request) ? ENOUGH[kind] : offers.length ? ONE_OF_THESE : TRY;
+  return /did not understand|did not get that/.test(before) ? `Sorry, I am only a script, and I did not get that either. ${hint}` : hint === ONE_OF_THESE ? `${NOT_KNOWN} ${REAL_MODEL} ${hint}` : `${NOT_KNOWN} ${hint} ${REAL_MODEL}`;
 }
 
 /** How a visitor's "ask them whether …" goes on in the question that the landlord gets. */
@@ -97,16 +99,27 @@ const LEADS = { whether: "Please tell us whether ", if: "Please tell us whether 
 
 const SEVERAL = /^\W*(?:(?:the|just|only) )*(?:two|three|four|five|six|several|more|all|both|a few|many|\d+)\b/i;
 
-const frontDoor = (isKnown) => role("You are the assistant of Round the Houses.", ({ request, note, results, earlier }) => {
+const frontDoor = (isKnown, near) => role("You are the assistant of Round the Houses.", ({ request, note, results, earlier }) => {
   const last = results.at(-1);
   const asks = asksSomething(request);
+  /** The questions that the page knows and that come closest to this one, and its answer when the first of them stands out. */
+  const nearest = near() ?? {};
+  const { ask, say, isIt } = nearest;
+  const closest = !say ? "" : isIt ? say : `I read that as “${ask}”\n\n${say}`;
+  /** What the page's patterns say may miss the question. Then the closest ones stand below it, before the step on offer. */
+  const orElse = (says) => {
+    if (!asks || !nearest.isOther || !nearest.asks.length) return says;
+    const [, answer, offer = ""] = /^([^]+?)(\n\n[^\n]+\?”?)?$/.exec(says);
+    return `${answer}\n\n${OR_ONE_OF_THESE}${offer}`;
+  };
   if (last) {
     const wrong = failure(last);
     if (wrong) return { text: wrong };
     const { data, tool } = last;
     // What somebody asks beside a fact is not passed over in silence.
     if (data.also_asked) return { text: `You also asked: “${data.also_asked[0]}” ${NO_ANSWER}\n\n${data.say}` };
-    if (/_(?:save_card|what_if|look_up_rights|explain_page)$/.test(tool)) return { text: `${results.length > 1 ? GUESSED : ""}${data.say}` };
+    if (/_(?:look_up_rights|explain_page)$/.test(tool)) return { text: orElse(data.say) };
+    if (/_(?:save_card|what_if)$/.test(tool)) return { text: data.say };
     if (tool === "website_read_table") {
       if (data.say) return { text: data.say };
       // Nothing is on offer after a ring was handed in, or when somebody only looks round.
@@ -115,20 +128,21 @@ const frontDoor = (isKnown) => role("You are the assistant of Round the Houses."
       // A name in a French question is no reason to guess what it asks.
       if (!data.homes.length && !saysItself(request) && !["en", "und"].includes(languageOf(request))) return { text: next ? `${NOT_ENGLISH}\n\n${next}` : NOT_ENGLISH };
       const { kind } = asksForFact(next) ?? {};
+      const withNext = (words) => (next ? `${words}\n\n${next}` : words);
+      if (closest && (asks || isIt) && !data.homes.length) return { text: orElse(withNext(closest)) };
       const step = aboutTheStep(request, next, Boolean(kind));
       const meant = results.length === 1 && !step && !isAtOnce(request) && !CLEARS.test(request) && meantHome(request, data);
       if (meant) return { calls: [["website_read_table", { homes: [meant] }]] };
       if (step) return { text: `${step} ${next}` };
       if (next && (ON.test(request) || asksWhatNext(request) || plainAnswer(request) === "yes")) return { text: kind && plainAnswer(request) ? `${ENOUGH[kind]} ${next}` : next };
       if (next && WHAT_ELSE.test(request)) return { text: `${asksForFact(next) ? "I ask a few short questions, and then I can look. This is the next one:" : "Nothing else."} ${next}` };
-      const talk = tableTalk(request, data, [...AT_ONCE, ...SMALL_TALK]);
-      const near = !talk && asks && languageOf(request) === "en" && nearestTopic(request);
-      if (near) return { calls: [["website_explain_page", { about: near }]] };
-      const known = talk || lost(request, next, String(earlier.at(-1)?.content || ""));
-      return { text: next ? `${known}\n\n${next}` : known };
+      // In a long question one word such as "note" says little. The known questions that come closest are worth more then.
+      const known = tableTalk(request, data, [...AT_ONCE, ...SMALL_TALK], asks && request.trim().split(/\s+/).length > SHORT && Boolean(nearest.asks?.length)) || closest;
+      return { text: known ? orElse(withNext(known)) : withNext(lost(request, next, String(earlier.at(-1)?.content || ""), nearest)) };
     }
     return { text: `${/go_between$/.test(tool) ? notPassedOn(request) : ""}${said(last)}` };
   }
+  if (isIt && closest) return { calls: [["website_read_table", {}]] };
   const code = CODE.exec(request)?.[0];
   if (code && /\b(?:put|ask|send|propose|try|take|yes|ok|go)\b/i.test(request)) return { calls: [["go_between", { request: `Put ring ${code} to everyone.` }]] };
   if (/^The visitor (?:asks (?:about the rings? (?:on the table|that they have handed in)|what comes next|what goes to their landlord)|names their landlord|asks two things)/m.test(note)) return { calls: [["website_read_table", {}]] };
@@ -155,15 +169,16 @@ const frontDoor = (isKnown) => role("You are the assistant of Round the Houses."
   const offer = /to the last question[:,] call (\w+)\.?(?: with this request: (.+?))? (?:Then|Otherwise|If) /.exec(`${note} Then `);
   // A plain yes agrees to the step that the page has just offered. "Go ahead and ask the landlords" says more, but nothing else.
   // "OK, we have a dog" tells something first.
-  const agrees = offer && !news.length && !homeNumbersIn(request).length && (facts.length ? agreesFirst : agreesTo)(request, question);
+  const agrees = offer && !news.length && homeNumbersIn(request).every((home) => question.includes(home)) && ((facts.length ? agreesFirst : agreesTo)(request, question) || /^The visitor says yes to the last question/m.test(note));
   if ((!tells && (aboutTheStep(request, question, Boolean(asked)) || (!agrees && isAtOnce(request)) || (taker && asks && asksWhatGoes(request, taker)))) || (facts.length < 3 && (CLEARS.test(request) || (CHANCES.test(inOurWords(request)) && !asksWhatIf(request))))) return { calls: [["website_read_table", {}]] };
+  if (closest && asks && !tells && !agrees && !homesIn(request).length && !ORDERS.test(request) && !asksWhatIf(request)) return { calls: [["website_read_table", {}]] };
   const law = lawTopic(request) || (/call website_look_up_rights with about "(\w+)"/.exec(note)?.[1] ?? "");
   // "Not yet, let me read the card first" starts nothing.
   if (!law && !(tells && news.length) && (plainAnswer(request) === "no" || (!asked && refusesFirst(request)))) return { calls: [["website_read_table", {}]] };
   if (!law && /\bhand(?! over (?:£|\d))\b.*\b(in|over)\b|\b(?:submit|send|give)\b.*\bto (?:my|the) (?:landlord|council)\b/i.test(request) && !asks) return { calls: [["go_between", { request: "Hand the ring in." }]] };
   if (agrees) return { calls: [[offer[1], offer[1].startsWith("website_") ? {} : { request: offer[2] ?? request }]] };
   // The visitor's own question goes to the landlord they name, in their words.
-  const [, whom, word, what] = /^(?:(?:please|can you|could you),? )*ask (.+?)(: *|,? (?:whether|if|for|about|to) )(.+)$/is.exec(request) ?? [];
+  const [, whom, word, what] = /^(?:(?:please|can you|could you),? )*ask ((?:st\. )?[^.,;:!?]+?)(: *|,? (?:whether|if|for|about|to) )(.+)$/is.exec(request) ?? [];
   // "Ask Noor if she would" is what the page has just offered. In "Ask them about the cat" the landlord is the one from there.
   if (whom && landlord && askedByName(whom, question) !== whom) return { calls: [["go_between", { request: `${landlord}: ${its}` }]] };
   // "Ask three candidates at once, to save time" names nobody.
@@ -246,4 +261,4 @@ const goBetween = (desks) => role("You do one job per request.", ({ request, res
 });
 
 /** All scripts. `readings` is what a model once filed for each of the noticeboard's notes, because a script cannot read them. */
-export const demoRoles = (readings, { desks, areas, isKnown = () => false }) => [frontDoor(isKnown), doorKnocker, cardReader(readings), goBetween(desks), deskRole(areas)];
+export const demoRoles = (readings, { desks, areas, isKnown = () => false, near = () => null }) => [frontDoor(isKnown, near), doorKnocker, cardReader(readings), goBetween(desks), deskRole(areas)];

@@ -7,9 +7,10 @@ import { aboutTopic } from "./about-asks.js";
 import { homesIn } from "./area-names.js";
 import { isLeftOpen, questionsBeside, questionsIn } from "./asking.js";
 import { lawTopic, lookUpLaw, placeIn } from "./law.js";
+import { filled } from "./ready-answers.js";
 import { asksOfRings } from "./ring-talk.js";
 import { aboutTheStep, AT_ONCE, isAtOnce, SMALL_TALK } from "./small-talk.js";
-import { tableTalk } from "./table-talk.js";
+import { asksAfterwards, asksWhatGoes, meantHome, tableTalk } from "./table-talk.js";
 
 /** More than that is a list of questions, and nobody reads all the answers at once. */
 const MOST = 3;
@@ -18,26 +19,34 @@ const MOST = 3;
  * What the page says to one English question, or "".
  *
  * @param {string} question
- * @param {{factsWith:(homes:string[]) => Promise<object>, laws:object[], offer:string, isCard:boolean}} table the facts of the
- *   table with some homes, the laws, what the page has just asked, and whether that was about the card
+ * @param {{factsWith:(homes:string[]) => Promise<object>, laws:object[], offer:string, isCard:boolean, ready?:Map<string, string>, surely?:(question:string) => Promise<string>}} table
+ *   the facts of the table with some homes, the laws, what the page has just asked, whether that was about the card, the
+ *   known questions that bring their answer along, and the answer of the known question that a question surely means
  */
-export async function answerTo(question, { factsWith, laws, offer, isCard }) {
+export async function answerTo(question, { factsWith, laws, offer, isCard, ready }) {
+  if (ready?.has(question)) return filled(ready.get(question), await factsWith([]));
   const step = aboutTheStep(question, offer, isCard);
   if (step) return step;
   const homes = homesIn(question);
-  const facts = await factsWith(homes);
-  if (!isAtOnce(question) && !(facts.best_rings?.length && asksOfRings(question))) {
+  let facts = await factsWith(homes);
+  // What a landlord gets with the ring, and what comes after that, stands on the table.
+  const { handed_in: had, to_hand_in: next = had } = facts;
+  const isAboutIt = !homes.length && next && (asksWhatGoes(question, next.to) || (had && asksAfterwards(question, had.to)));
+  const isReady = isAtOnce(question);
+  if (!isAboutIt && !isReady && !(facts.best_rings?.length && asksOfRings(question))) {
     const law = lawTopic(question);
     if (law) return lookUpLaw(laws, placeIn(question) || "England", law).say;
     const topic = homes.length ? "" : aboutTopic(question);
     if (topic) return ABOUT[topic];
   }
+  const meant = !isReady && meantHome(question, facts);
+  if (meant) facts = await factsWith([meant]);
   return tableTalk(question, facts, [...AT_ONCE, ...SMALL_TALK], true);
 }
 
-/** The answers to all of these questions, each only once, and the questions that have none. */
+/** The answers to all of these questions, each only once, and the questions that have none. `surely` knows more ways to ask than the patterns do. */
 async function answersTo(questions, table) {
-  const said = await Promise.all(questions.map((one) => answerTo(one, table)));
+  const said = await Promise.all(questions.map(async (one) => (await table.surely?.(one)) || answerTo(one, table)));
   return { say: [...new Set(said.filter(Boolean))].slice(0, MOST), open: questions.filter((one, i) => !said[i] && isLeftOpen(one)) };
 }
 

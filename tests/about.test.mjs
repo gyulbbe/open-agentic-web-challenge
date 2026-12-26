@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { ABOUT, ABOUT_TOPICS, pageQuestions, SOURCES } from "../src/site/js/about.js";
-import { aboutTopic, nearestTopic } from "../src/site/js/about-asks.js";
+import { aboutTopic } from "../src/site/js/about-asks.js";
 import { QUESTIONS } from "../scripts/model-report-tasks.mjs";
 
 for (const [says, topic] of [
@@ -84,10 +84,6 @@ test("each question to press leads to a topic of its own, and leaves the list wh
   }
   assert.ok(read.size > 9);
   assert.equal(pageQuestions(new Set(["different"]), 2).length, 2);
-});
-
-test("words that no pattern fits still point to a topic, or to none", () => {
-  for (const [says, topic] of [["What part is just a simulation?", "real"], ["Is there some statistics behind this?", "numbers"], ["Is it fast?", "search"], ["What's the weather like in London today?", ""], ["Is it far from the harbour?", ""]]) assert.equal(nearestTopic(says), topic, says);
 });
 
 test("whatever the answers point to stands on the page under that name", () => {

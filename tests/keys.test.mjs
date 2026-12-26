@@ -3,6 +3,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { KeyStore } from "../src/lib/assistant/key-store.js";
+import { findLocal } from "../src/lib/assistant/settings-dialog.js";
 import { upsertByokProfile, saveTabByokSetup } from "../vendor/agentic-web/runtime/byok.js";
 
 /** The browser's own places to keep something. The cookie goes to every server on localhost. */
@@ -67,4 +68,17 @@ test("another key takes the place of the kept one, and forgetting leaves nothing
 test("a key without its provider's address is not used", () => {
   saveTabByokSetup({ key: "gsk_test", router: "", model: "" });
   assert.deepEqual(KeyStore.load(), none);
+});
+
+test("a model on the visitor's own computer is found by itself, without a key", async () => {
+  const asked = [];
+  const only = (address, ids) => async (url) => {
+    asked.push(url);
+    if (!url.startsWith(address)) throw new TypeError("Failed to fetch");
+    return { json: async () => ({ data: ids.map((id) => ({ id })) }) };
+  };
+  assert.deepEqual(await findLocal(only("http://localhost:1234", ["qwen3-4b", "nomic-embed-text"])), { name: "LM Studio", router: "http://localhost:1234/v1", models: ["qwen3-4b"] });
+  assert.equal((await findLocal(only("http://localhost:11434", ["gemma3:4b"]))).name, "Ollama");
+  assert.equal(await findLocal(only("nowhere", [])), null);
+  assert.ok(asked.every((url) => new URL(url).hostname === "localhost"), "it looks nowhere else");
 });

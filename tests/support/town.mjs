@@ -7,6 +7,7 @@ import { DemoVoice } from "../../src/lib/assistant/demo-voice.js";
 import { withNote } from "../../src/lib/assistant/page-note.js";
 import { boardCard } from "../../src/lib/town-story.js";
 import { demoRoles } from "../../src/site/js/demo-roles.js";
+import { KnownQuestions } from "../../src/site/js/nearby.js";
 import { Notebook } from "../../src/site/js/notebook.js";
 import { asArguments, asWholeNote, readPlainly } from "../../src/site/js/plain-reader.js";
 import { VISITORS } from "../../src/site/js/visitors.js";
@@ -25,7 +26,8 @@ export const landlords = Object.fromEntries(["harbour-row", "millrace", "saint-b
 export const desks = Object.fromEntries(Object.entries(landlords).map(([key, { about }]) => [key, { ...about, url: `https://${key.replaceAll("_", "-")}.example/`, tool: key, takesRings: key !== "canal_quarter" }]));
 export const areas = Object.assign({}, ...Object.values(landlords).map(({ about }) => about.areas));
 
-export const open = () => new Notebook({ desks: { ...desks }, areas: { ...areas }, cast: read("site/data/cast.json"), laws: read("site/data/swap-law.json"), pause: async () => {} });
+const known = await KnownQuestions.from(read("site/data/known-questions.json"));
+export const open = () => Object.assign(new Notebook({ desks: { ...desks }, areas: { ...areas }, cast: read("site/data/cast.json"), laws: read("site/data/swap-law.json"), pause: async () => {} }), { known });
 
 /** Use one of the page's actions the way the runtime does: check the input, then run it. */
 export async function use(notebook, name, args = {}, context = {}) {
@@ -74,7 +76,7 @@ export const upTo = {
 
 /** The notebook of whoever has just said something to the demo voice. */
 let theirs;
-const roles = demoRoles(read("desks/canal-quarter/readings.json").notes, { desks, areas, isKnown: (fact) => theirs.isOnCard(fact) });
+const roles = demoRoles(read("desks/canal-quarter/readings.json").notes, { desks, areas, isKnown: (fact) => theirs.isOnCard(fact), near: () => theirs.near });
 
 /**
  * Say something to the demo voice, and let it use the page's own actions.

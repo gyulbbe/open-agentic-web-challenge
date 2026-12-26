@@ -128,7 +128,7 @@ export function actionsFor(notebook, laws) {
         const { toEach } = notebook;
         if (toEach && !toEach.open.length) return { ok: true, say: await say(toEach.say, offer) };
         const facts = await tableFacts(notebook, homes);
-        const known = toEach?.say || await notebook.ownAnswer(facts);
+        const known = toEach?.say || notebook.near?.say || await notebook.ownAnswer(facts);
         const no = !known && await notebook.shortAnswer(true);
         if (no) return { ok: true, say: no };
         const answer = known ? 'If "known" answers what the visitor asked, say just that. If it does not, answer from the other facts' : "Answer the visitor's question from these facts";

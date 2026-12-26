@@ -90,6 +90,7 @@ One two-way swap normally makes two leases, so swaps are roughly HALF the lease 
 - Agarwal et al., AER 109(11), Nov 2019, abstract: "We show that kidney exchange markets suffer from market failures whose remedy could increase transplants by 30 to 63 percent. First, we document that the market is fragmented and inefficient". https://www.aeaweb.org/doi/10.1257/aer.20180771 ; full text https://par.nsf.gov/servlets/purl/10188997 (its introduction says 25 to 63 percent)
 - Roth, Sönmez, Ünver, AER 97(3), June 2007, abstract: "Developing infrastructure to perform three-way as well as two-way exchanges will have a substantial effect on the number of transplants that can be arranged. Larger than three-way exchanges have less impact on efficiency." https://stanford.edu/~alroth/papers/Kidney3way.pdf
 - Same paper: "most of the efficiency gains from exchanges larger than two-way are captured by including three-way exchanges". Simulation, 25 pairs: 8.86 matched two-way, 11.27 with three-way, 11.99 with any size.
+- Why those rings are short. Farina, Dickerson, Sandholm, "Operation Frames and Clubs in Kidney Exchange", IJCAI-17, read on 26 December 2026: "All transplants in a cycle must be performed simultaneously", and "In most fielded exchanges worldwide, L = 3, so only 2-cycles and 3-cycles are allowed". https://arxiv.org/abs/1705.09328
 - LIMITS: the 30-63% comes from fixing fragmentation and hospital incentives, not from longer rings. The three-way result rests on blood-type structure and does not transfer to homes as a number.
 
 ## 8. Swaps fail for lack of a match / split lists: TRUE, strong official evidence
@@ -114,6 +115,31 @@ Read on 25 December 2026 in the regulator's Tenancy Standard, in force since 1 A
 
 ## 10. Waiting list: TRUE
 "There were 1.34 million households on local authority housing registers (commonly known as waiting lists) at 31 March 2025 ... the highest it has been since 2014." MHCLG, 13 Nov 2025 (tenants report, link in section 3). The source warns the total "is likely to overstate" need, and households on two lists count twice.
+
+## 11. Housing Benefit and spare bedrooms: TRUE
+Read on 26 December 2026 on GOV.UK. https://www.gov.uk/housing-benefit/what-youll-get
+- "Your Housing Benefit could be reduced if you live in council or social housing and have a spare bedroom. The reduction is: 14% of the 'eligible rent' for 1 spare bedroom, 25% of the 'eligible rent' for 2 or more spare bedrooms".
+- "The following are expected to share: an adult couple, 2 children under 16 of the same sex, 2 children under 10 (regardless of sex)".
+- LIMITS: this is Housing Benefit only, and the same page lists exceptions, such as a medical condition, an overnight carer or foster children. So our page sends people to their council.
+
+## 12. A move and Housing Benefit: TRUE
+Read on 27 December 2026 on GOV.UK. https://www.gov.uk/housing-benefit/report-a-change-of-circumstances
+- "You need to report a change of circumstances for you and anyone else in your house." The changes that it lists include "moving house" and "your rent going up or down".
+- "Your claim might be stopped or reduced if you do not report a change of circumstances straight away." "Contact your council to report a change of circumstances."
+- LIMITS: this is Housing Benefit only. So our page says that the council works it out for the new home.
+
+## 13. Who may swap in England: TRUE
+Read on 27 December 2026 on GOV.UK. https://www.gov.uk/council-housing/types-of-tenancy
+- "New council tenants may be offered an introductory tenancy. These usually last 12 months and are like a 'trial' period." With one you cannot "swap your property with another council tenant".
+- A secure tenant can "swap your home with another council or housing association tenant - with your council's permission".
+- "You can apply for a joint tenancy at any time if you're married or in a registered civil partnership. You must usually have lived together at the property for at least 12 months if you're a cohabiting couple or related (like brother and sister)."
+- LIMITS: this page is about council tenants. A housing association has agreements of its own.
+
+## 14. The 42 days, in the words of the Act: TRUE
+Read on 27 December 2026 on legislation.gov.uk, "up to date with all changes known to be in force on or before 17 December 2026". https://www.legislation.gov.uk/ukpga/1985/68/section/92
+- Section 92(3): "The consent required by virtue of this section shall not be withheld except on one or more of the grounds set out in Schedule 3, and if withheld otherwise than on one of those grounds shall be treated as given."
+- Section 92(4): "The landlord may not rely on any of the grounds set out in Schedule 3 unless he has, within 42 days of the tenant's application for the consent, served on the tenant a notice specifying the ground and giving particulars of it."
+- So a landlord that refuses has to name the ground and the particulars in writing. Our page says that, and that nobody should move before a landlord has agreed in writing, because the Act does not say that silence is consent.
 
 ## Not opened / failed
 RAND R-1056 (403); NBER PDFs (403); House Exchange (no DNS); Southwark council report (403); Springer article on private swap platforms in Berlin, 10.1007/s00548-025-01019-y (503); Wiener Wohnen swap leaflet (404).

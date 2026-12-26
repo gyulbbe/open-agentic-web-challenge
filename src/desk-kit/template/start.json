@@ -5,7 +5,7 @@
     "lib/assistant/engine-room.js", "lib/assistant/key-store.js", "lib/assistant/page-note.js",
     "lib/assistant/provider.js", "lib/assistant/settings-dialog.js", "lib/assistant/small-models.js",
     "lib/assistant/visits.js", "lib/assistant/words.js", "lib/dates.js", "lib/dom.js", "lib/door.js", "lib/get.js",
-    "lib/language.js", "lib/numbers.js", "lib/ring-finder.js", "lib/ring-terms.js", "lib/spelling.js",
+    "lib/language.js", "lib/more-below.js", "lib/numbers.js", "lib/ring-finder.js", "lib/ring-terms.js", "lib/spelling.js",
     "lib/swap-card.js", "runtime/action-transport.js", "runtime/actions.js", "runtime/byok.js",
     "runtime/cruse-render.js", "runtime/cruse.js", "runtime/discovered-actions.js", "runtime/engine.js",
     "runtime/enter-key.js", "runtime/execution-stream.js", "runtime/form-actions.js", "runtime/generated/graph.gen.mjs",

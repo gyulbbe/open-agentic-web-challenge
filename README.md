@@ -111,6 +111,10 @@ What if a whole town moved on one day? Rings compete for the same homes, so the 
 swaps inside each landlord's own list would move 6 of 152 households. Two-way swaps across all lists would move 22. Rings of up to
 five move 74, and an exact solver confirms that no such plan can do better. (The town has 154 cards. Two are scams and are left out.)
 
+The page also draws what chance alone finds with as many plans, and what changes when more landlords open their lists. With 2,400 made-up
+households, 89 can move when each of 48 landlords keeps to its own list, and 1,389 when sixteen of them open their lists to each other.
+[How we compared, also with an exact solver in bigger towns](docs/ARCHITECTURE.md#swap-day)
+
 ## Run it yourself
 
 You need Node 22 or newer.

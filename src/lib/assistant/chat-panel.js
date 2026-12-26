@@ -2,6 +2,7 @@
 // agents are doing right now.
 
 import { h } from "../dom.js";
+import { moreBelow } from "../more-below.js";
 import { count } from "../numbers.js";
 import { paidOne } from "./provider.js";
 import { words } from "./words.js";
@@ -24,8 +25,12 @@ export class ChatPanel {
     this.onSettings = onSettings;
     /** The message that got no answer, because the visitor's provider refused or broke off. */
     this.unanswered = "";
+    /** The questions for a next step with which answers have ended so far (see endLightly). */
+    this.endings = new Set();
     this.log = h("div", { class: "chat-log", role: "log", "aria-live": "polite", "aria-label": `Conversation with ${name}`, tabindex: "0" });
-    this.status = h("p", { class: "min-h-6 text-sm text-soft flex items-center gap-2", role: "status" });
+    this.more = moreBelow(this.log, "bottom-0");
+    // Without words this line takes no room, and is still there for a screen reader.
+    this.status = h("p", { class: "min-h-6 text-sm text-soft flex items-center gap-2 empty:-mt-3 empty:min-h-0", role: "status" });
     this.hints = h("div", { class: "flex flex-wrap gap-2" });
     this.input = h("textarea", { class: "chat-input", rows: "2", maxlength: "4000", placeholder, "aria-label": `Message to ${name}`, "data-agent-check": "input" });
     this.button = h("button", { type: "submit", class: "button self-end", "data-agent-check": "send" }, "Send");
@@ -35,7 +40,7 @@ export class ChatPanel {
     this.input.addEventListener("keydown", (event) => {
       if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); this.send(this.input.value); }
     });
-    root.append(this.log, this.status, this.hints, form, onSettings ? this.voice : "");
+    root.append(h("div", { class: "relative flex min-h-0 grow flex-col" }, this.log, this.more.sign), this.status, this.hints, form, onSettings ? this.voice : "");
     // Suggestions below the log make it smaller. Keep its last line in sight all the same,
     // but leave a visitor alone who has scrolled back to read.
     this.log.addEventListener("scroll", () => {
@@ -99,6 +104,15 @@ export class ChatPanel {
     log.scrollTop = Math.min(log.scrollHeight, start);
     this.placed = log.scrollTop;
     this.reading = false;
+    this.more.look();
+  }
+
+  /** Empty the conversation, for somebody who begins anew. What the page said first stays. */
+  clear() {
+    this.log.replaceChildren(this.log.firstElementChild);
+    this.question = null;
+    this.endings.clear();
+    this.toEnd();
   }
 
   /** Add one message and scroll to it. */
@@ -190,6 +204,7 @@ export class ChatPanel {
           bubble.hidden = !written.trim();
           bubble.replaceChildren(...words(written, this.knows));
           if (!this.reading) this.toEnd();
+          this.more.look();
         } else {
           // What the front agent said before it used a tool was only a thought on the way.
           if (event.type === "tool.started") written = "";
@@ -199,9 +214,10 @@ export class ChatPanel {
       });
       bubble.hidden = false;
       bubble.replaceChildren(...words(result.text || "Done.", this.knows));
+      this.endLightly(bubble);
       // Models sometimes write that something is done when they have done nothing. Code knows.
       if (!result.tools) bubble.append(h("p", { class: "mt-2 text-sm text-soft", lang: "en" }, "These are words only: no tool was used, so nothing was asked, sent or changed."));
-      this.onAnswer?.(result);
+      this.onAnswer?.(result, bubble);
       return result;
     } catch (error) {
       bubble.remove();
@@ -212,6 +228,16 @@ export class ChatPanel {
     } finally {
       if (!this.reading) this.toEnd();
     }
+  }
+
+  /**
+   * Somebody who asks this and that gets the question for their next step after every answer.
+   * From the second time on it stands there in small print.
+   */
+  endLightly({ children: { length }, lastElementChild: end }) {
+    if (length < 2 || end.localName !== "p") return;
+    if (this.endings.has(end.textContent)) end.classList.add("text-sm", "text-soft");
+    this.endings.add(end.textContent);
   }
 
   /**

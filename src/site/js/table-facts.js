@@ -14,6 +14,13 @@ const afterMending = (notebook, ring) => {
   return still.length ? { yes_still_counts: named(still), have_to_answer: named(ring.homes.filter((id) => !still.includes(id))) } : {};
 };
 
+/** How many homes would do for the visitor, and for how many households the visitor's own would. */
+const suiting = ({ finder, card }) => {
+  if (!finder?.card(card.id)) return {};
+  const { sure, open, takers } = finder.suiting(card.id);
+  return { homes_that_suit: sure, homes_that_might: open, households_that_your_home_suits: takers };
+};
+
 /** The rings on the table, short enough for a small model. Once everybody has signed one, that is the only one that counts. */
 const ringReport = async (notebook) => {
   const signed = notebook.papers?.sealed || notebook.isHandedIn ? { said: "everybody in it has said yes" } : {};
@@ -21,7 +28,7 @@ const ringReport = async (notebook) => {
   const aside = notebook.aside.map(({ code }) => code);
   const { talkedOf: [best], card } = notebook;
   if (best) rings[0].your_new_landlord = notebook.whoLets(best.moves.find(({ from }) => from === card.id)?.to);
-  return { possible_rings: notebook.talkedOf.length, ...(rings.length > 1 && { fewest_homes: Math.min(...notebook.talkedOf.map(({ homes }) => homes.length)) }), best_rings: rings, ...(aside.length ? { set_aside_by_the_visitor: aside } : {}) };
+  return { ...suiting(notebook), possible_rings: notebook.talkedOf.length, ...(rings.length > 1 && { fewest_homes: Math.min(...notebook.talkedOf.map(({ homes }) => homes.length)) }), best_rings: rings, ...(aside.length ? { set_aside_by_the_visitor: aside } : {}) };
 };
 
 /** Who said what to the last ring, and who said no to one before. */

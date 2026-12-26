@@ -3,7 +3,7 @@
 
 import { dayWords } from "../lib/dates.js";
 import { h, fill } from "../lib/dom.js";
-import { doorShape, doorWords, paintOf } from "../lib/door.js";
+import { doorPicture, doorShape, doorWords, paintOf } from "../lib/door.js";
 import { countWord } from "../lib/numbers.js";
 import { bedWords, NO_NUMBER } from "../lib/swap-card.js";
 
@@ -12,6 +12,34 @@ const HIGH = 610;
 const CENTRE = { x: WIDE / 2, y: 322 };
 const ROAD = { x: 218, y: 158 };
 const TURN = Math.PI * 2;
+
+/** The homes of a ring in the order of the moves, beginning with one of them. */
+const from = (ring, first) => {
+  const start = Math.max(0, ring.homes.indexOf(first));
+  return [...ring.homes.slice(start), ...ring.homes.slice(0, start)];
+};
+
+/**
+ * The same ring in one line, for the chat on a narrow screen, where the picture is out of
+ * sight: a door for each home, what its household has said, and a line back to the start.
+ */
+export function ringStrip(ring, { cardOf, mine, papers = null }) {
+  const homes = from(ring, mine);
+  const state = (id) => papers?.answers.get(id)?.state ?? (ring.state === "nearly" && ring.question?.home === id ? "asked" : "");
+  const marks = { yes: ["✓", "bg-good text-panel"], no: ["✗", "bg-warn text-panel"], asked: ["?", "bg-mark text-ink"] };
+  const name = (id) => (id === mine ? "You" : id);
+  const said = homes.filter((id) => marks[state(id)]).map((id) => `${name(id)}: ${state(id)}`);
+  return h("div", { class: "lg:hidden", role: "img", "aria-label": `The ring: ${[...homes, homes[0]].map(name).join(", then ")}.${said.length ? ` ${said.join(", ")}.` : ""}` },
+    h("div", { class: "flex items-start justify-between gap-0.5" }, homes.map((id, i) => {
+      const [sign, paint] = marks[state(id)] ?? [];
+      return [i ? h("span", { class: "mt-5 font-bold text-soft" }, "→") : null,
+        h("span", { class: "flex min-w-0 flex-col items-center" },
+          h("span", { class: "relative" }, doorPicture(cardOf(id), { size: "w-10" }), sign ? h("span", { class: `absolute -top-1 -right-1.5 grid size-5 place-items-center rounded-full border-2 border-ink text-xs font-bold ${paint}` }, sign) : null),
+          h("span", { class: `text-xs whitespace-nowrap ${id === mine ? "font-bold" : "font-mono"}` }, name(id)))];
+    })),
+    // Whoever is last gets the first home, and that makes it a ring.
+    h("div", { class: "relative mx-5 mt-2 h-2.5 rounded-b-md border-2 border-t-0 border-soft" }, h("span", { class: "absolute -top-2 -left-[7px] text-xs leading-none text-soft" }, "▲")));
+}
 
 /** A point on the ring road. The visitor's door is always at the front, at the bottom. */
 function spot(turn, scale = 1) {
@@ -103,8 +131,7 @@ export class RingTable {
 
   /** A ring of homes. `papers` adds who has said yes, and `turning` sends the vans round. */
   showRing(ring, { cardOf, mine, names = {}, code = "", papers = null, turning = false }) {
-    const start = Math.max(0, ring.homes.indexOf(mine));
-    const homes = [...ring.homes.slice(start), ...ring.homes.slice(0, start)];
+    const homes = from(ring, mine);
     const step = 1 / homes.length;
     const houses = homes.map((id, i) => {
       const card = cardOf(id);

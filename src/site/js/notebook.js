@@ -12,17 +12,20 @@ import { isLanguage, languageName, languageOf } from "../lib/language.js";
 import { flightsTo } from "../lib/their-words.js";
 import { plainAnswer, stepsBack, undoes, wantsAnother, wantsBack } from "../lib/yes-no.js";
 import { makeSigner, moveTerms, ringCode, signYes, checkPapers } from "../lib/ring-terms.js";
-import { refusesFirst } from "./agrees.js";
-import { learnDesk } from "./area-names.js";
-import { asksWhatNext } from "./asking.js";
+import { ABOUT } from "./about.js";
+import { agreesFirst, refusesFirst } from "./agrees.js";
+import { homesIn, learnDesk } from "./area-names.js";
+import { asksSomething, asksWhatNext, sentences } from "./asking.js";
 import { Filing, withLift } from "./filing.js";
 import { landlordNamed, SOMEBODY_ELSE } from "./landlords.js";
+import { lawTopic } from "./law.js";
+import { bare } from "./nearby.js";
 import { pageLine, saysItself, stepWords } from "./page-line.js";
 import { noted } from "./noted.js";
 import { livesIn, namesOwnHome, readPlainly } from "./plain-reader.js";
 import { readBetter, readValue, wordsFor } from "./second-opinion.js";
-import { doorsToChoose } from "./small-talk.js";
-import { besides, toEach } from "./several.js";
+import { doorsToChoose, isAtOnce } from "./small-talk.js";
+import { answerTo, besides, toEach } from "./several.js";
 import { tableFacts } from "./table-facts.js";
 import { ownAnswer } from "./table-talk.js";
 
@@ -36,6 +39,25 @@ const MOST_NOTES = 300;
 export const LISTED = "The desk's list says something else.";
 /** Words of somebody who wants to know something. */
 const ASKS = /[?？؟]\s*$|^\W*(?:how|what|why|who|where|when|which|is|are|can|could|do|does|did|will|would|tell|show|explain)\b/i;
+/**
+ * How close a known question has to come (nearby.js). The page answers the closest one when it
+ * is so far ahead of all others. The page's own patterns know most of the short questions, so
+ * against their answer a short one needs a longer lead. Below FOR_SURE the page offers the next
+ * ones too. FAR is too far to be offered at all, and from CLOSE on a known question casts doubt
+ * on another answer. scripts/try-nearby.mjs shows what these numbers do.
+ */
+const STANDS_OUT = 0.05;
+/** A topic is a broad answer. The patterns that go before everything else are close ones, and most short questions have a pattern. */
+const leadOver = (own, message) => {
+  const words = bare(message).split(" ").length;
+  return words < 7 || isAtOnce(message) ? 0.1 : TOPICS.has(own) ? 0.03 : words < 9 ? 0.06 : STANDS_OUT;
+};
+const TOPICS = new Set(Object.values(ABOUT));
+const FOR_SURE = 0.08;
+const FAR = 0.1;
+const CLOSE = 0.25;
+/** What somebody would live with as well. "We also need a third bedroom" is no such thing. */
+const WOULD_DO = /^(?!.*\b(?:need|want|must|has to|have to|(?:make|change) (?:it|that)|m(?:ight|ay) as well|only|instead|rather)\b).*\b(?:do|fine|ok(?:ay)?|all ?right|manage|cope|take|accept|consider|works?|good|great|possible|enough|suits?|live with)\b/i;
 /** "Two bedrooms" is one wish, although the card has a line for the fewest and one for the most. */
 const OTHER_END = { want_beds_min: "want_beds_max", want_beds_max: "want_beds_min" };
 /** The rooms to sleep in that a household needs, by its own wish. A studio has one. */
@@ -71,6 +93,9 @@ export class Notebook extends EventTarget {
     /** What the visitor has read about this page, and whether they have just asked about it. */
     this.explained = new Set();
     this.curious = false;
+    /** The index of the questions that the page knows, once it has come in (nearby.js), and what it finds for the last message. */
+    this.known = null;
+    this.near = null;
     /** Whether the page has asked for the visitor's home. */
     this.invited = false;
     this.begin();
@@ -203,12 +228,15 @@ export class Notebook extends EventTarget {
     const kept = [...sorted.kept.filter((one) => !same(one)), ...before.filter(({ field }) => sorted.copies.includes(field)).map((one) => ({ ...one, value: null }))];
     if (!this.filed.size && (kept.length || number)) this.earlier = { card: copyCard(this.card), facts: this.facts };
     if (number) this.nameHome(number);
-    const { areas } = this.card.wants;
+    const { areas, bedsMin, bedsMax } = this.card.wants;
+    // "One bedroom would do too" leaves the two that they asked for as good as before.
+    const loosens = adds && !this.foreign && bedsMin !== null && WOULD_DO.test(this.said.at(-1) ?? "");
     for (const { field, value, quote } of kept) {
       // "We'd take Millrace too" adds an area to the others. It does not replace them.
       // Whoever would move anywhere still would.
       const more = adds && field === "want_areas" && areas && value;
-      writeField(this.card, field, !more ? value : areas.length && value.length ? [...new Set([...areas, ...value])] : []);
+      const beds = { want_beds_min: Math.min(bedsMin, value), want_beds_max: Math.max(bedsMax ?? bedsMin, value) }[field];
+      writeField(this.card, field, loosens && beds !== undefined && value !== null ? beds : !more ? value : areas.length && value.length ? [...new Set([...areas, ...value])] : []);
       this.facts = [...this.facts.filter((one) => one.field !== field), ...(value === null ? [] : [{ field, value, quote }])];
     }
     this.giveWay(kept.map((one) => one.field));
@@ -743,11 +771,13 @@ export class Notebook extends EventTarget {
   }
 
   /** Who plays a household in this demo, and what they say to a ring. */
-  actor(id) {
+  actor(id, said = []) {
     const { people, names, yes } = this.cast;
     if (people[id]) return people[id];
     const seed = [...id].reduce((sum, letter) => sum * 31 + letter.charCodeAt(0), 7) >>> 0;
-    return { name: names[seed % names.length], yes: yes[seed % yes.length] };
+    // No two households in one ring answer with the same words.
+    const lines = yes.filter((line) => !said.includes(line));
+    return { name: names[seed % names.length], yes: lines[seed % lines.length] };
   }
 
   /**
@@ -778,7 +808,7 @@ export class Notebook extends EventTarget {
       if (papers.answers.get(id).state === "yes") continue;
       const mine = id === this.card.id;
       if (!mine) await this.pause(1100);
-      const actor = mine ? { name: "You", yes: "" } : this.actor(id);
+      const actor = mine ? { name: "You", yes: "" } : this.actor(id, [...papers.answers.values()].map(({ says }) => says));
       if (actor.no) {
         papers.answers.set(id, { state: "no", name: actor.name, says: actor.no });
         papers.broken = true;
@@ -905,7 +935,10 @@ export class Notebook extends EventTarget {
       const others = standing.filter((id) => id !== this.card.id);
       const theirs = others.length ? `The ${others.length === 1 ? "yes" : "yeses"} of ${list.format(others)} still ${others.length === 1 ? "stands" : "stand"}` : "";
       const kept = standing.length === others.length ? theirs && ` ${theirs}.` : theirs ? ` ${theirs}, and so does yours.` : " Your yes still stands.";
-      return { do: "propose", short: `Shall I put ring ${code} to everyone?`, ring, code, call: ["go_between", `Put ring ${code} to everyone.`], button: "Put this ring to everyone", message: `Put ring ${code} to everyone.`, say: `Ring ${code} is possible. ${this.offerWords(ring)}${this.warning(ring)}${kept} Shall I put it to everyone?` };
+      // In a mended ring only those are asked whose move has changed.
+      const asked = ring.homes.filter((id) => id !== this.card.id && !standing.includes(id));
+      const whom = standing.length && asked.length ? list.format(asked) : "everyone";
+      return { do: "propose", short: `Shall I put ring ${code} to ${whom}?`, ring, code, call: ["go_between", `Put ring ${code} to everyone.`], button: whom === "everyone" ? "Put this ring to everyone" : `Put it to ${whom}`, message: `Put ring ${code} to ${whom}.`, say: `Ring ${code} is possible. ${this.offerWords(ring)}${this.warning(ring)}${kept} Shall I put it to ${whom}?` };
     }
     const waiting = this.mended?.length ? [] : this.notesToRead();
     if (waiting.length) {
@@ -948,7 +981,71 @@ export class Notebook extends EventTarget {
 
   /** Where the page looks for its own answers. */
   get asTable() {
-    return { ...this.before, laws: this.laws, factsWith: (homes) => tableFacts(this, homes) };
+    return { ...this.before, laws: this.laws, ready: this.known?.says, factsWith: (homes) => tableFacts(this, homes), surely: (question) => this.surely(question) };
+  }
+
+  /** How far the visit is, in the words of nearby.js. */
+  get moment() {
+    if (this.isHandedIn) return "handed";
+    if (this.papers?.sealed) return "signed";
+    if (this.papers?.broken) return this.mended?.some(({ state }) => state === "ready") ? "mended" : "no";
+    return this.best ? "ring" : this.lists.size ? "lists" : this.gaps().length ? "start" : "card";
+  }
+
+  /** Whether one of the known questions makes sense now: whoever it names is there, and nobody asks about a no that has not come. */
+  makesSense({ ask, at }) {
+    const there = [...(this.best?.homes ?? []), ...this.noes.map(({ home }) => home)];
+    return (!["no", "mended"].includes(at) || this.noes.length > 0) && Object.entries(this.cast.people).every(([id, { name }]) => !ask.includes(name) || there.includes(id));
+  }
+
+  /** Whether a message names a home or somebody of whom a known question says nothing. */
+  namesOther(message, ask) {
+    const names = Object.values(this.cast.people).map(({ name }) => name.replace(/^The |s$/g, ""));
+    return homesIn(message).length > 0 || names.some((name) => new RegExp(`(?<!\\p{L})${name}`, "iu").test(message) && !ask.includes(name));
+  }
+
+  /**
+   * The known questions that come closest to the visitor's words. When the first one stands out,
+   * and the page's own patterns do not lead there, `say` is what the page says to it, and `ask`
+   * the question that it takes the words for. `isIt` tells that these are its very words. `asks`
+   * are up to three others to offer, `isClose` tells whether the first is close at all, and
+   * `isOther` whether the answer may miss what the visitor means, so that the others stand below it.
+   * `isOpen` tells that the page has no answer at all.
+   */
+  async comesNear(message) {
+    const table = this.asTable;
+    const near = this.known.nearest(message, this.moment, (one) => this.makesSense(one));
+    const [{ ask, close }] = near;
+    const say = await answerTo(ask, table);
+    // A question to press brings its answer along.
+    if (bare(ask) === bare(message)) return { ask, asks: [], say: table.ready.has(ask) ? say : "", isIt: true, isClose: true, isOther: false };
+    const own = await answerTo(message, table);
+    const isClose = close >= CLOSE;
+    // Where the page's own patterns say the same, the answer goes its usual way.
+    const ahead = own !== say && say !== "" ? await this.aheadBy(near, say) : 0;
+    // "Somebody wants a deposit for the flat" needs the warning, whatever else comes close.
+    const isWarned = own !== "" && lawTopic(message) === "money";
+    const isRead = own ? !isWarned && ahead >= leadOver(own, message) && !this.namesOther(message, ask) : ahead >= STANDS_OUT;
+    const asks = [];
+    for (const one of near) {
+      if (asks.length === 3 || one.close < FAR) break;
+      const theirs = this.said.includes(one.ask) ? "" : await answerTo(one.ask, table);
+      if (theirs && theirs !== (isRead ? say : own)) asks.push(one.ask);
+    }
+    return { ask, asks, say: isRead ? say : "", isIt: false, isClose, isOpen: !isRead && own === "", isOther: isRead ? ahead < FOR_SURE : isClose && !isWarned && own !== "" && own !== say };
+  }
+
+  /** The known question that one of several questions surely means, with its answer, or "". */
+  async surely(question) {
+    if (!this.known) return "";
+    const { ask, say, isIt, isOther } = await this.comesNear(question);
+    return say && !isIt && !isOther ? `**${ask}** ${say}` : "";
+  }
+
+  /** How far the first question is ahead of the next one. One with the same answer is no rival. */
+  async aheadBy([first, ...others], say) {
+    for (const { ask, close } of others) if (first.close - close >= FOR_SURE || await answerTo(ask, this.asTable) !== say) return first.close - close;
+    return FOR_SURE;
   }
 
   /** What the page says to the questions beside the facts that the last message has put on the card. */
@@ -993,7 +1090,12 @@ export class Notebook extends EventTarget {
     this.heard = said ? readPlainly(said, next.say, this.lastNoted) : [];
     this.before = { offer: next.say, isCard: next.do === "card" };
     this.toEach = turnedDown || landlord ? null : await toEach(said, this.asTable);
-    return pageLine(message, next, { asksTwo: Boolean(this.toEach), foreign: this.foreign, language: this.language, english: this.english, last: this.lastNoted, turnedDown, goesBack: Boolean(goesBack && turnedDown), namesLandlord: Boolean(landlord && this.justDown), isKnown: (one) => this.isOnCard(one) });
+    // In "Yes! Ask them both. What's the cat called?" only the last sentence asks.
+    const [question = said, ...more] = agreesFirst(said, next.say, true) ? sentences(said).filter(asksSomething) : [];
+    // "Hang on, my tenancy agreement is upstairs" asks for nothing but a moment.
+    const isPlain = plainAnswer(said) !== "" && !asksSomething(said);
+    this.near = this.known && said && !isPlain ? await this.comesNear(more.length ? said : question) : null;
+    return pageLine(message, next, { isNear: Boolean(this.near?.say), isOpen: Boolean(this.near?.isOpen), asksTwo: Boolean(this.toEach), foreign: this.foreign, language: this.language, english: this.english, last: this.lastNoted, turnedDown, goesBack: Boolean(goesBack && turnedDown), namesLandlord: Boolean(landlord && this.justDown), isKnown: (one) => this.isOnCard(one) });
   }
 
   /**
@@ -1050,7 +1152,7 @@ export class Notebook extends EventTarget {
     const day = (date) => dayWords(date, { year: undefined });
     const step = {
       stairs: (value) => (value === "lift" ? ["a home with a lift", "I would take a home with a lift."] : [count(value, "flight of stairs", "flights of stairs"), `I could manage ${count(value, "flight of stairs", "flights of stairs")}.`]),
-      area: (value) => [this.areas[value], `I would take ${this.areas[value]} too.`],
+      area: (value) => [`a home in ${this.areas[value]}`, `I would take ${this.areas[value]} too.`],
       rent: (value) => [`£${value} a month`, `I could pay up to £${value} a month.`],
       beds: (value) => [bedWords(value), `I would take ${bedWords(this.card.wants.bedsMin, value)}.`],
       dates: (value) => [`moving as late as ${day(value)}`, `I could move until ${day(value)}.`],

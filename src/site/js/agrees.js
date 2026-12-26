@@ -5,6 +5,7 @@
 
 import { mistyped } from "../lib/plain-english.js";
 import { languageOf } from "../lib/language.js";
+import { homeNumbersIn } from "../lib/swap-card.js";
 import { evenly } from "../lib/spelling.js";
 import { opening, plainAnswer } from "../lib/yes-no.js";
 import { asksSomething, ORDERS, sentences } from "./asking.js";
@@ -22,6 +23,7 @@ const ALONG = new Set([...GO, ...words("ahead on for it that so and then now the
 
 /** What people say around a yes, as shorter words or as none. */
 const POLITE = [
+  [/\b(read (?:it|them|those|these|all|all of them)) (?:out loud|out|aloud|through|to me)\b/gi, "$1"], [/\bask away\b/gi, "ask"],
   [/\btry again\b|\b(?:(?:it['’]?s|that['’]?s|is|could be|might be) )?worth a (?:try|shot|go|look)\b/gi, "try"],
   [/\bhave a (?:look|read|go|peek)\b/gi, "look"],
   [/\b(?:whatever|what|as|however) you (?:think|like|want|see fit|prefer)(?:(?: is|['’]s)? (?:best|right|good|fit))?\b|\byou (?:choose|decide|know best)\b|\b(?:it['’]?s )?(?:up to you|your (?:call|choice))\b/gi, "go"],
@@ -61,7 +63,7 @@ const AGREED = new RegExp([
   `\\b(?:do|try|send|submit) it(?:${STOPS}| (?:now|then|please|off|in|right|straight|already|today|quick\\w*|before|b4|while|asap|and)\\b)`, "\\b(?:let['’]?s|lets) (?:do|try|go for|have) (?:it|this|that)\\b",
 ].join("|"), "i");
 /** A "not" that takes nothing back: "it can't hurt", "translate any that aren't in English", "when you're ready". */
-const HARMLESS = /\bnothing to lose\b|\bnot even\b|\bhope (?:nobody|no ?one|none|(?:he|she|they|it) (?:does|do|wo)n['’]?t)\b|\b(?:when|once|after|as soon as) you(?:['’]ve| have) (?:finished|done|read|asked|got|heard)\b|\b(?:costs|hurts) (?:nothing|nobody|no ?one)\b|\bno (?:harm|problem|worries)\b|\b(?:some|any|every)(?:one|body) else\b|\b(?:can['’]?t|cannot|won['’]?t|doesn['’]?t|wouldn['’]?t) hurt\b|\bdon['’]?t mind\b|\b(?:that|which|who)(?:['’]re| are|['’]s| is| was| were)(?:n['’]?t| not)\b|\bwhen(?:ever)? you(?:['’]re| are)(?: ready)?\b|\bif you (?:would|could|did|do|like|want|please|must|can|have to)\b|\bbefore (?:they|he|she|it|(?:some|any)(?:one|body)|another|the)\b/gi;
+const HARMLESS = /\bnothing to lose\b|\bnot (?:fussy|picky|fussed|bothered|shy|in a (?:hurry|rush))\b|\bnot even\b|\bhope (?:nobody|no ?one|none|(?:he|she|they|it) (?:does|do|wo)n['’]?t)\b|\b(?:when|once|after|as soon as) you(?:['’]ve| have) (?:finished|done|read|asked|got|heard)\b|\b(?:costs|hurts) (?:nothing|nobody|no ?one)\b|\bno (?:harm|problem|worries)\b|\b(?:some|any|every)(?:one|body) else\b|\b(?:can['’]?t|cannot|won['’]?t|doesn['’]?t|wouldn['’]?t) hurt\b|\bdon['’]?t mind\b|\b(?:that|which|who)(?:['’]re| are|['’]s| is| was| were)(?:n['’]?t| not)\b|\bwhen(?:ever)? you(?:['’]re| are)(?: ready)?\b|\bif you (?:would|could|did|do|like|want|please|must|can|have to)\b|\bbefore (?:they|he|she|it|(?:some|any)(?:one|body)|another|the)\b/gi;
 /** What makes such a yes wait for something, or takes it back: "do it, but not yet", "only if I can see it first". */
 const NOT_SO_FAST = /\b(?:but|except|unless|only|first|once|instead|until|till|before|wait|later|tomorrow|next (?:week|month|year)|another (?:day|time)|cancel|stop|never ?mind|as long as|provided|after|when|if|no|not|never|nothing|nobody|none|hardly|cannot|another|other|different|else|(?:show|tell|give) (?:me|us)|explain)\b|\b(?:is|was|does|do|did|has|have|had|could|would|should|wo|ca|are|were)n['’]?t\b/i;
 
@@ -74,7 +76,9 @@ export function agreesAtLength(text) {
 /** "Hand it in" is a yes to nothing but the last step. */
 const HANDS_IN = /\bhand (?:it|this|that|them|everything|the (?:ring|papers|lot)) (?:in|over)\b/gi;
 /** A text in fewer words, with "them" for whoever the page's question is about. */
-const inShort = (text, question) => POLITE.reduce((said, [polite, by]) => said.replace(polite, by), itsLandlord(askedByName(/\bhand the ring in\b/.test(question) ? text.replace(HANDS_IN, "submit it") : text, question), OFFERED.exec(question)?.[2]));
+const inShort = (text, question) => POLITE.reduce((said, [polite, by]) => said.replace(polite, by), itsLandlord(askedByName(/\bhand the ring in\b/.test(question) ? text.replace(HANDS_IN, "submit it") : itsHomes(text, question), question), OFFERED.exec(question)?.[2]));
+/** "Try SB-19", when the page's question is about that home. */
+const itsHomes = (text, question) => homeNumbersIn(text).reduce((said, home) => (question.includes(home) ? said.replaceAll(home, "them") : said), text);
 
 /** "OK, show me the gardens" and "right, what now" only begin with a nod. */
 const A_NOD = /^\W*(?:(?:ok|okay|k|right|alright|all right|fine|great|good|cool|nice|lovely|perfect|brilliant|well|so|oh|ooh|ah|hm+|um+)\W*)+$/i;
@@ -86,13 +90,16 @@ const WAITS = /\b(?:unless|until|till|instead|cancel|stop|wait|hold (?:on|off)|l
 /** "Ask everybody but Walter" */
 const ALL_BUT = /\b(?:every(?:one|body)|any(?:one|body)|all|them|four|three)(?: of them)?,? but (?!(?:please|be|tell|say|make|let|mention|do|keep|go|ask)\b)/i;
 
-/** True when an English message begins with a yes and goes on without taking it back: "Sure, all four. And be polite to Harbour Row." */
-export function agreesFirst(text, question) {
+/**
+ * True when an English message begins with a yes and goes on without taking it back: "Sure, all four. And be polite to Harbour Row."
+ * With `mayAsk` it may ask something besides: "Yes! What is the cat called?"
+ */
+export function agreesFirst(text, question, mayAsk = false) {
   const [first, rest] = opening(text);
   if (!rest || languageOf(text) !== "en" || ALL_BUT.test(text) || otherStep(text, question)) return false;
   if (A_NOD.test(first)) return agreesTo(rest, question);
   const agrees = plainAnswer(first) === "yes" || agreesAtLength(first) || onlyYes(inShort(first, question), new Set(DO));
-  return agrees && !WAITS.test(rest.replace(HARMLESS, " ")) && !sentences(rest).some((one) => asksSomething(one) && !A_FAVOUR.test(one));
+  return agrees && !WAITS.test(rest.replace(HARMLESS, " ")) && (mayAsk || !sentences(rest).some((one) => asksSomething(one) && !A_FAVOUR.test(one)));
 }
 
 /** Words that want something to be done. */

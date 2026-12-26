@@ -3,10 +3,21 @@
 // Where it stays is decided in key-store.js.
 
 import { h } from "../dom.js";
+import { moreBelow } from "../more-below.js";
 import { API_KEY_PROVIDERS, providerForApiKey } from "../../runtime/ui.js";
 import { OtariConnect } from "../../runtime/otari-connect.js";
 import { OpenRouterConnect } from "../../runtime/openrouter-connect.js";
 import { KeyStore } from "./key-store.js";
+
+/** The programs that run a model on somebody's own computer, and where each of them answers. */
+const LOCAL = { Ollama: "http://localhost:11434/v1", "LM Studio": "http://localhost:1234/v1" };
+
+/** The first of them that lets this page in, with the names of its models. Null when none does. */
+export const findLocal = (get = fetch) => Promise.any(Object.entries(LOCAL).map(async ([name, router]) => {
+  const answer = await get(`${router}/models`, { signal: AbortSignal.timeout(60_000) });
+  const { data } = await answer.json();
+  return { name, router, models: data.map(({ id }) => String(id)).filter((id) => !/embed/i.test(id)) };
+})).catch(() => null);
 
 /** What somebody typed, as an address, or null. */
 const parse = (text) => { try { return new URL(text); } catch { return null; } };
@@ -46,12 +57,28 @@ export class SettingsDialog {
     // An Otari account belongs to one region, and each region has its own sign-in.
     const otari = (region) => { KeyStore.choose(keep.checked); OtariConnect.connect(tell, region); };
     const connect = (name, note, start) => h("button", { type: "button", class: "button-quiet text-left", onclick: start }, h("span", { class: "block font-bold" }, `Connect with ${name}`), h("span", { class: "block text-sm font-normal" }, note));
+    const models = h("div", { class: "flex flex-wrap items-center gap-2 empty:hidden" });
+    /** A model on this computer needs no key. Its server tells which ones there are, if it lets this page in. */
+    const useLocal = async () => {
+      place.open = true;
+      fill({ router: LOCAL.Ollama, model: "" });
+      models.replaceChildren();
+      tell("Looking for a model on this computer…");
+      const found = await findLocal();
+      if (!this.dialog?.isConnected || routerField.value !== LOCAL.Ollama) return;
+      if (!found) { tell(`No model answers this page. Start Ollama or LM Studio first, and let it accept this site: for Ollama, set OLLAMA_ORIGINS to ${location.origin}. If the browser asks whether this page may reach your computer, allow that too.`, "warn"); return; }
+      const [only, ...others] = found.models;
+      fill({ router: found.router, model: others.length ? "" : only ?? "" });
+      models.replaceChildren(...(others.length ? found.models.slice(0, 12).map((name) => h("button", { type: "button", class: "chip font-mono", onclick: () => { modelField.value = name; tell("Now save, and this model answers."); } }, name)) : []));
+      tell(!only ? `${found.name} answers here, but it has no model yet.` : others.length ? `${found.name} answers here. Which of its models shall it be? It has to be one that can call tools.` : `${found.name} answers here, with one model. Save, and it answers you.`);
+      // The model, the answer and the button to save stand at the end.
+      this.dialog.scrollTo({ top: this.dialog.scrollHeight });
+    };
     const place = h("details", { class: "space-y-3", open: Boolean(router) },
       h("summary", { class: "cursor-pointer font-bold" }, "Provider address and model"),
       h("div", { class: "space-y-3 pt-3" },
         label("Provider address (OpenAI-compatible)", routerField),
-        label("Model", modelField),
-        h("button", { type: "button", class: "link text-left", onclick: () => { fill({ router: "http://localhost:11434/v1", model: "" }); modelField.focus(); tell("Ollama has to allow this page: set OLLAMA_ORIGINS to this site's address. If the browser asks whether this page may reach your computer or your network, allow that too."); } }, "Use a model on this computer (Ollama)")));
+        label("Model", modelField), models));
     const save = async () => {
       const wanted = { key: keyField.value.trim(), router: routerField.value.trim().replace(/\/$/, ""), model: modelField.value.trim(), keep: keep.checked };
       const address = parse(wanted.router);
@@ -79,7 +106,8 @@ export class SettingsDialog {
           : "Your own model answers now."),
         h("div", { class: "grid sm:grid-cols-2 gap-3" },
           connect("OpenRouter", "No key to paste. Free but often busy, or about 2 cents a visit.", () => { KeyStore.choose(keep.checked); OpenRouterConnect.connect(this.siteName, tell); }),
-          connect("Otari", "By Mozilla.ai. No key to paste.", () => otari("us"))),
+          connect("Otari", "By Mozilla.ai. No key to paste.", () => otari("us")),
+          h("button", { type: "button", class: "button-quiet text-left sm:col-span-2 pointer-coarse:hidden", onclick: useLocal }, h("span", { class: "block font-bold" }, "Use a model on this computer"), h("span", { class: "block text-sm font-normal" }, "Ollama or LM Studio. No key, and what you write stays here."))),
         h("p", { class: "text-sm" }, "Is your Otari account in the EU? ", h("span", { class: "whitespace-nowrap" }, h("button", { type: "button", class: "link", onclick: () => otari("eu") }, "Connect there"), ".")),
         label("Or paste a key", keyField),
         h("p", { class: "text-sm" }, "Get a key: ", API_KEY_PROVIDERS.filter((one) => one.button !== false).flatMap((one, i) => [i ? ", " : "", h("a", { class: "link", href: one.keyUrl, target: "_blank", rel: "noopener noreferrer" }, one.name)]), "."),
@@ -90,6 +118,7 @@ export class SettingsDialog {
         h("div", { class: "flex flex-wrap gap-3" },
           h("button", { type: "button", class: "button", "data-agent-check": "key-save", onclick: save }, "Save and use this model"),
           this.room.isDemo && !KeyStore.isKept ? null : h("button", { type: "button", class: "button-quiet", onclick: async () => { await this.room.useDemo(); this.dialog.close(); } }, "Forget the key, and use the demo voice"))));
+    this.dialog.append(h("div", { class: "sticky -bottom-6" }, moreBelow(this.dialog, "bottom-0").sign));
     showReceiver();
     this.dialog.addEventListener("close", () => this.dialog.remove());
     document.body.append(this.dialog);

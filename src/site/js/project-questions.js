@@ -1,0 +1,34 @@
+// What people ask about this project itself: how far it is, how it was made, and what its own
+// words mean. A word in each of these would lead to a more general answer, so they go before
+// the law and the topics, like those in hard-questions.js.
+
+const CODE = "https://github.com/gyulbbe/open-agentic-web-challenge";
+const doc = (name) => `${CODE}/blob/main/docs/${name}`;
+
+/** The countries whose law the page can look up, as they stand in data/swap-law.json. */
+export const LAWS_OF = "England, Wales, Scotland, Northern Ireland, Ireland, Sweden, the Netherlands, Austria, Germany, Denmark, France, Norway, Italy and South Korea";
+
+export const PROJECT_QUESTIONS = [
+  [/\b(?:which|what|how many|whose)\b.*\b(?:countr(?:y|ies)|nations?|jurisdictions?|legal systems?)\b(?!.*\b(?:i|my|we|our)\b)|\b(?:which|what|whose) laws?\b.*\b(?:know|cover|have|support|include)\b|\blaws? (?:of|for|from) (?:which|what|other) (?:countr|places)/i,
+    `I have records for ${LAWS_OF}. In some of these countries they are only about one city or one kind of home. Each has its quote and its source. Ask about one of them, such as “Is a ring legal in Sweden?” This is information, not legal advice.`],
+  [/\b(?:how|who|what|where)\b.*\b(?:made?|make|made up|ma(?:de|king)|creat\w*|generat\w*|invent\w*|buil[dt]|com(?:e|es|ing) from|simulat\w*|synthe\w*)\b.*\b(?:the |this |your |these )(?:town|city|households|homes|people|characters|data ?set|(?:test |fake |synthetic )?data)\b(?!.*\b(?:better|fair)\b)|\bsynthetic data\b|\bsaltmere\b.*\b(?:made|created?|generated?|built|invented)\b/i,
+    `A script threw the dice for the homes on the three landlords' lists, always with the same throw, so the town comes out the same every time. The four people above the picture and the 22 notes in 15 languages were written one by one. Nobody in it is real. [The script](${CODE}/blob/main/scripts/make-town.mjs)`],
+  [/\boffline\b|\bwithout (?:an? |the )?(?:internet|web|wifi|wi-fi|network)(?: connection)?\b|\b(?:need|needs|require\w*)\b.*\b(?:internet|wifi|wi-fi|online connection)\b/i,
+    "No. This page and the lists come over the web, and each landlord's site is asked when you say yes. Once the lists are in, the search for rings runs in your tab alone. With a model on your own computer, your words stay there as well."],
+  [/\b(?:next steps?|roadmap|road map|future (?:plans?|work|of)|plans? for (?:the future|this project|later)|what(?:['’]s| is| comes) next for\b.*\b(?:project|site|page|you)|where (?:does|will|would|could) (?:this|it|the project) go (?:from here|next)|what would you (?:do|build|add|improve) (?:next|with more time|if you had))\b/i,
+    `To try it with real people: two landlords, one tenants' group, and a clear point at which to stop. First each landlord counts how many of its tenants could find a ring alone, and how many with the other's list, and nothing goes online for that. [The plan for that trial](${doc("PILOT.md")}) says what we would count, and what we do not know yet.`],
+  [/\b(?:pilot(?:ed|s)?|user (?:tests?|research|stud(?:y|ies)|interviews?)|field (?:test|trial)|early adopters?|testimonials?)\b|\b(?:has|have|had|did|does|do|is|are|was|were)\b.*\b(?:real|actual|any|genuine|other|many|single|one)\b.*\b(?:councils?|landlords?|tenants?|people|users?|cit(?:y|ies)|associations?|boroughs?|groups?)\b.*\b(?:tried|tried (?:it|this) out|tested|us(?:e|ed|ing) (?:this|it)|adopted|signed up|on board|taken (?:it|this) up|seen this|running (?:this|it))\b|\b(?:talk(?:ed)?|sp(?:eak|oke|oken)|interview(?:ed)?|test(?:ed)?|tried|validated?)\b.*\b(?:to|with|on|by) (?:any |some )?(?:real |actual )(?:tenants?|people|landlords?|users?|councils?|families)\b|\bwho (?:uses|has used|is using|has tried|has tested) (?:this|it)\b|\b(?:in|for) (?:real|production|live) use\b|\bany users\b/i,
+    `Not yet. Everybody here is made up, and no real council, landlord or tenants' group has used this page so far. What it says about the law and about swaps today comes from public sources, each with its quote: [what we checked](${doc("evidence/evidence_facts.md")}).`],
+  [/^(?!.*\b(?:town|saltmere|lists?|here|rings?)\b).*\bhow (?:many|often|common|rare)\b.*\b(?:swap\w*|exchang\w*)\b.*(?:\b(?:year|yearly|annual\w*|today|now|really|actually|happen\w*|england|britain|uk|germany|berlin|country|every|usual\w*|normally|successful\w*)\b|\?|$)/i,
+    `Few. Councils in England let 8,049 homes through swaps in 2024-25, not counting housing associations. In Berlin 348 leases with municipal landlords came from swaps in 2025. [Where these numbers come from](${doc("evidence/evidence_facts.md")})`],
+  [/\b(?:is there|do you have|got|have you|where(?:['’]s| is)|will there be|download|install)\b.*\b(?:an? |the |any |your )?(?:(?:phone|mobile|android|iphone|ios) )?app\b|\b(?:app|play) store\b|\binstall (?:this|it|something|anything)\b/i,
+    "No, and you need none. This is a web page, and it works in the browser of a phone too. Nothing has to be installed."],
+  [/\bwhat(?:['’]s| is| are| does| do you (?:mean|call))\b.*\bswap cards?\b/i,
+    `A swap card says in a few facts which home somebody has and which one they need: bedrooms, stairs or a lift, the area, the rent, pets and dates. It names nobody. The format is open, so that any landlord or noticeboard can publish its list in it: [the swap card](${doc("SWAP_CARD.md")}).`],
+  [/\bwhat(?:['’]s| is| are| does| do you (?:mean|call))\b.*\b(?:an? |the |these |those |called |by |swap )(?:swap )?(?:desks?|doors?)\b(?!.*\b(?:say|answer|kit|cost|get|need)\b)/i,
+    "Each door on the ring road is a desk: a small website of one landlord, with its list, its house rules and an assistant that answers people and the agents of other sites. [Make a desk](make-a-desk.html) turns a spreadsheet into one."],
+  [/\bhow (?:well|good|accurate\w*|reliab\w*|exact\w*|correct\w*|often)\b.*\b(?:read\w*|understand\w*|get|gets)\b.*\b(?:notes?|adverts?|them|handwriting)\b|\b(?:accuracy|error rate|precision|recall|success rate)\b.*\b(?:notes?|reading|reader|model|ai)\b/i,
+    `The 22 notes hold 251 facts. A small open model on a home PC got at least 240 of them right in each of our runs and 2 to 7 wrong, and it set both scams aside every time. A wrong one still needs the words that it is said to come from, and you see those beside it. [Every run](${doc("MODELS.md")})`],
+  [/\b(?:hardest|most difficult|trickiest|toughest|biggest (?:challenge|problem|difficulty))\b.*\b(?:part|thing|bit|challenge|problem|build\w*|mak\w*|for you|you (?:had|faced|met))\b|\bwhat (?:was|were) (?:hard|difficult|tricky|the (?:challenges?|difficulties))\b|\b(?:struggle[ds]?|challenges?) (?:with|you faced|did you)\b/i,
+    `Small models. One that runs at home does what it reads first, and loses its way among many choices. So code counts, checks and points the way, and the model only reads and talks. How we got there, and what still goes wrong: [what we measured](${doc("MODELS.md")}).`],
+];

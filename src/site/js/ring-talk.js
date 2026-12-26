@@ -23,10 +23,10 @@ const howRanked = ({ best_rings: [{ yes_still_counts: still }] }) => (still ? "F
 
 /** "Is there a shorter ring?", "Why four homes?", "Isn't four a lot?" */
 const SHORTER = /\b(?:short(?:er|est)|small(?:er|est)|fewer|less|direct|two-?way|one[- ]to[- ]one)\b.*\b(?:rings?|chains?|swaps?|people|homes|households|one|route|way)\b|\brings?\b.*\b(?:short(?:er|est)|small(?:er|est)|fewer|with (?:two|three|2|3))\b|\bjust swap (?:two|2)\b/i;
-const SO_MANY = /\b(?:why|isn['’]?t|aren['’]?t|is|are)\b.*\b(?:three|four|five|3|4|5|so many|that many|this many)\b(?!.*\b(?:bed\w*|flights?|stairs|notes?|lists?|doors?|days|weeks|agents?|rooms?)\b)(?=.*\b(?:homes|people|households|of (?:us|them)|moves?|a lot|(?:too|so|that|this) many|long|not (?:two|three|2|3)|rings?)\b)/i;
+const SO_MANY = /^(?!.*\bonly (?:my|mine|our|harbour row|millrace|saint brigid['’]?s|the (?:trust|co-?op|council))\b).*\b(?:why|isn['’]?t|aren['’]?t|is|are)\b.*\b(?:three|four|five|3|4|5|so many|that many|this many)\b(?!.*\b(?:bed\w*|flights?|stairs|notes?|lists?|doors?|days|weeks|agents?|rooms?)\b)(?=.*\b(?:homes|people|households|of (?:us|them)|moves?|a lot|(?:too|so|that|this) many|long|not (?:two|three|2|3)|rings?)\b)/i;
 /** "What is the difference between these two?", "Show me the second best" */
-const COMPARES = /^(?!.*\b(?:code|besides|first|last|old|before|now|changed?|previous|earlier)\b).*\b(?:difference|differs?|different from|how .*\bdifferent|compar\w*|versus|vs|which (?:one )?(?:is|would be) better|pros and cons)\b(?!.*\b(?:rents?|pay|price|council|union|swap service|sites?|homeswapper)\b)/i;
-const OTHERS = /\b(?:are there|is there|any|show|see|list|give|what (?:are|about)|which)\b.*\b(?:other|second|next best|alternative|third|2nd|3rd|another|more)\b.*\b(?:rings?|options?|ones?|best|possibilit(?:y|ies)|combinations?|solutions?)\b|\b(?:the )?(?:second|next)[- ]best\b|\balternatives?\b/i;
+const COMPARES = /^(?!.*\b(?:code|besides|first|last|old|before|now|changed?|previous|earlier)\b).*\b(?:difference|differs?|different from|how .*\bdifferent|compar\w*|versus|vs|which (?:one )?(?:is|would be) better|pros and cons)\b(?!.*\b(?:rents?|pay|price|council|union|swap (?:service|app|platform|group)s?|services?|platforms?|apps?|(?:web)?sites?|homeswapper)\b)/i;
+const OTHERS = /\b(?:are there|is there|any|show|see|list|give|what (?:are|about)|which)\b.*\b(?:other|different|second|next best|alternative|third|2nd|3rd|another|more)\b.*\b(?:rings?|options?|ones?|best|possibilit(?:y|ies)|combinations?|solutions?)\b|\b(?:the )?(?:second|next)[- ]best\b|\balternatives?\b/i;
 /** "Is this the best possible ring?" */
 const BEST = /\b(?:is|was|are you sure)\b.*\b(?:the best|optimal|optimum|the (?:very )?best possible)\b|\bbest possible\b|\bcould there be (?:a )?better\b/i;
 /** "Who would my new landlord be?" */
@@ -39,10 +39,15 @@ export const RENT_THEN = /^\W*(?:and |so |but )?how much (?:more|less|extra|dear
 const WHOSE_YES = /\bwhy\b.*\b(?:yes(?:es)?|signatures?|answers?)\b.*\b(?:survives?|counts?|stands?|keeps?|kept|stays?|valid|carr(?:y|ies)|still|lapses?|lost|gone|only|void|transfer\w*)\b|\bwhy\b.*\b(?:only|just|not)\b.*\byes(?:es)?\b|\bwhy\b.*\b(?:ask|asked|asking|answer|agree|sign|say yes)\b.*\b(?:again|once more|twice|a second time|anew|afresh)\b|\bwhy\b.*\b(?:again|once more|twice)\b.*\b(?:ask\w*|answer|agree|sign)\b/i;
 /** "Did you rerun the whole search?", "How did you find Noor?" */
 const SEARCHED = /\b(?:rerun|re-?ran|redo|redid|recalculat\w*|recomput\w*|search(?:ed)? (?:again|everything|the whole|all)|start(?:ed)? (?:over|from scratch)|whole search|from scratch)\b|\bhow (?:did|do|does|have|was|were) (?:you|it|the (?:page|code)|this|that|she|he|they|noor|the (?:new )?ring)\b.*\b(?:find|found|come up with|came up|mend\w*|repair\w*|fix\w*|pick\w*|know about|discover\w*|get to)\b|\b(?:why|how come) (?:noor|sb-19)\b/i;
-/** "What exactly did you ask the trust?" */
+/** "What did the others get to know about me?" */
+const WHO_LEARNS = /\bwhat\b.*\b(?:others?|they|every(?:one|body)|households?|neighbours?|duartes?|walter|noor)\b.*\b(?:know|knew|learn\w*|see|saw|get|got|find|found)\b.*\b(?:about (?:me|us)|of (?:me|mine|us))\b/i;
+/** "What did you ask the trust?" */
 const WHAT_ASKED = /\bwhat\b.*\b(?:did|have) you\b.*\bask(?:ed)?\b|\bwhat (?:was|is) (?:the|your) (?:exact )?question\b/i;
 
-const ASKS = [SHORTER, SO_MANY, COMPARES, OTHERS, BEST, NEW_LANDLORD, WHO_COMES, RENT_THEN, WHOSE_YES, SEARCHED];
+/** "Show me once more who sleeps where", "Where does everybody end up?" */
+const WHO_WHERE = /\bwho\b.*\b(?:goes?|moves?|moving|sleeps?|ends? up|lives?|lands?|gets?)\b.*\b(?:where|which (?:home|flat|house|place|one))\b|\bwhere\b.*\b(?:every(?:one|body)|we all|they all|each (?:of|household|family)|those (?:\w+ )?people|all (?:of us|four|five))\b.*\b(?:goes?|moves?|sleeps?|ends? up|lives?|lands?)\b/i;
+
+const ASKS = [WHO_WHERE, SHORTER, SO_MANY, COMPARES, OTHERS, BEST, NEW_LANDLORD, WHO_COMES, RENT_THEN, WHOSE_YES, SEARCHED, WHO_LEARNS];
 /** True when an English question is about the rings themselves. */
 export const asksOfRings = (text) => { const said = inOurWords(text); return ASKS.some((one) => one.test(said)); };
 
@@ -64,14 +69,18 @@ const sideBySide = (facts) => {
 };
 
 /** The visitor's own home and the one that they would get, with their rents. */
-const rents = ({ visitor: { is }, best_rings: [best] }) => {
+export const rents = ({ visitor: { is }, best_rings: [best] }) => {
   const [now, then] = [is, best.moves].map((words) => Number(/£(\d[\d,]*)/.exec(words)?.[1].replace(",", "")));
   const [, home] = /^You would get (\S+?):/.exec(best.moves) ?? [];
   return now && then && home ? `You pay £${now} now, and ${home} costs £${then}. That is ${now === then ? "the same" : `£${Math.abs(then - now)} a month ${then > now ? "more" : "less"}`}.` : "";
 };
 
+/** Every move of a ring, and when. */
+export const movesOf = ({ moves, dates }) => `${moves}. Everybody moves once, ${datesOf(dates)}.`;
+
 /** Each question about the rings with what the table's facts say. Without a ring there is nothing to say. */
 export const RING_TALK = [
+  [WHO_WHERE, ({ best_rings: [best] }) => movesOf(best)],
   [RENT_THEN, rents],
   [SHORTER, (facts) => (facts.best_rings[0].homes === 2 ? "This is the shortest that there can be: two households change places." : `${/^There is/.test(howLong(facts)) ? "" : "No. "}${howLong(facts)} ${MOVES_RIGHT}`)],
   [SO_MANY, (facts) => `${MOVES_RIGHT} The others make it fit. ${howLong(facts)}`],
@@ -84,6 +93,7 @@ export const RING_TALK = [
     return home ? `The household in ${home}${known ? `, that is ${known.name},` : ""} would move into your home. ${EVERY_HOME_SUITS}` : "";
   }],
   [NEW_LANDLORD, ({ best_rings: [{ your_new_landlord: name }], lists }) => (!name ? "" : lists.some(({ landlord }) => landlord === name) ? `${name}. It has to agree in writing, like yours.` : `That is ${name}. The household there knows, and hands the ring in to that landlord itself. Ask for the name before you sign anything.`)],
+  [WHO_LEARNS, ({ best_rings: [best] }) => (best.said ? "Each household in the ring has seen which homes are in it, who moves where and when, and your yes to your own move. Your name did not go along." : "Nothing yet. If you want this ring, each household in it sees which homes it joins, who moves where and when, and your yes to your own move. Your name does not go along.")],
   [WHOSE_YES, (facts) => {
     const { yes_still_counts: still, have_to_answer: open } = facts.best_rings[0];
     const rule = "A yes is for one exact move: out of this home, into that one, on these dates. Whoever keeps their move need not answer again. Whoever would now move into another home has not said yes to that one.";

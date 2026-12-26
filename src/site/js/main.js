@@ -14,14 +14,15 @@ import { packLink } from "../lib/ring-terms.js";
 import { homeWords, NO_NUMBER } from "../lib/swap-card.js";
 import { Activity } from "./activity.js";
 import { areas, desks, laws, notebook } from "./app-state.js";
-import { demoRoles } from "./demo-roles.js";
+import { demoRoles, ONE_OF_THESE, OR_ONE_OF_THESE } from "./demo-roles.js";
 import { keepCard } from "./keep-card.js";
 import { agentAt, findDesk, parcels, readHomes, setDoors } from "./doors.js";
 import { lawsFor } from "./law.js";
+import { KnownQuestions } from "./nearby.js";
 import { SOURCES, pageQuestions } from "./about.js";
 import { quickAnswers } from "./quick-answers.js";
 import { Reading } from "./reading.js";
-import { RingTable } from "./ring-table.js";
+import { RingTable, ringStrip } from "./ring-table.js";
 import { Steps } from "./steps.js";
 import { wakeFor } from "./try-desk.js";
 import { VISITORS } from "./visitors.js";
@@ -29,6 +30,8 @@ import { VISITORS } from "./visitors.js";
 const at = (selector) => document.querySelector(selector);
 const load = (name) => getJson(new URL(`../data/${name}`, import.meta.url));
 const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
+/** Between two pieces of work that nobody waits for, so that the page stays quick. */
+const breathe = () => new Promise((resolve) => { setTimeout(resolve, 8); });
 
 /**
  * The notebook remembers the visitor's words and the table, so the front agent needs only
@@ -36,6 +39,9 @@ const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
  * the wrong question five times out of five.
  */
 const LAST_EXCHANGE = 2;
+
+/** What stands in the empty message box before somebody has said anything about their home. */
+const EXAMPLE = "I live in a one bedroom flat, four flights up…";
 
 class Page {
   /** What each door in the picture is doing while the agents are out: "knocking" or "answered". */
@@ -59,7 +65,7 @@ class Page {
       this.draw();
       return allowed;
     };
-    this.room = new EngineRoom({ base: new URL("./", document.baseURI).href, dialogs: this.dialogs, roles: demoRoles((await load("readings.json")).notes, { desks, areas, isKnown: (fact) => notebook.isOnCard(fact) }), note: (text) => this.prepare(text), ownWords: (didSomething) => notebook.ownWords(didSomething), memory: LAST_EXCHANGE, ...parcels(notebook) });
+    this.room = new EngineRoom({ base: new URL("./", document.baseURI).href, dialogs: this.dialogs, roles: demoRoles((await load("readings.json")).notes, { desks, areas, isKnown: (fact) => notebook.isOnCard(fact), near: () => notebook.near }), note: (text) => this.prepare(text), ownWords: (didSomething) => notebook.ownWords(didSomething), memory: LAST_EXCHANGE, ...parcels(notebook) });
     this.settings = new SettingsDialog(this.room, { siteName: "Round the Houses", onSaved: (message) => this.chat.connected(message) });
     at("#settings").addEventListener("click", () => this.settings.open());
     at("#settings").disabled = false;
@@ -67,14 +73,14 @@ class Page {
       room: this.room,
       name: "the assistant",
       greeting: (isDemo) => `Hello. I help tenants swap homes in a ring.\n\n${isDemo ? "Pick somebody from Saltmere above and use their words. Or tell me about your own home and what you need next. I am a script and read simple English. With an AI model of your own, any language works." : "Tell me about your home and what you need next, in any language. Or pick somebody from Saltmere above, and use their words."}`,
-      placeholder: "I live in a one bedroom flat, four flights up…",
+      placeholder: EXAMPLE,
       say: (event) => this.activity.words(event, this.room.span(event.id)),
       language: () => notebook.language,
       knows: (url) => this.knows(url),
       onSettings: () => this.settings.open(),
     });
     this.chat.onSaid = (text, typed) => notebook.hear(text, typed);
-    this.chat.onAnswer = () => { notebook.takeReceipt(this.room.engine.slyData.ring_receipt); this.settle(); };
+    this.chat.onAnswer = (_, bubble) => { notebook.takeReceipt(this.room.engine.slyData.ring_receipt); this.answered = bubble; this.offerNearest(bubble); this.settle(); };
     this.chat.onError = () => { this.offerByHand(); this.settle(); };
     this.room.addEventListener("sent", ({ detail: visit }) => this.sent(visit));
     this.room.addEventListener("ready", () => {
@@ -92,6 +98,8 @@ class Page {
     this.showNumbers();
     this.showLaw();
     this.showWebring();
+    // Whoever looks at another page of this site keeps the lists and the ring in this tab.
+    document.addEventListener("click", ({ target }) => { const link = target.closest?.("a[href$='.html']"); if (link) link.target = notebook.facts.length ? "_blank" : ""; }, { capture: true });
     for (const link of document.querySelectorAll("[data-be]")) link.addEventListener("click", (event) => { event.preventDefault(); this.be(link.dataset.be); });
     this.draw();
     try {
@@ -100,6 +108,8 @@ class Page {
     } catch (error) {
       this.chat.add("note", `The assistant could not start: ${error.message} You can still do every step with the buttons.`);
     }
+    // The questions that the page knows. Nobody has to wait for them, and without them the demo voice only offers less.
+    load("known-questions.json").then((known) => KnownQuestions.from(known, breathe)).then((known) => { notebook.known = known; }).catch(() => {});
     const door = new URLSearchParams(location.search).get("desk");
     if (door) await this.offerDoor(door);
     // The visitor has let these in before, in this tab.
@@ -135,6 +145,7 @@ class Page {
     notebook.begin(who);
     this.room.forget();
     this.activity.clear();
+    this.chat.clear();
     this.showPeople();
     if (VISITORS[who]) { this.chat.focus(); await this.chat.send(VISITORS[who].says); this.draw(); return; }
     this.chat.add("them", `Tell me where you live now: bedrooms, stairs or a lift, the area, the rent. Then what you need next, and when you could move. You can also fill in the card by hand.\n\n${list.format(Object.values(areas))} are the areas here.`);
@@ -182,29 +193,54 @@ class Page {
     this.drawing ??= Promise.resolve().then(async () => {
       this.drawing = null;
       const next = await notebook.next();
-      this.drawTable(next);
+      const sight = this.ringInSight(next);
+      this.drawTable(sight);
+      this.drawInChat(sight);
       this.drawNext(next, next.papers && await this.ringLink(notebook.papers.ring));
       this.steps.render();
       const { list: offers, states } = this.suggestions(next);
       this.chat.suggest(this.isBusy ? [] : offers, states);
+      this.chat.input.placeholder = !notebook.facts.length ? EXAMPLE : next.do === "card" ? "Say it in your own words…" : next.do === "done" ? "Ask anything else…" : "Say yes or no, or ask a question…";
     });
     return this.drawing;
   }
 
-  drawTable(next) {
-    const { papers } = notebook;
+  /** The ring that lies on the table, with what each household has said. Null before there is one. */
+  ringInSight(next) {
+    const { papers, best, card: { id: mine } } = notebook;
+    // A reload has brought back the ring that the landlord has, and everybody has signed that one.
+    if (!papers && notebook.isHandedIn) return { ring: best, mine, cardOf: (id) => notebook.homeInRing(id), code: notebook.receipt.code, papers: { answers: new Map(best.homes.map((id) => [id, { state: "yes" }])) } };
     // A ring that somebody has just said no to stays on the table until the turn is over.
     const live = papers && (!papers.broken || this.busy === "proposed");
-    const ring = live ? papers.ring : notebook.best;
-    const { turning } = this;
-    if (!papers && notebook.isHandedIn) {
-      // A reload has brought back the ring that the landlord has, and everybody has signed that one.
-      this.table.showRing(ring, { cardOf: (id) => notebook.homeInRing(id), mine: notebook.card.id, code: notebook.receipt.code, papers: { answers: new Map(ring.homes.map((id) => [id, { state: "yes" }])) }, turning });
-      this.turning = false;
-    } else if (ring && notebook.finder) {
-      this.table.showRing(ring, { cardOf: (id) => notebook.finder.card(id) || notebook.card, mine: notebook.card.id, code: live ? papers.code : next.code || (ring.state === "nearly" ? "Nearly" : ""), papers: live ? papers : null, turning });
-      this.turning = false;
-    } else this.table.showDesks({ card: notebook.card, desks: Object.values(desks), lists: notebook.lists, doors: this.doors });
+    const ring = live ? papers.ring : best;
+    if (!ring || !notebook.finder) return null;
+    return { ring, mine, cardOf: (id) => notebook.finder.card(id) || notebook.card, code: live ? papers.code : next.code || (ring.state === "nearly" ? "Nearly" : ""), papers: live ? papers : null };
+  }
+
+  drawTable(sight) {
+    if (!sight) { this.table.showDesks({ card: notebook.card, desks: Object.values(desks), lists: notebook.lists, doors: this.doors }); return; }
+    this.table.showRing(sight.ring, { ...sight, turning: this.turning });
+    this.turning = false;
+  }
+
+  /** The answer that has brought a new ring, or news of it, shows it too. Only a narrow screen needs that (see ringStrip). */
+  drawInChat(sight) {
+    const { answered } = this;
+    if (!answered || this.isBusy) return;
+    this.answered = null;
+    const strip = sight && ringStrip(sight.ring, sight);
+    const looks = strip?.getAttribute("aria-label") ?? "";
+    if (strip && looks !== this.shown) { answered.append(strip); this.chat.toEnd(); }
+    this.shown = looks;
+  }
+
+  /** The known questions that come closest to the last one, to press, right under the words that announce them. */
+  offerNearest(bubble) {
+    const words = [...bubble.children].find(({ textContent: text }) => text.endsWith(ONE_OF_THESE) || text === OR_ONE_OF_THESE);
+    if (!words || !notebook.near) return;
+    if (words.textContent === OR_ONE_OF_THESE) words.classList.add("text-sm", "text-soft");
+    words.after(h("div", { class: "my-2 flex flex-wrap gap-2" }, notebook.near.asks.map((ask) => h("button", { type: "button", class: "chip text-left", onclick: () => { this.chat.focus(); this.chat.send(ask); } }, ask))));
+    this.chat.toEnd();
   }
 
   /** The next step in a sentence, with its button. `papers` is the link to a signed ring that the visitor hands in themselves. */
@@ -270,7 +306,7 @@ class Page {
     if (/\b(?:list|homes\.json)\b/.test(requestText) && !/\d/.test(requestText)) return { goes: "These words, and nothing else.", not: "Your card, your name or this chat.", along: "" };
     // Asking whether a household would take the visitor's home means describing that home.
     const mine = notebook.card.id === NO_NUMBER ? "this home" : notebook.card.id;
-    return { goes: requestText.includes(mine) ? "These words. They describe your home, not you." : "These words, and nothing else.", not: "Anything else that you have told this page.", along: "" };
+    return { goes: !requestText.includes(mine) ? "These words, and nothing else." : mine === notebook.card.id ? "These words. They carry your home's number, but not your name." : "These words. They describe your home, but do not say whose it is.", not: "Anything else that you have told this page.", along: "" };
   }
 
   /** Keep what goes to another site in the list that everybody can check. */
@@ -295,11 +331,10 @@ class Page {
     const from = mine === NO_NUMBER ? "your home" : mine;
     return {
       title: again ? `Ask ${list.format(asked)} about ring ${args.ring}?` : `Say yes to ring ${args.ring}, and ask the others?`,
-      text: `${again ? `Your own yes still stands: you leave ${from} and get ${move.to}, on the same dates.` : `You would leave ${from} and get ${move.to}: ${homeWords(notebook.finder.card(move.to), areas)}.`}${kept.length ? ` The ${kept.length === 1 ? "yes" : "yeses"} of ${list.format(kept)} still ${kept.length === 1 ? "stands" : "stand"} too.` : ""}${notebook.warning(ring)}`,
+      text: `${again ? `Your own yes still stands: you leave ${from} and get ${move.to}, on the same dates.` : `You would leave ${from} and get ${move.to}: ${homeWords(notebook.finder.card(move.to), areas)}.`}${kept.length ? ` The ${kept.length === 1 ? "yes" : "yeses"} of ${list.format(kept)} still ${kept.length === 1 ? "stands" : "stand"} too.` : ""}${notebook.warning(ring)} A yes here is no contract: every landlord has to agree in writing before anybody moves.`,
       details: h("div", { class: "space-y-3" }, this.steps.moves(ring),
         h("p", {}, `Everybody moves ${spanWords(ring.window)}.`),
-        h("p", {}, `In this demo the page answers for ${list.format(asked)}, so nothing leaves it. Real people would get this ring and your yes, signed in this browser, but not your name.`),
-        h("p", { class: "text-sm text-soft" }, "A yes here is not a contract. Every landlord has to agree in writing before anybody moves.")),
+        h("p", {}, `In this demo the page answers for ${list.format(asked)}, so nothing leaves it. Real people would get this ring and your yes, signed in this browser, but not your name.`)),
       yes: again ? "Yes, ask them" : "Yes, ask everyone",
       no: "Not this one",
       onNo: () => notebook.setAside(ring, args.ring),
@@ -384,13 +419,13 @@ class Page {
   }
 
   async showNumbers() {
-    const { households, rows } = await load("town-numbers.json");
+    const { households, rows, sameDay } = await load("town-numbers.json");
     const words = { own: "A two-way swap inside their own landlord's list", pair: "A two-way swap with anybody in town", ring3: "A ring of up to three", ring4: "A ring of up to four", ring5: "A ring of up to five", unread: "The same, if nobody reads the notes" };
     fill(at("#numbers"), h("table", { class: "w-full border-separate border-spacing-y-1.5 text-left" },
       h("caption", { class: "pb-2 text-left font-bold" }, `Of ${households} made-up households in Saltmere, how many can find a swap?`),
       h("tbody", {}, rows.map(({ key, count }) => h("tr", {}, h("th", { scope: "row", class: "w-[45%] pr-4 align-middle text-[0.97rem] leading-tight font-normal" }, words[key]),
         h("td", { class: "align-middle" }, h("div", { class: "flex items-center gap-2" }, h("div", { class: `h-7 rounded-r-sm ${/ring/.test(key) ? "bg-accent" : "bg-soft"}`, style: { width: `${(count / households) * 84}%` } }), h("strong", {}, count))))))),
-    h("p", { class: "mt-2 text-sm text-soft" }, "Counted by the same code that looks for your ring, as if nobody else were moving. When all of them move at once, rings compete for the same homes. That is ", h("a", { class: "link", href: "swap-day.html" }, "Swap Day"), ". Two of the 154 cards are scams and are left out. A made-up town proves the arithmetic, not how a real town behaves."));
+    h("p", { class: "mt-2 text-sm text-soft" }, "Counted by the same code that looks for your ring, as if nobody else were moving. When everybody moves on one day, rings compete for the same homes: then it is ", h("strong", {}, sameDay.most), ` at most, on the best of ${sameDay.days} Mondays. That is `, h("a", { class: "link", href: "swap-day.html" }, "Swap Day"), ". Two of the 154 cards are scams and are left out. A made-up town proves the arithmetic, not how a real town behaves."));
   }
 
   showLaw() {

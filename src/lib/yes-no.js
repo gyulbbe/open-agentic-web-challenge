@@ -63,7 +63,7 @@ const PUTS_OFF = new RegExp(`^[^\\p{L}]*(?:(?:no|yes|yeah|sure|ok|okay|oh|u+m+|h
   "(?:let me|(?:i|we)(?:'ll| will| need to| have to| must| should|'d like to| want to| would like to)) (?:(?:first|just) )?(?:think|sleep on (?:it|this|that)|have a think|(?:talk|speak) (?:to|with) (?:my|our) \\p{L}+|(?:ask|check with|consult) (?:my|our) (?!landlords?(?!\\p{L})|council(?!\\p{L}))\\p{L}+)",
   "(?:i|we)(?:'m|'re| am| are) (?:having second thoughts|not ready)|(?:i|we)(?:'ve| have)?(?: got)? second thoughts",
   "(?:maybe |perhaps )?(?:tomorrow|next (?:week|month|year)|(?:some other|another) (?:time|day)|after (?:christmas|new year|easter|the (?:holidays?|weekend)))(?= please|[\\s\\p{P}]*$)",
-  "(?:i|we) need (?:(?:some|a|one|more|bit|little|of) )*(?:moment|minute|sec(?:ond)?|time|day|break)(?= (?:please|first|to (?:think|decide|talk))|[\\s\\p{P}]*$)",
+  "(?:i|we) need (?:(?:some|a|one|more|bit|little|of) )*(?:moment|minute|sec(?:ond)?|time|day|break)(?= (?:please|first|to (?:think|decide|talk))|[\\s\\p{P}]*$|[,.;!])",
   "(?:just )?give me (?:a|one|some) (?:day|moment|minute|sec(?:ond)?|bit|time)|(?:just )?(?:a|one) (?:moment|minute|sec(?:ond)?)(?= please|[\\s\\p{P}]*$)",
 ].join("|")})(?!\\p{L})`, "iu");
 /** "Wait, does Harbour Row let me bring the cat?" puts nothing off. */
@@ -106,7 +106,7 @@ const ENDS = "(?= (?:(?:please|instead|now|then|for (?:me|us)|in mind)(?!\\p{L})
 const ABOUT_THEM = "(?<!(?<!\\p{L})(?:about|do|does|is|are|has|can|will|any|all|these|those|his|her|my|their) (?:the )?)";
 const ANOTHER = new RegExp(`(?<!\\p{L})(?:${[
   `${ABOUT_THEM}(?:an)?other ${ONE}(?! (?:has|have|costs?) )`, "(?:show me|give me|try) another(?=[\\s\\p{P}]*$)", "another,? please", `(?:a )?different ${ONE}`, "next (?:one|ring|option)", `(?:something|somewhere) (?:else|different)${ENDS}`,
-  `(?:not|don't (?:really )?(?:like|want|fancy|love)|do not (?:like|want)|dislike|hate|reject|decline) (?:(?:this|that)(?: ${ONE}|(?=[\\s\\p{P}]*$|,))|the (?:one|ring|option|offer|choice|swap|home|flat|house)(?! (?:who|that|to|(?:i|we) (?!want|like|need))))`, "(?:don't|do not) (?:really )?like it",
+  `(?:(?<!(?<!\\p{L})for (?:the )?(?:\\p{L}+ )?(?:ring|one),? )not|don't (?:really )?(?:like|want|fancy|love)|do not (?:like|want)|dislike|hate|reject|decline) (?:(?:this|that)(?: ${ONE}|(?=[\\s\\p{P}]*$|,))|the (?:one|ring|option|offer|choice|swap|home|flat|house)(?! (?:who|that|to|(?:i|we) (?!want|like|need))))`, "(?:don't|do not) (?:really )?like it",
   "(?:ein|eine|einen|einem|einer|was|etwas) andere[nrsm]?", "nicht (?:diese[nrsm]?|die|den|das)", "gefällt mir nicht",
   "(?:un|une|d') ?autre", "autre chose", "pas (?:celui|celle)-(?:ci|là)", "ne me plaît pas",
   "otr[oa]", "no me gusta", "est[ea] no", "es[ea] no", "un altro", "un'altra", "qualcos'altro", "non mi piace", "non quest[oa]", "outr[oa]", "não gosto", "ess[ea] não",

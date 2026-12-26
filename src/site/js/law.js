@@ -64,7 +64,7 @@ const ASKS = {
   ],
   grounds: [
     /\b(?:landlords?|councils?|owners?|housing (?:associations?|offices?|officers?))\b.*\b(?:refus(?:e[sd]?|al)|says? no|said no|object(?:s|ed)?|reject(?:s|ed)?|stops? (?:me|us|it|this|the)|den(?:y|ies|ied)|blocks?|turn(?:s|ed|ing)?\b.{0,30}\bdown)\b/i,
-    /\b(?:grounds|a ground|reasons?|excuses?)\b.*\b(?:refus\w*|sa(?:y|ys|ying|id)\b.{0,12}\bno|(?:an?|the|their|his|her) no|object\w*|reject\w*|turn\w*\b.{0,30}\bdown)\b|\b(?:on|for) what (?:grounds?|reasons?)\b/i,
+    /\b(?:grounds|a ground|reasons?|excuses?)\b.*\b(?:refus\w*|sa(?:y|ys|ying|id)\b.{0,12}\bno|(?:an?|the|their|his|her) no|object\w*|reject\w*|turn\w*\b.{0,30}\bdown)\b|\b(?:on|for) what (?:grounds?|reasons?)\b|\bwhat (?:\w+ ){1,4}(?:can|could|may|might) (?:refuse|reject|object)\b/i,
   ],
   permission: [
     /^(?=.*\b(?:law|legal(?:ly)?)\b).*\bwho(?:se)?\b.*\b(?:consents?|agrees?|approves?|approval|permission|allows?|signs?)\b/i,

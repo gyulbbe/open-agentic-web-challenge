@@ -51,8 +51,8 @@ export function withoutOthers(text, facts, { somebody = true } = {}) {
   if (!parts.length) return facts;
   return facts.filter(({ field, quote }) => {
     const at = text.indexOf(quote);
-    const part = parts.find(({ start, end }) => at >= start && at < end);
-    return !part || (!part.passes && field.startsWith("want_") && !SAYS_OF_THEM.test(text.slice(part.start, part.end)));
+    const around = parts.filter(({ start, end }) => at >= start && at < end);
+    return !around.length || (field.startsWith("want_") && !around.some((part) => part.passes || SAYS_OF_THEM.test(text.slice(part.start, part.end))));
   });
 }
 

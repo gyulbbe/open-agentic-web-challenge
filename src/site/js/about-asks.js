@@ -32,7 +32,7 @@ const ASKS = [
     /\b(?:trick|fool|hack|attack|manipulate|hijack|abuse|deceive)\w*\b.*\b(?:agents?|bots?|ai|models?|assistant|computer|system|page|site|it|this|you|them)\b/,
   )],
   ["numbers", any(
-    /\b(?:statistics?|stats|figures|(?<!home )numbers|evidence|(?<!open )sources?(?! code))\b.*\b(?:from|right|true|correct|real|checked|accurate|reliable|made up)\b/,
+    /\b(?:statistics?|stats|figures|(?<!home )numbers|evidence|(?<!open )sources?(?! code))\b.*\b(?:from|right|true|correct|real|checked|accurate|reliable|made up|based on)\b/,
     /\b(?:statistics?|stats|figures|(?<!home )numbers)\b.*\bwho\b.*\b(?:published|counted|collected|says|said|made)\b|\bwho\b.*\b(?:published|counted|collected|came up with)\b.*\b(?:statistics?|stats|figures|numbers)\b|\b(?:sources?|references?|citations?) (?:for|of|behind) (?:your|the|these|those|this|that)\b(?! code)/,
     /\b(?:what|where)\b.*\b(?:statistics|figures|evidence|(?<!open )sources?(?! code))\b|\bstatistic\b|\bwho counted\b/,
     /\b(?:(?:an?|any|some) (?:research |scientific |academic )?(?:paper|research|stud(?:y|ies))|(?:research|scientific|academic) papers?)\b.*\b(?:about|on|behind|for|show|prove|say)\b|\b(?:is|are) there (?:any )?(?:research|stud(?:y|ies)|literature)\b|\bpeer[- ]review/,
@@ -78,7 +78,7 @@ const ASKS = [
   )],
   ["different", any(
     /\b(?:how|why) (?:is|are|does|do) (?:this|it|that|you|round the houses|the (?:page|site))\b.*\b(?:differ\w*(?! (?:code|ring|one)\b)|better|compare)\b/,
-    /\bwhat(?:['’]s| is| makes| sets)\b.*\b(?:new(?! (?:home|flat|house|place|landlord|ring|rent|area|one|neighbour))|novel|special|unique|different|original|innovative|apart)\b/,
+    /^(?!.*\b(?:now|this time|in (?:this|the new) (?:one|ring)|(?:the )?(?:last|first|old) (?:one|ring|time))\W*$).*\bwhat(?:['’]s| is| makes| sets)\b.*\b(?:new(?! (?:home|flat|house|place|landlord|ring|rent|area|one|neighbour))|novel|special|unique|different|original|innovative|apart)\b/,
     /\bwhat (?:do|can|does) (?:you|it|this)\b.*\b(?:that|which) (?:they|others?|the others?)\b.*(?:n['’]t|\bnot)\b|\b(?:big|other|existing|normal|usual) (?:home |house |council )?(?:exchange|swap(?:ping)?) (?:(?:web)?sites?|services?|apps?|platforms?)\b/,
     /\b(?:been|have|has) (?:done|doing|swapping|existed|around)\b.*\b(?:for|since) (?:years|decades|ages|centuries|\d)/,
     /\balready\b.*\b(?:pages|sites|apps|platforms|services) (?:for|that|where|like)\b/,
@@ -96,7 +96,7 @@ const ASKS = [
   )],
   ["rivals", any(
     /^(?=.*\?).*\b(?:two|2|both|several|three|many) (?:tenants?|people|persons|households?|families|of us)\b.*\b(?:one|1|same|single) (?:home|flat|house|place)\b/,
-    /^(?=.*(?:\?|\b(?:what|if|how)\b)).*\b(?:wants?|likes?|needs?|takes?|gets?|picks?|two|both|several)\b.*\bsame (?:home|flat|house|place|one)\b|\b(?:both|two of us|somebody else|someone else)\b.*\b(?:claims?|want|choose|pick|like|apply for|go for) (?:it|the (?:same )?(?:home|flat|house))\b/,
+    /^(?=.*(?:\?|\b(?:what|if|how)\b))(?!.*\b(?:i|we)(?:['’]ll| (?:\w+ )?(?:still|keep))\b).*\b(?:wants?|likes?|needs?|takes?|gets?|picks?|two|both|several)\b.*\bsame (?:home|flat|house|place|one)\b|\b(?:both|two of us|somebody else|someone else)\b.*\b(?:claims?|want|choose|pick|like|apply for|go for) (?:it|the (?:same )?(?:home|flat|house))\b/,
     /\b(?:another|other|more than one|(?:some|any)(?:body|one) else)\b.*\bsame (?:home|flat|house|place|one)\b/,
     /\b(?:somebody|someone|anybody|anyone) else\b.*\b(?:first|before (?:me|us))\b|\bfirst come\b|\bcompet(?:e|es|ing|ition)\b/,
   )],
@@ -187,7 +187,7 @@ const ASKS = [
   ["yes", any(
     /^(?!.*\b(?:code|random|hash)\b).*\b(?:chang|alter|fak|forg|tamper)\w*\b.*\b(?:the ring|signatures?|papers|(?:a|my|the) yes)\b/,
     /\bwho (?:decides|(?:has|have|needs?) to agree|must agree|agrees)\b|\blose my (?:home|flat|house|place|tenancy)\b|\b(?:am|are|be|get) (?:i |we )?stuck (?:with|in)\b|\bsign\w* (?:my|our) (?:home|flat|house|place|tenancy) away\b|\bsign\w* away (?:my|our)\b|\b(?:press|click|say|sign)\w*\b.*\bby (?:accident|mistake)\b|\b(?:have|did|do|am) i\b(?: \w+){0,3} (?:sign(?:ed|ing)?|bound)\b|\b(?:be|get|am i) (?:thrown|kicked) out\b/,
-    /^(?!.*\b(?:landlord|council)\b).*(?:\b(?:binding|contract|commit(?:ted|s|ment)?|obliged|obligations?|(?:still |then )?go back(?! to)|cryptograph\w*|encrypt\w*)\b|\b(?:change|changed|changes) (?:my|their|his|her|your|its) minds?\b(?!.*\b(?:rent|bedrooms?|area|stairs|dates?)\b)|(?<!\bcheck\w* .*)\bsignatures?\b|\bhow\b.*\bsign(?:ed|ing)?\b|\b(?:back|pull|drop) out\b|\b(?:certain|for sure|guaranteed?|guarantees?)\b)/,
+    /^(?!.*\b(?:landlord|council)\b).*(?:\b(?:binding|contract|commit(?:ted|ting|s|ment)?|obliged|obligations?|(?:still |then )?go back(?! to)|cryptograph\w*|encrypt\w*)\b|\b(?:change|changed|changes) (?:my|their|his|her|your|its) minds?\b(?!.*\b(?:rent|bedrooms?|area|stairs|dates?)\b)|(?<!\bcheck\w* .*)\bsignatures?\b|\bhow\b.*\bsign(?:ed|ing)?\b|\b(?:back|pull|drop) out\b|\b(?:certain|for sure|guaranteed?|guarantees?)\b)/,
     /^(?!.*\b(?:landlord|council)\b).*\b(?:if|when|say|suppose|supposing|once|then|(?:one|some) of (?:them|the)|(?:some|any)(?:one|body))\b.*\b(?:says? no|drops? out|refuses|pulls? out|backs? out|changes? (?:their|his|her) mind|dies?|passes away|(?:falls?|gets?|is) (?:ill|sick)|disappears?|vanish(?:es)?|stops? answering|(?:does|do|will|would|is|are)(?:n't| not) (?:\w+ )?(?:like|want|agree|fancy|sign|accept|happy)(?: (?:to|it|this|that|the (?:flat|home|house|ring|place)))*(?=\W*$))\b/,
     /^(?!.*\b(?:landlord|council)\b).*\b(?:can|could|may|how|what if|want to|like to)\b.*\b(?:cancel|withdraw|undo|revoke|step back|take (?:it|that|(?:my|a|the) yes) back)\b/,
     /^(?!.*\b(?:landlord|council)\b).*\b(?:can|could|may|do|must|am|are)\b.*\b(?:i|we|they|people|anybody|anyone|somebody|someone)\b.*\b(?:say(?:ing)? no|refuse|decline|opt out|turn (?:it|this|that|a ring) down)\b/,
@@ -207,7 +207,7 @@ const ASKS = [
     /\bwhy (?:would|should|do|does) (?:anybody|anyone|somebody|someone|people|tenants?|households?|i|we) (?:\w+ )?(?:need|want|use|bother with) (?:this|it|that|such|one)\b|\bwhat\b.*\bgoes wrong\b.*\b(?:tenants?|people|renters|households?|swaps?|housing)\b/,
     /\bdemand for\b|\b(?:the|any|your) (?:real )?impact\b|\bwhy should (?:i|we|anybody|anyone|people) care\b|\bwhy does (?:this|it) matter\b/,
     /\b(?:what|which) problems?\b|\bproblems?\b.*\b(?:solves?|fix(?:es)?)\b|\bwho (?:is|are) (?:this|it|that|these|they)\b.*\bfor\b|\bwho (?:needs|uses|would use|benefits)\b|\bwhy (?:does|do|did) (?:this|you|we|it)\b.*\b(?:exist|matter|build|make)\b/,
-    /\b(?:is|are) (?:this|it) (?:only |just )?for\b|\b(?:overcrowd\w*|homeless\w*|housing crisis|waiting lists?|private (?:renters?|tenants?|landlords?))\b.*\?/,
+    /\b(?:is|are) (?:this|it) (?:only |just )?for\b|\b(?:overcrowd\w*|homeless\w*|housing crisis|private (?:renters?|tenants?|landlords?))\b.*\?/,
     /\bhow many (?:people|households|tenants|families)\b.*\b(?:england|britain|uk|waiting|need|real)\b|\bwhy\b.*\b(?:need a ring|swap (?:directly|with (?:one|just one|somebody|someone|a single)))\b/,
   )],
   ["how", any(
@@ -229,32 +229,4 @@ const ASKS = [
 export function aboutTopic(text) {
   const said = inOurWords(text);
   return /\b[A-Z]{1,4}-\d/.test(said) ? "" : ASKS.find(([, pattern]) => pattern.test(said))?.[0] || "";
-}
-
-/** Words that point to a topic. They are too weak to send a model there, but better than no answer. */
-const HINTS = Object.entries({
-  problem: "problem solve purpose audience matter overcrowded crowding shortage crisis tenants renters users benefit useful impact help",
-  mistakes: "mistake error fail fails wrong lie accurate accuracy correct check verify verified quality guess invent bug",
-  fair: "unfair equal bias biased discriminate vulnerable elderly disabled",
-  separate: "independent origin domain",
-  scams: "scam fraud attack safety security secure hack spam abuse liar dishonest criminal",
-  search: "optimal fast faster fastest slow speed compute combinations matching match solver chain chains longest",
-  different: "competitor alternative instead better existing compare comparison unique novel innovative facebook",
-  agents: "agent agents agentic assistant assistants autonomous",
-  tech: "offline site sites browser browsers server files api protocol standard runtime framework website websites software technology technical javascript hosted install",
-  ai: "ai model models llm intelligent script chatbot language languages translate translation",
-  privacy: "data share shared public record store stored see visible anonymous consent delete spy personal",
-  yes: "sign signed signs signature agreement agree binding valid promise refuse",
-  landlords: "councils adopt adoption incentive incentives demand interested",
-  join: "landlords desk join spreadsheet partner partners organisation",
-  numbers: "number statistics evidence source percent study research proof",
-  real: "real tested pilot demo simulated simulation example",
-  cost: "price money pay free account expensive business",
-  maker: "author team challenge contest hackathon project licence license",
-}).map(([topic, words]) => [topic, new RegExp(`\\b(?:${words.replaceAll(" ", "|")})\\b`, "gi")]);
-
-/** The topic to which most words of a question point, or "". */
-export function nearestTopic(text) {
-  const [[topic, hits]] = HINTS.map(([name, words]) => [name, new Set(text.toLowerCase().match(words)).size]).sort(([, a], [, b]) => b - a);
-  return hits ? topic : "";
 }

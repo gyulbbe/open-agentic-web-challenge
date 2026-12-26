@@ -2,6 +2,8 @@
 // exact words, and closing a question always means no.
 
 import { h } from "../dom.js";
+import { moreBelow } from "../more-below.js";
+import { countWord } from "../numbers.js";
 import { inline } from "./words.js";
 
 export class Dialogs {
@@ -25,13 +27,16 @@ export class Dialogs {
   static ask({ title, body, buttons, wide = false }) {
     const back = document.activeElement;
     const id = `question-${crypto.randomUUID()}`;
-    const heading = h("h2", { id, class: "font-display text-2xl leading-tight", tabindex: "-1", autofocus: true }, title);
+    const heading = h("h2", { id, class: "font-display text-2xl leading-tight", tabindex: "-1", autofocus: true }, inline(title));
+    // The answers stay in sight when a long question has to scroll.
+    const answers = h("div", { class: "sticky -bottom-6 -mx-6 -mb-6 flex flex-wrap gap-3 bg-panel px-6 pt-2 pb-6 max-sm:gap-2" }, buttons.map(({ value, label, quiet, onclick, ready }) => {
+      const button = h("button", { value, class: `max-sm:px-2 ${quiet ? "button-quiet" : "button"}`, onclick }, label);
+      ready?.(button);
+      return button;
+    }));
     const dialog = h("dialog", { class: `sheet ${wide ? "max-w-2xl" : "max-w-xl"}`, "aria-labelledby": id },
-      h("form", { method: "dialog", class: "space-y-4" },
-        heading,
-        body,
-        // The answers stay in sight when a long question has to scroll.
-        h("div", { class: "sticky -bottom-6 -mx-6 -mb-6 flex flex-wrap gap-3 bg-panel px-6 pt-2 pb-6" }, buttons.map(({ value, label, quiet, onclick }) => h("button", { value, class: quiet ? "button-quiet" : "button", onclick }, label)))));
+      h("form", { method: "dialog", class: "space-y-4" }, heading, body, answers));
+    answers.append(moreBelow(dialog, "bottom-full").sign);
     document.body.append(dialog);
     dialog.showModal();
     heading.focus();
@@ -62,10 +67,20 @@ export class Dialogs {
           h("span", { class: "block mt-1 wrap-anywhere" }, `“${visit.requestText}”`))), alike ? null : h("div", { class: "pb-3 pl-8 text-sm" }, terms(explained[i])));
     }));
     const one = visits.length === 1;
+    // The button says how many visits it allows. Without a single one there is nothing to allow.
+    const counts = (button) => {
+      const show = () => {
+        const allowed = visits.filter((visit) => boxes.get(visit).checked).length;
+        button.disabled = !allowed;
+        button.textContent = one ? "Allow this visit" : allowed === visits.length || !allowed ? "Allow these visits" : `Allow ${countWord(allowed)} visit${allowed === 1 ? "" : "s"}`;
+      };
+      for (const box of boxes.values()) box.addEventListener("change", show);
+      show();
+    };
     const answer = await Dialogs.ask({
       title: one ? `May the assistant ask ${visits[0].peerLabel}?` : `May the assistant knock on ${visits.length} doors?`,
       body: [list, alike ? terms(explained[0]) : null],
-      buttons: [{ value: "yes", label: one ? "Allow this visit" : "Allow these visits" }, { value: "", label: "Not now", quiet: true }],
+      buttons: [{ value: "yes", ready: counts }, { value: "", label: "Not now", quiet: true }],
     });
     return answer === "yes" ? visits.filter((visit) => boxes.get(visit).checked) : [];
   }

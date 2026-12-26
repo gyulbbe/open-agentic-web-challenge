@@ -64,13 +64,15 @@ export async function makeSigner() {
   return { key, privateKey: pair.privateKey };
 }
 
+/** What a household's signature covers: the terms of its own move, its yes, and when it said so. */
+export const signedWords = (terms, at) => ({ ...terms, answer: "yes", at });
+
 /**
  * Say yes to one move. The signature covers the move's exact terms and nothing else, so it
  * stands when another part of the ring is mended, and falls when this part changes.
  */
 export async function signYes(signer, terms, at = new Date().toISOString()) {
-  const signed = { ...terms, answer: "yes", at };
-  const signature = await crypto.subtle.sign(HASHING, signer.privateKey, encoder.encode(canonical(signed)));
+  const signature = await crypto.subtle.sign(HASHING, signer.privateKey, encoder.encode(canonical(signedWords(terms, at))));
   return { home: terms.leave, at, key: signer.key, sig: toBase64Url(signature) };
 }
 
@@ -86,8 +88,7 @@ export async function yesHolds(yes, terms) {
   try {
     if (!yes || yes.home !== terms.leave) return false;
     const key = await crypto.subtle.importKey("raw", keyBytes(yes.key), SIGNING, false, ["verify"]);
-    const signed = { ...terms, answer: "yes", at: yes.at };
-    return await crypto.subtle.verify(HASHING, key, fromBase64Url(yes.sig), encoder.encode(canonical(signed)));
+    return await crypto.subtle.verify(HASHING, key, fromBase64Url(yes.sig), encoder.encode(canonical(signedWords(terms, yes.at))));
   } catch {
     return false;
   }

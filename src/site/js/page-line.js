@@ -58,13 +58,13 @@ export const stepWords = (call) => (call[1] ? call.join(" with this request: ").
  *   next step: its question, the field that it asks for, the call that a yes agrees to,
  *   whether the visitor takes the papers to their landlord themselves, which landlord gets
  *   the ring or has it, and the code of a ring that waits while the page offers one more door
- * @param {{foreign?:string, language?:string, english?:string, last?:string[], turnedDown?:boolean, goesBack?:boolean, namesLandlord?:boolean, asksTwo?:boolean, isKnown?:(fact:{field:string, value:string}) => boolean}} about
+ * @param {{foreign?:string, language?:string, english?:string, last?:string[], turnedDown?:boolean, goesBack?:boolean, namesLandlord?:boolean, asksTwo?:boolean, isNear?:boolean, isOpen?:boolean, isKnown?:(fact:{field:string, value:string}) => boolean}} about
  *   the name of the visitor's language when it is not English, its code, what their model says that
  *   the message means in English, the fields that their last words filled in, whether this
  *   message has just turned down what was on offer, taken something back or named the visitor's
- *   landlord, whether it asks two things that the page can answer, and which facts the card has already
+ *   landlord, whether it asks two things that the page can answer, or something for which the page has no answer, and which facts the card has already
  */
-export function pageLine(message, { do: now, say, field, call, papers, to = "", ready = "" }, { foreign = "", language = "en", english = "", last = [], turnedDown = false, goesBack = false, namesLandlord = false, asksTwo = false, isKnown = () => false } = {}) {
+export function pageLine(message, { do: now, say, field, call, papers, to = "", ready = "" }, { foreign = "", language = "en", english = "", last = [], turnedDown = false, goesBack = false, namesLandlord = false, asksTwo = false, isNear = false, isOpen = false, isKnown = () => false } = {}) {
   /** What our patterns for English can read. Without a translation they still know a number, or the name of an area. */
   const said = english || message;
   const isEnglish = !foreign || Boolean(english);
@@ -106,14 +106,14 @@ export function pageLine(message, { do: now, say, field, call, papers, to = "", 
   // Once a landlord has the ring, "When will I hear?" is about that one, and no longer about landlords.
   // "What if they are slow?" is about the landlord too, as soon as everybody has said yes.
   const after = to && !papers && isEnglish && !told.length && !homesIn(message).length ? asksAfterwards(said, to) : "";
-  if (after === "ring" && now === "done" && ((asks && !isAtOnce(said)) || stepsBack(said))) return `The visitor asks about the ring that they have handed in: ${TABLE}. ${then}`;
+  if (after && now === "done" && ((asks && !isAtOnce(said)) || stepsBack(said))) return `The visitor asks about the ring that they have handed in: ${TABLE}. ${then}`;
   if (now === "hand_in" && isEnglish && asks && !told.length && asksWhatGoes(said, to)) return `The visitor asks what goes to their landlord: ${TABLE}. ${then}`;
   // Some questions have an answer of their own, and one of their words would lead to the law or to a topic: "How long does that take?"
   const besides = isEnglish && !told.length && facts.length < 3 && !homesIn(said).length;
   const known = `The page has an answer to this: ${TABLE}. ${then}`;
   // "Please do, and translate any that aren't in English" and "Worth a shot. And someone tell Tomasz no hard feelings" agree first of all.
-  const agreed = Boolean(call) && isEnglish && !news.length && !CONDITION.test(said) && (facts.length ? agreesFirst : agreesTo)(said, say);
-  if (besides && (aboutTheStep(said, say, cardIsOpen) || (!agreed && (isAtOnce(said) || CLEARS.test(said))))) return known;
+  const agreed = Boolean(call) && isEnglish && !news.length && !CONDITION.test(said) && ((facts.length ? agreesFirst : agreesTo)(said, say) || (isOpen && agreesFirst(said, say, true)));
+  if (besides && (aboutTheStep(said, say, cardIsOpen) || (!agreed && (isAtOnce(said) || CLEARS.test(said) || (isNear && asks))))) return known;
   if (besides && asks && ["propose", "hand_in", "done"].includes(now) && asksOfRings(said)) return `The visitor asks about the rings on the table: ${TABLE}. ${then}`;
   // "OK, read the notes" while a ring is on offer is no yes to the ring.
   const order = isEnglish && !facts.length && otherStep(said, say);

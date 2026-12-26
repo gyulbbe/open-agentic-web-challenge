@@ -102,6 +102,22 @@ test("the page says who said no until a landlord has answered, and shows a mende
   assert.match(notebook.ringWords(ring), /CQ-05 gets MC-08, MC-08 gets SB-19 and SB-19 gets your home$/, "for those who ask");
 });
 
+test("a mended ring goes only to those who have not said yes to it", async () => {
+  const first = await (await upTo.ring()).next();
+  assert.deepEqual([first.short, first.button], ["Shall I put ring FNJV-K7XJ to everyone?", "Put this ring to everyone"]);
+  const mended = await (await upTo.mended()).next();
+  assert.deepEqual([mended.short, mended.button], ["Shall I put ring VG6W-VC3B to MC-08 and SB-19?", "Put it to MC-08 and SB-19"]);
+});
+
+test("nobody in a ring says yes in the words of somebody else", async () => {
+  const notebook = open();
+  const homes = ["HR-01", "HR-02", "MC-01", "MC-02", "SB-01", "SB-02", "CQ-01", "CQ-02"];
+  const said = [];
+  for (const home of homes) said.push(notebook.actor(home, said).yes);
+  assert.equal(new Set(said).size, homes.length);
+  assert.deepEqual(notebook.actor("HR-01"), notebook.actor("HR-01"), "and the same person answers the same way each time");
+});
+
 test("a landlord answers for its own households only, and a strange answer does no harm", async () => {
   const notebook = await upTo.no();
   const { home, topic } = notebook.question;
@@ -610,7 +626,7 @@ test("the page's line names the tool and the language", async () => {
   assert.match(await line("We could go up to £600 now."), /^The visitor seems to state a fact about themselves: “go up to £600”\. If so, call website_save_card with want_rent_max\. If they agree/);
   for (const more of ["Millrace ginge auch.", "Put Millrace down as well, would you?"]) assert.match(await line(more), /^The visitor names one more area here: call website_save_card with want_areas “Millrace”\./, more);
   assert.match(await line("Actually only Millrace."), /“Millrace”\. If so, call website_save_card with want_areas\./);
-  assert.match(await line("Can we see the homes in Millrace?"), /^Do not answer from memory\. Call the one tool that knows\. Then/, "a question gets no hint of the next step, because a small model takes it");
+  assert.match(await line("Is the water in Millrace soft or hard?"), /^Do not answer from memory\. Call the one tool that knows\. Then/, "a question gets no hint of the next step, because a small model takes it");
   assert.match(await line("What happens next?"), /^The visitor asks what comes next: call website_read_table\./);
   assert.match(await line("Would I pay more than now?"), /^The visitor asks about a rent: call website_read_table\./);
   assert.match(await line("¿Cuánto cuesta el alquiler de CQ-05?"), /^The visitor asks about a home: call website_read_table, or go_between/, "a home's number is the same in every language");

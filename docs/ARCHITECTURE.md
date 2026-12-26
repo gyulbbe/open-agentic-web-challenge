@@ -54,7 +54,7 @@ question, a whole story, an answer to the page's own question, or a fact that co
 in another language, the page first has their own model put the message into English. That version only helps to point: a fact still
 needs the visitor's own words. When a message says more than the agent has filed, code names what is missing, once. The same offer stands above the
 page's main button, so a visitor without any model can press it. A desk's page adds such a line too, when somebody asks about its
-rules or about one of its homes.
+rules or about one of its homes. [What it can answer](#what-visitors-ask) stands below.
 
 **7. The table remembers, not the model.** The front agent sees only the last question and its answer. Everything else is on
 the table, one tool call away. An answer that used no tool is thrown away once and asked for again, without the earlier
@@ -214,17 +214,78 @@ model. The key goes straight from the browser to the provider whose address stan
 does not know whose key it is, it asks for that address first and sends nothing. The key is gone when the tab is closed, unless
 the visitor asks the browser to keep it, and one button forgets it ([`key-store.js`](../src/lib/assistant/key-store.js)).
 
+## What visitors ask
+
+People do not only say yes. At any step they ask who sees their words, why there are agents, whether Walter has agreed, what happens after a
+no, or whether they can keep the cat. A wrong answer about somebody's home can cost them that home, so no answer here is made up on the spot,
+by the script or by a model.
+
+| Who words the answer | What it is about |
+| --- | --- |
+| [`about.js`](../src/site/js/about.js) | the page itself, in 25 topics |
+| [`law.js`](../src/site/js/law.js) | rights, from records with quotes and links |
+| [`table-talk.js`](../src/site/js/table-talk.js), [`ring-talk.js`](../src/site/js/ring-talk.js) | what lies on the table: homes, notes, doors, rings, who said what, what comes next |
+| [`hard-questions.js`](../src/site/js/hard-questions.js), [`project-questions.js`](../src/site/js/project-questions.js) | for those who want to know exactly: ranking, signatures, scale, how it was made |
+| [`small-talk.js`](../src/site/js/small-talk.js), [`why-asked.js`](../src/site/js/why-asked.js) | everything around a visit, also what the page cannot know or do |
+
+**The nearest known question.** Patterns only find what somebody foresaw. So the page also keeps [298 questions](../src/site/data/known-questions.json), each
+with the moment of the visit from which it makes sense, and 3,383 other ways to ask them. [`nearby.js`](../src/site/js/nearby.js) compares a message
+with all of them: words, pairs of words and pieces of words, and the rarer one is, the more it counts. When one question is well ahead of the others, the demo voice says
+"I read that as ..." and answers it. When none is, it offers the three nearest ones to press. A visitor's own model gets the answer as
+`known`, beside the facts, and words it in the visitor's language. All of this runs in the tab, in a few milliseconds.
+[How often it is right](MODELS.md#messages-that-we-had-not-seen)
+
+**Two things in one message.** "After Easter. Does my landlord see any of this?" is an answer and a question. [`asking.js`](../src/site/js/asking.js) splits a
+message into sentences, the card gets the one and [`several.js`](../src/site/js/several.js) answers the other. Somebody who wonders aloud, talks of
+their sister's flat or repeats what the page has just said tells us nothing about their own home. [`remarks.js`](../src/site/js/remarks.js) and
+[`others.js`](../src/site/js/others.js) keep that off the card.
+
 ## Swap Day
 
 [`swap-day.js`](../src/lib/swap-day.js) picks the best set of rings for a whole town on one day. Rings compete for homes, which makes
-it a packing problem: cycles of limited length, at most one for each home. With a limit of three or more this is NP-hard.
+it a packing problem: cycles of limited length, at most one for each home. With a limit of three or more this is NP-hard. Kidney
+exchanges have the same problem, mostly with a limit of three, because [all the operations of a cycle have to happen at
+once](https://arxiv.org/abs/1705.09328).
 
 The page evolves plans. Its crossover works part by part: where two parents' rings overlap, they form a tangle, and
 within each tangle the child takes the better parent's rings. A child is therefore never worse than its better
 parent before mutation. A few random rings then push in, and small repairs follow.
 
-[`prove-swap-day.mjs`](../scripts/prove-swap-day.mjs) solves all 104 settings of the page exactly with an integer programming
-solver. The evolved plan was as good as the proven best in every one.
+**Is it worth the trouble?** [`prove-swap-day.mjs`](../scripts/prove-swap-day.mjs) solves all 104 settings of the page exactly with an
+integer programming solver. The page finds a best plan at every one of them. With `--compare` simpler searches get the same task, and as many plans
+to try. Each runs ten times for each setting, with other dice every time:
+
+| Way to search | Found a best plan | At worst short by |
+| --- | --- | --- |
+| Two parents, as on the page | 1,034 of 1,040 | 1 household |
+| One parent, and a few changes | 1,008 of 1,040 | 1 household |
+| Chance alone, each plan made from nothing | 827 of 1,040 | 7 households |
+| No search: always the ring with the fewest rivals | 54 of 104 | 11 households |
+
+**In bigger towns it depends.** `node scripts/more-lists.mjs --solver` rolls bigger towns with Saltmere's own dice and gives the exact solver
+(HiGHS) one minute for each. Both choose among the same rings. The evolution ran on one core of our PC, and so did the solver.
+
+| Homes | Rings | The evolution moves | The solver moves, after a minute | No plan moves more than |
+| --- | --- | --- | --- | --- |
+| 200 | 397 to 839 | 96, 88, 67 in about 1 s | 96, 88, 67 | 96, 88, 67 |
+| 400 | 2,710 to 4,237 | 221, 190, 218 in 4 to 7 s | 231, 199, 232 | 237, 199, 232 |
+| 800 | 8,000 to 10,431 | 471, 487, 431 in 15 s | 483, 504, 456 | 508, 532, 471 |
+| 1,600 | 15,767 to 16,902 | 993, 933, 1,012 in 31 to 38 s | 916, 847, 969 | 1,074, 1,019, 1,121 |
+
+So in a town like ours the evolution is as good as the solver, and it needs nothing but a browser. With some hundred homes more, whoever plans a
+real Swap Day should let an exact solver run. Where the solver no longer gets through in its minute, the evolution is ahead.
+
+**What one more landlord changes.** The same script without `--solver` takes 2,400 made-up households on 48 lists and only changes how many lists lie open to each
+other. [The page shows the result](https://gyulbbe.github.io/open-agentic-web-challenge/swap-day.html): on 3 May 2027, rings of up to five move 89 of them when every list stays alone,
+955 with four lists together and 1,389 with sixteen. In a big town a household finds far more homes that fit than anybody could list rings for. There each
+one looks at ten: the five that the fewest others want, and five by chance.
+
+**The search for one visitor** does not plan for a town. It lists every ring of up to five homes through one home, and stops at 2,000. On our PC the
+first search took 8 ms among 150 homes, 74 ms among 1,000, a quarter of a second among 2,000 and 6 seconds among 10,000. Later ones took less than 30 ms.
+
+**Does it pay to tell the truth?** On the main page there is little to gain from a false wish. Visitors see all the rings that are possible for them and pick one
+themselves, and a stricter wish only takes some of them away. A home that is described too well fails at the first visit. On a Swap Day one plan is made for everybody. There a
+household could gain by naming only its favourite home, as in every exchange that counts moves. A real Swap Day would need a rule for that, and we have none.
 
 ## Folders
 
@@ -234,7 +295,7 @@ src/desk-kit/    the desk kit, which makes all four desks
 src/desks/       the four desks' lists and rules
 src/lib/         shared code: cards, rings, quotes, signatures, drawings, the assistant panel
 src/styles/      one Tailwind file with the colours of day, night and each desk
-scripts/         build, serve, the kit's command line, the town generator, the checks
+scripts/         build, serve, the kit's command line, the town generator, the checks and measurements
 tests/           run with npm test
 vendor/          the agentic-web runtime and its scripts, unchanged
 docs/            this file, the swap card, the evidence

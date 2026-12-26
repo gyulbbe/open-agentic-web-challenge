@@ -4,7 +4,7 @@
 
 import { Desk } from "../desk-data.js";
 import { dayWords, spanWords } from "../lib/dates.js";
-import { h } from "../lib/dom.js";
+import { fill, h } from "../lib/dom.js";
 import { bedWords, NO_NUMBER } from "../lib/swap-card.js";
 import { checkLink, letter, post, wayOf } from "./delivery.js";
 
@@ -81,7 +81,8 @@ export class HandInWindow {
       h("label", { class: "block font-bold" }, "Your name", name),
       h("label", { class: "block font-bold" }, "Your tenancy number", tenancy),
       about.madeUp ? h("button", {
-        type: "button", class: "link", onclick: () => { name.value = "Made-up Tenant"; tenancy.value = `${about.prefix}/000/DEMO`; honest.checked = true; },
+        // The word about money stays with whoever gives it.
+        type: "button", class: "link", onclick: () => { name.value = "Made-up Tenant"; tenancy.value = `${about.prefix}/000/DEMO`; honest.focus(); },
       }, "This landlord is made up. Fill in made-up details") : null,
       h("label", { class: "flex gap-3" }, honest, h("span", {}, "Nobody in this ring has paid, or been asked for, money.")),
       error,
@@ -97,12 +98,13 @@ export class HandInWindow {
       state.sending = true;
       HandInWindow[way](state, box, { name: name.value.trim(), tenancy: tenancy.value.trim() }).catch((failed) => tell(failed.message)).finally(() => { state.sending = false; });
     });
+    form.addEventListener("input", () => tell(""));
     const goes = {
       demo: `${about.name} is made up, so nothing is sent. What you type is forgotten when this window closes.`,
       inbox: `Your name, your tenancy number and the signed ring go to ${about.name}.`,
       email: `Your own email program sends the ring to ${about.contact?.email}. Nothing goes anywhere before you press Send there.`,
     }[way];
-    box.append(
+    fill(box,
       h("header", { class: "border-b-4 border-accent pb-3" }, h("p", { class: "font-display text-xl" }, about.name), h("p", { class: "text-sm" }, about.kind)),
       h("h1", { class: "font-display text-3xl leading-tight", tabindex: "-1" }, `Hand in ring ${check.code}`),
       h("p", {}, `The assistant on ${caller} brought this ring. We checked its ${check.signed} signatures again just now, and each fits its own move.`),
@@ -137,7 +139,7 @@ export class HandInWindow {
     const { text, href } = letter(desk.about, { receipt, tenant, ring: papers.ring, link: await checkLink(papers, desk.page) });
     const mail = h("a", { class: "link", href }, "Open it again");
     const copy = h("button", { type: "button", class: "link", onclick: async () => { copy.textContent = await navigator.clipboard.writeText(text).then(() => "Copied", () => "Could not copy it"); } }, "Copy its text");
-    box.replaceChildren(h("h1", { class: "font-display text-3xl leading-tight", tabindex: "-1" }, "Have you sent the email?"),
+    fill(box, h("h1", { class: "font-display text-3xl leading-tight", tabindex: "-1" }, "Have you sent the email?"),
       h("p", {}, `It goes to ${desk.about.contact.email} and says everything we need. Your reference is ${receipt.reference}.`),
       h("p", {}, "No email program opened? ", mail, ", or: ", copy, "."),
       h("div", { class: "flex flex-wrap gap-3" }, h("button", { type: "button", class: "button", onclick: () => HandInWindow.finish(state, box, receipt) }, "Yes, it is sent"), h("button", { type: "button", class: "button-quiet", onclick: () => HandInWindow.cancel(state, box) }, "No, I leave it")),
@@ -149,7 +151,7 @@ export class HandInWindow {
   static finish(state, box, receipt) {
     Desk.remember(receipt);
     const mailed = receipt.by === "email";
-    box.replaceChildren(h("h1", { class: "font-display text-3xl leading-tight" }, mailed ? "Thank you." : "Thank you. We have your ring."), h("p", {}, `Your reference is ${receipt.reference}. This window closes now.`));
+    fill(box, h("h1", { class: "font-display text-3xl leading-tight" }, mailed ? "Thank you." : "Thank you. We have your ring."), h("p", {}, `Your reference is ${receipt.reference}. This window closes now.`));
     state.resolve({
       ok: true,
       reference: receipt.reference,
@@ -163,7 +165,7 @@ export class HandInWindow {
   }
 
   static cancel(state, box) {
-    box.replaceChildren(h("h1", { class: "font-display text-3xl leading-tight" }, "Nothing was handed in."), h("p", {}, "This window closes now."));
+    fill(box, h("h1", { class: "font-display text-3xl leading-tight" }, "Nothing was handed in."), h("p", {}, "This window closes now."));
     state.resolve({ ok: false, reason: "The visitor chose not to hand the ring in. Nothing was sent." });
   }
 }
