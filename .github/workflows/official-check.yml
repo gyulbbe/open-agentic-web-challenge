@@ -1,0 +1,46 @@
+# Runs the organisers' own check on the five live sites after every publishing. Then it makes a
+# desk with the kit, the way its readers would, and checks that too.
+name: Official check
+
+on:
+  workflow_run:
+    workflows: [Publish the sites]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sites:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        site: ["", desks/harbour-row/, desks/millrace/, desks/saint-brigids/, desks/canal-quarter/]
+    name: ${{ matrix.site || 'round the houses' }}
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: git clone --depth 1 https://github.com/cognizant-ai-labs/agentic-web
+      # A second try, because the site and the check meet on the open internet.
+      - run: node agentic-web/conformance/check_site.mjs "$SITE" || node agentic-web/conformance/check_site.mjs "$SITE"
+        env:
+          SITE: https://gyulbbe.github.io/open-agentic-web-challenge/${{ matrix.site }}
+  kit:
+    runs-on: ubuntu-latest
+    name: a new desk, made with the kit
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npx --yes github:gyulbbe/open-agentic-web-challenge init my-desk
+      - run: npx --yes github:gyulbbe/open-agentic-web-challenge check my-desk
+      - run: npx --yes github:gyulbbe/open-agentic-web-challenge build my-desk
+      - run: git clone --depth 1 https://github.com/cognizant-ai-labs/agentic-web
+      - run: |
+          node agentic-web/skills/agentify-website/scripts/serve_site.mjs my-desk/site --port 4190 &
+          sleep 2
+          node agentic-web/conformance/check_site.mjs http://localhost:4190/ --local-site
