@@ -165,6 +165,7 @@ export class RingFinder {
     this.unread = unread;
     this.index = new Map(cards.map((card, i) => [card.id, i]));
     this.moves = new Array(cards.length);
+    this.movers = new Map();
     // Each household's first and last day as numbers. A big town has millions of pairs to compare.
     this.first = cards.map(({ from }) => (from ? dayNumber(from) : -Infinity));
     this.last = cards.map(({ to }) => (to ? dayNumber(to) : Infinity));
@@ -236,13 +237,15 @@ export class RingFinder {
     const kinds = KINDS[state];
     // Reading notes cannot settle what two other homes leave open. The visitor can still tell what their own card leaves open.
     const hopeless = (move, from) => state === "unread" && move.kind === "unclear" && from !== start && move.to !== start;
-    const reach = this.stepsHome(start, max, without, kinds);
+    const wayHome = this.wayHome(start, without, kinds);
     // Once the one "nearly" move is used up, only plain moves can lead home.
-    const reachPlain = state === "nearly" ? this.stepsHome(start, max, without, ["ready"]) : reach;
+    const plainWay = state === "nearly" ? this.wayHome(start, without, ["ready"]) : wayHome;
     const rings = [];
     const path = [start];
     const steps = [];
     let length = 2;
+    let reach;
+    let reachPlain;
     const walk = (kind, from, to) => {
       for (const move of this.movesOf(path.at(-1))) {
         if (rings.length >= limit) return;
@@ -265,35 +268,50 @@ export class RingFinder {
         steps.pop();
       }
     };
-    for (; length <= max && rings.length < limit; length += 1) walk("ready", this.first[start], this.last[start]);
+    for (; length <= max && rings.length < limit; length += 1) {
+      [reach, reachPlain] = [wayHome(length - 1), plainWay(length - 1)];
+      walk("ready", this.first[start], this.last[start]);
+    }
     return rings.sort(betterRing);
   }
 
-  /** How many moves each household is away from the start, going round the right way. */
-  stepsHome(start, max, without, kinds) {
-    const into = new Map();
-    for (let i = 0; i < this.cards.length; i += 1) {
-      if (without.has(this.cards[i].id)) continue;
-      for (const move of this.movesOf(i)) {
-        if (!kinds.includes(move.kind)) continue;
-        if (!into.has(move.to)) into.set(move.to, []);
-        into.get(move.to).push(i);
-      }
+  /** Who could move into each home by moves of these kinds. It is the same for every search, so it is worked out once. */
+  moversInto(kinds) {
+    const key = kinds.join();
+    if (!this.movers.has(key)) {
+      const into = this.cards.map(() => []);
+      for (let i = 0; i < this.cards.length; i += 1) for (const move of this.movesOf(i)) if (kinds.includes(move.kind)) into[move.to].push(i);
+      this.movers.set(key, into);
     }
+    return this.movers.get(key);
+  }
+
+  /**
+   * How many moves each household is away from the start, going round the right way. Most
+   * searches end with short rings, so it looks as far as it is asked to, and no further.
+   *
+   * @returns {(most:number) => Map<number, number>} the households up to so many moves away
+   */
+  wayHome(start, without, kinds) {
+    const into = this.moversInto(kinds);
     const steps = new Map([[start, 0]]);
     let edge = [start];
-    for (let depth = 1; depth < max && edge.length; depth += 1) {
-      const next = [];
-      for (const node of edge) {
-        for (const from of into.get(node) || []) {
-          if (steps.has(from)) continue;
-          steps.set(from, depth);
-          next.push(from);
+    let depth = 0;
+    return (most) => {
+      while (depth < most && edge.length) {
+        depth += 1;
+        const next = [];
+        for (const node of edge) {
+          for (const from of into[node]) {
+            if (steps.has(from) || without.has(this.cards[from].id)) continue;
+            steps.set(from, depth);
+            next.push(from);
+          }
         }
+        edge = next;
       }
-      edge = next;
-    }
-    return steps;
+      return steps;
+    };
   }
 
   /** Turn a closed path into the plain record the page, the agents and the tests share. */

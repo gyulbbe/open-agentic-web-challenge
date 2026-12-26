@@ -71,9 +71,9 @@ async function build(folder, out = path.join(folder, "site")) {
 async function countAll(folders) {
   const desks = [];
   for (const one of folders) { const { about, homes } = await make(one); desks.push({ ...about, homes }); }
-  const say = ({ upTo }) => `${upTo[2]} could swap with one other home, ${upTo[5]} in a ring of up to five`;
+  const say = ({ upTo }) => `${upTo[2].toLocaleString("en-GB")} could swap with one other home, ${upTo[5].toLocaleString("en-GB")} in a ring of up to five`;
   for (const desk of desks) {
-    console.log(`${desk.name}, ${desk.homes.length} households`);
+    console.log(`${desk.name}, ${count(desk.homes.length, "household")}`);
     console.log(`  on its own:            ${say(countSwaps(joinLists([desk])))}`);
     if (desks.length > 1) console.log(`  with the other lists:  ${say(countSwaps(joinLists(desks), desk.key))}`);
   }

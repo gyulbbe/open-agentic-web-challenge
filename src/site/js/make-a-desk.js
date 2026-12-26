@@ -6,7 +6,7 @@ import { countSwaps, gapWords, joinLists, lengthWords } from "../lib/count-swaps
 import { ALSO, cardsFromCsv, sheetSays, sheetText } from "../lib/csv.js";
 import { today } from "../lib/dates.js";
 import { count } from "../lib/numbers.js";
-import { bedWords, FIELDS } from "../lib/swap-card.js";
+import { bedWords, FIELDS, LONGEST_LIST } from "../lib/swap-card.js";
 import { TOWN_AREAS, TOWN_RULES } from "../lib/town-story.js";
 import { zip } from "../lib/zip.js";
 import { ABOUT, SHEET } from "../kit/example.js";
@@ -102,14 +102,12 @@ async function sharedFiles() {
   return Promise.all(paths.map(async ([from, to]) => [to, new Uint8Array(await (await fetch(here(from))).arrayBuffer())]));
 }
 
-/** Longer lists than this keep the page busy for more than about two seconds. */
-const COUNTED = 600;
-
 /** How many of these households could find a swap in their own list, and how many with the made-up town's lists. */
 async function whoCouldSwap({ key, areas, rules, madeUp }, homes) {
-  if (homes.length > COUNTED) return null;
+  // Of a longer list, no page would look through all homes either.
+  if (homes.length > LONGEST_LIST) return null;
   const mine = { key, areas, rules, homes };
-  const some = (n) => (n === 0 ? "nobody" : n === homes.length ? "every household" : `${n} of ${count(homes.length, "household")}`);
+  const some = (n) => (n === 0 ? "nobody" : n === homes.length ? "every household" : `${n.toLocaleString("en-GB")} of ${count(homes.length, "household")}`);
   const { upTo: { 2: pairs, 5: rings } } = countSwaps(joinLists([mine]));
   const alone = `Inside this list alone, ${rings ? `${some(pairs)} could swap with one other home, and ${some(rings)} in a ring of up to five` : "nobody could find a swap"}.`;
   const why = h("span", { class: "block text-sm text-soft" }, `${gapWords(homes)} Each household is counted as if no other ring were under way.`.trim());
