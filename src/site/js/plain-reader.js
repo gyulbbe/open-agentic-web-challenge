@@ -76,33 +76,52 @@ export function anywhere(text, asked = "") {
   return { quote: story.plain.quote(all.start, all.end), value, ...(out && { out, others }) };
 }
 
-/** A number of rooms or flights. "Another one" counts nothing. */
-const FEW = "(?<![\\d£@-]|\\b(?:an?|the|this|that|another|which|any|no|bigger|smaller) )\\b(\\d|one)\\b(?!-\\D|-\\d\\d| ?(?:people|of us|pet|years?|weeks?|months?)\\b)";
+/** What may stand behind an answer of one word: "any will do", "a couple, please". In "any time" and "a couple of weeks" it is about something else. */
+const ENDS_THERE = "(?= ?(?:$|[.,;:!)]|(?:will|would|is|are|you|really|as long|if|and|or|but|please|thanks|thank you|now|at all|at (?:the )?most|max|maybe|ok|okay|fine|works?|suits?|does|do|goes)\\b))";
+const [ROOMS, FLIGHTS] = ["bed|size", "stairs|flight|floor|height"];
+/** What a number counts that is no room and no flight of stairs. */
+const SOMETHING_ELSE = "people|of us|pets?|child(?:ren)?|cats?|dogs?|(?:of )?(?:years?|weeks?|months?|days?)|more|extra|less|fewer|(?:for|per) (?:each|every)";
+/** "We are a couple" counts nothing here. */
+const COUPLE = `(?<!\\b(?:we|are|we're|be|being|as|for|not|young|old|elderly|married|retired) )(?:a )?couple(?: of (?:them|${ROOMS}|${FLIGHTS})\\b)?${ENDS_THERE}`;
+/** A number of rooms or flights. "Another one" counts nothing, and "one more" is a number only for somebody who knows how many there are now. */
+const FEW = `(?<![\\d£@-]|\\b(?:an?|the|this|that|another|which|any|no|bigger|smaller|second|spare|extra|other) )\\b(\\d|one|${COUPLE})\\b(?!-\\D|-\\d\\d| ?(?:${SOMETHING_ELSE})\\b)`;
 /** A "no" that counts something, and not "no thanks" or "no idea". */
 const NONE = "\\b(?:none|zero|nil|no\\b(?! (?:thanks?|thank you|idea|clue|way|problem|limit|preference|maximum|matter|more|less|worries|need|one|question|sorry|i|we|that|this|it)\\b))";
-const ANY_NUMBER = "\\b(?:any(?: number)?|all of them|no (?:limit|preference|maximum|problem)|(?:don't|do not) (?:mind|care)|(?:doesn't|does not) matter|as many as)\\b";
+/** "I can't manage any" is the opposite of "any", and "I don't mind, any" is not. */
+const NOT = "\\b(?:not|\\w+n't|cannot|never|hardly|barely|scarcely|without|no)(?: (?!(?:but|if|mind|care|matter|bothered|fussed)\\b)\\w+){0,4} ";
+const any = (kind) => `\\bany(?: (?:number|amount))?(?: of)?(?: (?:them|those|these|${kind}))?${ENDS_THERE}`;
+const notAny = (kind) => `(?<=${NOT})${any(kind)}`;
+const anyNumber = (kind) => `(?<!${NOT}|\\bthere )${any(kind)}|\\b(?:all of them|no (?:limit|preference|maximum|problem)|(?:don't|do not) (?:mind|care)(?= ?(?:$|[.,;:!]|(?:and|but|at all|either way|really|much|any|if|as long|how|what|which|about)\\b))|(?:doesn't|does not) matter|as many as)\\b`;
+const ANY_AREA = `(?<!${NOT}|\\b(?:at|that's|that is|this is|is) )\\b(?:any|anywhere|all)(?: of)?(?: the)?(?: 6)?(?: (?:them|those|these|areas?|places?|parts?|sides?))?${ENDS_THERE}`;
 /** Somebody who counts the steps to their door. A flight has about this many. */
 const STEPS_IN_A_FLIGHT = 16;
-const number = (said) => (/one/i.test(said) ? 1 : Number(said));
+const ORDINAL = ["first", "second", "third", "fourth", "fifth", "sixth"];
+const number = (said) => (/one/i.test(said) ? 1 : /couple/i.test(said) ? 2 : ORDINAL.indexOf(said.toLowerCase()) + 1 || Number(said));
+/** Flights, or the floor that they lead to: "2", "third", "a couple". */
+const COUNTED = `\\b(\\d)(?:st|nd|rd|th)?\\b(?! ?(?:bed|${SOMETHING_ELSE})\\b)|\\bone\\b(?! ?(?:bed|${SOMETHING_ELSE})\\b)|\\b${COUPLE}|(?<=^\\W*(?:(?:on|the|up|to|it's|at|about|max|maximum) )*)(?:${ORDINAL.join("|")})\\b(?= ?(?:$|[.,;!]|(?:at most|max|with|without|no|and|or)\\b))`;
+/** Behind an amount: "50 more than now" is not the whole of a rent. */
+const WHOLE = "(?!\\d)(?! ?(?:more|extra|less|higher|lower|on top)\\b(?! or less))";
 
 /** Answers to the page's own questions can be short: "3", "none", "£500". Each line has a field, what to look for, and the value that it stands for. */
 const SHORT = [
   ["home_beds", FEW, ([, n]) => number(n)],
   ["home_beds", "\\b(?:none|zero|no (?:separate )?bed)\\b", () => 0],
-  ["want_beds_max", ANY_NUMBER, () => FIELDS.want_beds_max.max],
-  ["want_beds_min", ANY_NUMBER, () => 1],
-  ["want_beds_max", `${FEW} ?(?:or|to|-|and|,) ?(?:maybe |even |perhaps )?(\\d)\\b`, ([, , most]) => number(most)],
-  ["want_beds_max", `${FEW}(?! ?(?:\\+|(?:bed )?(?:or more|at least|min)))`, ([, n]) => number(n)],
+  ["want_beds_max", anyNumber(ROOMS), () => FIELDS.want_beds_max.max],
+  ["want_beds_min", anyNumber(ROOMS), () => 1],
+  ["want_beds_max", "\\bmax(?:imum)?(?: of)? (\\d)\\b", ([, n]) => number(n)],
+  ["want_beds_max", `${FEW} ?(?:or|to|-|and|,|/) ?(?:maybe |even |perhaps )?(\\d)\\b`, ([, , most]) => number(most)],
+  ["want_beds_max", `(?<!\\b(?:at least|min(?:imum)?(?: of)?|(?:no|not) (?:less|fewer) than|(?<!\\b(?:no|not) )more than) )${FEW}(?! ?(?:\\+|(?:bed )?(?:or more|at least|min)))`, ([, n]) => number(n)],
+  ["want_beds_min", "(?<!\\b(?:no|not) )\\bmore than (\\d|one)\\b", ([, n]) => number(n) + 1],
   ["want_beds_min", FEW, ([, n]) => number(n)],
   ["home_stairs", "\\b(\\d{1,2}) stairs\\b", ([, n]) => Math.ceil(n / STEPS_IN_A_FLIGHT)],
-  ["home_stairs", `\\b(?:ground|lift)\\b|${NONE}`, () => 0],
-  ["home_stairs", "\\b(\\d)(?:st|nd|rd|th)?\\b|\\bone\\b", ([said, n]) => number(n ?? said)],
-  ["want_stairs_max", ANY_NUMBER, () => 9],
-  ["want_stairs_max", `\\bground\\b|${NONE}`, () => 0],
-  ["want_stairs_max", "\\b\\d ?(?:or|to|-) ?(\\d)\\b|\\b(\\d)(?:st|nd|rd|th)?\\b|\\bone\\b", ([said, most, n]) => number(most ?? n ?? said)],
-  ["home_rent", "(\\d{2,4})( a week)?", ([, n, week]) => (week ? byMonth(n) : n)],
-  ["want_rent_max", "(?:\\d{3,4}\\D{1,5})?(\\d{2,4})( a week)?", ([, n, week]) => (week ? byMonth(n) : n)],
-  ["want_areas", "\\b(?:any|anywhere|all)\\b", () => "any"],
+  ["home_stairs", `\\bground\\b|\\blift\\b(?![^.;!?]*\\b(?:broken|breaks|breaking|broke|out of (?:order|service)|not working|doesn't work)\\b)|${NONE}|${notAny(FLIGHTS)}`, () => 0],
+  ["home_stairs", COUNTED, ([said, n]) => number(n ?? said)],
+  ["want_stairs_max", anyNumber(FLIGHTS), () => 9],
+  ["want_stairs_max", `\\bground\\b|${NONE}|${notAny(FLIGHTS)}`, () => 0],
+  ["want_stairs_max", `\\b\\d ?(?:or|to|-) ?(\\d)\\b|${COUNTED}`, ([said, most, n]) => number(most ?? n ?? said)],
+  ["home_rent", `(\\d{2,4})( a week)?${WHOLE}`, ([, n, week]) => (week ? byMonth(n) : n)],
+  ["want_rent_max", `(?:\\d{3,4}\\D{1,5})?(\\d{2,4})( a week)?${WHOLE}`, ([, n, week]) => (week ? byMonth(n) : n)],
+  ["want_areas", ANY_AREA, () => "any"],
   ["want_pets", "\\bno pet\\b", () => "no"],
   ["want_pets", "\\bpet\\b", () => "yes"],
   ["move_from", "\\b\\d{4}-\\d\\d(?:-\\d\\d)?\\b", ([day]) => (day.length === 7 ? `${day}-01` : day)],
@@ -122,13 +141,18 @@ function shortAnswer(field, text) {
 /** Shorter texts can answer the page's question with a number or a name alone. Longer ones can begin with the answer: "Five, which is far too many". */
 const FEW_WORDS = 48;
 const BEGINNING = /^[^.,;:!?\n]{1,40}?(?=[.,;:!\n]| (?:and|but|if|though|because|since|which)\b)/;
-const NOT_THAT_MANY = /\bnot (?:\d|one)\b(?!-)/gi;
+const NOT_THAT_MANY = /\bnot (?:£?\d{1,4}|one)\b(?!-)/gi;
+/** "Just the one." */
+const THE_ONE = /(?<=\b(?:just|only) )the (?=one\b)/gi;
+/** "Any, but with a lift" is not any number of stairs. The page asks again, about the stairs alone. */
+const IF_THERE_IS_A_LIFT = /\b(?:with|has|have|having|if|as long as|provided|only|needs?|must)\b[^.;!?]*\blift\b(?! ok\b)/i;
 /** What a message says to the page's questions about some `fields` with a number or a word alone. The words of the facts that it tells anyway do not answer them as well. */
 function answersIn(story, fields, putsRight) {
   const { written } = story.plain;
   if (/\?|[A-Z]-\d/.test(written)) return [];
   const spaces = (words) => " ".repeat(words.length);
-  const rest = [...story.facts.values()].reduce(blank, putsRight ? story.text.replace(PUTS_RIGHT, spaces) : story.text).replace(NOT_THAT_MANY, spaces);
+  let rest = [...story.facts.values()].reduce(blank, putsRight ? story.text.replace(PUTS_RIGHT, spaces) : story.text).replace(NOT_THAT_MANY, spaces).replace(THE_ONE, spaces);
+  if (IF_THERE_IS_A_LIFT.test(story.text)) rest = rest.replace(/\bany\b/gi, spaces);
   const text = written.length < FEW_WORDS ? rest : BEGINNING.exec(rest)?.[0] ?? "";
   return fields.filter((field) => !story.facts.has(field)).flatMap((field) => shortAnswer(field, text)).map(({ field, value, start, end }) => ({ field, value, quote: story.plain.quote(start, end) }));
 }

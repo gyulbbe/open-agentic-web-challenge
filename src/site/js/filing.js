@@ -2,7 +2,7 @@
 // files what it has read. Code keeps what the visitor's own words bear out, and puts right what
 // small models are known to get wrong. It never makes up a fact: every one has words of theirs.
 
-import { saysAlso } from "../lib/also.js";
+import { mindsNot, saysAlso } from "../lib/also.js";
 import { anyWillDo } from "../lib/any-will-do.js";
 import { AREA } from "../lib/home-words.js";
 import { householdOf } from "../lib/household.js";
@@ -137,7 +137,8 @@ export class Filing {
     const translated = dropped.filter((one) => one.why === NOT_THERE);
     const many = (asked || !this.short) && translated.length + checked.reworded > Math.max(A_FEW, kept.length - checked.reworded);
     const copies = checked.doubled.map(({ field }) => field).filter((field) => !kept.some((one) => one.field === field));
-    return { kept, dropped, copies, adds: !place?.out && (saysAlso(latest, this.language) || saysAlso(this.english)), translated: many ? translated : [] };
+    const more = kept.find((one) => one.field === "want_areas");
+    return { kept, dropped, copies, adds: !place?.out && (saysAlso(latest, this.language) || saysAlso(this.english) || Boolean(more && mindsNot(latest, more.quote))), translated: many ? translated : [] };
   }
 
   /**

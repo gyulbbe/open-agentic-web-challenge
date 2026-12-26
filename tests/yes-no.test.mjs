@@ -8,7 +8,7 @@ const all = (answer, texts) => { for (const text of texts) assert.equal(plainAns
 
 test("a plain yes, in many languages", () => {
   all("yes", [
-    "No problem", "No worries!", "No objections.", "I don't mind", "We don’t mind.", "Can't wait!",
+    "No problem", "No worries!", "No objections.", "I don't mind", "We don’t mind.", "I don't mind at all", "I wouldn't mind that", "I don't mind if you ask them", "No, we don't mind you knocking.", "Can't wait!",
     "Yes", "yes please!", "Yes, read them.", "Yes, go ahead and ask them.", "Yes please, hand it in.", "ok", "Sure, go on", "Please do.", "Go on then.", "Yeah do that", "Alright then, let’s do it", "Sounds good to me", "Why not", "Why not?", "Warum nicht?", "¿Por qué no?", "Почему нет?",
     "Ja, bitte.", "Ja gerne, mach das", "Oui, vas-y", "D’accord", "Sí, adelante", "si", "Si, claro", "Sim, pode ser", "Va bene", "Sì, grazie", "Ja, doe maar", "Tak, proszę", "Da, vă rog", "Evet, lütfen", "Ja tack", "Kyllä kiitos", "Ano, prosím", "Igen, kérem",
     "Так, будь ласка", "Да, пожалуйста", "Да, моля", "Ναι, παρακαλώ", "כן, בבקשה", "نعم، من فضلك", "بله لطفا", "ہاں جی", "हाँ, ज़रूर", "হ্যাঁ, দয়া করে", "네, 해주세요", "네!", "응", "좋아요", "はい、お願いします", "好的", "可以", "ใช่ค่ะ", "Vâng, làm đi",
@@ -34,6 +34,7 @@ test("a plain question for the next step", () => {
 test("whatever says more than yes or no is left to the model", () => {
   all("", [
     "Yes, but is a ring even legal in Scotland?", "OK, and what does this cost?", "Yes, and my rent is £431 now.", "Yes, but ask Noor first", "Yes, and we have a cat.", "Ja, und wir haben einen Hund", "네, 그리고 고양이가 있어요", "Ja, aber nicht heute", "Sí, pero primero la otra", "네, 하지만 먼저 물어봐 주세요", "Who is in CQ-05?", "Why not CQ-05?", "What happens next to CQ-05?", "What is the next home like?", "What now costs £500?", "Я не знаю, почему нет?", "One", "zwei", "dwie", "parter", "네 명이에요", "Harbour", "hello", "Dzień dobry", "Jó napot", "Si subo un poco la renta",
+    "I don't mind Northgate either", "We don't mind stairs", "I don't mind if it has no lift",
     "", "👍", "Yesterday I moved", "Noor would like that", "Nobody lives there", "Nice", "Okra", "Janet", "I would say yes to a home with a garden, and to one by the canal as well",
   ]);
 });

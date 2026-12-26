@@ -13,6 +13,8 @@ const OUR_WORDS = [
   // "House exchange" and "home exchange" are names of other sites.
   ["swapping", "(?<!\\b(?:house|home) ?)exchanging"], ["swap$1", "(?<!\\b(?:house|home) ?)exchange(s?)(?! for\\b)"],
   ["obliged", "obligated"],
+  // How people type.
+  ["$1's", "\\b(what|where|who|how|why|when|that|there|here)s"], ["$1n't", "\\b(do|does|did|is|are|was|has|have|had|could|would|should|must)nt"], ["$1't", "\\b(can|won)t"], ["I'm", "im"], ["you're", "youre"], ["they're", "theyre"],
 ].map(([ours, theirs]) => [ours, new RegExp(`\\b(?:${theirs})\\b`, "gi")]);
 /** An English text in the words that our patterns for questions know. It is for reading only: nothing in it keeps its place. */
 export const inOurWords = (text) => OUR_WORDS.reduce((said, [ours, theirs]) => said.replace(theirs, (...found) => ours.replace("$1", found.slice(1, -2).find((one) => typeof one === "string") ?? "")), evenly(text));

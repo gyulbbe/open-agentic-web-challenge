@@ -37,6 +37,11 @@ const beginsWith = (words) => new RegExp(`^[^\\p{L}]*(?:(?:oh|ah|ok|okay)[^\\p{L
 const GOES_ON = Object.fromEntries(Object.entries(AND).map(([code, words]) => [code, beginsWith(words)]));
 const GOES_ON_ELSEWHERE = beginsWith(AND_ELSEWHERE);
 
+/** What stands in front of a place that somebody would take as well as the others: "We wouldn't mind moving to Harbour". */
+const NOT_MIND = /(?<!\p{L})(?:do|would)(?:n't|nt| not) (?:really )?mind (?:(?:living|moving|being|going|looking|the|to|in|at|on|by|near|around|if it(?:'s| is| was| were)) )*$/iu;
+/** True for "I don't mind Northgate", where `place` is "Northgate". It turns none of the other places down. */
+export const mindsNot = (text, place) => { const said = evenly(text); return NOT_MIND.test(said.slice(0, Math.max(0, said.indexOf(evenly(place))))); };
+
 /**
  * True when a text adds to what was said before: "We'd take Millrace too", "Millrace도 좋아요", "Bitte Harbour hinzufügen".
  *

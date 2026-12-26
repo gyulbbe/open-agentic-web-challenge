@@ -6,7 +6,7 @@ import { evenly } from "./spelling.js";
 
 /** How people begin when they agree, a line for each language. */
 const YES = `
-  no problem, no worries, no objections?, not a problem, (?:i|we) don't mind, (?:i )?can't wait, (?:i )?don't see why not, i wouldn't say no
+  no problem, no worries, no objections?, not a problem, (?:i|we) (?:don't|do not|wouldn't) mind(?= *(?:at all|either|it|that|this)?[\\s\\p{P}]*$), (?:i )?can't wait, (?:i )?don't see why not, i wouldn't say no
   yes, yeah, yep, yup, sure, ok, okay, alright, all right, go on, go ahead, do it, do that, please do, let's do it, let's do that, let's go, of course, sounds good, sounds great, looks good, looks great, that works, works for me, fine by me, fine with me, why not
   ja, jawohl, jo, gern, gerne, klar, einverstanden, mach das, mach es, nur zu, los geht's
   oui, ouais, d'accord, vas-y, allez-y, volontiers, bien sûr
@@ -85,7 +85,7 @@ const WHY_NOT = `
 
 /** The question for the step on offer. */
 const NEXT = `
-  what's next, what is next, what next, what comes next, what happens next, what now, what happens now, now what, and now
+  what's next, whats next, what is next, what next, what comes next, what happens next, what now, what happens now, now what, and now
   was jetzt, und jetzt, was nun, und nun, wie geht es weiter, wie geht's weiter, was kommt als nächstes
   et maintenant, et après, quelle est la suite, y ahora, y ahora qué, ahora qué, qué sigue, e agora, e depois, o que vem agora
   e adesso, e ora, e poi, cosa succede ora, en nu, wat nu, hoe nu verder, co dalej, co teraz, i co teraz, ce urmează, și acum
@@ -96,7 +96,8 @@ const NEXT = `
 
 const only = (phrases) => new RegExp(`^[^\\p{L}]*(?:(?:and|so|ok|okay),? )?(?:${phrases.trim().split(/\s*[,\n]\s*/).join("|")})[\\s\\p{P}]*$`, "iu");
 const [ASKS_WHY_NOT, ASKS_NEXT] = [only(WHY_NOT), only(NEXT)];
-/** "Could you do that for me, please?" asks nothing. It says yes. */
+/** "Could you do that for me, please?" asks nothing. It says yes, and so does "I don't mind if you ask them". */
+const NOT_MIND = /^\W*(?:(?:no|yes|well|ok|okay|sure)\W+)*(?:i|we) (?:don't|do not|wouldn't) mind (?:if you|you) (?:do|did|doing|go|going|ask|asking|knock|knocking|look|looking|try|trying)\b[^.,;?!]{0,30}\W*$/i;
 const PLEASE_DO = /^\W*(?:(?:yes|ok|okay|sure|great|then|and|so)\W+)*(?:please )?(?:(?:can|could|would|will) you(?: (?:please|just|kindly))?(?: (?:do (?:it|that|this|so)|go ahead|start|begin|go on|get on with (?:it|that)))?|would you mind (?:doing (?:it|that|this|so)|going ahead))(?:,? (?:for (?:me|us)|now|then|please))*\W*$/i;
 
 const starts = (phrases, unspaced) => new RegExp(`^[^\\p{L}]*(?:(?:${phrases.trim().split(/\s*[,\n]\s*/).join("|")})(?![\\p{L}\\p{M}])|${unspaced})`, "iu");
@@ -129,7 +130,7 @@ export const bareAnswer = (text) => beside(text) === 0;
  */
 export function plainAnswer(text) {
   const said = evenly(text).trim();
-  if (ASKS_WHY_NOT.test(said) || PLEASE_DO.test(said)) return "yes";
+  if (ASKS_WHY_NOT.test(said) || PLEASE_DO.test(said) || NOT_MIND.test(said)) return "yes";
   if (ASKS_NEXT.test(said)) return "next";
   if (RATHER_NOT.test(said)) return "no";
   const [answer, words] = REFUSES.test(said) ? ["no", REFUSES] : ["yes", AGREES];
